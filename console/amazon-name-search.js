@@ -375,6 +375,7 @@
       '#aapBox .aap-p{display:flex;gap:10px;align-items:flex-start}#aapBox .aap-img{width:44px;height:44px;flex:0 0 44px;border-radius:8px;object-fit:contain;background:#fff;border:1px solid #E6E1D3}#aapBox .aap-img.e{display:flex;align-items:center;justify-content:center;color:#B8A06A;font-weight:700;background:#FBF8F0}' +
       '#aapBox .aap-pi{min-width:0}#aapBox .aap-mp{font-size:12.5px;margin-top:3px;line-height:1.45}#aapBox .aap-mp.m-ok{color:#1F6F43}#aapBox .aap-mp.m-no{color:#B54708}' +
       '#aapBox .aap-map{all:unset;cursor:pointer;margin-left:6px;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:600;background:#0F1E3D;color:#F5E6C4}#aapBox .aap-mp.m-ok .aap-map{background:#fff;color:#0F1E3D;border:1px solid #D8CFB8}#aapBox .aap-map:hover{filter:brightness(1.15)}' +
+      '#aapBox input.mq{width:74px}#aapBox #aapMaxAll{width:70px}' +
       '#aapBox .aap-x{all:unset;cursor:pointer;color:var(--muted,#8B909B);font-size:18px;padding:4px 8px;border-radius:8px}#aapBox .aap-x:hover{color:#B42318;background:#FDECEA}' +
       '#aapBox .aap-empty{padding:40px;text-align:center;color:var(--muted,#8B909B)}' +
       '#aapBox .aap-sug{display:inline-flex;align-items:center;gap:6px}#aapBox .aap-sug input{width:64px}#aapBox .aap-sep{width:1px;height:22px;background:var(--line,#E6E1D6);margin:0 6px}' +
@@ -444,7 +445,8 @@
       var pv = prevFor(f.asin), own = ed.price != null ? ed.price : it.price;
       var am = amzInfo(f.asin);
       return { id: it.id, name: f.name, title: am.t, img: am.img, mapped: !!(f.asin && STORE.asinLotsMap && STORE.asinLotsMap[f.asin]), src: ed.cost != null ? "typed" : f.src, cost: ed.cost != null ? ed.cost : f.cost, mrp: ed.mrp != null ? ed.mrp : f.mrp,
-        price: own != null ? own : (pv ? pv.p : null), prev: pv, asin: f.asin, prefilled: own == null && !!pv, typedCost: ed.cost != null ? ed.cost : null, typedMrp: ed.mrp != null ? ed.mrp : null };
+        price: own != null ? own : (pv ? pv.p : null), prev: pv, asin: f.asin, prefilled: own == null && !!pv, typedCost: ed.cost != null ? ed.cost : null, typedMrp: ed.mrp != null ? ed.mrp : null,
+        maxq: ed.maxq !== undefined ? ed.maxq : (maxAll > 0 ? maxAll : null) };
     }
     // the robot's maths (spapi-sync.js orderProfit / minProfitAt / feeFor) for a new 0.5 kg listing
     var self = function () { return acct() === "sastastore"; }, shipChg = function () { return self() ? 74 : 80; }, shipCost = function () { return self() ? 40 : 55; };
@@ -455,6 +457,9 @@
     /* Suggested price (owner 27 Nov 2026 "suggested price including profit for listing, so we can do it in bulk"): lowest price >= cost that
        earns the chosen profit per order (box, default Rs 20; never under the Rs 15 / 10% rule), capped at MRP. If the target can't be reached
        under MRP, the lowest SAFE price is suggested instead (flag low:true); none at all = null. */
+    /* Max order quantity (owner 1 Dec 2026): Amazon supports only a MAXIMUM per buyer order (max_order_quantity). Box "Max per order for all"
+       (saved per browser) fills every row without its own value; empty = no limit. Robot adds it to the new listing. */
+    var maxAll = 0; try { maxAll = parseInt(localStorage.getItem("aikm_aa_maxq")) || 0; } catch (e) {}
     var sugP = 20; try { var sv = localStorage.getItem("aikm_aa_sugp"); if (sv !== null && sv !== "" && +sv >= 0) sugP = +sv; } catch (e) {}
     function suggest(d) {
       if (d.cost == null) return null;
@@ -491,9 +496,10 @@
       var shown = rows.map(function (d, i) { d.i = i + 1; return d; }).filter(function (d) { return flt === "all" || kind(d) === flt; });
       box.innerHTML = '<div class="aap-h"><div class="aap-chips">' + chip("all", "All items") + chip("ok", "Ready", "c-ok") + chip("need", "Need price", "c-warn") + chip("nocost", "No cost", "c-warn") + chip("bad", "Fix (red)", "c-bad") + "</div>" +
         '<span class="aap-all"><span class="aap-sug">Suggested price for ₹<input type="number" min="0" step="1" id="aapSugP" value="' + sugP + '" title="Profit per order you want"> profit · <button type="button" class="aa-mini gold" data-sugall="red" title="Rows that are red or have no price">Use for red / empty</button><button type="button" class="aa-mini gold" data-sugall="all" title="Every row, also ones with your own or previous price">Use for all</button></span>' +
-        '<span class="aap-sep"></span>Same price for all ₹<input type="number" min="1" step="1" id="aapAll" placeholder="optional"><button type="button" class="aa-mini" id="aapAllGo">Apply</button></span></div>' +
+        '<span class="aap-sep"></span>Same price for all ₹<input type="number" min="1" step="1" id="aapAll" placeholder="optional"><button type="button" class="aa-mini" id="aapAllGo">Apply</button>' +
+        '<span class="aap-sep"></span><span title="Most units ONE buyer can order. Amazon has no minimum order quantity - for a minimum, list a Pack of N.">Max per order for all <input type="number" min="0" step="1" id="aapMaxAll" value="' + (maxAll > 0 ? maxAll : "") + '" placeholder="no limit"></span></span></div>' +
         '<div class="aap-note">' + (prevIdx ? "Gold boxes = our previous sale price — change any you want." : "Loading previous sale prices…") + " Profit uses the robot's maths (buyer shipping, courier, Amazon fees). Clear the box above to go back to search.</div>" +
-        '<div class="aap-scroll"><table><thead><tr><th>#</th><th>Product</th><th>Purchase cost ₹</th><th>MRP ₹</th><th>Sale price ₹</th><th>Profit check</th><th></th></tr></thead><tbody>' +
+        '<div class="aap-scroll"><table><thead><tr><th>#</th><th>Product</th><th>Purchase cost ₹</th><th>MRP ₹</th><th>Sale price ₹</th><th title="Most units one buyer can order (empty = no limit)">Max / order</th><th>Profit check</th><th></th></tr></thead><tbody>' +
         (shown.length ? shown.map(function (d) { var c = check(d), asin = d.asin || "";
           return '<tr data-id="' + esc2(d.id) + '" class="' + (c[0] === "bad" ? "r-bad" : "") + '"><td class="num">' + d.i + "</td>" +
             '<td><div class="aap-p">' + (d.img ? '<img class="aap-img" src="' + esc2(d.img.replace(/\.([a-z]+)$/i, "._SL96_.$1")) + '" alt="" loading="lazy" onerror="this.remove()">' : '<span class="aap-img e"><i class="ti ti-photo"></i></span>') + '<div class="aap-pi">' +
@@ -505,8 +511,9 @@
             '<td><input type="number" step="0.01" min="0" data-f="mrp" value="' + (d.mrp != null ? d.mrp : "") + '" placeholder="MRP"></td>' +
             '<td><input type="number" step="1" min="1" data-f="price" value="' + (d.price > 0 ? d.price : "") + '" placeholder="required"' + (d.price > 0 ? (d.prefilled ? ' class="pre"' : "") : ' class="need"') + ">" +
               (d.prev ? '<div class="aap-s" title="Our earlier sale price for this ASIN">prev ₹' + d.prev.p + " · " + esc2(accName(d.prev.acct)) + "</div>" : "") + "</td>" +
+            '<td><input type="number" step="1" min="0" data-f="maxq" class="mq" value="' + (d.maxq > 0 ? d.maxq : "") + '" placeholder="no limit"></td>' +
             '<td><span class="aap-tag ' + c[0] + '">' + esc2(c[1]) + '</span>' + sugHtml(d) + '</td><td><button type="button" class="aap-x" data-rm title="Remove this item">×</button></td></tr>'; }).join("")
-          : '<tr><td colspan="7" class="aap-empty">Nothing in this filter.</td></tr>') +
+          : '<tr><td colspan="8" class="aap-empty">Nothing in this filter.</td></tr>') +
         "</tbody></table></div>";
     }
     /* Map button: the page's own mapping window (LOTS / vendor, photos, packs), shown ABOVE this window; the row refreshes when it closes */
@@ -542,7 +549,7 @@
         for (var i = 0; i < rows.length; i += 400) { var b = db.batch();
           rows.slice(i, i + 400).forEach(function (d) { var bc = isBc(d.id);
             b.set(db.collection("spapiAddAsin").doc(acct() + "_" + (bc ? "bc_" : "") + d.id), { account: acct(), asin: bc ? "" : d.id, barcode: bc ? d.id : null,
-              qty: qty, cost: d.typedCost, mrp: d.typedMrp, gst: gst, wantPrice: d.price, status: "pending", requestedAt: Date.now(), error: null, price: null, profit: null }); });
+              qty: qty, cost: d.typedCost, mrp: d.typedMrp, gst: gst, wantPrice: d.price, maxQty: d.maxq > 0 ? Math.min(999, Math.floor(d.maxq)) : null, status: "pending", requestedAt: Date.now(), error: null, price: null, profit: null }); });
           await b.commit(); }
         ta.value = ""; edits = {}; $("aaGst").value = ""; draw();
         toast("✓ " + rows.length + " item" + (rows.length > 1 ? "s" : "") + " queued, each at its own price — listed at the next sync");
@@ -551,7 +558,10 @@
     box.addEventListener("input", function (e) {
       if (e.target.id === "aapSugP") { var v0 = parseFloat(e.target.value); if (v0 >= 0) { sugP = v0; try { localStorage.setItem("aikm_aa_sugp", v0); } catch (x) {}
           clearTimeout(tmr); tmr = setTimeout(function () { var el = $("aapSugP"), pos = el && el.selectionStart; draw(); var n2 = $("aapSugP"); if (n2) { n2.focus(); try { n2.setSelectionRange(pos, pos); } catch (x) {} } }, 450); } return; }
+      if (e.target.id === "aapMaxAll") { var mv = parseInt(e.target.value) || 0; maxAll = mv > 0 ? mv : 0; try { localStorage.setItem("aikm_aa_maxq", maxAll || ""); } catch (x) {}
+        box.querySelectorAll('input[data-f="maxq"]').forEach(function (inp) { var id0 = inp.closest("tr").dataset.id; if (!edits[id0] || edits[id0].maxq === undefined) inp.value = maxAll || ""; }); return; }
       var tr = e.target.closest("tr[data-id]"), f = e.target.dataset.f; if (!tr || !f) return;
+      if (f === "maxq") { var q0 = parseInt(e.target.value) || 0; (edits[tr.dataset.id] = edits[tr.dataset.id] || {}).maxq = q0 > 0 ? q0 : 0; return; }
       var v = parseFloat(e.target.value); (edits[tr.dataset.id] = edits[tr.dataset.id] || {})[f] = e.target.value !== "" && v >= 0 ? v : (f === "price" ? 0 : null);
       var it = parse().items.find(function (x) { return x.id === tr.dataset.id; }) || { id: tr.dataset.id }, c = check(row(it)), tag = tr.querySelector(".aap-tag");
       tag.className = "aap-tag " + c[0]; tag.textContent = c[1]; tr.classList.toggle("r-bad", c[0] === "bad"); e.target.classList.toggle("need", e.target.value === ""); e.target.classList.remove("pre");
@@ -1614,4 +1624,62 @@
     f.__bbSplit = true; window.cmApply = f; return true;
   }
   var n = 0, iv = setInterval(function () { if (wrap() || ++n > 120) clearInterval(iv); }, 500); wrap();
+} catch (e) {} })();
+
+/* ===== Max order quantity on EXISTING listings (owner 1 Dec 2026, "min and max order quantity"): Inventory tab, Price cell gets
+   "Max / order [ ] Set". Amazon supports only a MAXIMUM per buyer order (no minimum - use a Pack of N listing for that).
+   Queue: SP-API spapiMaxQtyUpdates/<acct>_<sku %2F> {account, sku, maxQty (0 = remove), status 'pending'} -> robot applyPendingMaxQty
+   (next sync). Shown value = what the tool set (spapiSnapshots/<acct>_maxQty, 1 read) + pending / failed requests (1 small query).
+   Firebase: ~2 reads per account per page open, 1 write per change. ===== */
+(function () { try {
+  var cache = {}, busy = {};
+  var acct = function () { return typeof spapiCurrentAccount !== "undefined" ? spapiCurrentAccount : ""; };
+  var sdb = function () { return typeof fbDbSpapi !== "undefined" ? fbDbSpapi : null; };
+  var esc = function (x) { return typeof escapeHtml === "function" ? escapeHtml(x) : String(x == null ? "" : x); };
+  var toast = function (m, b) { typeof spToast === "function" ? spToast(m, b) : alert(m); };
+  var sid = function (sku) { return acct() + "_" + String(sku).replace(/\//g, "%2F"); };
+  function load(a) {
+    if (cache[a] || busy[a] || !sdb()) return; busy[a] = 1;
+    Promise.all([sdb().collection("spapiSnapshots").doc(a + "_maxQty").get().catch(function () { return null; }),
+      sdb().collection("spapiMaxQtyUpdates").where("account", "==", a).where("status", "in", ["pending", "failed"]).get().catch(function () { return null; })])
+      .then(function (r) { var c = { m: (r[0] && r[0].exists && r[0].data().m) || {}, q: {} };
+        r[1] && r[1].forEach(function (d) { var x = d.data(); if (x.sku) c.q[x.sku] = x; });
+        cache[a] = c; busy[a] = 0; paint(true); }).catch(function () { busy[a] = 0; });
+  }
+  function cell(sku) {
+    var c = cache[acct()] || { m: {}, q: {} }, cur = c.m[sku] || 0, q = c.q[sku];
+    var st = q && q.status === "pending" ? '<span style="color:#A86A12">Queued: ' + (q.maxQty > 0 ? "max " + q.maxQty : "no limit") + " · next sync</span>"
+      : q && q.status === "failed" ? '<span style="color:#B42318" title="' + esc(q.error || "") + '">Max qty failed: ' + esc(String(q.error || "").slice(0, 60)) + "</span>"
+      : cur ? '<span style="color:#1E7A4B">Max ' + cur + " per order</span>" : "";
+    return '<div class="edit-row mq-row"><span class="lbl" title="Most units ONE buyer can order. Empty or 0 = no limit.">MAX</span><input type="number" min="0" step="1" class="tbl-input num" data-mq-in="' + esc(sku) + '" value="' + (cur || "") + '" placeholder="no limit" style="width:76px"><button class="tbl-push" data-mq-push="' + esc(sku) + '">Set</button></div>' +
+      (st ? '<div class="t-sub mq-st">' + st + "</div>" : "");
+  }
+  function paint(force) {
+    var box = document.getElementById("spapiInventoryTable_cards"); if (!box) return;
+    var a = acct(); if (!cache[a]) load(a);
+    box.querySelectorAll("tr[data-sku]").forEach(function (tr) {
+      var pi = tr.querySelector('[data-act="priceInput"]'), td = pi && pi.closest("td"); if (!td) return; var old = td.querySelector(".mq-wrap");
+      if (old && !force) return; var sku = tr.getAttribute("data-sku");
+      if (old) old.remove(); td.insertAdjacentHTML("beforeend", '<div class="mq-wrap">' + cell(sku) + "</div>");
+    });
+  }
+  async function push(sku) {
+    var inp = document.querySelector('[data-mq-in="' + (window.CSS && CSS.escape ? CSS.escape(sku) : sku) + '"]'), n = Math.max(0, Math.min(999, parseInt(inp && inp.value) || 0));
+    var c = cache[acct()] || (cache[acct()] = { m: {}, q: {} });
+    if (n === (c.m[sku] || 0) && !(c.q[sku])) return toast(n ? "Already max " + n + " per order" : "No limit is set already");
+    if (!sdb()) return toast("Not connected — reload the page", true);
+    try {
+      var d = { account: acct(), sku: sku, maxQty: n, status: "pending", requestedAt: Date.now(), error: null };
+      await sdb().collection("spapiMaxQtyUpdates").doc(sid(sku)).set(d);
+      c.q[sku] = d; paint(true); toast("✓ " + (n ? "Max " + n + " per order" : "Limit removal") + " queued — Amazon updates at the next sync");
+    } catch (e) { toast("⚠ Not saved: " + (e.message || e), true); }
+  }
+  document.addEventListener("click", function (e) { var b = e.target.closest("[data-mq-push]"); if (b) { e.preventDefault(); e.stopPropagation(); push(b.getAttribute("data-mq-push")); } }, true);
+  document.addEventListener("keydown", function (e) { var i = e.target.closest && e.target.closest("[data-mq-in]"); if (i && e.key === "Enter") { e.preventDefault(); e.stopPropagation(); push(i.getAttribute("data-mq-in")); } }, true);
+  var obs = null, n = 0, iv = setInterval(function () {
+    var box = document.getElementById("spapiInventoryTable_cards");
+    if (box && !obs) { obs = new MutationObserver(function () { paint(false); }); obs.observe(box, { childList: true, subtree: true }); paint(false); clearInterval(iv); }
+    if (++n > 240) clearInterval(iv);
+  }, 500);
+  var lastA = ""; setInterval(function () { if (acct() !== lastA) { lastA = acct(); paint(true); } }, 1500);
 } catch (e) {} })();

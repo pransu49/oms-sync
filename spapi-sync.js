@@ -1944,6 +1944,42 @@ async function applyPendingPriceUpdates(sellerId) {
 }
 
 
+// ── MAX ORDER QUANTITY (owner 1 Dec 2026, "min and max order quantity"): Amazon only supports a MAXIMUM per order
+// (offer attribute max_order_quantity); a minimum is not possible on Amazon (use a "Pack of N" listing). Requests come from the
+// Amazon page (SP-API Firebase spapiMaxQtyUpdates/<acct>_<sku>, {sku, maxQty (0 = remove the limit), status 'pending'}).
+// What was set is kept in ONE doc spapiSnapshots/<acct>_maxQty {m:{sku:n}} for the page. Firebase: 1 query per run (+1 write when something changed).
+async function applyPendingMaxQty(sellerId) {
+  const snap = await db.collection('spapiMaxQtyUpdates').where('account', '==', ACCOUNT_LABEL).where('status', '==', 'pending').limit(100).get();
+  if (snap.empty) { console.log('No pending max-order-quantity updates.'); return; }
+  console.log(`Applying ${snap.size} max-order-quantity update(s)...`);
+  const done = {};
+  for (const doc of snap.docs) {
+    const { sku } = doc.data(), n = Math.max(0, Math.min(999, Math.floor(Number(doc.data().maxQty) || 0)));
+    try {
+      const cur = await spClient.callAPI({ operation: 'getListingsItem', endpoint: 'listingsItems', path: { sellerId, sku },
+        query: { marketplaceIds: [MARKETPLACE_ID], includedData: ['summaries'] } });
+      const productType = ((cur.summaries || [])[0] || {}).productType || await productTypeFor(sellerId, sku);
+      if (!productType) throw new Error('No known product type for this SKU yet.');
+      const patch = n > 0 ? { op: 'replace', path: '/attributes/max_order_quantity', value: [{ value: n, marketplace_id: MARKETPLACE_ID }] }
+        : { op: 'delete', path: '/attributes/max_order_quantity', value: [{ marketplace_id: MARKETPLACE_ID }] };
+      const call = (mode) => spClient.callAPI({ operation: 'patchListingsItem', endpoint: 'listingsItems', options: { version: '2021-08-01' },
+        path: { sellerId, sku }, query: Object.assign({ marketplaceIds: [MARKETPLACE_ID] }, mode ? { mode } : {}), body: { productType, patches: [patch] } });
+      assertListingsOk(await call('VALIDATION_PREVIEW'));
+      assertListingsOk(await call(null));
+      await doc.ref.update({ status: 'applied', appliedAt: admin.firestore.FieldValue.serverTimestamp(), error: admin.firestore.FieldValue.delete() });
+      done[sku] = n;
+      console.log(`Max order quantity for SKU ${sku}: ${n > 0 ? n : 'limit removed'}`);
+    } catch (e) {
+      await doc.ref.update({ status: 'failed', error: e.message || String(e), failedAt: admin.firestore.FieldValue.serverTimestamp() });
+      console.warn(`Max order quantity FAILED for SKU ${sku}:`, e.message || e);
+    }
+    await new Promise((r) => setTimeout(r, 800));
+  }
+  const keys = Object.keys(done); if (!keys.length) return;
+  const m = {}; keys.forEach((k) => { m[k] = done[k] > 0 ? done[k] : admin.firestore.FieldValue.delete(); });
+  await db.collection(SNAP_COL).doc(`${ACCOUNT_LABEL}_maxQty`).set({ m, at: Date.now() }, { merge: true }).catch((e) => console.warn('maxQty summary not saved:', e.message || e));
+}
+
 // Amazon answers "ACCEPTED" first and decides later. Check each sent price on later syncs:
 // live at the new price -> verified; refused (price error) -> failed with Amazon's own reason.
 const VERIFY_MAX = 150;   // sent prices checked per sync (oldest waiting ones get their turn as others settle)
@@ -2329,6 +2365,8 @@ async function applyAddAsinRequests(sellerId) {
         skip_offer: [{ value: false, marketplace_id: MARKETPLACE_ID }],
       };
       if (i.taxCode) attributes.product_tax_code = [{ value: i.taxCode, marketplace_id: MARKETPLACE_ID }];
+      const maxQ = Math.floor(Number(r.maxQty) || 0);   // owner 1 Dec 2026: max units one buyer can order (typed in Add ASIN)
+      if (maxQ >= 1) attributes.max_order_quantity = [{ value: Math.min(999, maxQ), marketplace_id: MARKETPLACE_ID }];
       const put = (mode) => spClient.callAPI({ operation: 'putListingsItem', endpoint: 'listingsItems', options: { version: '2021-08-01' }, path: { sellerId, sku },
         query: Object.assign({ marketplaceIds: [MARKETPLACE_ID] }, mode ? { mode } : {}), body: { productType, requirements: 'LISTING_OFFER_ONLY', attributes } });
       let pre = await put('VALIDATION_PREVIEW');
@@ -3043,6 +3081,7 @@ async function runSync() {
     console.log('Step 0b: applying any pending price updates...');
     await applyPendingPriceUpdates(sellerId).catch((e) => console.warn('Skipped applyPendingPriceUpdates (sync continues):', e.message || e));
     await verifyPricePushes(sellerId).catch((e) => console.warn('Skipped verifyPricePushes (sync continues):', e.message || e));
+    await applyPendingMaxQty(sellerId).catch((e) => console.warn('Skipped applyPendingMaxQty (sync continues):', e.message || e));
     console.log('Step 0c: applying any pending MRP updates...');
     await applyPendingMrpUpdates(sellerId).catch((e) => console.warn('Skipped applyPendingMrpUpdates (sync continues):', e.message || e));
     console.log('Step 0d: applying any pending HSN/tax code updates...');

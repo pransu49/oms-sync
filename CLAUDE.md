@@ -142,6 +142,12 @@
   The Buy Box count = number of ASINs held, NOT weighted by sales (Sasta 28 Nov: 391 held, only 91 of them sold in 14 days).
 - **Buy Box column split** (owner 28 Nov 2026, "Not selling 225 in the column, KPI 27"): block at the end of `amazon-name-search.js` wraps `cmApply` for
   "pricing": "You're not selling" becomes "Not selling · in stock" (= the KPI: in stock, no active offer) or "Out of stock" (Amazon hides 0-stock offers). Keep it.
+- **Max order quantity** (owner 1 Dec 2026, "min and max order quantity", both Add ASIN + existing listings): Amazon has only a MAXIMUM per
+  buyer order (offer attribute `max_order_quantity`); NO minimum exists on Amazon (= list a Pack of N). Add ASIN table: "Max / order" column + header
+  "Max per order for all" (localStorage `aikm_aa_maxq`) -> doc field `maxQty` -> `applyAddAsinRequests` adds the attribute. Existing listings:
+  Inventory tab Price cell "MAX [ ] Set" (block at the end of `amazon-name-search.js`) -> SP-API `spapiMaxQtyUpdates/<acct>_<sku %2F>` {maxQty, 0 = remove}
+  -> `applyPendingMaxQty()` (Step 0b, patch replace/delete, VALIDATION_PREVIEW first) -> summary `spapiSnapshots/<acct>_maxQty` {m:{sku:n}}.
+  Relists keep it (RELIST_OFFER_ATTRS copies max_order_quantity). Firebase: +1 query per sync run (~480 reads/day SP-API project), page 2 reads per account.
 - **Usage meter**: every robot prints `FBMETER ...` (from `fb-meter.js`, first line of each script) and the sync prints
   `FIREBASE OPS` + `FIREBASE OPS BY COLLECTION` — use these to estimate before shipping. `usage-diag.yml` (manual) prints hourly
   Firestore ops per project from Cloud Monitoring.
