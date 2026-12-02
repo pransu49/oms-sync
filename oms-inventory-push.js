@@ -183,9 +183,7 @@ async function loadAmazonSkuAsin() {
     try {
       const m = await db.collection('spapiSnapshots').doc(`${acct}_meta`).get(); const md = m.exists ? m.data() : null;
       if (!md || !md.run) continue;
-      const n = (md.chunks || {}).inventory || 0;
-      const docs = n ? await db.getAll(...Array.from({ length: n }, (_, i) => db.collection('spapiSnapshots').doc(`${acct}_inventory_${md.run}_${i}`))) : [];
-      docs.forEach((d) => d.exists && (d.data().items || []).forEach((it) => { if (it && it.sku && it.asin) out[it.sku] = String(it.asin).toUpperCase(); }));
+      (await require('./snap-cache').readSnapKind(db, acct, 'inventory', md)).forEach((it) => { if (it && it.sku && it.asin) out[it.sku] = String(it.asin).toUpperCase(); });
     } catch (e) { console.warn(`Amazon SKU list for ${acct} not read:`, e.message || e); }
   }
   return out;

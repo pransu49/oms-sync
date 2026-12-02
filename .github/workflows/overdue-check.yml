@@ -15,6 +15,16 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: '20' }
       - run: npm install --no-save firebase-admin@12
+      - name: Restore saved copies of the big data
+        uses: actions/cache/restore@v4
+        continue-on-error: true
+        with:
+          path: |
+            .cache/snap-chunks.json
+            .cache/oms-chunks.json
+          key: bigdata-${{ github.run_id }}
+          restore-keys: bigdata-
+
       - run: node tools/overdue-check.js
         env:
           WRITE: ${{ github.event_name == 'schedule' && 'on' || inputs.write }}
@@ -22,3 +32,13 @@ jobs:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           FIREBASE_SERVICE_ACCOUNT_OMS: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_OMS }}
           FIREBASE_SERVICE_ACCOUNT_SPAPI: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SPAPI }}
+
+      - name: Keep saved copies for the next run
+        if: always() && (hashFiles('.cache/snap-chunks.json') != '' || hashFiles('.cache/oms-chunks.json') != '')
+        uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: |
+            .cache/snap-chunks.json
+            .cache/oms-chunks.json
+          key: bigdata-${{ hashFiles('.cache/snap-chunks.json', '.cache/oms-chunks.json') }}

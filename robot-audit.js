@@ -30,12 +30,11 @@ async function loadSnap(acct) {
   const md = m.exists ? m.data() : null; if (!md || !md.run) return null;
   const out = { meta: md, inventory: [], orders: [], pricing: {} };
   for (const kind of ['inventory', 'orders', 'pricing']) {
-    const n = (md.chunks || {})[kind] || 0; if (!n) continue;
-    const docs = await spa.getAll(...Array.from({ length: n }, (_, i) => spa.collection('spapiSnapshots').doc(`${acct}_${kind}_${md.run}_${i}`)));
-    docs.forEach((d) => d.exists && (d.data().items || []).forEach((it) => {
+    const items = await require('./snap-cache').readSnapKind(spa, acct, kind, md);
+    items.forEach((it) => {
       if (!it) return;
       if (kind === 'pricing') out.pricing[it.asin] = it; else out[kind].push(it);
-    }));
+    });
   }
   return out;
 }

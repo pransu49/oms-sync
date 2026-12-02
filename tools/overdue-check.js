@@ -15,7 +15,7 @@ async function json(db, col, id) {
 (async () => {
   const days = +(process.env.DAYS || 10), from = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
   const want = {};
-  (await oms.collection('aikm_admin').doc('omsOrders').collection('chunks').get()).forEach((d) => (d.get('orders') || []).forEach((o) => {
+  (await require('../oms-chunks').cachedChunks(oms.collection('aikm_admin').doc('omsOrders').collection('chunks'))).forEach((d) => (d.get('orders') || []).forEach((o) => {
     if (!/amazon/i.test(o.channel || '') || String(o.awb || '').trim()) return;
     const st = String(o.status || '').trim(), isNew = /^(new|ready to ship|pending|confirmed)$/i.test(st);
     if (!isNew && !/^shipped$/i.test(st)) return;
@@ -28,11 +28,7 @@ async function json(db, col, id) {
   const amz = {};
   for (const a of ACCTS) {
     const m = await sp.collection('spapiSnapshots').doc(a + '_meta').get(); if (!m.exists) continue;
-    const run = m.get('run'), n = (m.get('chunks') || {}).orders || 0;
-    for (let i = 0; i < n; i++) {
-      const c = await sp.collection('spapiSnapshots').doc(`${a}_orders_${run}_${i}`).get();
-      (c.exists ? c.get('items') || [] : []).forEach((o) => { if (o && want[o.orderId]) amz[o.orderId] = { acct: a, st: o.status, es: !!o.isEasyShip, fc: o.fulfillmentChannel }; });
-    }
+    (await require('../snap-cache').readSnapKind(sp, a, 'orders', m.data())).forEach((o) => { if (o && want[o.orderId]) amz[o.orderId] = { acct: a, st: o.status, es: !!o.isEasyShip, fc: o.fulfillmentChannel }; });
   }
   const [px, nb, zp] = await Promise.all([json(main, 'aikm_admin', 'proshipIndex'), json(main, 'nimbusIndex', 'byOrder'), json(main, 'aikm_admin', 'zippyIndex')]);
   const conf = ((await main.collection('aikm_admin').doc('amazonConfirm').get()).data() || {}).ids || {};

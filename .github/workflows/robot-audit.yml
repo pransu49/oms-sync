@@ -59,6 +59,16 @@ jobs:
         with:
           node-version: '20'
       - run: npm install --no-audit --no-fund
+      - name: Restore saved copies of the big data
+        uses: actions/cache/restore@v4
+        continue-on-error: true
+        with:
+          path: |
+            .cache/snap-chunks.json
+            .cache/oms-chunks.json
+          key: bigdata-${{ github.run_id }}
+          restore-keys: bigdata-
+
       - run: node robot-audit.js
         env:
           FIREBASE_SERVICE_ACCOUNT_SPAPI: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SPAPI }}
@@ -67,3 +77,13 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           GH_TOKEN: ${{ github.token }}
           DRY_RUN: ${{ inputs.dry_run || 'false' }}
+
+      - name: Keep saved copies for the next run
+        if: always() && (hashFiles('.cache/snap-chunks.json') != '' || hashFiles('.cache/oms-chunks.json') != '')
+        uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: |
+            .cache/snap-chunks.json
+            .cache/oms-chunks.json
+          key: bigdata-${{ hashFiles('.cache/snap-chunks.json', '.cache/oms-chunks.json') }}
