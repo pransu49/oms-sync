@@ -225,8 +225,9 @@
         '<span class="rt-tag ' + st[0] + '">' + esc(st[1]) + "</span>" +
         (r.k === "cust" ? '<span class="rt-tag cust">Customer return' + (r.rs ? " · " + esc(r.rs) : "") + "</span>" : "") + "</div>" +
       '<div class="rt-line">' + (items || '<span class="rt-muted">Product not known</span>') + "</div>" +
-      '<div class="rt-line"><b>' + esc(r.n || "Customer") + "</b> · " + esc([r.ci, r.st].filter(Boolean).join(", ")) + (r.pin ? " · " + hl(r.pin) : "") + "</div>" +
-      '<div class="rt-line rt-muted">Ordered ' + (dd(r.d || r.cr) || "—") + (r.rq ? " · Return started " + dd(r.rq) : "") + ((r.rd || r.nd) ? " · Back to you " + dd(r.rd || r.nd) : "") +
+      ((r.n || r.ci || r.st || r.pin) ? '<div class="rt-line">' + (r.n ? "<b>" + esc(r.n) + "</b>" : '<span class="rt-muted">Customer</span>') + ((r.ci || r.st) ? " · " + esc([r.ci, r.st].filter(Boolean).join(", ")) : "") + (r.pin ? " · PIN " + hl(r.pin) : "") + "</div>" : "") +
+      (r.nb ? '<div class="rt-line rt-muted"><i class="ti ti-truck-return"></i> ProShip' + (r.cour ? " · " + esc(r.cour) : "") + (r.nst ? " · " + esc(r.nst) : "") + (r.rq && !r.ty ? " · RTO started " + dd(r.rq) : "") + (r.nd ? " · RTO delivered " + dd(r.nd) : "") + "</div>" : "") +
+      '<div class="rt-line rt-muted">Ordered ' + (dd(r.d || r.cr) || "—") + (r.rq && (r.ty || !r.nb) ? " · Return started " + dd(r.rq) : "") + ((r.rd || r.nd) ? " · Back to you " + dd(r.rd || r.nd) : "") +
         (r.v ? " · " + inr(r.v) : "") + (r.pay ? " · " + esc(/cod/i.test(r.pay) ? "COD" : "Prepaid") : "") + (r.inv ? " · Invoice " + esc(r.inv) : "") + (r.sf ? " · SAFE-T: " + esc(r.sf) : "") + "</div>" +
       '<div class="rt-ids"><span>AWB ' + hl(r.a || "—") + "</span>" + (r.a2 ? "<span>AWB " + hl(r.a2) + "</span>" : "") +
         (r.ra ? "<span>Return ID " + hl(r.ra) + "</span>" : "") + (rec.id ? "<span>Return ID " + hl(rec.id) + " ✓</span>" : "") + "</div>" +

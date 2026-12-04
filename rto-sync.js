@@ -86,7 +86,7 @@ async function main() {
     (d.data().orders || []).forEach((o) => {
       const id = baseOrder(o.channelOrderId); if (!id) return;
       const acc = String(o.channel || '').replace(/\s*-\s*(Amazon|Meesho|Flipkart|Snapdeal|Shopify).*$/i, '').trim();
-      omsBy[id] = { os: o.status || '', it: { t: String(o.productName || o.sku || '').slice(0, 90), sku: o.sku || '', asin: o.asin || '', q: num(o.qty) || 1 }, n: o.buyerName || '', ci: o.buyerCity || '', st: o.buyerState || '', pin: o.buyerPincode || '', pay: o.orderType || '', a: o.awb || '', acc, ch: o.channel || '', inv: o.invoiceNumber || '' };
+      omsBy[id] = { os: o.status || '', it: { t: String(o.productName || o.sku || '').slice(0, 90), sku: o.sku || '', asin: o.asin || '', q: num(o.qty) || 1 }, n: o.buyerName || '', ci: o.buyerCity || '', st: o.buyerState || '', pin: o.buyerPincode || '', pay: o.orderType || '', a: o.awb || '', od: day(o.orderDate), acc, ch: o.channel || '', inv: o.invoiceNumber || '' };
       if (o.awb) accByAwb[o.awb] = acc;
     });
   });
@@ -99,6 +99,7 @@ async function main() {
       const id = baseOrder(o.channelOrderId); if (!id) return;
       if (!omsBy[id]) { omsBy[id] = { acc: String(o.channel || '').replace(/\s*-\s*(Amazon|Meesho|Flipkart|Snapdeal|Shopify).*$/i, '').trim(), it: { t: String(o.productName || o.sku || '').slice(0, 90), sku: o.sku || '', asin: o.asin || '', q: num(o.qty) || 1 } }; }
       if (!omsBy[id].os && o.status) { omsBy[id].os = o.status; archived++; }
+      if (!omsBy[id].od && o.orderDate) omsBy[id].od = day(o.orderDate);
     }));
   } catch (e) { console.log('OMS archive not read:', e.message); }
   console.log(`OMS orders known: ${Object.keys(omsBy).length} (status from archive: ${archived})`);
@@ -108,12 +109,14 @@ async function main() {
 
   // ---- Amazon: returns + orders reports per account ----
   const errors = [];
+  const ordAll = {}; // orderId -> order report lines of every account (fills ProShip RTO rows)
   for (const acc of ACCOUNTS) {
     const sp = new SellingPartnerAPI({ region: 'eu', refresh_token: acc.token, credentials: { SELLING_PARTNER_APP_CLIENT_ID: process.env.SPAPI_CLIENT_ID, SELLING_PARTNER_APP_CLIENT_SECRET: process.env.SPAPI_CLIENT_SECRET } });
     try {
       const ret = await report(sp, 'GET_FLAT_FILE_RETURNS_DATA_BY_RETURN_DATE', RET_DAYS);
       const ord = await reportWindows(sp, 'GET_FLAT_FILE_ALL_ORDERS_DATA_BY_ORDER_DATE_GENERAL', ORD_DAYS);
       const byOrder = {}; ord.forEach((r) => { (byOrder[r['amazon-order-id']] = byOrder[r['amazon-order-id']] || []).push(r); });
+      Object.entries(byOrder).forEach(([id, l]) => { ordAll[id] = { acc: acc.key, l }; });
       const returnedIds = new Set(ret.map((r) => r['order id']));
       // orders Amazon marks as returned to seller but with no return request yet (rare) also count
       Object.keys(byOrder).forEach((id) => { if (/returned/i.test(byOrder[id][0]['order-status'] || '')) returnedIds.add(id); });
@@ -165,11 +168,27 @@ async function main() {
   } catch (e) { console.log('ProShip index not read:', e.message); }
   console.log(`ProShip RTO shipments: ${psN}`);
 
+  // ---- ProShip RTO rows: order date, value, items, city/PIN from the Amazon orders report ----
+  let filled = 0;
+  Object.values(rows).forEach((x) => {
+    const e = ordAll[x.o]; if (!e) return;
+    const oo = e.l, o0 = oo[0] || {};
+    x.acc = x.acc || e.acc;
+    x.d = x.d || day(o0['purchase-date']);
+    x.os = x.os || o0['order-status'] || '';
+    if (x.es === undefined) x.es = /easy ship/i.test(o0['fulfilled-by'] || '') ? 1 : 0;
+    if (!x.v) x.v = Math.round(oo.reduce((s, r) => s + num(r['item-price']) + num(r['shipping-price']), 0));
+    if (!x.items || !x.items.length) x.items = oo.map((r) => ({ t: (r['product-name'] || '').slice(0, 90), sku: r.sku || '', asin: r.asin || '', q: num(r.quantity) || 1 }));
+    x.ci = x.ci || o0['ship-city'] || ''; x.st = x.st || o0['ship-state'] || ''; x.pin = x.pin || o0['ship-postal-code'] || '';
+    if (x.src === 'proship') filled++;
+  });
+  console.log(`ProShip RTO rows filled from Amazon orders report: ${filled}`);
+
   // ---- enrich from OMS ----
   Object.values(rows).forEach((x) => {
     const m = omsBy[x.o]; if (!m) return;
     x.n = x.n || m.n; x.ci = x.ci || m.ci; x.st = x.st || m.st; x.pin = x.pin || m.pin;
-    x.pay = x.pay || m.pay; x.acc = x.acc || m.acc; x.inv = x.inv || m.inv;
+    x.pay = x.pay || m.pay; x.acc = x.acc || m.acc; x.inv = x.inv || m.inv; x.d = x.d || m.od || '';
     if (m.os) x.om = m.os;
     if ((!x.items || !x.items.length) && m.it && m.it.t) x.items = [m.it];
     if (m.a && !x.a) x.a = m.a; else if (m.a && m.a !== x.a && m.a !== x.a2) x.a2 = m.a;
