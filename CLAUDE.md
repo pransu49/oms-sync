@@ -193,7 +193,7 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   (1 read per run; ~40 reads + 1 write per new bill). Read-only on LOTS — never touches the cart.
 
 - **AIKM dashboard summary** (owner 13 Nov 2026 — OMS Guru will be switched off): every SP-API sync run writes ONE small doc
-  `spapiSnapshots/<acct>_dash` (`writeDashSummary()` in `spapi-sync.js`, right after `writeSnapshot`): last 31 days per IST day
+  `spapiSnapshots/<acct>_dash` (`writeDashSummary()` in `spapi-sync.js`, right after `writeSnapshot`): last 92 days per IST day (was 31; owner 4 Dec 2026 date-wise analysis - dashboard date picker Today/Yesterday/7D/30D/This month/Custom + account filter)
   { o orders, r revenue, u units, c cancelled, s status groups, p top-40 ASINs [units, revenue] } + `names` + `open` { toShip, late, pending }.
   1 write per run (~384 writes/day for 4 accounts).
   NET PROFIT (owner 26 Nov 2026, dashboard "Net profit · Amazon" KPI + "Net profit breakdown" waterfall + "Profit by account"): each day also has

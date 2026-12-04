@@ -271,7 +271,7 @@ async function checkPiiAccess() {
 }
 async function writeDashSummary() {
   const IST = 5.5 * 3600e3, now = Date.now(), dk = (ms) => new Date(ms + IST).toISOString().slice(0, 10);
-  const from = dk(now - 31 * 864e5), days = {}, names = {}, open = { toShip: 0, late: 0, pending: 0 };
+  const from = dk(now - 91 * 864e5), days = {}, names = {}, open = { toShip: 0, late: 0, pending: 0 };
   const grp = (st) => /cancel/i.test(st) ? 'Cancelled' : /^shipped$/i.test(st) ? 'Shipped' : /unshipped|partially/i.test(st) ? 'To ship'
     : /pending|invoiceunconfirmed/i.test(st) ? 'Pending' : 'Other';
   // NET PROFIT per day (owner 26 Nov 2026, dashboard "Net profit" card + breakdown). Same maths as the Orders tab (order-fees.js):
@@ -345,7 +345,7 @@ async function writeDashSummary() {
     ordersSyncedAt: ordersSyncedOk ? RUN_STARTED : ((prevSnapMeta && prevSnapMeta.ordersSyncedAt) || null),
     days, names, open, shipAvg: shipAvg ? shipAvg.v : null,
   });
-  console.log(`Dashboard summary written: ${Object.keys(days).length} days, ${used.size} products, open ${JSON.stringify(open)}`);
+  console.log(`Dashboard summary written (~${Math.round(JSON.stringify({ days, names }).length / 1024)} KB): ${Object.keys(days).length} days, ${used.size} products, open ${JSON.stringify(open)}`);
 }
 
 async function loadProductTypeCache() {
