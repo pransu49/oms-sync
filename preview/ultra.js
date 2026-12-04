@@ -80,10 +80,10 @@
   "html body .ap-kgroup{display:flex;flex-direction:column;padding:18px 18px 18px}" +
   "html body .ap-kgroup .ap-ktiles{flex:1}" +
   "html body .ap-kgroup-h{margin:0 0 14px;justify-content:flex-start}" +
-  "html body .ap-kt{padding:14px 16px 14px;display:flex;flex-direction:column;justify-content:space-between;min-height:84px}" +
+  "html body .ap-kt{padding:14px 16px 14px;display:flex;flex-direction:column;justify-content:space-between;min-height:0}" +
   "html body .ap-kt-d{display:none}" +
   "html body .ap-kt-l{font:600 10.5px 'Inter',sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#6B7280}" +
-  "html body .ap-kt-n{font-size:30px;margin-top:10px}" +
+  "html body .ap-kt-n{font-size:30px;margin-top:8px}" +
   "html body .ap-bar{display:block}" +
   "html body .ap-bar .rtabbar{display:flex;width:100%;box-sizing:border-box;padding:0 10px;gap:2px;border-radius:14px}" +
   "html body .ap-bar .rtabbtn{padding:15px 14px 13px;border-radius:0;border-bottom:2px solid transparent;background:transparent!important;box-shadow:none!important;color:#5B6372}" +

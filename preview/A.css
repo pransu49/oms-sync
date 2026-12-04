@@ -1,0 +1,21 @@
+html body .ap-top{background:#fff!important;box-shadow:0 1px 0 #ECE6D8,0 4px 16px -8px rgba(15,30,53,.08)!important}
+html body .ap-title{color:#0F1E35!important}html body .ap-back{color:#8B909B!important}
+html body #spapiAccountSwitcherWrap.ap-seg{background:#F4F1EA!important;border-color:#ECE6D8!important}
+html body #spapiAccountSwitcherWrap.ap-seg button{color:#5B6372!important}
+html body #spapiAccountSwitcherWrap.ap-seg button:hover{background:#fff!important;color:#0F1E35!important}
+html body #spapiAccountSwitcherWrap.ap-seg button.on{background:#0F1E35!important;color:#fff!important;box-shadow:0 2px 6px rgba(15,30,53,.25)!important}
+html body .ap-sync .ap-chip{background:#F4F1EA!important;border-color:#ECE6D8!important;color:#4A5468!important}
+html body .ap-icon-btn{background:#fff!important;border:1px solid #E7E1D3!important;color:#0F1E35!important}
+html body .ap-act-in{border-top-color:#F0ECE2!important}
+html body .ap-act .ap-act-in>button{background:#fff!important;border:1px solid #E7E1D3!important;color:#14213D!important;box-shadow:0 1px 2px rgba(15,30,53,.05)!important}
+html body .ap-act .ap-act-in>button:hover{background:#FBF7EE!important;border-color:#D8C79A!important;box-shadow:0 4px 12px -4px rgba(15,30,53,.15)!important}
+html body .ap-act .ap-act-in>button .ap-ic{color:#A88232!important}
+html body .ap-act .ap-act-in>#aaOpen{background:linear-gradient(180deg,#1A2F55,#0F1E35)!important;color:#fff!important;border-color:#0F1E35!important}
+html body .ap-act .ap-act-in>#aaOpen .ap-ic{color:#E3C47A!important}
+html body .ap-act .ap-act-in>button:not(#ahPill)>:not(.ap-ic):not(svg){background:#F6EEDB!important;color:#8A6A1F!important;border-color:#EBDDBA!important}
+html body .ap-act .ap-act-in>#cfOpen:not(#ahPill)>:not(.ap-ic):not(svg),html body .ap-act .ap-act-in>#llOpen:not(#ahPill)>:not(.ap-ic):not(svg){background:#E5484D!important;color:#fff!important;border-color:#E5484D!important}
+html body .ap-act .ap-act-in>#llOpen .ap-ic{color:#D92D20!important}
+html body .ap-act .ap-act-in>#atOpen::before,html body .ap-act .ap-act-in>#llOpen::before{background:#E7E1D3!important}
+html body .ap-act .ap-tsearch{background:#F7F5EF!important;border-color:#E7E1D3!important}
+html body .ap-act .ap-tsearch input{color:#0F1E35!important}html body .ap-act .ap-tsearch .ux-s{color:#8B909B!important}
+html body .ap-act .ap-act-in>#ahPill{color:#4A5468!important}

@@ -1,0 +1,4 @@
+html body .ap-act .ap-act-in>button{background:transparent!important;border-color:transparent!important;color:rgba(255,255,255,.78)!important}
+html body .ap-act .ap-act-in>button:hover{background:rgba(255,255,255,.08)!important;border-color:rgba(255,255,255,.10)!important;color:#fff!important;transform:none!important;box-shadow:none!important}
+html body .ap-act .ap-act-in>#aaOpen{background:linear-gradient(135deg,#F0D795,#C9A24B 52%,#A88232)!important;color:#0F1E35!important}
+html body .ap-act .ap-act-in>#ahPill{border-color:rgba(255,255,255,.12)!important}
