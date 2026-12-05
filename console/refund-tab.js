@@ -389,17 +389,20 @@ html#aikm body #tab-refund details.rf-how[open] summary{margin-bottom:10px;}\
   function addDays(d, n) { var x = new Date(d + "T00:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); }
   /* ---------- Check status (refund-verify.yml) + filters (owner 5 Dec 2026) ---------- */
   var ver = {}, verLive = null, verSeen = {}, unsubVer = null, flt = { q: "", acc: "", show: "" };
-  var SHOW = { safe: { back: 1, rto: 1, lost: 1, scanned: 1 }, dont: { delivered: 1, cancelled: 1, pscancel: 1 }, wait: { transit: 1, noship: 1, old: 1 }, unchecked: { unchecked: 1 } };
+  var NOT_PICKED = /pickup|order[ _]placed|awb[ _]registered|manifest|booked|created|^new$|not[ _]picked|ready[ _]to[ _]ship/i;
+  var SHOW = { safe: { back: 1, rto: 1, lost: 1, scanned: 1, pickup: 1 }, dont: { delivered: 1, cancelled: 1, pscancel: 1 }, wait: { transit: 1, noship: 1, old: 1 }, unchecked: { unchecked: 1 } };
   function verdict(o) {
-    var v = ver[o.o]; if (!v) return refunded(o.i) ? "refunded" : scans[o.o] ? "scanned" : "unchecked";
+    var v = ver[o.o]; if (!v) return refunded(o.i) ? "refunded" : scans[o.o] ? "scanned" : o.nb === "late" ? "pickup" : "unchecked";
     if (v.az === "Canceled") return "cancelled";
     if (v.rf > 0 || refunded(o.i)) return "refunded";
     if (scans[o.o]) return "scanned";
+    // never picked up by the courier = we never dispatched it -> safe to refund (owner 6 Dec 2026)
+    if (v.ps === "ok" && NOT_PICKED.test(String(v.pst || ""))) return "pickup";
     return { rto_delivered: "back", rto: "rto", lost: "lost", delivered: "delivered", ok: "transit", cancelled: "pscancel", before: "old", none: "noship" }[v.ps] || "noship";
   }
   // label, tone, untick automatically?
   var VER = { back: ["Returned to us · safe to refund", "good"], rto: ["Return on the way · safe to refund", "good"], lost: ["Lost / damaged · safe to refund", "good"],
-    delivered: ["Delivered to buyer · do NOT refund", "bad", 1], transit: ["Still in transit / pickup pending · check", "warn"], pscancel: ["ProShip booking cancelled · never shipped", "warn"],
+    delivered: ["Delivered to buyer · do NOT refund", "bad", 1], transit: ["In transit with courier · wait", "warn"], pickup: ["Not picked up (never dispatched) · safe to refund", "good"], pscancel: ["ProShip booking cancelled · never shipped", "warn"],
     old: ["No courier record found", "warn"], noship: ["No courier record found (ProShip / NimbusPost)", "warn"], cancelled: ["Cancelled on Amazon · no refund needed", "bad", 1],
     refunded: ["Already refunded on Amazon", "good", 1], scanned: ["📦 Parcel scanned back · safe to refund", "good"], unchecked: ["Not checked yet", "mute"] };
   function fOk(o) {
