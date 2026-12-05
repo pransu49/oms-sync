@@ -322,6 +322,21 @@ html#aikm body #tab-refund .rf-link{background:none !important;border:0 !importa
     });
   }
 
+  // OMS 60-day shipped archive (oms-archive.yml) — only read when a pasted order is in none of the above (owner 5 Dec 2026:
+  // 529 October orders were "Not found" because the uploaded export covered only a few recent days)
+  var archive = null;
+  function loadArchive() {
+    if (archive) return Promise.resolve(archive);
+    return db().collection("aikm_admin").doc("omsArchive").collection("chunks").get().then(function (snap) {
+      archive = {};
+      snap.forEach(function (d) { (d.data().orders || []).forEach(function (o) {
+        var id = cleanId(o.channelOrderId); if (!isAmazon(o.channel) || !id) return;
+        (archive[id] = archive[id] || []).push({ a: accName(o.channel), o: id, i: cleanId(o.channelSubOrderId), q: num(o.qty) || 1,
+          p: num(o.price), s: num(o.shippingCharge), t: num(o.taxRate), st: o.status || "", d: o.orderDate || "", ty: o.orderType || "", n: String(o.productName || o.sku || "").slice(0, 60), arc: 1 });
+      }); });
+      return archive;
+    });
+  }
   function indexBy(list) { var m = {}; list.forEach(function (o) { (m[o.o] = m[o.o] || []).push(o); }); return m; }
   function addSel(lines) {
     var have = {}; sel.forEach(function (o) { have[o.i] = 1; }); learn(lines);
@@ -343,6 +358,12 @@ html#aikm body #tab-refund .rf-link{background:none !important;border:0 !importa
         var f = await loadFifteen(); var still = [];
         left.forEach(function (id) { if (f[id]) addSel(f[id]); else still.push(id); });
         left = still;
+      }
+      if (left.length && db()) {
+        $("rfMiss").innerHTML = '<div class="rf-meta" style="margin-top:10px">Looking in the 60-day OMS archive…</div>';
+        var ar = await loadArchive(); var rest = [];
+        left.forEach(function (id) { if (ar[id] && ar[id][0].i) addSel(ar[id]); else rest.push(id); });
+        left = rest;
       }
       missing = left;
     } catch (e) { toast("Lookup failed: " + e.message, true); }
