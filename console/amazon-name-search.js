@@ -1937,6 +1937,16 @@
     "html body #spapiKpiBar .bbp-d{display:inline-flex;align-items:center;gap:3px;margin-left:auto;height:18px;padding:0 7px;width:auto;letter-spacing:0;text-transform:none;border-radius:999px;font:600 11px Inter,sans-serif;white-space:nowrap}" +
     "html body #spapiKpiBar .bbp-d.up{background:#E8F5EE;color:#147A47}html body #spapiKpiBar .bbp-d.dn{background:#FDECEC;color:#B42318}" +
     "html body #spapiKpiBar .bbp-d.eq,html body #spapiKpiBar .bbp-d.na{background:#F1F3F6;color:#667085}" +
+    /* COMPACT KPI cards (owner 5 Dec 2026 "make these KPI cards smaller, consuming too much screen"): 141 px -> ~66 px,
+       group name as a small column on the left, 22 px numbers */
+    "html body #spapiKpiBar.ap-kpis{gap:12px!important;margin-bottom:14px!important}" +
+    "html body #spapiKpiBar .ap-kgroup{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:stretch!important;border-radius:12px!important;min-height:0!important}" +
+    "html body #spapiKpiBar .ap-kgroup-h{flex:0 0 auto!important;display:flex!important;flex-direction:column!important;justify-content:center!important;align-items:flex-start!important;gap:6px!important;padding:8px 12px 8px 14px!important;font-size:9.5px!important;letter-spacing:.1em!important;border-right:1px solid #EFEBE2!important;min-width:84px;margin:0!important}" +
+    "html body #spapiKpiBar .ap-ktiles{flex:1 1 auto!important;min-width:0!important;align-items:stretch}" +
+    "html body #spapiKpiBar .ap-kt{padding:9px 14px 10px!important;min-height:0!important}" +
+    "html body #spapiKpiBar .ap-kt-l{font-size:9.5px!important;gap:5px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
+    "html body #spapiKpiBar .ap-kt-n{font-size:22px!important;line-height:1.1!important;margin-top:5px!important}" +
+    "html body #spapiKpiBar .bbp-d{height:16px!important;font-size:10px!important;padding:0 6px!important}" +
     /* header menu: one row, search flexes, API pill at the end */
     H + "{flex-wrap:nowrap!important;min-width:0}" +
     H + ">button{flex:0 0 auto!important;white-space:nowrap!important}" +
