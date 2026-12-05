@@ -74,6 +74,12 @@ html#aikm body #tab-refund .rf-ver.good{background:var(--x-green-soft,rgba(46,16
 html#aikm body #tab-refund .rf-ver.bad{background:var(--x-red-soft);color:var(--x-red);}\
 html#aikm body #tab-refund .rf-ver.warn{background:var(--x-amber-soft);color:var(--x-amber);}\
 html#aikm body #tab-refund .rf-ver.mute{background:var(--x-surface-2);color:var(--x-muted);border:1px solid var(--x-line);}\
+html#aikm body #tab-refund .rf-scrow{display:flex;gap:8px;}\
+html#aikm body #tab-refund #rfScIn{flex:1;min-height:44px;font-size:16px;padding:8px 14px;border-radius:10px;border:2px solid var(--x-gold-line);background:var(--x-surface);color:var(--x-text);font-family:ui-monospace,Menlo,Consolas,monospace;}\
+html#aikm body #tab-refund #rfScTa{width:100%;min-height:90px;margin-top:8px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;}\
+html#aikm body #tab-refund .rf-scmsg{margin-top:8px;padding:8px 12px;border-radius:8px;font-size:13px;font-weight:600;}\
+html#aikm body #tab-refund .rf-scmsg.ok{background:var(--x-green-soft,rgba(46,160,90,.14));color:var(--x-green);}\
+html#aikm body #tab-refund .rf-scmsg.warn{background:var(--x-amber-soft);color:var(--x-amber);}\
 html#aikm body #tab-refund .rf-ok{color:var(--x-green);font-weight:600;}\
 html#aikm body #tab-refund details.rf-how summary{cursor:pointer;font-weight:600;font-size:13px;color:var(--x-text-2);list-style:none;}\
 html#aikm body #tab-refund details.rf-how summary::before{content:'ⓘ  ';color:var(--x-muted);}\
@@ -115,6 +121,11 @@ html#aikm body #tab-refund details.rf-how[open] summary{margin-bottom:10px;}\
       "</div>" +
       '<div class="rf-grid"><div>' +
         '<div class="panel rf-ready" id="rfReady"><h2><span>Ready to refund</span> <span class="rf-meta" id="rfReadyAt"></span></h2><div id="rfReadyBody"><div class="rf-empty">Loading…</div></div></div>' +
+        '<div class="panel" id="rfScan"><h2><span>📦 Returned parcels · scan</span><span class="rf-meta" id="rfScStats"></span>' +
+          '<span class="rf-tools"><button type="button" class="secondary" id="rfScList">List</button><button type="button" class="secondary" id="rfScCsv" title="Download all scans (CSV)"><i class="ti ti-download"></i></button><button type="button" class="btn-gold" id="rfScLoad" title="Load every scanned order that is not refunded yet into step 2">Load scanned into Review</button></span></h2>' +
+          '<div class="rf-scrow"><input id="rfScIn" placeholder="Scan AWB or order ID here — press Enter" autocomplete="off"><button type="button" class="secondary" id="rfScBulkBtn">Paste many</button></div>' +
+          '<div id="rfScBulk" style="display:none"><textarea id="rfScTa" placeholder="One per line: AWB, or order ID, or order ID + AWB"></textarea><div class="rf-row"><button type="button" class="btn-gold" id="rfScAdd">Add all</button><span class="rf-meta">Saved for every device.</span></div></div>' +
+          '<div id="rfScMsg"></div><div id="rfScTbl" style="display:none"></div></div>' +
         '<div class="panel"><h2><span class="rf-step">1</span>Find orders</h2>' +
           '<textarea id="rfIds" placeholder="Paste Amazon order IDs (one per line)"></textarea>' +
           '<div class="rf-row"><button type="button" class="btn-gold" id="rfFindBtn"><i class="ti ti-search"></i> Find orders</button>' +
@@ -131,7 +142,7 @@ html#aikm body #tab-refund details.rf-how[open] summary{margin-bottom:10px;}\
           '<div class="rf-flt"><input type="search" id="rfFq" placeholder="Search order, product, AWB">' +
             '<select id="rfFacc"><option value="">All accounts</option><option value="sasta">SASTA STORE</option><option value="praso">PRASO ENTERPRISES</option><option value="vishal">Vishal E commerce</option><option value="munda">E Commerce Munda</option><option value="aikm">AIKM Pharma</option></select>' +
             '<select id="rfFst"><option value="">Any refund status</option><option value="pend">Refund pending</option><option value="not">Not refund pending</option><option value="done">Already refunded</option></select>' +
-            '<select id="rfFchk"><option value="">Any check result</option><option value="back">Returned to us</option><option value="rto">Return on the way</option><option value="lost">Lost / damaged</option><option value="delivered">Delivered to buyer</option><option value="transit">Still in transit</option><option value="pscancel">ProShip booking cancelled</option><option value="noship">No courier record</option><option value="cancelled">Cancelled on Amazon</option><option value="refunded">Already refunded</option><option value="unchecked">Not checked yet</option></select>' +
+            '<select id="rfFchk"><option value="">Any check result</option><option value="back">Returned to us</option><option value="rto">Return on the way</option><option value="lost">Lost / damaged</option><option value="delivered">Delivered to buyer</option><option value="transit">Still in transit</option><option value="pscancel">ProShip booking cancelled</option><option value="noship">No courier record</option><option value="cancelled">Cancelled on Amazon</option><option value="scanned">Parcel scanned back</option><option value="refunded">Already refunded</option><option value="unchecked">Not checked yet</option></select>' +
             '<button type="button" class="btn-gold" id="rfVerBtn" title="Robot checks every loaded order: ProShip status, Amazon order status and whether Amazon already refunded it"><i class="ti ti-shield-check"></i> Check status</button>' +
             '<span class="rf-meta" id="rfVerLive"></span></div>' +
           '<div id="rfTable" style="margin-top:10px"><div class="rf-empty">Paste order IDs above, or pick Returned / Pickup missed / Lost / All.</div></div></div>' +
@@ -280,11 +291,11 @@ html#aikm body #tab-refund details.rf-how[open] summary{margin-bottom:10px;}\
   function loadApiRef() { return db().collection("aikm_admin").doc("refundChecks").get().then(function (d) { apiRef = (d.exists && d.data().orders) || {}; }).catch(function () {}); }
   function learn(list) { (list || []).forEach(function (o) { if (o && o.i) iToO[o.i] = o.o; }); }
   function listenLog() {
-    listenVer();
+    listenVer(); listenScan(); bindScan();
     if (unsubLog || !db()) return;
     unsubLog = db().collection("aikm_admin").doc("refundLog").onSnapshot(function (d) { rlog = d.exists ? d.data() : { entries: [] }; render(); }, function () {});
   }
-  function stopLog() { if (unsubLog) { unsubLog(); unsubLog = null; } if (unsubVer) { unsubVer(); unsubVer = null; } }
+  function stopLog() { if (unsubLog) { unsubLog(); unsubLog = null; } if (unsubVer) { unsubVer(); unsubVer = null; } if (unsubScan) { unsubScan(); unsubScan = null; } }
   document.addEventListener("click", function (e) {
     var t = e.target.closest(".tabbtn[data-tab]"); if (!t) return;
     if (t.dataset.tab === "refund") { load(false); var w = setInterval(function () { if (db()) { clearInterval(w); listenLog(); } }, 500); }
@@ -362,16 +373,17 @@ html#aikm body #tab-refund details.rf-how[open] summary{margin-bottom:10px;}\
   /* ---------- Check status (refund-verify.yml) + filters (owner 5 Dec 2026) ---------- */
   var ver = {}, verLive = null, verSeen = {}, unsubVer = null, flt = { q: "", acc: "", st: "", chk: "" };
   function verdict(o) {
-    var v = ver[o.o]; if (!v) return "unchecked";
+    var v = ver[o.o]; if (!v) return refunded(o.i) ? "refunded" : scans[o.o] ? "scanned" : "unchecked";
     if (v.az === "Canceled") return "cancelled";
     if (v.rf > 0 || refunded(o.i)) return "refunded";
+    if (scans[o.o]) return "scanned";
     return { rto_delivered: "back", rto: "rto", lost: "lost", delivered: "delivered", ok: "transit", cancelled: "pscancel", before: "old", none: "noship" }[v.ps] || "noship";
   }
   // label, tone, untick automatically?
   var VER = { back: ["Returned to us · safe to refund", "good"], rto: ["Return on the way · safe to refund", "good"], lost: ["Lost / damaged · safe to refund", "good"],
     delivered: ["Delivered to buyer · do NOT refund", "bad", 1], transit: ["Still in transit / pickup pending · check", "warn"], pscancel: ["ProShip booking cancelled · never shipped", "warn"],
     old: ["No courier record found", "warn"], noship: ["No courier record found (ProShip / NimbusPost)", "warn"], cancelled: ["Cancelled on Amazon · no refund needed", "bad", 1],
-    refunded: ["Already refunded on Amazon", "good", 1], unchecked: ["Not checked yet", "mute"] };
+    refunded: ["Already refunded on Amazon", "good", 1], scanned: ["📦 Parcel scanned back · safe to refund", "good"], unchecked: ["Not checked yet", "mute"] };
   function fOk(o) {
     if (flt.acc && accKey(o.a) !== flt.acc) return false;
     if (flt.st) { var rf = !!refunded(o.i); if (flt.st === "done" ? !rf : flt.st === "pend" ? (rf || !o.nb) : (rf || !!o.nb)) return false; }
@@ -479,6 +491,85 @@ html#aikm body #tab-refund details.rf-how[open] summary{margin-bottom:10px;}\
     lines.forEach(function (o) { if (o.i && !have[o.i]) { have[o.i] = 1; sel.push(Object.assign({}, o, { off: !o.nb || !!refunded(o.i) })); } }); // not refund pending / already refunded -> unticked
   }
 
+  /* ---------- Returned parcels: scan / paste AWB or order ID (owner 6 Dec 2026) ----------
+     OMS aikm_admin/returnScans { s: { <orderId | "AWB:<awb>">: { o, aw, a, t } } } — 1 listener while the tab is open, 1 write per scan batch.
+     AWB -> order: refund list, Check status results, RTO index (OMS, 1 read), ProShip index (main, 1 read) — the last two only when needed. */
+  var scans = {}, scanRaw = {}, unsubScan = null, awbMap = null, awbLoading = null;
+  function listenScan() {
+    if (unsubScan || !db()) return;
+    unsubScan = db().collection("aikm_admin").doc("returnScans").onSnapshot(function (d) {
+      scanRaw = (d.exists && d.data().s) || {}; scans = {};
+      Object.keys(scanRaw).forEach(function (k) { var x = scanRaw[k]; if (x && x.o) scans[x.o] = x; });
+      renderScan(); render();
+    }, function () {});
+  }
+  function normAwb(v) { return String(v || "").replace(/[^0-9A-Za-z]/g, "").toUpperCase(); }
+  function addAwb(m, aw, o, a) { aw = normAwb(aw); if (aw && o && !m[aw]) m[aw] = { o: o, a: a || "" }; }
+  function loadAwbMap() {
+    if (awbMap) return Promise.resolve(awbMap);
+    if (awbLoading) return awbLoading;
+    var m = {};
+    store.forEach(function (o) { addAwb(m, o.aw, o.o, o.a); });
+    Object.keys(ver).forEach(function (id) { addAwb(m, ver[id].aw, id, ""); });
+    var a = db() ? db().collection("aikm_admin").doc("rtoIndex").get().then(function (d) { try { JSON.parse((d.exists && d.data().rows) || "[]").forEach(function (r) { addAwb(m, r.a, r.o, r.acc); }); } catch (e) {} }).catch(function () {}) : null;
+    var useIdx = function (idx) { Object.keys(idx || {}).forEach(function (id) { var v = idx[id]; if (v && v.a) addAwb(m, v.a, id, v.ac); }); };
+    var b = window.__psIdx ? Promise.resolve(useIdx(window.__psIdx)) : mainDb() ? mainDb().collection("aikm_admin").doc("proshipIndex").get().then(function (d) { try { useIdx(JSON.parse((d.exists && d.data().data) || "{}")); } catch (e) {} }).catch(function () {}) : null;
+    awbLoading = Promise.all([a, b]).then(function () { awbMap = m; awbLoading = null; return m; });
+    return awbLoading;
+  }
+  function accOfOrder(id) { var l = store.filter(function (o) { return o.o === id; })[0] || sel.filter(function (o) { return o.o === id; })[0]; return l ? l.a : ""; }
+  async function addScans(lines) {
+    if (!db()) { toast("Not connected — try again.", true); return; }
+    var map = await loadAwbMap(), up = {}, ok = 0, miss = 0, dup = 0, last = "";
+    lines.forEach(function (line) {
+      line = String(line || "").trim(); if (!line) return;
+      var oid = (line.match(/\d{3}-\d{7}-\d{7}/) || [])[0] || "";
+      var rest = line.replace(oid, " ").split(/[\s,;\t]+/).map(normAwb).filter(function (x) { return x.length >= 6; })[0] || "";
+      var hit = !oid && rest ? map[rest] : null;
+      var o = oid || (hit && hit.o) || "", aw = rest || (o && (scans[o] || {}).aw) || "";
+      if (!o && !aw) return;
+      var key = o || "AWB:" + aw;
+      if (scanRaw[key] || up[key]) { dup++; last = (o || aw) + " already scanned"; return; }
+      up[key] = { o: o, aw: aw, a: (hit && hit.a) || accOfOrder(o), t: new Date().toISOString() };
+      if (o && scanRaw["AWB:" + aw]) up["AWB:" + aw] = firebase.firestore.FieldValue.delete(); // AWB scanned earlier, now matched
+      if (o) { ok++; last = "✓ " + o + (up[key].a ? " · " + up[key].a : ""); } else { miss++; last = "Saved AWB " + aw + " — order not found yet (paste the order ID next to it to link)"; }
+    });
+    if (Object.keys(up).length) { try { await db().collection("aikm_admin").doc("returnScans").set({ s: up }, { merge: true }); } catch (e) { toast("Not saved: " + e.message, true); return; } }
+    var msg = lines.length > 1 ? ok + " matched · " + miss + " AWB only · " + dup + " already scanned" : last;
+    $("rfScMsg").innerHTML = msg ? '<div class="rf-scmsg ' + (miss || (!ok && dup) ? "warn" : "ok") + '">' + esc(msg) + "</div>" : "";
+  }
+  function renderScan() {
+    if (!$("rfScStats")) return;
+    var keys = Object.keys(scanRaw), t = today(), nToday = 0, nMiss = 0;
+    keys.forEach(function (k) { var x = scanRaw[k] || {}; if (!x.o) nMiss++; if (String(x.t || "").slice(0, 10) === new Date(Date.now()).toISOString().slice(0, 10)) nToday++; });
+    $("rfScStats").textContent = keys.length ? "Today " + nToday + " · Total " + keys.length + (nMiss ? " · " + nMiss + " not matched" : "") : "";
+    if ($("rfScTbl").style.display !== "none") {
+      var rows = keys.map(function (k) { return [k, scanRaw[k] || {}]; }).sort(function (a, b) { return String(b[1].t).localeCompare(String(a[1].t)); }).slice(0, 200);
+      $("rfScTbl").innerHTML = '<div class="table-scroll" style="max-height:300px;margin-top:10px"><table class="rf-at"><thead><tr><th>Scanned</th><th>Order</th><th>AWB</th><th>Account</th><th>Refund</th><th></th></tr></thead><tbody>' +
+        rows.map(function (r) { var x = r[1], c = x.o && apiRef[x.o];
+          return "<tr><td>" + esc(when(x.t)) + "</td><td>" + (x.o ? esc(x.o) : '<span class="rf-pill amber">Not matched</span>') + "</td><td>" + esc(x.aw || "—") + "</td><td>" + esc(x.a || "—") + "</td><td>" + (c ? '<span class="rf-ok">Refunded ₹' + c.r + "</span>" : x.o ? "Pending" : "—") + '</td><td><button type="button" class="secondary" data-rf-scdel="' + esc(r[0]) + '" style="padding:2px 7px;min-height:0">×</button></td></tr>'; }).join("") + "</tbody></table></div>";
+    }
+  }
+  function scanCsv() {
+    var rows = [["Scanned at", "Order ID", "AWB", "Account", "Refunded"]];
+    Object.keys(scanRaw).forEach(function (k) { var x = scanRaw[k] || {}, c = x.o && apiRef[x.o]; rows.push([x.t || "", x.o || "", x.aw || "", x.a || "", c ? c.r : ""]); });
+    var csv = rows.map(function (r) { return r.map(function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; }).join(","); }).join("\n");
+    var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = "Returned parcels scanned.csv"; a.click();
+  }
+  function bindScan() {
+    var inp = $("rfScIn"); if (!inp || inp.dataset.b) return; inp.dataset.b = 1;
+    inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); var v = inp.value; inp.value = ""; addScans([v]); } });
+    $("rfScBulkBtn").addEventListener("click", function () { var b = $("rfScBulk"); b.style.display = b.style.display === "none" ? "" : "none"; });
+    $("rfScAdd").addEventListener("click", function () { var v = $("rfScTa").value; $("rfScTa").value = ""; addScans(v.split(/\n/)); });
+    $("rfScList").addEventListener("click", function () { var t = $("rfScTbl"); t.style.display = t.style.display === "none" ? "" : "none"; renderScan(); });
+    $("rfScCsv").addEventListener("click", scanCsv);
+    $("rfScLoad").addEventListener("click", function () {
+      var ids = Object.keys(scans).filter(function (id) { return !apiRef[id]; });
+      if (!ids.length) { toast("No scanned order is waiting for a refund.", true); return; }
+      $("rfIds").value = ids.join("\n"); find();
+    });
+    $("rfScTbl").addEventListener("click", function (e) { var d = e.target.closest("[data-rf-scdel]"); if (!d) return; if (!confirm("Remove this scan?")) return; var u = {}; u[d.dataset.rfScdel] = firebase.firestore.FieldValue.delete(); db().collection("aikm_admin").doc("returnScans").set({ s: u }, { merge: true }); });
+  }
   async function find() {
     var ids = ($("rfIds").value.match(/\d{3}-\d{7}-\d{7}/g) || []).filter(function (v, i, a) { return a.indexOf(v) === i; });
     if (!ids.length) { toast("No Amazon order IDs found in the box (format 123-1234567-1234567).", true); return; }
