@@ -171,6 +171,11 @@
   Page cost (wrapped isBundleRec / bundleMatch) = LOTS + vendor (live bill price), MRP sum, highest GST. Robots: `knownCost` / `knownMrp` add
   `extra` (`extraOf`/`extraCost` in spapi-sync.js), robot-audit too; nightly MRP/HSN fix skips mixed; Central inventory = LOTS stock, plus optional
   own part `A:<ASIN>` (counts only once own stock is typed; manual stock on a mixed listing saves own[A:<ASIN>]). Saving vendor-only / LOTS-only clears `extra`.
+- **Buy Box % KPI + responsive layout** (owner 5 Dec 2026): block "Buy Box % KPI + responsive desktop layout" in `amazon-name-search.js` (keep it,
+  before the ultra skin). First Buy Box tile = Held ÷ (Held + Not held) from the page tiles, ▲/▼ pts vs yesterday's `pct` that the robot now saves
+  in main `aikm_admin/bbDaily.<acct>.<day>` {kh, kn, pct} (same rule, our accounts = ourSellers; written with the existing daily numbers, 0 extra writes);
+  days without `pct` fall back to held ÷ (held + lost). Page: 1 read per open (10 min cache). CSS `aikmBbpCss`: header menu on ONE row (search flexes,
+  icon-only buttons under 1500 px with tooltips), KPI groups 4:6 (stacked under 1280 px), tables scroll inside their card.
 - **Premium Inventory table** (owner 5 Dec 2026, "properly aligned like big brands"): block "Premium Inventory table" in `amazon-name-search.js`,
   just BEFORE the ultra skin (style `aikmInvPremCss`, scoped to `#spapiInventoryTable_cards`): fixed column widths, top-aligned cells, joined
   input+button controls (SELL / MAX / MRP / Manual), uniform pills, aligned GST & HSN grid. Design only, 0 Firebase. Keep it.

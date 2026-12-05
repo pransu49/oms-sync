@@ -1042,7 +1042,14 @@ async function syncCompetitivePricing(asinList) {
     const ist = (t) => new Date(t + 5.5 * 3600e3).toISOString().slice(0, 10), today = ist(Date.now());
     const orders = Object.values(SNAP.orders).filter((o) => o && (!o.account || o.account === ACCOUNT_LABEL) && !o.isCanceled
       && !/^cancel/i.test(o.status || '') && o.purchaseDate && ist(Date.parse(o.purchaseDate)) === today).length;
-    await dbMain.collection('aikm_admin').doc('bbDaily').set({ [ACCOUNT_LABEL]: { [today]: { held: buyBoxHeld, lost: buyBoxLost, none: buyBoxNone, orders, at: Date.now() } } }, { merge: true });
+    // Buy Box % (owner 5 Dec 2026 KPI card "Buy Box % + increase/decrease"): same rule as the page's tiles = held / (held + not held),
+    // "ours" = any of our accounts (ourSellers). Saved with the daily numbers (no extra write); the page compares with yesterday.
+    let kh = 0, kn = 0;
+    Object.values(SNAP.pricing || {}).forEach((e) => { if (!e || (e.account && e.account !== ACCOUNT_LABEL)) return;
+      const offs = e.offers || [], mine = (o) => o && o.sellerId && (OUR_SELLER_IDS.has(o.sellerId) || o.isMine);
+      if (offs.some((o) => o.isBuyBoxWinner && mine(o))) kh++; else if (offs.some(mine)) kn++; });
+    const pct = kh + kn ? Math.round(kh / (kh + kn) * 1000) / 10 : null;
+    await dbMain.collection('aikm_admin').doc('bbDaily').set({ [ACCOUNT_LABEL]: { [today]: { held: buyBoxHeld, lost: buyBoxLost, none: buyBoxNone, orders, kh, kn, pct, at: Date.now() } } }, { merge: true });
   } catch (e) { console.warn('Daily Buy Box numbers not saved:', e.message || e); }
 }
 
