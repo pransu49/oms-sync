@@ -104,10 +104,26 @@ async function login() {
 }
 let TOKEN = '';
 async function getToken() {
-  const r = await req('/orders/recentLabels');
-  const m = r.text.match(/name="data\[(?:Invoice|Click)\]\[oms_token\]" value="([^"]+)"/) || r.text.match(/name="oms_token" value="([^"]+)"/);
-  if (!m) throw new Error('OMS Guru page changed — could not find the form token');
-  TOKEN = m[1];
+  // OMS Guru moves its forms around from time to time — look on several pages and accept any token field name.
+  const pages = ['/orders/newOrders', '/orders/recentLabels', '/reports/export_data', '/orders'];
+  const pats = [
+    /name="data\[(?:Invoice|Click)\]\[oms_token\]"\s+value="([^"]+)"/,
+    /name="oms_token"\s+value="([^"]+)"/,
+    /value="([^"]+)"\s+name="[^"]*oms_token[^"]*"/,
+    /name="[^"]*\[?(?:oms_)?token\]?"[^>]*value="([^"]{10,})"/i,
+    /<meta[^>]+name="csrf-token"[^>]+content="([^"]+)"/i,
+  ];
+  for (let attempt = 0; attempt < 2; attempt++) {
+    for (const pg of pages) {
+      const r = await req(pg);
+      if (r.status === 302 && /login/i.test(r.loc || '')) break;          // session dropped -> log in again
+      for (const re of pats) { const m = r.text.match(re); if (m) { TOKEN = m[1]; console.log(`Form token found on ${pg}`); return; } }
+      const i = r.text.toLowerCase().indexOf('token');
+      console.log(`No token on ${pg} (HTTP ${r.status}${r.loc ? ' -> ' + r.loc : ''}, ${r.text.length} bytes)` + (i >= 0 ? ' near: ' + r.text.slice(Math.max(0, i - 120), i + 120).replace(/\s+/g, ' ').replace(/value="[^"]{12,}"/g, 'value="…"') : ''));
+    }
+    await login();
+  }
+  throw new Error('OMS Guru page changed — could not find the form token');
 }
 async function pool(items, fn, n = CONC) {
   const out = new Array(items.length); let i = 0;
