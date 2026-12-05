@@ -1033,7 +1033,7 @@
         if (!pick.length) return toast("Tick at least one bill.");
         const json = ewbJson(pick, { veh, km, pin });
         const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(json, null, 1)], { type: "application/json" }));
-        a.download = `AIKM-eway-bills-${pick[0].invoiceDate}-to-${pick[pick.length - 1].invoiceDate}.json`; a.click();
+        a.download = `AIKM-eway-bills-${pick[0].invoiceDate}-to-${pick[pick.length - 1].invoiceDate}-made-${new Date().toTimeString().slice(0, 5).replace(":", "")}.json`;   // time in the name: a fresh file is never mixed up with an older download a.click();
         toast(`E-way bill file downloaded for ${pick.length} bill${pick.length > 1 ? "s" : ""}.`, 5000);
       };
     }
