@@ -223,6 +223,7 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   cancelled (qty 0) and already-refunded (`refundChecks`) are skipped; promotions / part-refunded go to Failed Refunds for manual refund.
   Input `dry=true` = check only (prints DRYRES lines, sends/saves nothing). Line flag `full:1` = refund item + shipping in full.
 - **Refund accounts** (owner 20 Nov 2026): `refund-accounts.js` = the ONE list of Amazon accounts for refund-check + refund-robot (matched by name regex, tokens from env); console ROBOT maps use the same regex. New account: add it there + its token in `refund-check.yml` / `refund-robot.yml`.
+- **Find orders sources** (owner 5 Dec 2026, 529 October orders "Not found"): Bulk Refund looks in the 60-day refund list -> saved OMS export -> 15-day OMS -> the 60-day OMS ARCHIVE (`omsArchive` chunks, read only when still missing). The archive (sync.js archiveMain) now also keeps price / shippingCharge / taxRate / orderType. Read-only check: `refund-find-diag.yml` (paste ids).
 - Failed Refunds (`console/refund-failed.js`, owner 6 Nov 2026) is loaded by the block at the end of `console/refund-tab.js` (`aikmRefundFailedJs`) — keep it.
   It is shown INSIDE the Bulk Refund page ("Failed refunds" button in its top bar), NOT as a side-menu tab (owner 7 Nov 2026).
   It lists robot refund lines Amazon rejected (status "error" in OMS `aikm_admin/refundLog`) with the reason + manual fix; hides ones later refunded
