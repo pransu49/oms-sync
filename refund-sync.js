@@ -21,7 +21,6 @@ const PASSWORD = process.env.OMS_PASSWORD;
 const DAYS_BACK = parseInt(process.env.REFUND_DAYS_BACK || '60', 10);   // NimbusPost shipments
 const OMS_DAYS = DAYS_BACK + 10;                                            // OMS orders (order date is before ship date)
 const NIMBUS_KEY = (process.env.NIMBUS_API_KEY || '').trim(), NIMBUS_SECRET = (process.env.NIMBUS_API_SECRET || '').trim();
-if (!NIMBUS_KEY || !NIMBUS_SECRET) { console.error('Missing NIMBUS_API_KEY / NIMBUS_API_SECRET.'); process.exit(1); }
 const BASE = 'https://client.omsguru.com';
 
 // Reduces the chance of being flagged as a bot and served a different/degraded
@@ -350,15 +349,8 @@ async function main() {
   await login();
   await new Promise((r) => setTimeout(r, 1500 + Math.floor(Math.random() * 1500)));
   const deliverBy = await loadDeliverBy();
-  // 1) NimbusPost (older shipments; NimbusPost was switched off 13 Nov 2026 - kept for its RTOs still coming back)
+  // NimbusPost REMOVED from Bulk Refund (owner 5 Dec 2026: "remove NimbusPost data from here completely") - ProShip only.
   let rto = {};
-  try {
-    console.log('Reading NimbusPost shipments (self-ship) ...');
-    const ship = await nimbusShipments();
-    rto = rtoOrders(ship, deliverBy);
-    Object.values(rto).forEach((v) => { v.src = 'nimbus'; });
-    console.log(`NimbusPost: ${ship.length} shipments in ${DAYS_BACK} days, ${Object.keys(rto).length} order(s) refund pending.`);
-  } catch (e) { console.log('NimbusPost skipped:', e.message || e); }
   // 2) ProShip (ships everything since 13 Nov 2026) - newest courier, so it wins over NimbusPost
   if (mainDb) {
     const { loadProshipIndex, proshipRefunds } = require('./proship-refund');
@@ -369,7 +361,7 @@ async function main() {
     console.log(`ProShip: refund pending ${ps.counts.rto} returned (RTO), ${ps.counts.lost} lost/damaged, ${ps.counts.late} not picked up before Deliver By; ` +
       `${ps.counts.active} live/delivered (${overridden} older NimbusPost RTO(s) dropped - re-shipped); ${ps.counts.noDate} pickup-pending without Deliver By date.`);
   } else console.log('ProShip skipped: no FIREBASE_SERVICE_ACCOUNT_MAIN.');
-  console.log(`Refund pending in total (NimbusPost + ProShip): ${Object.keys(rto).length} order(s).`);
+  console.log(`Refund pending in total (ProShip): ${Object.keys(rto).length} order(s).`);
 
   // OMS Guru's "download" link is always the PREVIOUS export on the account, not the one just asked for.
   // So: 1) queue our long export (the link we get back belongs to someone else - ignored),

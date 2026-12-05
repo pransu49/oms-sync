@@ -38,17 +38,8 @@ const short = (a) => /praso/i.test(a) ? 'Praso' : /sasta/i.test(a) ? 'Sasta Stor
 
 async function main() {
   // ---- 1. NimbusPost: latest live shipment per order ----
-  const latest = {};
-  (await db.collection('nimbusDash').get()).forEach((d) => {
-    if (d.id === '_meta') return;
-    let rows = d.data().rows; if (typeof rows === 'string') { try { rows = JSON.parse(rows); } catch (e) { rows = []; } }
-    (rows || []).forEach((r) => {
-      const id = base(r.o); if (!/^\d{3}-\d{7}-\d{7}$/.test(id) || r.b === 'cancelled') return;
-      if (!latest[id] || String(r.cr || '') > String(latest[id].cr || '')) latest[id] = r;
-    });
-  });
-  let rto = Object.entries(latest).filter(([, r]) => /^rto/.test(r.b || ''));
-  console.log(`NimbusPost: ${Object.keys(latest).length} self-ship orders, ${rto.length} with RTO started or received.`);
+  // NimbusPost REMOVED (owner 5 Dec 2026) - ProShip only; nimbusDash is no longer read.
+  let rto = [];
   // ---- 1b. ProShip (ships everything since 13 Nov 2026; owner 20 Nov 2026) — newest courier wins ----
   try {
     const { loadProshipIndex, proshipRefunds } = require('./proship-refund');
