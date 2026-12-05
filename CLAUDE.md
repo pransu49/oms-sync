@@ -148,6 +148,10 @@
   Inventory tab Price cell "MAX [ ] Set" (block at the end of `amazon-name-search.js`) -> SP-API `spapiMaxQtyUpdates/<acct>_<sku %2F>` {maxQty, 0 = remove}
   -> `applyPendingMaxQty()` (Step 0b, patch replace/delete, VALIDATION_PREVIEW first) -> summary `spapiSnapshots/<acct>_maxQty` {m:{sku:n}}.
   Relists keep it (RELIST_OFFER_ATTRS copies max_order_quantity). Firebase: +1 query per sync run (~480 reads/day SP-API project), page 2 reads per account.
+- **Ultra premium skin** (owner 4-5 Dec 2026, picked look "B"): LAST block of `amazon-name-search.js` (`aikmUltraCss`, re-appended as the last <style> for 20 s).
+  Dark navy header + borderless menu buttons (gold Add ASIN, red badges for Fix costs / In loss, group dividers before Needs attention + In loss), KPI cards
+  as stat strips (one panel, thin dividers), full-width tab bar with gold underline. The page's tabler icon font does NOT load - the block draws KPI/tab/search
+  icons as inline SVG (and swaps the In loss / No orders emoji). Keep it the last block; new header buttons get the same style automatically.
 - **Usage meter**: every robot prints `FBMETER ...` (from `fb-meter.js`, first line of each script) and the sync prints
   `FIREBASE OPS` + `FIREBASE OPS BY COLLECTION` — use these to estimate before shipping. `usage-diag.yml` (manual) prints hourly
   Firestore ops per project from Cloud Monitoring.
