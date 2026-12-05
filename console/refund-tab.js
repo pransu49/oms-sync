@@ -60,6 +60,11 @@ html#aikm body #tab-refund .rf-pill{display:inline-block;padding:2px 9px;border-
 html#aikm body #tab-refund .rf-pill.red{background:var(--x-red-soft);color:var(--x-red);}\
 html#aikm body #tab-refund .rf-pill.amber{background:var(--x-amber-soft);color:var(--x-amber);}\
 html#aikm body #tab-refund .rf-side table.rf-at td,html#aikm body #tab-refund .rf-side table.rf-at th{padding-left:6px;padding-right:6px;}\
+html#aikm body #subtab-refund{display:none !important;}\
+html#aikm body #tab-refund .rf-tools{margin-left:auto;display:flex;align-items:center;gap:8px;font-weight:400;}\
+html#aikm body #tab-refund .rf-tools button,html#aikm body #tab-refund .rf-upl{min-height:32px;padding:5px 11px;font-size:12.5px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;cursor:pointer;}\
+html#aikm body #tab-refund #ffOpen.on{background:var(--x-gold-soft) !important;color:var(--x-gold) !important;border-color:var(--x-gold-line) !important;}\
+html#aikm body #tab-refund .rf-upl{margin-left:auto;}\
 html#aikm body #tab-refund .rf-ok{color:var(--x-green);font-weight:600;}\
 html#aikm body #tab-refund details.rf-how summary{cursor:pointer;font-weight:600;font-size:13px;color:var(--x-text-2);list-style:none;}\
 html#aikm body #tab-refund details.rf-how summary::before{content:'ⓘ  ';color:var(--x-muted);}\
@@ -106,7 +111,7 @@ html#aikm body #tab-refund details.rf-how[open] summary{margin-bottom:10px;}\
           '<div class="rf-row"><button type="button" class="btn-gold" id="rfFindBtn"><i class="ti ti-search"></i> Find orders</button>' +
           '<span class="rf-meta">or show:</span>' +
           '<span class="rf-chip" data-rf-show="rto">Returned (RTO)</span><span class="rf-chip" data-rf-show="late">Pickup missed</span><span class="rf-chip" data-rf-show="lost">Lost / damaged</span><span class="rf-chip" data-rf-show="all">All refund pending</span>' +
-          '<button type="button" class="secondary" id="rfClearBtn" style="margin-left:auto;"><i class="ti ti-x"></i> Clear</button></div>' +
+          '<button type="button" class="secondary" id="rfClearBtn"><i class="ti ti-x"></i> Clear</button></div>' +
           '<div id="rfMiss"></div></div>' +
         '<div class="panel"><h2><span class="rf-step">2</span>Review &amp; tick <span class="rf-meta" id="rfCount"></span>' +
           '<label class="rf-meta" style="margin-left:auto;display:flex;align-items:center;gap:6px;"><input type="checkbox" id="rfShipChk" checked> Refund shipping too</label></h2>' +
@@ -135,6 +140,15 @@ html#aikm body #tab-refund details.rf-how[open] summary{margin-bottom:10px;}\
         "</div></details></div>" +
       "</div></div>";
     content.appendChild(p);
+    // Top bar removed (owner 5 Dec 2026): "Updated" + Failed refunds + Update now sit in the Ready to refund header, Upload OMS export next to Find orders.
+    (function () {
+      var h2 = p.querySelector("#rfReady h2"), tools = document.createElement("div"); tools.className = "rf-tools"; h2.appendChild(tools);
+      var put = function (el) { if (!el || el.parentNode === tools) return; if (el.tagName === "BUTTON" || el.tagName === "LABEL") el.className = el.className.replace(/\bsubbtn\b/, "secondary"); tools.appendChild(el); };
+      put($("rfSyncLine")); put($("rfSyncBtn"));
+      var up = $("rfFile") && $("rfFile").parentNode; if (up) { up.className = "secondary rf-upl"; $("rfClearBtn").parentNode.insertBefore(up, $("rfClearBtn")); }
+      var grab = function () { var f = $("ffOpen"); if (f && f.parentNode !== tools) { f.className = f.className.replace(/\bsubbtn\b/, "secondary"); tools.insertBefore(f, $("rfSyncBtn")); } };
+      grab(); new MutationObserver(grab).observe(sub, { childList: true });
+    })();
 
     b.addEventListener("click", function () {
       document.querySelectorAll(".tabbtn").forEach(function (x) { x.classList.remove("active"); });
@@ -271,7 +285,7 @@ html#aikm body #tab-refund details.rf-how[open] summary{margin-bottom:10px;}\
   function readyItems() { return ready.items.filter(function (o) { return !refunded(o.i) && !skipM[o.o]; }); }
   function renderReady() {
     if (!$("rfReadyBody")) return;
-    $("rfReadyAt").textContent = ready.at ? when(ready.at) : "";
+    $("rfReadyAt").textContent = ""; $("rfReadyBody").title = ready.at ? "Robot checked " + when(ready.at) : "";
     var it = readyItems();
     if (!loaded) return;
     var by = {};
