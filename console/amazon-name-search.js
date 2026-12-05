@@ -1910,7 +1910,7 @@
     var dTxt = delta == null ? '<span class="bbp-d na">new</span>'
       : Math.abs(delta) < 0.05 ? '<span class="bbp-d eq">● 0.0 pts</span>'
       : '<span class="bbp-d ' + (delta > 0 ? "up" : "dn") + '">' + (delta > 0 ? "▲ " : "▼ ") + Math.abs(delta).toFixed(1) + " pts</span>";
-    var html = '<div class="ap-kt-l"><span class="ap-kt-d d-gold"></span>Buy Box %</div><div class="ap-kt-n">' + (pct == null ? "—" : pct.toFixed(1) + '<small>%</small>') + dTxt + "</div>";
+    var html = '<div class="ap-kt-l"><span class="ap-kt-d d-gold"></span>Buy Box %' + dTxt + '</div><div class="ap-kt-n">' + (pct == null ? "—" : pct.toFixed(1) + '<small>%</small>') + "</div>";
     var tip = "Held " + (k.held || 0) + " of " + tot + " products you sell (Held ÷ (Held + Not held))" + (basis ? " · " + basis : "") + (hist ? "\nLast days: " + hist : "");
     var el = g.querySelector(".ap-kt-pct");
     if (!el) { el = document.createElement("div"); el.className = "ap-kt ap-kt-pct"; g.insertBefore(el, g.firstChild); }
@@ -1932,9 +1932,9 @@
     "html body #spapiKpiBar.ap-kpis{grid-template-columns:minmax(0,4fr) minmax(0,6fr)!important}" +
     "html body #spapiKpiBar .ap-kgroup.bb .ap-ktiles{grid-template-columns:repeat(6,minmax(0,1fr))!important}" +
     "html body #spapiKpiBar .ap-kgroup .ap-ktiles>.ap-kt{min-width:0}" +
-    "html body #spapiKpiBar .ap-kt-pct{cursor:default;background:linear-gradient(180deg,#FFFBF0,#FFF6E0)!important}" +
+    "html body #spapiKpiBar .ap-kt-pct .ap-kt-l{display:flex;align-items:center;gap:6px}html body #spapiKpiBar .ap-kt-pct{cursor:default;background:linear-gradient(180deg,#FFFBF0,#FFF6E0)!important}" +
     "html body #spapiKpiBar .ap-kt-pct .ap-kt-n small{font-size:.55em;font-weight:600;margin-left:1px;color:#8A6D12}" +
-    "html body #spapiKpiBar .bbp-d{display:inline-flex;align-items:center;gap:3px;margin-left:8px;vertical-align:middle;position:relative;top:-3px;height:20px;padding:0 8px;width:auto;border-radius:999px;font:600 11px Inter,sans-serif;white-space:nowrap}" +
+    "html body #spapiKpiBar .bbp-d{display:inline-flex;align-items:center;gap:3px;margin-left:auto;height:18px;padding:0 7px;width:auto;letter-spacing:0;text-transform:none;border-radius:999px;font:600 11px Inter,sans-serif;white-space:nowrap}" +
     "html body #spapiKpiBar .bbp-d.up{background:#E8F5EE;color:#147A47}html body #spapiKpiBar .bbp-d.dn{background:#FDECEC;color:#B42318}" +
     "html body #spapiKpiBar .bbp-d.eq,html body #spapiKpiBar .bbp-d.na{background:#F1F3F6;color:#667085}" +
     /* header menu: one row, search flexes, API pill at the end */
