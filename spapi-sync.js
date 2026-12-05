@@ -2771,6 +2771,49 @@ function confirmedLotsFor(item, L) {
   return null;
 }
 
+// MANUAL STOCK from the Inventory tab (owner 5 Dec 2026, "option to update inventory, that will update on Amazon too").
+// Page queues SP-API spapiStockUpdates/<acct>_<sku %2F> {account, sku, qty, hold:true|false, status:'pending'}.
+// Each sync sends them (max 150), then the SKU is HELD for 7 days in spapiSnapshots/<acct>_stockHold {h:{sku:{q,at,until}}}:
+// central inventory push + out-of-stock rule + restocks leave held SKUs alone (no robot fights). qty -1 = "Auto" = remove the hold.
+// Firebase: 1 query + 1 hold read per run, 1 write per update.
+const STOCK_HOLD_MS = 7 * 864e5;
+let MANUAL_HOLD = {};
+const isHeld = (sku) => { const h = MANUAL_HOLD[sku]; return !!(h && h.until > Date.now()); };
+async function applyPendingStockUpdates(sellerId) {
+  const hRef = db.collection(SNAP_COL).doc(`${ACCOUNT_LABEL}_stockHold`);
+  const hd = await hRef.get().catch(() => null);
+  MANUAL_HOLD = (hd && hd.exists && hd.data().h) || {};
+  const snap = await db.collection('spapiStockUpdates').where('account', '==', ACCOUNT_LABEL).where('status', '==', 'pending').limit(150).get();
+  const upd = {}; let changed = false;
+  Object.keys(MANUAL_HOLD).forEach((s) => { if (!(MANUAL_HOLD[s].until > Date.now())) { upd[s] = admin.firestore.FieldValue.delete(); delete MANUAL_HOLD[s]; changed = true; } });
+  if (snap.empty) console.log(`No pending manual stock updates (${Object.keys(MANUAL_HOLD).length} SKU(s) on manual hold).`);
+  else console.log(`Applying ${snap.size} manual stock update(s)...`);
+  for (const doc of snap.docs) {
+    const x = doc.data(), sku = x.sku, q = Math.floor(Number(x.qty));
+    const docId = `${ACCOUNT_LABEL}_${sidSafe(sku)}`;
+    try {
+      if (q < 0) {   // "Auto": robots take over again
+        upd[sku] = admin.firestore.FieldValue.delete(); delete MANUAL_HOLD[sku]; changed = true;
+        await doc.ref.update({ status: 'applied', appliedAt: admin.firestore.FieldValue.serverTimestamp() });
+        console.log(`Manual stock hold removed for ${sku} - robots manage it again.`); continue;
+      }
+      const it = SNAP.inventory[docId];
+      if (it && (it.fulfillmentChannel || 'DEFAULT') !== 'DEFAULT') throw new Error('FBA listing - Amazon controls its stock.');
+      const n = Math.max(0, Math.min(9999, q));
+      await setAmazonQuantity(sellerId, sku, n);
+      snapPatch('inventory', docId, { quantity: n, lastStockPush: { status: 'applied', at: Date.now(), qty: n, reason: 'Manual stock from the Inventory tab' } });
+      await doc.ref.update({ status: 'applied', appliedAt: admin.firestore.FieldValue.serverTimestamp(), error: admin.firestore.FieldValue.delete() });
+      if (x.hold !== false) { MANUAL_HOLD[sku] = { q: n, at: Date.now(), until: Date.now() + STOCK_HOLD_MS }; upd[sku] = MANUAL_HOLD[sku]; changed = true; }
+      console.log(`Manual stock ${sku}: ${n}`);
+    } catch (e) {
+      await doc.ref.update({ status: 'failed', error: e.message || String(e), failedAt: admin.firestore.FieldValue.serverTimestamp() });
+      console.warn(`Manual stock FAILED for ${sku}:`, e.message || e);
+    }
+    await new Promise((r) => setTimeout(r, 600));
+  }
+  if (changed) await hRef.set({ h: upd, at: Date.now() }, { merge: true }).catch((e) => console.warn('stockHold not saved:', e.message || e));
+}
+
 async function setAmazonQuantity(sellerId, sku, qty) {
   const productType = await productTypeFor(sellerId, sku);
   if (!productType) throw new Error('No known product type for this SKU yet.');
@@ -2856,7 +2899,7 @@ async function runCentralInventory(sellerId) {
   CENTRAL_LIVE = live && !broken;
   if (live && broken) console.warn(`Central inventory: ${toZero} of ${inStock} in-stock listings would go to 0 - stock data looks broken, NOTHING pushed.`);
   if (CENTRAL_LIVE && sellerId) {
-    const todo = rows.filter((r) => r[3] != null && r[5] === 'diff')
+    const todo = rows.filter((r) => r[3] != null && r[5] === 'diff' && !isHeld(r[0]))
       .sort((a, b) => ((a[3] === 0 ? 0 : 1) - (b[3] === 0 ? 0 : 1)) || ((b[4] - b[3]) - (a[4] - a[3]))).slice(0, INV_MAX_PUSH);
     for (const r of todo) {
       const docId = `${ACCOUNT_LABEL}_${sidSafe(r[0])}`;
@@ -2934,7 +2977,7 @@ async function runStockGuard(sellerId) {
     const amzQty = parseInt(item.quantity, 10) || 0;
     SNAP.inventory[docId].lotsQty = isNaN(lotsQty) ? null : lotsQty;
     SNAP.inventory[docId].stockGuard = null;
-    if (isNaN(lotsQty) || amzQty <= 0) continue;
+    if (isNaN(lotsQty) || amzQty <= 0 || isHeld(item.sku)) continue;
     linkedInStock++;
     if (lotsQty < OOS_LOTS_BELOW) toZero.push({ item, lotsQty, amzQty });
   }
@@ -2976,7 +3019,7 @@ async function runStockGuard(sellerId) {
     if (!om || om.size < 1000) console.log('Restock skipped: OMS Guru SKU list missing or old.');
     else {
       if (managed === om) console.log('Restock: robot SKU list missing - only SKUs OMS Guru does not map are restocked.');
-      const back = Object.values(SNAP.inventory).filter((it) => it && it.account === ACCOUNT_LABEL && it.sku && reportSkus.has(it.sku) && !managed.has(it.sku)
+      const back = Object.values(SNAP.inventory).filter((it) => it && it.account === ACCOUNT_LABEL && it.sku && reportSkus.has(it.sku) && !managed.has(it.sku) && !isHeld(it.sku)
         && (it.fulfillmentChannel || 'DEFAULT') === 'DEFAULT' && (parseInt(it.quantity, 10) || 0) <= 0
         // robot-set 0 (any age), or any 0 on a listing OMS Guru maps but the stock robot does not manage
         && ((it.lastStockPush && it.lastStockPush.qty === 0 && /marked out of stock|No stock in LOTS/.test(it.lastStockPush.reason || '')) || (managed !== om && om.has(it.sku))));
@@ -3006,7 +3049,7 @@ async function runStockGuard(sellerId) {
   if (LOTS62_STOCK) {
     try {
       const done = new Set();
-      const back = Object.values(SNAP.inventory).filter((it) => it && it.account === ACCOUNT_LABEL && it.sku && it.asin && reportSkus.has(it.sku)
+      const back = Object.values(SNAP.inventory).filter((it) => it && it.account === ACCOUNT_LABEL && it.sku && it.asin && reportSkus.has(it.sku) && !isHeld(it.sku)
         && (it.fulfillmentChannel || 'DEFAULT') === 'DEFAULT' && (parseInt(it.quantity, 10) || 0) <= 0
         && !(it.lastStockPush && it.lastStockPush.status === 'applied' && it.lastStockPush.qty > 0 && Date.now() - (it.lastStockPush.at || 0) < 6 * 3600e3));
       for (const it of back) {
@@ -3164,6 +3207,7 @@ async function runSync() {
     await applyPendingPriceUpdates(sellerId).catch((e) => console.warn('Skipped applyPendingPriceUpdates (sync continues):', e.message || e));
     await verifyPricePushes(sellerId).catch((e) => console.warn('Skipped verifyPricePushes (sync continues):', e.message || e));
     await applyPendingMaxQty(sellerId).catch((e) => console.warn('Skipped applyPendingMaxQty (sync continues):', e.message || e));
+    await applyPendingStockUpdates(sellerId).catch((e) => console.warn('Skipped applyPendingStockUpdates (sync continues):', e.message || e));
     console.log('Step 0c: applying any pending MRP updates...');
     await applyPendingMrpUpdates(sellerId).catch((e) => console.warn('Skipped applyPendingMrpUpdates (sync continues):', e.message || e));
     console.log('Step 0d: applying any pending HSN/tax code updates...');

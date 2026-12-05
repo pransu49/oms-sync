@@ -1684,6 +1684,80 @@
   var lastA = ""; setInterval(function () { if (acct() !== lastA) { lastA = acct(); paint(true); } }, 1500);
 } catch (e) {} })();
 
+/* ===== Manual stock on EXISTING listings (owner 5 Dec 2026, "option to update inventory, that will update on Amazon too"):
+   Inventory tab, Amazon stock cell gets "[qty] Set". Queue: SP-API spapiStockUpdates/<acct>_<sku %2F> {account, sku, qty, hold, status 'pending'}
+   -> robot applyPendingStockUpdates (next sync, Step 0b) sets the quantity on Amazon and HOLDS the SKU 7 days
+   (spapiSnapshots/<acct>_stockHold) so the central inventory / out-of-stock robots don't change it back. "Auto" = qty -1 = hold removed.
+   Firebase: ~2 reads per account per page open, 1 write per change. Keep this block. ===== */
+(function () { try {
+  var cache = {}, busy = {};
+  var acct = function () { return typeof spapiCurrentAccount !== "undefined" ? spapiCurrentAccount : ""; };
+  var sdb = function () { return typeof fbDbSpapi !== "undefined" ? fbDbSpapi : null; };
+  var esc = function (x) { return typeof escapeHtml === "function" ? escapeHtml(x) : String(x == null ? "" : x); };
+  var toast = function (m, b) { typeof spToast === "function" ? spToast(m, b) : alert(m); };
+  var sid = function (sku) { return acct() + "_" + String(sku).replace(/\//g, "%2F"); };
+  var q$ = function (sku) { return window.CSS && CSS.escape ? CSS.escape(sku) : sku; };
+  function load(a) {
+    if (cache[a] || busy[a] || !sdb()) return; busy[a] = 1;
+    Promise.all([sdb().collection("spapiSnapshots").doc(a + "_stockHold").get().catch(function () { return null; }),
+      sdb().collection("spapiStockUpdates").where("account", "==", a).where("status", "in", ["pending", "failed"]).get().catch(function () { return null; })])
+      .then(function (r) { var c = { h: (r[0] && r[0].exists && r[0].data().h) || {}, q: {} };
+        r[1] && r[1].forEach(function (d) { var x = d.data(); if (x.sku) c.q[x.sku] = x; });
+        cache[a] = c; busy[a] = 0; paint(true); }).catch(function () { busy[a] = 0; });
+  }
+  function days(t) { var d = Math.ceil((t - Date.now()) / 864e5); return d <= 1 ? "1 day" : d + " days"; }
+  function cell(sku) {
+    var c = cache[acct()] || { h: {}, q: {} }, h = c.h[sku], q = c.q[sku], held = h && h.until > Date.now();
+    var st = q && q.status === "pending" ? '<span style="color:#A86A12">' + (q.qty < 0 ? "Back to auto" : "Setting " + q.qty) + " · next sync</span>"
+      : q && q.status === "failed" ? '<span style="color:#B42318" title="' + esc(q.error || "") + '">Failed: ' + esc(String(q.error || "").slice(0, 50)) + "</span>"
+      : held ? '<span style="color:#1E7A4B" title="Robots will not change this stock until then">Manual ' + h.q + " · kept " + days(h.until) + '</span> · <a href="#" data-sq-auto="' + esc(sku) + '" style="color:#8A6D12" title="Let the stock robots manage it again">Auto</a>' : "";
+    return '<div class="edit-row sq-row"><input type="number" min="0" step="1" class="tbl-input num" data-sq-in="' + esc(sku) + '" placeholder="Qty" title="New stock for Amazon. Robots keep it for 7 days."><button class="tbl-push" data-sq-push="' + esc(sku) + '">Set</button></div>' +
+      (st ? '<div class="t-sub sq-st">' + st + "</div>" : "");
+  }
+  function col(box) { var ths = box.querySelectorAll("thead th"); for (var i = 0; i < ths.length; i++) if (ths[i].getAttribute("data-cm-k") === "qty") return i; return 2; }
+  function paint(force) {
+    var box = document.getElementById("spapiInventoryTable_cards"); if (!box) return;
+    var a = acct(); if (!cache[a]) load(a); var ci = col(box);
+    box.querySelectorAll("tr[data-sku]").forEach(function (tr) {
+      var td = tr.children[ci]; if (!td) return; var old = td.querySelector(".sq-wrap");
+      if (old && !force) return; var sku = tr.getAttribute("data-sku");
+      if (/FBA/i.test(td.textContent) && !old) return;   // Amazon controls FBA stock
+      if (old) old.remove(); td.insertAdjacentHTML("beforeend", '<div class="sq-wrap">' + cell(sku) + "</div>");
+    });
+  }
+  async function send(sku, n) {
+    var c = cache[acct()] || (cache[acct()] = { h: {}, q: {} });
+    if (!sdb()) return toast("Not connected — reload the page", true);
+    try {
+      var d = { account: acct(), sku: sku, qty: n, hold: true, status: "pending", requestedAt: Date.now(), error: null };
+      await sdb().collection("spapiStockUpdates").doc(sid(sku)).set(d);
+      c.q[sku] = d; paint(true);
+      toast(n < 0 ? "✓ Stock back to automatic — next sync" : "✓ Stock " + n + " queued — Amazon updates at the next sync (~15 min)");
+    } catch (e) { toast("⚠ Not saved: " + (e.message || e), true); }
+  }
+  function push(sku) {
+    var inp = document.querySelector('[data-sq-in="' + q$(sku) + '"]'), v = inp && String(inp.value).trim();
+    if (v === "" || !(parseInt(v, 10) >= 0)) return toast("Type the stock quantity first (0 = out of stock)", true);
+    var n = Math.min(9999, parseInt(v, 10));
+    if (n > 500 && !confirm("Set " + n + " units on Amazon for " + sku + "?")) return;
+    send(sku, n);
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-sq-push]"); if (b) { e.preventDefault(); e.stopPropagation(); return push(b.getAttribute("data-sq-push")); }
+    var a = e.target.closest("[data-sq-auto]"); if (a) { e.preventDefault(); e.stopPropagation(); send(a.getAttribute("data-sq-auto"), -1); }
+  }, true);
+  document.addEventListener("keydown", function (e) { var i = e.target.closest && e.target.closest("[data-sq-in]"); if (i && e.key === "Enter") { e.preventDefault(); e.stopPropagation(); push(i.getAttribute("data-sq-in")); } }, true);
+  var obs = null, n = 0, iv = setInterval(function () {
+    var box = document.getElementById("spapiInventoryTable_cards");
+    if (box && !obs) { obs = new MutationObserver(function () { paint(false); }); obs.observe(box, { childList: true, subtree: true }); paint(false); clearInterval(iv); }
+    if (++n > 240) clearInterval(iv);
+  }, 500);
+  var lastA = ""; setInterval(function () { if (acct() !== lastA) { lastA = acct(); paint(true); } }, 1500);
+  var st = document.createElement("style"); st.id = "aikmStockSetCss";
+  st.textContent = "#spapiInventoryTable_cards .sq-wrap{margin-top:8px}#spapiInventoryTable_cards .sq-row .tbl-push{background:#fff!important;color:#0F1B33!important;border-color:#DCD6C8!important}#spapiInventoryTable_cards .sq-st{font-size:10.5px!important}";
+  (document.head || document.documentElement).appendChild(st);
+} catch (e) {} })();
+
 /* ===== Premium Inventory table (owner 5 Dec 2026, "properly aligned and managed like big brands"): design layer only, 0 Firebase.
    Fixed column widths, top-aligned cells, joined input+button controls (Price / MAX / MRP / Manual), uniform pills, aligned GST & HSN grid.
    Scoped to #spapiInventoryTable_cards. Keep this block (before the ULTRA skin, which stays last). ===== */

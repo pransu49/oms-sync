@@ -152,6 +152,12 @@
   Dark navy header + borderless menu buttons (gold Add ASIN, red badges for Fix costs / In loss, group dividers before Needs attention + In loss), KPI cards
   as stat strips (one panel, thin dividers), full-width tab bar with gold underline. The page's tabler icon font does NOT load - the block draws KPI/tab/search
   icons as inline SVG (and swaps the In loss / No orders emoji). Keep it the last block; new header buttons get the same style automatically.
+- **Manual stock on the Inventory tab** (owner 5 Dec 2026, "update inventory, that will update on Amazon too"): block "Manual stock on EXISTING
+  listings" in `amazon-name-search.js` (keep it) adds "[Qty] Set" under the Amazon stock pill -> SP-API `spapiStockUpdates/<acct>_<sku %2F>`
+  {qty, hold, status:'pending'} -> `applyPendingStockUpdates()` (Step 0b, max 150/run) sets the quantity and HOLDS the SKU 7 days in
+  `spapiSnapshots/<acct>_stockHold` {h:{sku:{q,at,until}}}: central inventory push, out-of-stock rule and both restocks skip held SKUs (`isHeld`).
+  "Auto" link = qty -1 = hold removed. OMS Guru's own stock push is outside our control (owner must turn it off for that channel).
+  Firebase: +2 reads per sync run (~1,000/day SP-API project, all accounts), page ~2 reads per account, 1 write per change.
 - **Premium Inventory table** (owner 5 Dec 2026, "properly aligned like big brands"): block "Premium Inventory table" in `amazon-name-search.js`,
   just BEFORE the ultra skin (style `aikmInvPremCss`, scoped to `#spapiInventoryTable_cards`): fixed column widths, top-aligned cells, joined
   input+button controls (SELL / MAX / MRP / Manual), uniform pills, aligned GST & HSN grid. Design only, 0 Firebase. Keep it.
