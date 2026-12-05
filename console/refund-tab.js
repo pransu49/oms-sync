@@ -33,6 +33,38 @@ html#aikm body #tab-refund .rf-dbf input[type=date]{min-height:32px;padding:4px 
 html#aikm body #tab-refund .rf-db-late{color:var(--x-red);font-weight:600;}\
 html#aikm body #tab-refund .rf-link{background:none !important;border:0 !important;color:var(--x-muted) !important;text-decoration:underline;padding:0 !important;min-height:0 !important;font-size:11.5px;box-shadow:none !important;cursor:pointer;}\
 @media (max-width:1100px){html#aikm body #tab-refund .rf-grid{grid-template-columns:1fr;}}\
+html#aikm body #tab-refund .rf-grid{grid-template-columns:minmax(0,1fr) 380px;align-items:start;}\
+html#aikm body #tab-refund .rf-side{position:sticky;top:12px;}\
+html#aikm body #tab-refund .rf-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--x-surface);border:1px solid var(--x-line);border-radius:14px;margin-bottom:16px;overflow:hidden;}\
+html#aikm body #tab-refund .rf-kpi{padding:14px 18px;border-left:1px solid var(--x-line);min-width:0;}\
+html#aikm body #tab-refund .rf-kpi:first-child{border-left:0;}\
+html#aikm body #tab-refund .rf-kpi-l{font-size:11.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--x-muted);}\
+html#aikm body #tab-refund .rf-kpi-n{font-size:24px;font-weight:700;color:var(--x-text);margin-top:4px;font-variant-numeric:tabular-nums;line-height:1.15;}\
+html#aikm body #tab-refund .rf-kpi-s{font-size:12px;color:var(--x-muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}\
+html#aikm body #tab-refund .rf-kpi.gold .rf-kpi-n{color:var(--x-gold);}\
+html#aikm body #tab-refund .rf-kpi.green .rf-kpi-n{color:var(--x-green);}\
+html#aikm body #tab-refund .panel h2{display:flex;align-items:center;gap:10px;}\
+html#aikm body #tab-refund .rf-step{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--x-primary);color:var(--x-primary-ink);font-size:12px;font-weight:700;flex:none;}\
+html#aikm body #tab-refund .rf-ready{background:var(--x-surface);border:1px solid var(--x-line);}\
+html#aikm body #tab-refund .rf-ready h2{color:var(--x-text) !important;}\
+html#aikm body #tab-refund table.rf-at{width:100%;border-collapse:collapse;font-size:13px;}\
+html#aikm body #tab-refund table.rf-at th{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--x-muted);text-align:left;padding:8px 10px;border-bottom:1px solid var(--x-line);white-space:nowrap;}\
+html#aikm body #tab-refund table.rf-at td{padding:11px 10px;border-bottom:1px solid var(--x-line);vertical-align:middle;}\
+html#aikm body #tab-refund table.rf-at tr:last-child td{border-bottom:0;}\
+html#aikm body #tab-refund table.rf-at .r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;}\
+html#aikm body #tab-refund table.rf-at tr.zero td{color:var(--x-muted);}\
+html#aikm body #tab-refund table.rf-at tr.tot td{font-weight:700;background:var(--x-surface-2);}\
+html#aikm body #tab-refund .rf-acts{display:flex;gap:6px;justify-content:flex-end;flex-wrap:nowrap;}\
+html#aikm body #tab-refund .rf-acts button{min-height:32px;padding:5px 11px;white-space:nowrap;}\
+html#aikm body #tab-refund .rf-pill{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11.5px;font-weight:600;background:var(--x-surface-2);color:var(--x-text-2);margin-right:4px;white-space:nowrap;}\
+html#aikm body #tab-refund .rf-pill.red{background:var(--x-red-soft);color:var(--x-red);}\
+html#aikm body #tab-refund .rf-pill.amber{background:var(--x-amber-soft);color:var(--x-amber);}\
+html#aikm body #tab-refund .rf-side table.rf-at td,html#aikm body #tab-refund .rf-side table.rf-at th{padding-left:6px;padding-right:6px;}\
+html#aikm body #tab-refund .rf-ok{color:var(--x-green);font-weight:600;}\
+html#aikm body #tab-refund details.rf-how summary{cursor:pointer;font-weight:600;font-size:13px;color:var(--x-text-2);list-style:none;}\
+html#aikm body #tab-refund details.rf-how summary::before{content:'ⓘ  ';color:var(--x-muted);}\
+html#aikm body #tab-refund details.rf-how[open] summary{margin-bottom:10px;}\
+@media (max-width:1100px){html#aikm body #tab-refund .rf-grid{grid-template-columns:1fr;}html#aikm body #tab-refund .rf-side{position:static;}html#aikm body #tab-refund .rf-kpis{grid-template-columns:repeat(2,minmax(0,1fr));}}\
 ";document.head.appendChild(st);})();
 
 (function () {
@@ -54,7 +86,7 @@ html#aikm body #tab-refund .rf-link{background:none !important;border:0 !importa
     var sub = document.createElement("div");
     sub.className = "subtabbar no-print"; sub.id = "subtab-refund"; sub.style.display = "none";
     sub.innerHTML = '<span class="subtab-label">Amazon Bulk Refund</span>' +
-      '<span class="rf-meta" id="rfSyncLine">Self-ship refund pending · ProShip · last 60 days</span>' +
+      '<span class="rf-meta" id="rfSyncLine"></span>' +
       '<span style="flex:1"></span>' +
       '<label class="subbtn" style="cursor:pointer;" title="Order older than 60 days? Upload an OMS Guru export (zip / csv / xlsx). Saved for all devices until the next upload."><i class="ti ti-upload"></i> Upload OMS export<input type="file" id="rfFile" accept=".zip,.csv,.xlsx,.xls" style="display:none"></label>' +
       '<button type="button" class="subbtn" id="rfSyncBtn" title="Pull the latest 60 days from OMS Guru now (about 3–6 minutes)"><i class="ti ti-refresh"></i> Update now</button>';
@@ -63,35 +95,34 @@ html#aikm body #tab-refund .rf-link{background:none !important;border:0 !importa
     var p = document.createElement("div");
     p.id = "tab-refund"; p.className = "tabpanel";
     p.innerHTML =
-      '<div class="cx-kpis" style="grid-template-columns:repeat(4,minmax(0,1fr)) !important;">' +
-        kpi("rfKpiAvail", "Refund pending", "rfKpiAvailSub") + kpi("rfKpiSel", "Selected to refund", "rfKpiSelSub") +
-        kpi("rfKpiAmt", "Total refund", "rfKpiAmtSub") + kpi("rfKpiAcc", "Files to upload", "rfKpiAccSub") +
+      '<div class="rf-kpis">' +
+        kpi("rfKpiAvail", "Refund pending", "rfKpiAvailSub") + kpi("rfKpiAcc", "Ready to approve", "rfKpiAccSub", "gold") +
+        kpi("rfKpiSel", "Selected now", "rfKpiSelSub") + kpi("rfKpiAmt", "Selected amount", "rfKpiAmtSub", "green") +
       "</div>" +
       '<div class="rf-grid"><div>' +
-        '<div class="panel rf-ready" id="rfReady"><h2><span>🤖 Ready to refund</span> <span class="rf-meta" id="rfReadyAt"></span></h2><div id="rfReadyBody"><div class="rf-empty">Loading…</div></div></div>' +
-        '<div class="panel"><h2>1 · Pick orders</h2>' +
-          '<textarea id="rfIds" placeholder="Paste Amazon order IDs here — one per line, or copy a whole column from Excel.&#10;e.g. 408-1718820-2871569"></textarea>' +
+        '<div class="panel rf-ready" id="rfReady"><h2><span>Ready to refund</span> <span class="rf-meta" id="rfReadyAt"></span></h2><div id="rfReadyBody"><div class="rf-empty">Loading…</div></div></div>' +
+        '<div class="panel"><h2><span class="rf-step">1</span>Find orders</h2>' +
+          '<textarea id="rfIds" placeholder="Paste Amazon order IDs (one per line)"></textarea>' +
           '<div class="rf-row"><button type="button" class="btn-gold" id="rfFindBtn"><i class="ti ti-search"></i> Find orders</button>' +
-          '<span class="rf-meta">or show from ProShip:</span>' +
+          '<span class="rf-meta">or show:</span>' +
           '<span class="rf-chip" data-rf-show="rto">Returned (RTO)</span><span class="rf-chip" data-rf-show="late">Pickup missed</span><span class="rf-chip" data-rf-show="lost">Lost / damaged</span><span class="rf-chip" data-rf-show="all">All refund pending</span>' +
           '<button type="button" class="secondary" id="rfClearBtn" style="margin-left:auto;"><i class="ti ti-x"></i> Clear</button></div>' +
           '<div id="rfMiss"></div></div>' +
-        '<div class="panel"><h2>2 · Check amounts <span class="rf-meta" id="rfCount"></span>' +
+        '<div class="panel"><h2><span class="rf-step">2</span>Review &amp; tick <span class="rf-meta" id="rfCount"></span>' +
           '<label class="rf-meta" style="margin-left:auto;display:flex;align-items:center;gap:6px;"><input type="checkbox" id="rfShipChk" checked> Refund shipping too</label></h2>' +
-          '<small class="hint">Same split as Seller Central\'s refund screen: price without tax + tax, shipping without tax + tax.</small>' +
           '<div class="rf-dbf"><span class="rf-meta"><b>Deliver By:</b></span>' +
             '<span class="rf-chip on" data-rf-dbf="all">All</span><span class="rf-chip" data-rf-dbf="passed">Passed</span><span class="rf-chip" data-rf-dbf="today">Today</span><span class="rf-chip" data-rf-dbf="next3">Next 3 days</span>' +
             '<span class="rf-meta">or</span><input type="date" id="rfDbFrom" title="Deliver By from"><span class="rf-meta">to</span><input type="date" id="rfDbTo" title="Deliver By to">' +
             '<span class="rf-meta" id="rfDbNote"></span></div>' +
           '<div id="rfTable" style="margin-top:10px"><div class="rf-empty">Paste order IDs above, or pick Returned / Pickup missed / Lost / All.</div></div></div>' +
-      '</div><div>' +
-        '<div class="panel"><h2>3 · Download &amp; upload</h2>' +
-          '<label class="rf-meta" for="rfReason" style="display:block;margin-bottom:6px;">Reason for refund</label>' +
+      '</div><div class="rf-side">' +
+        '<div class="panel"><h2><span class="rf-step">3</span>Send refunds</h2>' +
+          '<label class="rf-meta" for="rfReason" style="display:block;margin-bottom:6px;">Reason</label>' +
           '<select id="rfReason" style="width:100%;min-height:36px;margin-bottom:12px;">' + REASONS.map(function (r) { return '<option value="' + r[0] + '">' + r[1] + "</option>"; }).join("") + "</select>" +
           '<div id="rfFiles"><div class="rf-empty">Select orders first.</div></div></div>' +
         /* Amazon refund-file upload removed (owner 7 Nov 2026): Finance API access now marks refunded orders. Older uploads are still read. */
         '<div class="panel"><h2>Refund robot <span class="rf-meta" id="rfRobotState"></span></h2><div id="rfRobot"><div class="rf-empty">No robot refunds yet.</div></div></div>' +
-        '<div class="panel"><h2>How to upload</h2><div class="rf-rule">' +
+        '<div class="panel"><details class="rf-how"><summary>How it works</summary><div class="rf-rule">' +
           "<b>All 5 accounts:</b> tick orders → check amounts → <b>Refund now</b>. The robot sends it to Amazon and shows Refunded / Failed below.<br><br><b>By hand (if the robot fails):</b><br>" +
           "<b>1.</b> Download the file for an account.<br>" +
           "<b>2.</b> Log into <b>that account</b> in Seller Central.<br>" +
@@ -100,8 +131,8 @@ html#aikm body #tab-refund .rf-link{background:none !important;border:0 !importa
           "<b>Refund pending when:</b> shipment returned (any RTO stage), lost/damaged, or not picked up after Amazon\'s Deliver By date.<br>" +
           "<b>Self-ship only:</b> status comes from ProShip (OMS often still says Shipped). Easy Ship orders are never listed.<br>" +
           "<b>Safe:</b> Amazon never refunds more than the customer paid — an order already refunded is rejected, not paid twice.<br>" +
-          "<b>Older than 60 days?</b> Use <b>Upload OMS export</b> (top right)." +
-        "</div></div>" +
+          "<b>Older than 60 days?</b> Find orders also searches the 60-day OMS archive; older still: <b>Upload OMS export</b> (top right)." +
+        "</div></details></div>" +
       "</div></div>";
     content.appendChild(p);
 
@@ -138,7 +169,8 @@ html#aikm body #tab-refund .rf-link{background:none !important;border:0 !importa
       else if (e.target.dataset && e.target.dataset.rfOn) { var o = sel.filter(function (x) { return x.i === e.target.dataset.rfOn; })[0]; if (o) { o.off = !e.target.checked; render(); } }
     });
   }
-  function kpi(id, label, subId) {
+  function kpi(id, label, subId, tone) {
+    return '<div class="rf-kpi ' + (tone || "") + '"><div class="rf-kpi-l">' + label + '</div><div class="rf-kpi-n" id="' + id + '">–</div><div class="rf-kpi-s" id="' + subId + '">&nbsp;</div></div>';
     return '<div class="cx-kpi"><div class="cx-kpi-label">' + label + '</div><div class="cx-kpi-num" id="' + id + '">–</div><div class="cx-kpi-sub" id="' + subId + '">&nbsp;</div></div>';
   }
   mount(); document.addEventListener("DOMContentLoaded", mount);
@@ -239,7 +271,7 @@ html#aikm body #tab-refund .rf-link{background:none !important;border:0 !importa
   function readyItems() { return ready.items.filter(function (o) { return !refunded(o.i) && !skipM[o.o]; }); }
   function renderReady() {
     if (!$("rfReadyBody")) return;
-    $("rfReadyAt").textContent = ready.at ? "· checked " + when(ready.at) : "";
+    $("rfReadyAt").textContent = ready.at ? when(ready.at) : "";
     var it = readyItems();
     if (!loaded) return;
     var by = {};
@@ -249,16 +281,27 @@ html#aikm body #tab-refund .rf-link{background:none !important;border:0 !importa
     store.forEach(function (o) { if (refunded(o.i)) return; var k = accKey(o.a), p = pend[k] = pend[k] || { o: {}, rto: {}, late: {}, lost: {} };
       p.o[o.o] = 1; if (/^rto/.test(o.nb)) p.rto[o.o] = 1; else if (o.nb === "late") p.late[o.o] = 1; else if (o.nb === "lost") p.lost[o.o] = 1; });
     var nk = function (m) { return Object.keys(m || {}).length; };
-    $("rfReadyBody").innerHTML = '<div class="rf-meta" style="margin-bottom:10px">' + (it.length ? 'Self-ship orders whose <b>RTO started or came back</b> — not refunded yet. Check, then approve. Nothing is refunded without your OK.' : 'No returned (RTO) order is waiting. Pickup-missed and lost orders need your check — open an account below.') + '</div>' +
-      ACC_LIST.map(function (A) {
-        var a = Object.keys(by).filter(function (x) { return accKey(x) === A.k; })[0], b = a && by[a], p = pend[A.k] || {};
-        var n = b ? Object.keys(b.o).length : 0, back = b ? Object.keys(b.back).length : 0, tot = nk(p.o);
-        var sub = (n ? '<b style="color:var(--x-text)">' + n + " ready · " + inr(b.amt) + "</b> (RTO received " + back + " · on the way " + (n - back) + ") · " : "") +
-          (tot ? tot + " pending: " + nk(p.rto) + " returned · " + nk(p.late) + " pickup missed · " + nk(p.lost) + " lost" : '<span style="color:var(--x-green)">✓ nothing pending</span>');
-        return '<div class="rf-acc"' + (n || tot ? "" : ' style="opacity:.6"') + '><div class="rf-acc-info"><div class="rf-acc-name">' + esc(A.n) + '</div><div class="rf-acc-sub">' + sub + "</div></div>" +
-          (tot ? '<button type="button" class="secondary" data-rf-pacc="' + A.k + '"><i class="ti ti-list-search"></i> Show ' + tot + "</button>" : "") +
-          (n ? '<button type="button" class="secondary" data-rf-review="' + esc(a) + '"><i class="ti ti-list-check"></i> Review</button><button type="button" class="btn-gold" data-rf-approve="' + esc(a) + '"><i class="ti ti-circle-check"></i> Approve &amp; refund</button>' : "") + "</div>";
-      }).join("");
+    var tRdy = 0, tAmt = 0, tPend = 0;
+    var rows = ACC_LIST.map(function (A) {
+      var a = Object.keys(by).filter(function (x) { return accKey(x) === A.k; })[0], b = a && by[a], p = pend[A.k] || {};
+      var n = b ? Object.keys(b.o).length : 0, back = b ? Object.keys(b.back).length : 0, tot = nk(p.o);
+      tRdy += n; tAmt += b ? b.amt : 0; tPend += tot;
+      if (!n && !tot) return '<tr class="zero"><td><b>' + esc(A.n) + '</b></td><td class="r">—</td><td class="r">—</td><td>—</td><td>—</td><td class="r"><span class="rf-ok">✓ Nothing pending</span></td></tr>';
+      return "<tr><td><b>" + esc(A.n) + "</b></td>" +
+        '<td class="r">' + (n ? "<b>" + n + "</b>" : '<span class="rf-meta">0</span>') + "</td>" +
+        '<td class="r">' + (n ? "<b>" + inr(b.amt) + "</b>" : '<span class="rf-meta">—</span>') + "</td>" +
+        "<td>" + (n ? '<span class="rf-pill">Received ' + back + '</span><span class="rf-pill">On the way ' + (n - back) + "</span>" : '<span class="rf-meta">—</span>') + "</td>" +
+        "<td>" + (tot ? (nk(p.rto) ? '<span class="rf-pill red">' + nk(p.rto) + " returned</span>" : "") + (nk(p.late) ? '<span class="rf-pill amber">' + nk(p.late) + " pickup missed</span>" : "") + (nk(p.lost) ? '<span class="rf-pill red">' + nk(p.lost) + " lost</span>" : "") : '<span class="rf-meta">—</span>') + "</td>" +
+        '<td><div class="rf-acts">' +
+          (tot ? '<button type="button" class="secondary" data-rf-pacc="' + A.k + '" title="Load all ' + tot + ' pending orders of this account into step 2"><i class="ti ti-list-search"></i> Show all ' + tot + "</button>" : "") +
+          (n ? '<button type="button" class="secondary" data-rf-review="' + esc(a) + '" title="Load the ready orders into step 2 and check them"><i class="ti ti-list-check"></i> Review</button><button type="button" class="btn-gold" data-rf-approve="' + esc(a) + '" title="Refund the ready orders now (confirm box first)"><i class="ti ti-circle-check"></i> Approve &amp; refund</button>' : "") +
+        "</div></td></tr>";
+    }).join("");
+    $("rfKpiAcc").textContent = tRdy || "0";
+    $("rfKpiAccSub").textContent = tRdy ? inr(tAmt) : "nothing waiting";
+    $("rfReadyBody").innerHTML =
+      '<div class="table-scroll"><table class="rf-at"><thead><tr><th>Account</th><th class="r">Ready</th><th class="r">Amount</th><th>RTO status</th><th>All pending</th><th class="r">Action</th></tr></thead><tbody>' + rows +
+      '<tr class="tot"><td>Total</td><td class="r">' + tRdy + '</td><td class="r">' + inr(tAmt) + '</td><td></td><td>' + tPend + ' pending</td><td></td></tr></tbody></table></div>';
   }
   var ACC_LIST = [{ k: "sasta", n: "SASTA STORE" }, { k: "praso", n: "PRASO ENTERPRISES" }, { k: "vishal", n: "Vishal E commerce" }, { k: "munda", n: "E Commerce Munda" }, { k: "aikm", n: "AIKM Pharma" }];
   function accKey(a) { var m = String(a || "").match(/sasta|praso|vishal|munda|aikm/i); return m ? m[0].toLowerCase() : String(a || ""); }
@@ -383,12 +426,13 @@ html#aikm body #tab-refund .rf-link{background:none !important;border:0 !importa
   /* ---------- 3. render ---------- */
   function render() {
     if (!$("tab-refund")) return;
-    $("rfSyncLine").textContent = (loaded ? "Self-ship refund pending · ProShip · last 60 days · updated " + (when(storeAt) || "never — click Update now") : "Self-ship refund pending · NimbusPost + ProShip · last 60 days") +
-      (upMeta ? " · OMS export saved: " + upMeta.name + " (" + Number(upMeta.lines || 0).toLocaleString("en-IN") + " lines, " + when(upMeta.at) + ")" : "");
+    $("rfSyncLine").textContent = loaded ? "Updated " + (when(storeAt) || "never") : "";
+    $("rfSyncLine").title = "Self-ship · ProShip · last 60 days" + (upMeta ? " · OMS export saved: " + upMeta.name + " (" + Number(upMeta.lines || 0).toLocaleString("en-IN") + " lines, " + when(upMeta.at) + ")" : "");
     var pend = store.filter(function (o) { return !refunded(o.i); });
     var amzDone = store.filter(function (o) { var r = refunded(o.i); return r && r.amz; }).length;
     $("rfKpiAvail").textContent = loaded ? pend.length : "–";
-    $("rfKpiAvailSub").textContent = loaded ? pend.filter(function (o) { return /^rto/.test(o.nb); }).length + " returned · " + pend.filter(function (o) { return o.nb === "late"; }).length + " pickup missed · " + pend.filter(function (o) { return o.nb === "lost"; }).length + " lost" + (amzDone ? " · " + amzDone + " already refunded on Amazon" : "") : "loading…";
+    $("rfKpiAvailSub").textContent = loaded ? pend.filter(function (o) { return /^rto/.test(o.nb); }).length + " returned · " + pend.filter(function (o) { return o.nb === "late"; }).length + " pickup missed · " + pend.filter(function (o) { return o.nb === "lost"; }).length + " lost" : "loading…";
+    $("rfKpiAvailSub").title = amzDone ? amzDone + " line(s) already refunded on Amazon are not counted" : "";
 
     $("rfMiss").innerHTML = missing.length ? '<div class="rf-miss"><b>Not found (' + missing.length + "):</b> " + missing.map(esc).join(", ") +
       '<br><span style="opacity:.85">Not found in OMS' + (upMeta ? " or in the saved export (" + esc(upMeta.name) + ")" : "") + ' — older? Upload a newer OMS export (top right); it replaces the saved one.</span></div>' : "";
@@ -412,12 +456,11 @@ html#aikm body #tab-refund .rf-link{background:none !important;border:0 !importa
           : o.nb === "late" ? "Not picked up · Deliver By " + dd(o.db) + " passed"
           : o.nb === "lost" ? (/damage/i.test(o.ns) ? "Damaged" : "Lost") + " in transit"
           : "Not RTO / lost / late in ProShip";
-        if (o.nb && o.src) why += " · ProShip";
         return "<tr" + (o.off ? ' style="opacity:.5"' : "") + "><td><input type='checkbox' data-rf-on='" + esc(o.i) + "'" + (o.off ? "" : " checked") + (rf ? " disabled title='" + (rf.amz ? "Already refunded — found in the uploaded Amazon refund file" : "Already refunded by the robot") + "'" : "") + "></td>" +
           "<td class='cx-awb'>" + esc(o.o) + "<div class='rf-meta'>" + esc(o.i) + "</div></td><td>" + esc(o.a) + "</td>" +
           "<td style='white-space:nowrap'>" + (o.db ? "<span class='" + (o.db < today() ? "rf-db-late" : "") + "'>" + esc(new Date(o.db + "T00:00:00").toLocaleDateString("en-IN", { day: "2-digit", month: "short" })) + "</span>" + (o.db < today() ? "<div class='rf-meta'>passed</div>" : o.db === today() ? "<div class='rf-meta'>today</div>" : "") : "<span class='rf-meta'>—</span>") + "</td>" +
           "<td style='max-width:220px'><div style='white-space:nowrap;overflow:hidden;text-overflow:ellipsis' title='" + esc(o.n) + "'>" + esc(o.n) + "</div><div class='rf-meta'>Qty " + o.q + " · " + esc(o.ty) + "</div></td>" +
-          "<td><span class='" + tag + "'>" + esc(nsTxt) + "</span><div class='rf-meta' style='color:var(--x-text-2)'>" + esc(why) + "</div><div class='rf-meta'>" + (o.aw ? esc(o.aw) + (o.nd && o.nb !== "late" ? " · " + esc(dd(o.nd)) : "") : "") + "</div><div class='rf-meta'>OMS: " + esc(o.st) + "</div>" + (o.robot && !rf ? "<button type='button' class='rf-link' data-rf-skip='" + esc(o.o) + "'>Don't refund</button>" : "") + "</td>" +
+          "<td><span class='" + tag + "'>" + esc(nsTxt) + "</span><div class='rf-meta' style='color:var(--x-text-2)'>" + esc(why) + "</div><div class='rf-meta'>" + (o.aw ? esc(o.aw) + (o.nd && o.nb !== "late" ? " · " + esc(dd(o.nd)) : "") : "") + "</div>" + (o.robot && !rf ? "<button type='button' class='rf-link' data-rf-skip='" + esc(o.o) + "'>Don't refund</button>" : "") + "</td>" +
           "<td class='num'>" + f2(c.ip) + "<div class='rf-meta'>+" + f2(c.it) + " tax</div></td>" +
           "<td class='num'>" + f2(c.sp) + "<div class='rf-meta'>+" + f2(c.stx) + " tax</div></td>" +
           "<td class='num'><b>" + inr(c.tot) + "</b></td>" +
@@ -433,17 +476,15 @@ html#aikm body #tab-refund .rf-link{background:none !important;border:0 !importa
     on.forEach(function (o) { var c = calc(o); var b = by[o.a] = by[o.a] || { n: 0, amt: 0, orders: {} }; b.n++; b.amt = r2(b.amt + c.tot); b.orders[o.o] = 1; });
     var accs = Object.keys(by).sort(), total = accs.reduce(function (s, a) { return s + by[a].amt; }, 0);
     $("rfKpiSel").textContent = sel.length ? on.length : "–";
-    $("rfKpiSelSub").textContent = sel.length ? "order lines ticked" : "";
+    $("rfKpiSelSub").textContent = sel.length ? "of " + sel.length + " lines" : "—";
     $("rfKpiAmt").textContent = on.length ? inr(total) : "–";
-    $("rfKpiAmtSub").textContent = on.length ? ($("rfShipChk").checked ? "item + shipping, incl. tax" : "item only, incl. tax") : "";
-    $("rfKpiAcc").textContent = on.length ? accs.length : "–";
-    $("rfKpiAccSub").textContent = on.length ? "one per Amazon account" : "";
-    $("rfFiles").innerHTML = accs.length ? accs.map(function (a) {
-      return '<div class="rf-acc"><div class="rf-acc-info"><div class="rf-acc-name">' + esc(a) + '</div><div class="rf-acc-sub">' + Object.keys(by[a].orders).length + " order(s) · " + inr(by[a].amt) +
-        (ROBOT[a] ? " · <b style='color:var(--x-green)'>robot</b>" : " · upload file by hand") + '</div></div>' +
-        (ROBOT[a] ? '<button type="button" class="btn-gold" data-rf-now="' + esc(a) + '" title="Robot sends this refund to Amazon now"><i class="ti ti-send"></i> Refund now</button>' : "") +
-        '<button type="button" class="' + (ROBOT[a] ? "secondary" : "btn-gold") + '" data-rf-dl="' + esc(a) + '" title="Download the Order Adjustment file"><i class="ti ti-download"></i>' + (ROBOT[a] ? "" : " File") + '</button></div>';
-    }).join("") : '<div class="rf-empty">Select orders first.</div>';
+    $("rfKpiAmtSub").textContent = on.length ? accs.length + " account(s)" : "—";
+    $("rfFiles").innerHTML = accs.length ? '<table class="rf-at"><thead><tr><th>Account</th><th class="r">Amount</th><th class="r"></th></tr></thead><tbody>' + accs.map(function (a) {
+      return '<tr><td><b>' + esc(a) + '</b><div class="rf-meta">' + Object.keys(by[a].orders).length + ' order(s)</div></td><td class="r"><b>' + inr(by[a].amt) + '</b></td><td><div class="rf-acts">' +
+        (ROBOT[a] ? '<button type="button" class="btn-gold" data-rf-now="' + esc(a) + '" title="Robot sends this refund to Amazon now (confirm box first)"><i class="ti ti-send"></i> Refund now</button>' : "") +
+        '<button type="button" class="secondary" data-rf-dl="' + esc(a) + '" title="Download the Order Adjustment file (refund by hand in Seller Central)" style="padding:5px 9px"><i class="ti ti-download"></i></button></div></td></tr>';
+    }).join("") + (accs.length > 1 ? '<tr class="tot"><td>Total<div class="rf-meta">' + accs.reduce(function (s2, a) { return s2 + Object.keys(by[a].orders).length; }, 0) + ' order(s)</div></td><td class="r">' + inr(total) + '</td><td></td></tr>' : "") + "</tbody></table>" 
+      : '<div class="rf-empty">Tick orders in step 2 — they appear here per account.</div>';
     renderRobot();
   }
 
