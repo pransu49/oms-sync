@@ -91,7 +91,43 @@ async function call(sp, args) {
       console.log(`ProShip list: ${rows} rows read, ${need.length - left.size} of ${need.length} older orders found.`);
     } catch (e) { console.log('ProShip list skipped:', e.message); }
   }
-  ids.forEach((id) => { if (!out[id].ps) out[id].ps = (want[id].d && want[id].d < PROSHIP_START) ? 'before' : 'none'; });
+  // 1b. NimbusPost — courier before ProShip (owner 6 Dec 2026: "check for NimbusPost as well"); only orders ProShip doesn't know
+  const nNeed = ids.filter((id) => !out[id].ps || out[id].ps === 'cancelled');
+  if (nNeed.length && process.env.NIMBUS_API_KEY) {
+    try {
+      await live('NimbusPost…');
+      const left = new Set(nNeed), best = {};
+      const ds = nNeed.map((id) => want[id].d).filter(Boolean).sort();
+      const cutoff = new Date((ds[0] || day(-75)) + 'T00:00:00Z').getTime() - 3 * 864e5;
+      const headers = { 'x-api-key': process.env.NIMBUS_API_KEY, 'x-api-secret': process.env.NIMBUS_API_SECRET, Accept: 'application/json' };
+      let rows = 0;
+      for (let page = 1; page <= 600; page++) {
+        let j = null;
+        for (let t = 0; t < 4 && !j; t++) { const r = await fetch(`https://api-v2.nimbuspost.com/v2/orders?limit=100&page=${page}`, { headers }); if (r.status === 429 || r.status >= 500) { await sleep(1500 * (t + 1)); continue; } j = await r.json().catch(() => ({})); }
+        const data = (j && j.data) || []; rows += data.length;
+        data.forEach((o) => {
+          const id = String(o.order_number || '').replace(/^#/, '').trim(); if (!left.has(id)) return;
+          const st = String(o.order_status || '').toLowerCase(), t = new Date(o.created_at || o.order_date).getTime() || 0;
+          const cancelled = st.startsWith('cancel'), b = best[id];
+          if (b && (!b.cancelled && cancelled || (b.cancelled === cancelled && b.t >= t))) return; // newest live shipment wins
+          best[id] = { t, cancelled, st, o };
+        });
+        if (data.length < 100) break;
+        const last = data[data.length - 1]; if (new Date(last.created_at || last.order_date).getTime() < cutoff) break;
+        if (page % 20 === 0) await live(`NimbusPost… ${rows} shipments read`);
+        await sleep(120);
+      }
+      let found = 0;
+      Object.entries(best).forEach(([id, b]) => {
+        const st = b.st, sh = b.o.shipment || {};
+        const ps = b.cancelled ? 'cancelled' : st === 'rto_delivered' ? 'rto_delivered' : st.startsWith('rto') ? 'rto' : st === 'delivered' ? 'delivered' : /lost|damage|destroy|dispos|shortage|missing/.test(st) ? 'lost' : 'ok';
+        if (out[id].ps && ps === 'cancelled') return;
+        Object.assign(out[id], { ps, pst: clip(st.replace(/_/g, ' '), 30), aw: String(sh.awb || ''), c: clip(sh.courier_name, 20), src: 'nimbus' }); found++;
+      });
+      console.log(`NimbusPost: ${rows} shipments read, ${found} of ${nNeed.length} orders found.`);
+    } catch (e) { console.log('NimbusPost skipped:', e.message); }
+  }
+  ids.forEach((id) => { if (!out[id].ps) out[id].ps = 'none'; });
 
   // 2. Amazon order status — 50 orders per call, per account
   await live('Amazon order status…');
