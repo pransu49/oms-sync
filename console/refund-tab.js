@@ -65,6 +65,15 @@ html#aikm body #tab-refund .rf-tools{margin-left:auto;display:flex;align-items:c
 html#aikm body #tab-refund .rf-tools button,html#aikm body #tab-refund .rf-upl{min-height:32px;padding:5px 11px;font-size:12.5px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;cursor:pointer;}\
 html#aikm body #tab-refund #ffOpen.on{background:var(--x-gold-soft) !important;color:var(--x-gold) !important;border-color:var(--x-gold-line) !important;}\
 html#aikm body #tab-refund .rf-upl{margin-left:auto;}\
+html#aikm body #tab-refund .rf-flt{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;padding:10px;border:1px solid var(--x-line);border-radius:10px;background:var(--x-surface-2);}\
+html#aikm body #tab-refund .rf-flt input,html#aikm body #tab-refund .rf-flt select{min-height:34px;padding:4px 10px;border-radius:8px;border:1px solid var(--x-line-2);background:var(--x-surface);color:var(--x-text);font-size:12.5px;}\
+html#aikm body #tab-refund .rf-flt input{flex:1;min-width:150px;}\
+html#aikm body #tab-refund .rf-flt button{min-height:34px;white-space:nowrap;}\
+html#aikm body #tab-refund .rf-ver{display:inline-block;margin-top:4px;padding:2px 8px;border-radius:8px;font-size:11.5px;font-weight:600;line-height:1.35;max-width:230px;}\
+html#aikm body #tab-refund .rf-ver.good{background:var(--x-green-soft,rgba(46,160,90,.14));color:var(--x-green);}\
+html#aikm body #tab-refund .rf-ver.bad{background:var(--x-red-soft);color:var(--x-red);}\
+html#aikm body #tab-refund .rf-ver.warn{background:var(--x-amber-soft);color:var(--x-amber);}\
+html#aikm body #tab-refund .rf-ver.mute{background:var(--x-surface-2);color:var(--x-muted);border:1px solid var(--x-line);}\
 html#aikm body #tab-refund .rf-ok{color:var(--x-green);font-weight:600;}\
 html#aikm body #tab-refund details.rf-how summary{cursor:pointer;font-weight:600;font-size:13px;color:var(--x-text-2);list-style:none;}\
 html#aikm body #tab-refund details.rf-how summary::before{content:'ⓘ  ';color:var(--x-muted);}\
@@ -119,6 +128,12 @@ html#aikm body #tab-refund details.rf-how[open] summary{margin-bottom:10px;}\
             '<span class="rf-chip on" data-rf-dbf="all">All</span><span class="rf-chip" data-rf-dbf="passed">Passed</span><span class="rf-chip" data-rf-dbf="today">Today</span><span class="rf-chip" data-rf-dbf="next3">Next 3 days</span>' +
             '<span class="rf-meta">or</span><input type="date" id="rfDbFrom" title="Deliver By from"><span class="rf-meta">to</span><input type="date" id="rfDbTo" title="Deliver By to">' +
             '<span class="rf-meta" id="rfDbNote"></span></div>' +
+          '<div class="rf-flt"><input type="search" id="rfFq" placeholder="Search order, product, AWB">' +
+            '<select id="rfFacc"><option value="">All accounts</option><option value="sasta">SASTA STORE</option><option value="praso">PRASO ENTERPRISES</option><option value="vishal">Vishal E commerce</option><option value="munda">E Commerce Munda</option><option value="aikm">AIKM Pharma</option></select>' +
+            '<select id="rfFst"><option value="">Any refund status</option><option value="pend">Refund pending</option><option value="not">Not refund pending</option><option value="done">Already refunded</option></select>' +
+            '<select id="rfFchk"><option value="">Any check result</option><option value="back">Returned to us</option><option value="rto">Return on the way</option><option value="lost">Lost / damaged</option><option value="delivered">Delivered to buyer</option><option value="transit">Still in transit</option><option value="pscancel">ProShip booking cancelled</option><option value="noship">No ProShip shipment</option><option value="old">Shipped before ProShip</option><option value="cancelled">Cancelled on Amazon</option><option value="refunded">Already refunded</option><option value="unchecked">Not checked yet</option></select>' +
+            '<button type="button" class="btn-gold" id="rfVerBtn" title="Robot checks every loaded order: ProShip status, Amazon order status and whether Amazon already refunded it"><i class="ti ti-shield-check"></i> Check status</button>' +
+            '<span class="rf-meta" id="rfVerLive"></span></div>' +
           '<div id="rfTable" style="margin-top:10px"><div class="rf-empty">Paste order IDs above, or pick Returned / Pickup missed / Lost / All.</div></div></div>' +
       '</div><div class="rf-side">' +
         '<div class="panel"><h2><span class="rf-step">3</span>Send refunds</h2>' +
@@ -169,6 +184,7 @@ html#aikm body #tab-refund details.rf-how[open] summary{margin-bottom:10px;}\
     ["rfDbFrom", "rfDbTo"].forEach(function (id) { $(id).addEventListener("change", function () { setDbf("range", $("rfDbFrom").value, $("rfDbTo").value); }); });
     p.addEventListener("click", function (e) {
       var c = e.target.closest("[data-rf-show]"); if (c) { showStatus(c.dataset.rfShow); return; }
+      if (e.target.closest("#rfVerBtn")) { runVerify(); return; }
       var pa = e.target.closest("[data-rf-pacc]"); if (pa) { showStatus("all", pa.dataset.rfPacc); return; }
       var d = e.target.closest("[data-rf-dl]"); if (d) { download(d.dataset.rfDl); return; }
       var rn = e.target.closest("[data-rf-now]"); if (rn) { refundNow(rn.dataset.rfNow); return; }
@@ -178,8 +194,10 @@ html#aikm body #tab-refund details.rf-how[open] summary{margin-bottom:10px;}\
       var ap = e.target.closest("[data-rf-approve]"); if (ap) { reviewReady(ap.dataset.rfApprove, true); return; }
       var sk = e.target.closest("[data-rf-skip]"); if (sk) { skipOrder(sk.dataset.rfSkip); return; }
     });
+    var fqT = null; p.addEventListener("input", function (e) { if (e.target.id === "rfFq") { clearTimeout(fqT); fqT = setTimeout(setFlt, 250); } });
     p.addEventListener("change", function (e) {
-      if (e.target.id === "rfAll") { var on = e.target.checked; sel.forEach(function (o) { o.off = !on || !dbOk(o) || !!refunded(o.i); }); render(); }
+      if (e.target.id === "rfAll") { var on = e.target.checked; sel.forEach(function (o) { var k = verdict(o); o.off = !on || !dbOk(o) || !!refunded(o.i) || k === "cancelled" || k === "delivered"; }); render(); }
+      else if (/^rfF(acc|st|chk)$/.test(e.target.id)) setFlt();
       else if (e.target.dataset && e.target.dataset.rfOn) { var o = sel.filter(function (x) { return x.i === e.target.dataset.rfOn; })[0]; if (o) { o.off = !e.target.checked; render(); } }
     });
   }
@@ -262,10 +280,11 @@ html#aikm body #tab-refund details.rf-how[open] summary{margin-bottom:10px;}\
   function loadApiRef() { return db().collection("aikm_admin").doc("refundChecks").get().then(function (d) { apiRef = (d.exists && d.data().orders) || {}; }).catch(function () {}); }
   function learn(list) { (list || []).forEach(function (o) { if (o && o.i) iToO[o.i] = o.o; }); }
   function listenLog() {
+    listenVer();
     if (unsubLog || !db()) return;
     unsubLog = db().collection("aikm_admin").doc("refundLog").onSnapshot(function (d) { rlog = d.exists ? d.data() : { entries: [] }; render(); }, function () {});
   }
-  function stopLog() { if (unsubLog) { unsubLog(); unsubLog = null; } }
+  function stopLog() { if (unsubLog) { unsubLog(); unsubLog = null; } if (unsubVer) { unsubVer(); unsubVer = null; } }
   document.addEventListener("click", function (e) {
     var t = e.target.closest(".tabbtn[data-tab]"); if (!t) return;
     if (t.dataset.tab === "refund") { load(false); var w = setInterval(function () { if (db()) { clearInterval(w); listenLog(); } }, 500); }
@@ -340,7 +359,67 @@ html#aikm body #tab-refund details.rf-how[open] summary{margin-bottom:10px;}\
   /* ---------- Deliver By filter ---------- */
   var dbf = { mode: "all", from: "", to: "" };
   function addDays(d, n) { var x = new Date(d + "T00:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); }
+  /* ---------- Check status (refund-verify.yml) + filters (owner 5 Dec 2026) ---------- */
+  var ver = {}, verLive = null, verSeen = {}, unsubVer = null, flt = { q: "", acc: "", st: "", chk: "" };
+  function verdict(o) {
+    var v = ver[o.o]; if (!v) return "unchecked";
+    if (v.az === "Canceled") return "cancelled";
+    if (v.rf > 0 || refunded(o.i)) return "refunded";
+    return { rto_delivered: "back", rto: "rto", lost: "lost", delivered: "delivered", ok: "transit", cancelled: "pscancel", before: "old", none: "noship" }[v.ps] || "noship";
+  }
+  // label, tone, untick automatically?
+  var VER = { back: ["Returned to us · safe to refund", "good"], rto: ["Return on the way · safe to refund", "good"], lost: ["Lost / damaged · safe to refund", "good"],
+    delivered: ["Delivered to buyer · do NOT refund", "bad", 1], transit: ["Still in transit / pickup pending · check", "warn"], pscancel: ["ProShip booking cancelled · never shipped", "warn"],
+    old: ["Shipped before ProShip · courier not checked", "mute"], noship: ["No ProShip shipment found", "warn"], cancelled: ["Cancelled on Amazon · no refund needed", "bad", 1],
+    refunded: ["Already refunded on Amazon", "good", 1], unchecked: ["Not checked yet", "mute"] };
+  function fOk(o) {
+    if (flt.acc && accKey(o.a) !== flt.acc) return false;
+    if (flt.st) { var rf = !!refunded(o.i); if (flt.st === "done" ? !rf : flt.st === "pend" ? (rf || !o.nb) : (rf || !!o.nb)) return false; }
+    if (flt.chk && verdict(o) !== flt.chk) return false;
+    if (flt.q) { var q = flt.q.toLowerCase(); if ((o.o + " " + (o.n || "") + " " + (o.aw || "") + " " + (o.i || "")).toLowerCase().indexOf(q) < 0) return false; }
+    return true;
+  }
+  function setFlt() {
+    flt = { q: $("rfFq").value.trim(), acc: $("rfFacc").value, st: $("rfFst").value, chk: $("rfFchk").value };
+    sel.forEach(function (o) { if (!fOk(o)) o.off = true; }); // hidden rows are never sent
+    render();
+  }
+  function isoDay(s) {
+    s = String(s || "").trim(); if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+    var hasYear = /\b20\d\d\b/.test(s), d = new Date(hasYear ? s : s + " " + new Date().getFullYear());
+    if (isNaN(d)) return ""; if (!hasYear && d > new Date()) d.setFullYear(d.getFullYear() - 1);
+    return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  }
+  function listenVer() {
+    if (unsubVer || !db()) return;
+    unsubVer = db().collection("aikm_admin").doc("refundVerify").onSnapshot(function (d) {
+      var x = d.exists ? d.data() : {}; ver = x.v || {}; verLive = x.live || null;
+      Object.keys(ver).forEach(function (id) { var v = ver[id]; if (v.rf > 0 && !apiRef[id]) apiRef[id] = { r: v.rf, at: v.rfAt || v.at }; });
+      // results untick delivered / cancelled / refunded orders once (a later manual tick stays)
+      sel.forEach(function (o) { var v = ver[o.o]; if (!v || verSeen[o.i] === v.at) return; verSeen[o.i] = v.at; if ((VER[verdict(o)] || [])[2]) o.off = true; });
+      render();
+    }, function () {});
+  }
+  async function runVerify() {
+    var byO = {}; sel.forEach(function (o) { if (!byO[o.o]) byO[o.o] = { a: o.a, o: o.o, d: isoDay(o.d) }; });
+    var req = Object.keys(byO).map(function (k) { return byO[k]; });
+    if (!req.length) { toast("Load orders first (step 1).", true); return; }
+    if (req.length > 1300) { toast("Too many orders for one check (" + req.length + ") — filter by account first.", true); return; }
+    if (verLive && verLive.state === "running" && Date.now() - new Date(verLive.updatedAt).getTime() < 15 * 60000) { toast("A status check is already running.", true); return; }
+    if (!confirm("Check status of " + req.length + " order(s)?\n\nThe robot reads ProShip, Amazon order status and Amazon refunds. Nothing is changed. About " + Math.max(1, Math.round(req.length * 2.3 / 60)) + " min.")) return;
+    var tok = await getToken();
+    if (!tok) { toast("GitHub token missing — click any 'Sync OMS now' button once to set it up, then try again.", true); return; }
+    try {
+      var r = await fetch("https://api.github.com/repos/" + REPO + "/actions/workflows/refund-verify.yml/dispatches", {
+        method: "POST", headers: { Accept: "application/vnd.github+json", Authorization: "Bearer " + tok, "Content-Type": "application/json" },
+        body: JSON.stringify({ ref: "main", inputs: { req: JSON.stringify(req), requested_by: "console" } }) });
+      if (r.status !== 204) throw new Error("GitHub said " + r.status);
+      verLive = { state: "running", step: "Starting…", done: 0, total: req.length, updatedAt: new Date().toISOString() }; render();
+      toast("Status check started for " + req.length + " order(s). Results appear in the table as they come in.");
+    } catch (e) { toast("Could not start: " + e.message, true); }
+  }
   function dbOk(o) {
+    if (!fOk(o)) return false;
     if (dbf.mode === "all") return true;
     var d = o.db || "", t = today();
     if (!d) return false;
@@ -453,7 +532,10 @@ html#aikm body #tab-refund details.rf-how[open] summary{margin-bottom:10px;}\
 
     sel.forEach(function (o) { if (refunded(o.i) || !dbOk(o)) o.off = true; });
     var on = sel.filter(function (o) { return !o.off; }), vis = sel.filter(dbOk);
-    $("rfCount").textContent = sel.length ? "· " + on.length + " of " + sel.length + " ticked" + (vis.length < sel.length ? " · showing " + vis.length + " by Deliver By" : "") : "";
+    $("rfCount").textContent = sel.length ? "· " + on.length + " of " + sel.length + " ticked" + (vis.length < sel.length ? " · showing " + vis.length : "") : "";
+    var vl = verLive, vrun = vl && vl.state === "running" && Date.now() - new Date(vl.updatedAt).getTime() < 15 * 60000;
+    $("rfVerLive").textContent = vrun ? "Checking… " + (vl.step || "") + (vl.total ? " · " + (vl.done || 0) + " / " + vl.total : "") : vl && vl.state === "error" ? "Check failed: " + vl.step : vl && vl.state === "done" ? "Last check " + when(vl.updatedAt) : "";
+    $("rfVerBtn").disabled = !!vrun; $("rfVerBtn").innerHTML = '<i class="ti ti-shield-check"></i> ' + (vrun ? "Checking…" : "Check status" + (sel.length ? " (" + Object.keys(sel.reduce(function (m, o) { m[o.o] = 1; return m; }, {})).length + ")" : ""));
     $("rfDbNote").textContent = dbf.mode !== "all" && sel.length ? vis.length + " line(s) match" + (sel.some(function (o) { return !o.db; }) ? " · " + sel.filter(function (o) { return !o.db; }).length + " without a Deliver By date hidden" : "") : "";
     renderReady(); renderAmz();
     if (sel.length && !vis.length) { $("rfTable").innerHTML = '<div class="rf-empty">No lines with that Deliver By date. Pick another date or All.</div>'; }
@@ -474,7 +556,7 @@ html#aikm body #tab-refund details.rf-how[open] summary{margin-bottom:10px;}\
           "<td class='cx-awb'>" + esc(o.o) + "<div class='rf-meta'>" + esc(o.i) + "</div></td><td>" + esc(o.a) + "</td>" +
           "<td style='white-space:nowrap'>" + (o.db ? "<span class='" + (o.db < today() ? "rf-db-late" : "") + "'>" + esc(new Date(o.db + "T00:00:00").toLocaleDateString("en-IN", { day: "2-digit", month: "short" })) + "</span>" + (o.db < today() ? "<div class='rf-meta'>passed</div>" : o.db === today() ? "<div class='rf-meta'>today</div>" : "") : "<span class='rf-meta'>—</span>") + "</td>" +
           "<td style='max-width:220px'><div style='white-space:nowrap;overflow:hidden;text-overflow:ellipsis' title='" + esc(o.n) + "'>" + esc(o.n) + "</div><div class='rf-meta'>Qty " + o.q + " · " + esc(o.ty) + "</div></td>" +
-          "<td><span class='" + tag + "'>" + esc(nsTxt) + "</span><div class='rf-meta' style='color:var(--x-text-2)'>" + esc(why) + "</div><div class='rf-meta'>" + (o.aw ? esc(o.aw) + (o.nd && o.nb !== "late" ? " · " + esc(dd(o.nd)) : "") : "") + "</div>" + (o.robot && !rf ? "<button type='button' class='rf-link' data-rf-skip='" + esc(o.o) + "'>Don't refund</button>" : "") + "</td>" +
+          "<td><span class='" + tag + "'>" + esc(nsTxt) + "</span><div class='rf-meta' style='color:var(--x-text-2)'>" + esc(why) + "</div>" + (function () { var k = verdict(o), V = VER[k], v = ver[o.o]; return "<span class='rf-ver " + V[1] + "' title='" + esc(v ? "ProShip: " + (v.pst || v.ps || "—") + (v.aw ? " · " + v.aw : "") + " · Amazon: " + (v.az || "—") + (v.rf ? " · refunded ₹" + v.rf : "") : "Press Check status") + "'>" + (k === "unchecked" ? "" : "✓ ") + esc(V[0]) + "</span>"; })() + "<div class='rf-meta'>" + (o.aw ? esc(o.aw) + (o.nd && o.nb !== "late" ? " · " + esc(dd(o.nd)) : "") : "") + "</div>" + (o.robot && !rf ? "<button type='button' class='rf-link' data-rf-skip='" + esc(o.o) + "'>Don't refund</button>" : "") + "</td>" +
           "<td class='num'>" + f2(c.ip) + "<div class='rf-meta'>+" + f2(c.it) + " tax</div></td>" +
           "<td class='num'>" + f2(c.sp) + "<div class='rf-meta'>+" + f2(c.stx) + " tax</div></td>" +
           "<td class='num'><b>" + inr(c.tot) + "</b></td>" +

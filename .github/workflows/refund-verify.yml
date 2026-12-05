@@ -1,0 +1,43 @@
+name: Refund status check (on command only)
+
+# Started by the "Check status" button in Bulk Refund -> Review & tick. Read-only on Amazon + ProShip.
+on:
+  workflow_dispatch:
+    inputs:
+      req:
+        description: 'orders to check (JSON, sent by the console)'
+        default: '[]'
+      requested_by:
+        description: 'who clicked'
+        default: 'console'
+
+concurrency:
+  group: refund-verify
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm install --no-save amazon-sp-api firebase-admin@12
+      - shell: bash
+        run: node refund-verify.js 2>&1 | tee run.log
+        env:
+          REQ: ${{ inputs.req }}
+          REQUESTED_BY: ${{ inputs.requested_by }}
+          SPAPI_CLIENT_ID: ${{ secrets.SPAPI_CLIENT_ID }}
+          SPAPI_CLIENT_SECRET: ${{ secrets.SPAPI_CLIENT_SECRET }}
+          SPAPI_REFRESH_TOKEN_PRASO: ${{ secrets.SPAPI_REFRESH_TOKEN_PRASO || secrets.SPAPI_REFRESH_TOKEN }}
+          SPAPI_REFRESH_TOKEN_SASTASTORE: ${{ secrets.SPAPI_REFRESH_TOKEN_SASTASTORE }}
+          SPAPI_REFRESH_TOKEN_VISHAL: ${{ secrets.SPAPI_REFRESH_TOKEN_VISHAL }}
+          SPAPI_REFRESH_TOKEN_MUNDA: ${{ secrets.SPAPI_REFRESH_TOKEN_MUNDA }}
+          SPAPI_REFRESH_TOKEN_AIKM: ${{ secrets.SPAPI_REFRESH_TOKEN_AIKM }}
+          PROSHIP_USERNAME: ${{ secrets.PROSHIP_USERNAME }}
+          PROSHIP_PASSWORD: ${{ secrets.PROSHIP_PASSWORD }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_SERVICE_ACCOUNT_OMS: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_OMS }}

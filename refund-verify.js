@@ -1,0 +1,139 @@
+try { require('./fb-meter'); } catch (e) {} // Firebase usage meter (counts only)
+// refund-verify.js — "Check status" button in Bulk Refund → Review & tick (owner 5 Dec 2026:
+// "how can I make sure the order is getting refunded correctly, as ProShip status is not fetched here").
+// READ-ONLY on Amazon and ProShip. For every order the console sends it finds:
+//   ps  = ProShip shipment status (proshipIndex, else ProShip's order list for orders shipped since 12 Nov 2026)
+//   az  = Amazon order status (getOrders, 50 orders per call)
+//   rf  = amount Amazon already refunded (Finances API) -> also saved into refundChecks, so the refund robot skips it
+// Saves OMS aikm_admin/refundVerify { v: { orderId: { ps, pst, aw, c, az, rf, rfAt, at } }, live: { state, step, done, total, updatedAt } }.
+// Firebase: main 1 read; OMS ~3 reads + ~1 write per 25 orders. Amazon Finances allows ~1 call / 2 s -> ~2 s per order.
+const https = require('https');
+const admin = require('firebase-admin');
+const SellingPartnerAPI = require('amazon-sp-api');
+const { accountOf } = require('./refund-accounts');
+const { refundOf } = require('./refund-check');
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const nowIso = () => new Date().toISOString();
+const clip = (s, n) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, n);
+const day = (off) => new Date(Date.now() + 5.5 * 3600e3 + off * 864e5).toISOString().slice(0, 10);
+const PROSHIP_START = '2026-11-12';
+const BASE = 'https://proship.prozo.com';
+
+const main = admin.initializeApp({ credential: admin.credential.cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)) }, 'main').firestore();
+const oms = admin.initializeApp({ credential: admin.credential.cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_OMS)) }, 'oms').firestore();
+oms.settings({ ignoreUndefinedProperties: true });
+const verRef = oms.collection('aikm_admin').doc('refundVerify');
+
+function bucket(name) {
+  const s = String(name || '').toUpperCase();
+  if (/CANCEL/.test(s)) return 'cancelled';
+  if (s === 'RTO_DELIVERED') return 'rto_delivered';
+  if (/^RTO/.test(s)) return 'rto';
+  if (s === 'DELIVERED') return 'delivered';
+  if (/^(LOST|DAMAGED)$/.test(s)) return 'lost';
+  return 'ok';
+}
+let token = '';
+async function signin() {
+  const res = await fetch(BASE + '/api/auth/signin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: process.env.PROSHIP_USERNAME, password: process.env.PROSHIP_PASSWORD }) });
+  const j = await res.json().catch(() => ({})); if (!j.accessToken) throw new Error('ProShip login failed: ' + clip(j.message, 120)); token = j.accessToken;
+}
+function list(body) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(BASE + '/api/order/external/details'), data = JSON.stringify(body);
+    const req = https.request({ method: 'GET', hostname: u.hostname, path: u.pathname, headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data) }, timeout: 60000 }, (res) => {
+      let t = ''; res.on('data', (c) => (t += c)); res.on('end', () => { try { resolve(JSON.parse(t)); } catch (e) { reject(new Error('ProShip list not JSON (' + res.statusCode + ')')); } });
+    });
+    req.on('error', reject); req.on('timeout', () => req.destroy(new Error('ProShip list timed out'))); req.write(data); req.end();
+  });
+}
+async function listRetry(body) { for (let i = 0; i < 4; i++) { try { return await list(body); } catch (e) { if (i === 3) throw e; await sleep(2000 * Math.pow(2, i)); if (i === 1) await signin().catch(() => {}); } } }
+
+async function call(sp, args) {
+  for (let t = 0; t < 6; t++) {
+    try { return await sp.callAPI(args); }
+    catch (e) { if (/throttl|QuotaExceeded|429/i.test(String(e.code || e.message))) { await sleep(2500 * (t + 1)); continue; } throw e; }
+  }
+  throw new Error('Amazon kept saying too many requests');
+}
+
+(async () => {
+  let req = []; try { req = JSON.parse(process.env.REQ || '[]'); } catch (e) {}
+  req = req.filter((x) => x && /^\d{3}-\d{7}-\d{7}$/.test(x.o));
+  const want = {}; req.forEach((x) => { want[x.o] = { a: x.a, d: String(x.d || '').slice(0, 10) }; });
+  const ids = Object.keys(want); if (!ids.length) throw new Error('No orders received.');
+  const total = ids.length, out = {}; ids.forEach((id) => (out[id] = { at: nowIso() }));
+  const live = (step, done) => verRef.set({ live: { state: 'running', step, done: done || 0, total, by: process.env.REQUESTED_BY || 'console', updatedAt: nowIso() } }, { merge: true });
+  console.log(`Checking ${total} order(s).`); await live('ProShip…');
+
+  // 1. ProShip — the index (last 15 days), then ProShip's own list for older shipments since 12 Nov
+  let idx = {}; try { idx = JSON.parse((await main.collection('aikm_admin').doc('proshipIndex').get()).get('data') || '{}'); } catch (e) {}
+  ids.forEach((id) => { const v = idx[id]; if (v && v.a) Object.assign(out[id], { ps: v.s || 'ok', pst: clip(v.st, 30), aw: String(v.a), c: clip(v.c, 20) }); });
+  const need = ids.filter((id) => !out[id].ps && (!want[id].d || want[id].d >= PROSHIP_START));
+  if (need.length && process.env.PROSHIP_USERNAME) {
+    try {
+      await signin();
+      const ds = need.map((id) => want[id].d).filter(Boolean).sort();
+      const from = ds[0] && ds[0] > PROSHIP_START ? ds[0] : PROSHIP_START;
+      const left = new Set(need); let rows = 0;
+      for (let offset = 0; offset < 40000 && left.size; offset += 50) {
+        const j = await listRetry({ created_from: from, created_to: day(1), offset, limit: 50 });
+        const r = (j && j.data) || []; rows += r.length;
+        r.forEach((o) => { const id = String(o.reference || o.referenceNumber || '').trim(); if (!left.has(id)) return;
+          const s = bucket(o.orderStatus); if (s === 'cancelled' && out[id].ps) return; // a cancelled booking never hides a live one
+          Object.assign(out[id], { ps: s, pst: clip(o.orderStatus, 30), aw: String(o.awbNumber || ''), c: clip(o.courierDetail && (o.courierDetail.parent || o.courierDetail.name), 20) });
+          if (s !== 'cancelled') left.delete(id); });
+        if (r.length < 50) break;
+        if (offset % 1000 === 0) await live(`ProShip list… ${rows} shipments read`);
+        await sleep(150);
+      }
+      console.log(`ProShip list: ${rows} rows read, ${need.length - left.size} of ${need.length} older orders found.`);
+    } catch (e) { console.log('ProShip list skipped:', e.message); }
+  }
+  ids.forEach((id) => { if (!out[id].ps) out[id].ps = (want[id].d && want[id].d < PROSHIP_START) ? 'before' : 'none'; });
+
+  // 2. Amazon order status — 50 orders per call, per account
+  await live('Amazon order status…');
+  const byAcc = {}; ids.forEach((id) => { const A = accountOf(want[id].a); if (A) (byAcc[A.key] = byAcc[A.key] || { A, ids: [] }).ids.push(id); });
+  const sps = {};
+  for (const { A, ids: list2 } of Object.values(byAcc)) {
+    const sp = sps[A.key] = new SellingPartnerAPI({ region: 'eu', refresh_token: A.token, credentials: { SELLING_PARTNER_APP_CLIENT_ID: process.env.SPAPI_CLIENT_ID, SELLING_PARTNER_APP_CLIENT_SECRET: process.env.SPAPI_CLIENT_SECRET } });
+    for (let i = 0; i < list2.length; i += 50) {
+      try {
+        const r = await call(sp, { operation: 'getOrders', endpoint: 'orders', query: { MarketplaceIds: ['A21TJRUUN4KGV'], AmazonOrderIds: list2.slice(i, i + 50) } });
+        ((r && r.Orders) || []).forEach((o) => { if (out[o.AmazonOrderId]) out[o.AmazonOrderId].az = o.OrderStatus; });
+      } catch (e) { console.log(`Amazon status ${A.name}: ${e.code || ''} ${clip(e.message, 120)}`); }
+      await sleep(1100);
+    }
+  }
+
+  // 3. Already refunded on Amazon (Finances API) — orders refundChecks does not know yet
+  const chkRef = oms.collection('aikm_admin').doc('refundChecks');
+  const known = ((await chkRef.get()).data() || {}).orders || {};
+  const newly = {}; let n = 0, denied = {};
+  for (const id of ids) {
+    n++;
+    if (known[id]) { out[id].rf = known[id].r; out[id].rfAt = known[id].at; continue; }
+    if (out[id].az === 'Canceled' || denied[want[id].a]) continue;
+    try { const r = await refundOf(want[id].a, id); if (r) { out[id].rf = r.refunded; out[id].rfAt = r.at; newly[id] = { r: r.refunded, at: r.at, a: want[id].a }; } }
+    catch (e) { if (/unauthori|denied/i.test(String(e.code || '') + ' ' + String(e.message || ''))) denied[want[id].a] = 1; }
+    if (n % 25 === 0) { await verRef.set({ v: Object.fromEntries(ids.slice(0, n).map((k) => [k, out[k]])) }, { merge: true }); await live('Amazon refunds…', n); }
+    await sleep(2100);
+  }
+  if (Object.keys(newly).length) await chkRef.set({ orders: newly }, { merge: true });
+
+  // 4. save — keep the newest 8,000 checked orders
+  const cur = ((await verRef.get()).data() || {}).v || {};
+  const merged = Object.assign({}, cur, out);
+  const keep = Object.keys(merged).sort((a, b) => String(merged[b].at).localeCompare(String(merged[a].at))).slice(0, 8000);
+  const v = {}; keep.forEach((k) => (v[k] = merged[k]));
+  await verRef.set({ v, live: { state: 'done', step: 'Done', done: total, total, updatedAt: nowIso() } });
+  const cnt = (f) => { const c = {}; ids.forEach((id) => { const k = f(out[id]); c[k] = (c[k] || 0) + 1; }); return JSON.stringify(c); };
+  console.log('PROSHIP', cnt((x) => x.ps)); console.log('AMAZON', cnt((x) => x.az || '?')); console.log('REFUNDED', cnt((x) => (x.rf ? 'yes' : 'no')), 'new:', Object.keys(newly).length);
+  process.exit(0);
+})().catch(async (e) => {
+  console.error('REFUND VERIFY FAILED:', e.message || e);
+  try { await verRef.set({ live: { state: 'error', step: clip(e.message, 160), updatedAt: nowIso() } }, { merge: true }); } catch (_) {}
+  process.exit(1);
+});
