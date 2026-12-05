@@ -1813,13 +1813,22 @@
     var had = Array.isArray(rec.extra) && rec.extra.length, ex = MIXFOR === asin && !(typeof isVendorRec === "function" && isVendorRec(rec)) ? MIX.map(fresh) : [];
     if (!ex.length && !had && !("extra" in rec)) return;
     rec.extra = ex; if (ex.length) rec.name = label(parts || rec.parts, ex);
-    fsMerge("spapiAsinLotsMap", "map", { [asin]: rec }); }
+    var out = Object.assign({}, rec);
+    delete rec.vendor; try { out.vendor = firebase.firestore.FieldValue.delete(); } catch (x) { delete out.vendor; }   // an old vendor-only mapping stays in the record after a merge save - remove it
+    fsMerge("spapiAsinLotsMap", "map", { [asin]: out }); }
   var done = false;
   function install(n) {
     if (done) return;
-    var need = ["isBundleRec", "bundleMatch", "openSpapiMatchModal", "spPickVendorItem", "renderSpMatchSel", "saveSpapiBundle", "saveSpapiVendor"];
+    var need = ["matchBtnLabel", "isBundleRec", "bundleMatch", "openSpapiMatchModal", "spPickVendorItem", "renderSpMatchSel", "saveSpapiBundle", "saveSpapiVendor"];
     if (need.some(function (k) { return typeof window[k] !== "function"; })) return void (n < 90 && setTimeout(function () { install(n + 1); }, 1000));
     done = true;
+  /* --- LOTS match cell: show every item of a mixed combo (owner 5 Dec 2026 "after saving it shows only one") --- */
+  if (typeof window.matchBtnLabel === "function") { var oML = window.matchBtnLabel;
+    window.matchBtnLabel = function (m) { if (!m || !Array.isArray(m.extra) || !m.extra.length) return oML.apply(this, arguments);
+      var p = m.parts || [], n = p.length + m.extra.length;
+      var li = p.map(function (x) { return '<div class="clamp2"><span class="mm-tag" style="margin-right:4px">LOTS</span>' + esc((+x.qty || 1) > 1 ? x.qty + " × " : "") + esc(x.name || x.code) + "</div>"; })
+        .concat(m.extra.map(function (e) { return '<div class="clamp2"><span class="mm-tag vend" style="margin-right:4px">' + esc(e.vendorName) + "</span>" + esc(e.qty > 1 ? e.qty + " × " : "") + esc(e.item) + "</div>"; }));
+      return '<span class="match-yes mm-bundle" title="' + esc(m.name || "") + '" style="display:block"><span class="mm-tag">Combo · ' + n + " items</span>" + li.join("") + "</span>"; }; }
   /* --- cost on the page: a mixed record is a bundle; vendor items are added to its cost / MRP / GST --- */
   if (typeof window.isBundleRec === "function") { var oIs = window.isBundleRec;
     window.isBundleRec = function (m) { return oIs(m) || !!(m && Array.isArray(m.extra) && m.extra.length && Array.isArray(m.parts) && m.parts.length); }; }
@@ -1830,7 +1839,7 @@
           m.extra.forEach(function (e) { var c = cur(e); add += c.unit * c.q; c.mrp > 0 ? mrp += c.mrp * c.q : mOk = false; var g = parseFloat(c.gst); if (!isNaN(g) && (gst == null || g > gst)) { gst = g; hsn = c.hsn || hsn; } });
           if (p.slabs && p.slabs.length) p.slabs = [{ min: 1, max: Infinity, price: r2(p.slabs[0].price + add) }];
           p.mrp = mOk ? r2(p.mrp + mrp) : null; p.gst = gst; p.hsn = hsn; p.name = label(m.parts, m.extra); p.mixed = true; }
-        r.name = label(m.parts, m.extra); } } catch (e) {}
+        r.name = label(m.parts, m.extra); r.extra = m.extra; } } catch (e) {}
       return r; }; }
 
   /* --- mapping window --- */
