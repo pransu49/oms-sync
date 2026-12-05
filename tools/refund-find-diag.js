@@ -25,7 +25,7 @@ const cnt = (o) => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, v]) =>
   }
   upDates.sort(); console.log(`UPLOAD lines readable: ${upLines} · stale parts: ${stale} · accounts: ${cnt(upAcc)} · order dates ${upDates[0] || '-'} .. ${upDates[upDates.length - 1] || '-'}`);
   // 3. 15-day OMS + 4. 60-day archive
-  const omsSeen = async (col, tag) => { const st = {}; (await oms.collection('aikm_admin').doc(col).collection('chunks').get()).forEach((d) => (d.data().orders || []).forEach((o) => { const id = String(o.channelOrderId || '').replace(/^[`'\s]+/, ''); if (want.has(id)) { where[id][tag] = `${o.channel} | ${o.status} | ${String(o.orderDate || '').slice(0, 10)}`; } })); };
+  const omsSeen = async (col, tag) => { const st = {}; (await oms.collection('aikm_admin').doc(col).collection('chunks').get()).forEach((d) => (d.data().orders || []).forEach((o) => { const id = String(o.channelOrderId || '').replace(/^[`'\s]+/, ''); if (want.has(id)) { where[id][tag] = `${o.channel} | ${o.status} | ${String(o.orderDate || "").slice(0, 10)} | price ${o.price === undefined || o.price === "" ? "NONE" : o.price}`; } })); };
   await omsSeen('omsOrders', 'oms15'); try { await omsSeen('omsArchive', 'archive'); } catch (e) { console.log('archive not read', e.message); }
   // 5. Amazon SP-API snapshots (all accounts)
   for (const a of ['sastastore', 'praso', 'vishal', 'munda', 'aikm']) {
@@ -37,6 +37,7 @@ const cnt = (o) => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, v]) =>
   ids.forEach((i) => { const w = where[i]; const k = w.list ? 'in 60-day refund list' : w.upload ? 'in uploaded export' : w.oldUploadPart ? 'only in an OLD upload part' : w.oms15 ? 'in 15-day OMS' : w.archive ? 'ONLY in OMS archive (tool does not search it)' : w.amazon ? 'ONLY on Amazon (not in any OMS data)' : 'NOWHERE';
     sum[k] = (sum[k] || 0) + 1; if (w.amazon) { const p = w.amazon.split(' | '); byAmz[p[0] + ' ' + p[1] + ' ' + p[2]] = (byAmz[p[0] + ' ' + p[1] + ' ' + p[2]] || 0) + 1; const mo = p[3].slice(0, 7); months[mo] = (months[mo] || 0) + 1; } });
   console.log('\nSUMMARY', cnt(sum)); console.log('AMAZON says:', cnt(byAmz)); console.log('AMAZON order months:', cnt(months));
+  const pr = { withPrice: 0, noPrice: 0 }; ids.forEach((i) => { const w = where[i].archive; if (w) pr[/price NONE/.test(w) ? 'noPrice' : 'withPrice']++; }); console.log('ARCHIVE amounts:', JSON.stringify(pr));
   ids.slice(0, 15).forEach((i) => console.log('SAMPLE', i, JSON.stringify(where[i])));
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
