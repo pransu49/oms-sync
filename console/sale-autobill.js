@@ -1502,4 +1502,207 @@
     return true;
   }
   const iv3 = setInterval(() => { if (payMount()) clearInterval(iv3); }, 700);
+
+  /* =====================================================================
+     E-WAY BILLS (owner 5 Dec 2026) — suppliers hand over the e-way bill as a HARD COPY for bills of ₹50,000+.
+     Photo / scan it into the purchase bill; the tool keeps it in Google Drive (same folder as bill photos) and makes
+     ONE clean PDF to send to Amazon. Records: Supabase kind "ewb", id = bill id {no, files:[{id,type,name}], supplier, billNo,
+     billDate, total, updatedAt}. Bill screen: "E-way bill" strip. Tab "E-way bills": every bill ≥ ₹50,000, missing first.
+     ===================================================================== */
+  const EWB_MIN = 50000;
+  const slugB = t => String(t || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80) || "x";
+  const billIdOf = (sup, no) => `${slugB(sup)}__${slugB(no)}`.slice(0, 190);
+  async function gas(action, data) {
+    const r = await (await fetch(GAS_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ token: GAS_KEY, action, data }) })).json();
+    if (!r.ok) throw new Error(r.error || "Google Drive did not answer");
+    return r.data;
+  }
+  const loadJs = (src, test) => test() ? Promise.resolve() : new Promise((res, rej) => { const x = document.createElement("script"); x.src = src; x.onload = res; x.onerror = () => rej(new Error("Could not load " + src)); document.head.append(x); });
+  const EWB = { map: null, at: 0 };
+  async function ewbLoad(force) {
+    if (EWB.map && !force && Date.now() - EWB.at < 60000) return EWB.map;
+    const rows = await sbAll("kind=eq.ewb&select=id,data"); const m = {}; rows.forEach(r => { m[r.id] = r.data || {}; });
+    EWB.map = m; EWB.at = Date.now(); return m;
+  }
+  async function ewbSave(id, d) { d.updatedAt = nowIso(); await sbPut([{ kind: "ewb", id, data: d }]); (EWB.map || (EWB.map = {}))[id] = d; }
+  const ewbNoOk = v => /^\d{12}$/.test(String(v || "").replace(/\s/g, ""));
+  /* phone photo -> JPEG (max 2200 px, ~0.85), PDF kept as it is */
+  function fileB64(f) {
+    return new Promise((res, rej) => {
+      const rd = new FileReader();
+      rd.onerror = () => rej(new Error("Could not read " + f.name));
+      if (/pdf/i.test(f.type) || /\.pdf$/i.test(f.name)) { rd.onload = () => res({ mime: "application/pdf", b64: String(rd.result).split(",")[1] }); rd.readAsDataURL(f); return; }
+      rd.onload = () => {
+        const im = new Image();
+        im.onload = () => {
+          const k = Math.min(1, 2200 / Math.max(im.width, im.height)), c = document.createElement("canvas");
+          c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+          const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+          res({ mime: "image/jpeg", b64: c.toDataURL("image/jpeg", 0.85).split(",")[1] });
+        };
+        im.onerror = () => rej(new Error(f.name + " is not a photo or PDF"));
+        im.src = rd.result;
+      };
+      rd.readAsDataURL(f);
+    });
+  }
+  async function ewbAddFiles(b, files) {
+    if (!files.length) return;
+    const parts = []; for (const f of files) parts.push(await fileB64(f));
+    const cur = { ...((await ewbLoad())[b.id] || {}) };
+    const up = await gas("photoUpload", { billDate: b.billDate || todayIso(), supplier: b.supplier, billNo: "EWB " + b.billNo, start: (cur.files || []).length, files: parts });
+    Object.assign(cur, { supplier: b.supplier, billNo: b.billNo, billDate: b.billDate, total: b.total, files: [...(cur.files || []), ...(up.images || [])] });
+    await ewbSave(b.id, cur);
+    return cur;
+  }
+  async function gasFile(img) {
+    const d = await gas("photo", { id: img.id });
+    const bin = atob(d.b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    return { mime: d.mime, u8 };
+  }
+  /* every page (photos + PDFs) -> one A4 PDF */
+  async function ewbPdf(b, d) {
+    const files = d.files || []; if (!files.length) throw new Error("No e-way bill copy added yet");
+    await loadJs("https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js", () => !!window.PDFLib);
+    const { PDFDocument } = window.PDFLib, out = await PDFDocument.create();
+    out.setTitle(`E-way bill ${d.no || ""} · ${b.supplier} · ${b.billNo}`.trim());
+    for (const f of files) {
+      const x = await gasFile(f);
+      if (/pdf/i.test(x.mime)) { const src = await PDFDocument.load(x.u8, { ignoreEncryption: true }); (await out.copyPages(src, src.getPageIndices())).forEach(pg => out.addPage(pg)); continue; }
+      const img = /png/i.test(x.mime) ? await out.embedPng(x.u8) : await out.embedJpg(x.u8);
+      const W = 595.28, H = 841.89, m = 18, k = Math.min((W - 2 * m) / img.width, (H - 2 * m) / img.height);
+      const pg = out.addPage([W, H]); pg.drawImage(img, { x: (W - img.width * k) / 2, y: (H - img.height * k) / 2, width: img.width * k, height: img.height * k });
+    }
+    const blob = new Blob([await out.save()], { type: "application/pdf" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+    a.download = `E-way bill ${d.no || ""} - ${b.supplier} ${b.billNo}`.replace(/[\\/:*?"<>|]+/g, "-").replace(/\s+/g, " ").trim() + ".pdf";
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  }
+  function ewbPick(cb) { const i = document.createElement("input"); i.type = "file"; i.accept = "image/*,application/pdf"; i.multiple = true; i.onchange = () => cb([...i.files]); i.click(); }
+  const ewbView = (b, d) => billCopy({ supplier: b.supplier, billNo: (b.billNo || "") + " · E-way bill " + (d.no || ""), billDate: b.billDate, total: b.total, images: d.files || [] });
+  async function ewbRemove(id, d) {
+    if (!(await askYes(`Remove the e-way bill copy (${(d.files || []).length} page${(d.files || []).length === 1 ? "" : "s"})?\nThe pages go to Google Drive's bin.`, "Remove"))) return false;
+    try { await gas("photoTrash", { ids: (d.files || []).map(f => f.id) }); } catch (e) {}
+    await ewbSave(id, { ...d, files: [] }); return true;
+  }
+
+  /* ---------- bill screen strip ---------- */
+  const EWB_CSS = `.abEwb{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;border:1px solid #E4DCCB;border-left:4px solid #C9A227;border-radius:12px;background:#fff;padding:10px 14px;margin:6px 0 12px}
+    .abEwb .t{font:600 12px Lexend,Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#14284B}
+    .abEwb input.no{width:150px;font-family:ui-monospace,Menlo,monospace;letter-spacing:.04em}
+    .abEwb .st{font-size:12.5px;color:#5B6478}.abEwb .st b{color:#14284B}
+    .abEwbP{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:600}
+    .abEwbP.ok{background:#E3F4EA;color:#1F7A47}.abEwbP.miss{background:#FEE4E2;color:#B42318}.abEwbP.na{background:#F1EEE6;color:#6B7280}`;
+  function ewbBillNow() {
+    const v = id => (document.getElementById(id) || {}).value || "";
+    const supplier = v("b_supplier").trim(), billNo = v("b_billNo").trim();
+    return supplier && billNo ? { id: billIdOf(supplier, billNo), supplier, billNo, billDate: v("b_billDate"), total: num(v("b_total")) } : null;
+  }
+  async function ewbStrip(box) {
+    const b = ewbBillNow();
+    if (!b) { box.innerHTML = `<span class="t">🚚 E-way bill</span><span class="st">Fill supplier + bill no. and save the bill first.</span>`; return; }
+    let d = {}; try { d = (await ewbLoad())[b.id] || {}; } catch (e) { box.innerHTML = `<span class="t">🚚 E-way bill</span><span class="st">Could not load: ${esc(e.message)}</span>`; return; }
+    const n = (d.files || []).length, need = b.total >= EWB_MIN;
+    box.innerHTML = `<span class="t">🚚 E-way bill</span>
+      ${n ? `<span class="abEwbP ok">✓ Copy saved · ${n} page${n > 1 ? "s" : ""}</span>` : need ? `<span class="abEwbP miss">Needed · bill ≥ ${inr(EWB_MIN)}</span>` : `<span class="abEwbP na">Not needed under ${inr(EWB_MIN)}</span>`}
+      <label class="st">E-way bill no. <input class="no" maxlength="14" inputmode="numeric" placeholder="12 digits" value="${esc(d.no || "")}"></label>
+      <button type="button" class="btn small" data-a="add">📷 ${n ? "Add page" : "Add hard copy (photo / PDF)"}</button>
+      ${n ? `<button type="button" class="btn small" data-a="view">👁 View</button><button type="button" class="btn small primary" data-a="pdf">⬇ Download PDF for Amazon</button><button type="button" class="btn small" data-a="rm" title="Remove the saved copy">✕</button>` : ""}
+      <span class="st" data-msg></span>`;
+    const msg = t => { const m = box.querySelector("[data-msg]"); if (m) m.textContent = t; };
+    const inp = box.querySelector("input.no");
+    inp.onchange = async () => {
+      const no = inp.value.replace(/\s/g, "");
+      if (no && !ewbNoOk(no)) { msg("E-way bill no. has 12 digits"); return; }
+      try { await ewbSave(b.id, { ...d, supplier: b.supplier, billNo: b.billNo, billDate: b.billDate, total: b.total, no, files: d.files || [] }); msg("✓ Saved"); } catch (e) { msg("Not saved: " + e.message); }
+    };
+    box.querySelector('[data-a="add"]').onclick = () => ewbPick(async fs => {
+      if (!fs.length) return; msg(`Uploading ${fs.length} file${fs.length > 1 ? "s" : ""}…`);
+      try { const no = inp.value.replace(/\s/g, ""); await ewbAddFiles(b, fs); if (ewbNoOk(no)) { const c = (await ewbLoad())[b.id]; await ewbSave(b.id, { ...c, no }); } toast("E-way bill copy saved"); ewbStrip(box); }
+      catch (e) { msg("Not saved: " + e.message); }
+    });
+    const on = (a, f) => { const x = box.querySelector(`[data-a="${a}"]`); if (x) x.onclick = f; };
+    on("view", () => ewbView(b, d));
+    on("pdf", async () => { msg("Making the PDF…"); try { await ewbPdf(b, { ...d, no: inp.value.replace(/\s/g, "") || d.no }); msg(""); } catch (e) { msg("Could not make the PDF: " + e.message); } });
+    on("rm", async () => { try { if (await ewbRemove(b.id, d)) ewbStrip(box); } catch (e) { msg("Not removed: " + e.message); } });
+  }
+  (function ewbMount() {
+    const st = document.createElement("style"); st.id = "abEwbCss"; st.textContent = EWB_CSS; document.head.append(st);
+    const add = () => {
+      const f = document.getElementById("bf"); if (!f || f.querySelector(".abEwb")) return;
+      const sec = [...f.querySelectorAll(".sec")].find(x => /Products/i.test(x.textContent)); if (!sec) return;
+      const box = document.createElement("div"); box.className = "abEwb";
+      const hint = f.querySelector(".abEditHint"); sec.parentNode.insertBefore(box, hint || sec);
+      ewbStrip(box);
+      ["b_supplier", "b_billNo", "b_total"].forEach(id => { const i = document.getElementById(id); if (i) i.addEventListener("change", () => ewbStrip(box)); });
+    };
+    new MutationObserver(add).observe(document.body, { childList: true, subtree: true });
+  })();
+
+  /* ---------- tab "E-way bills": every purchase bill of ₹50,000+ ---------- */
+  const EW = { bills: null, f: "miss", q: "" };
+  async function ewTabLoad() {
+    const rows = await sbAll("kind=eq.bill&select=id,supplier:data->>supplier,billNo:data->>billNo,billDate:data->>billDate,total:data->>total,docType:data->>docType");
+    EW.bills = rows.filter(r => r.docType !== "credit" && num(r.total) >= EWB_MIN).map(r => ({ ...r, total: num(r.total) }))
+      .sort((a, b) => String(b.billDate).localeCompare(String(a.billDate)));
+    await ewbLoad(true);
+  }
+  async function ewTabRender(reload) {
+    const sec = $("#p-ewb"); if (!sec) return;
+    if (reload || !EW.bills) { sec.innerHTML = `<div class="ab-load">Loading bills of ${inr(EWB_MIN)} and above…</div>`; try { await ewTabLoad(); } catch (e) { sec.innerHTML = `<div class="ab-load">Could not load: ${esc(e.message)}</div>`; return; } }
+    const M = EWB.map || {}, has = r => ((M[r.id] || {}).files || []).length > 0;
+    const miss = EW.bills.filter(r => !has(r)), q = EW.q.toLowerCase();
+    const list = (EW.f === "miss" ? miss : EW.f === "ok" ? EW.bills.filter(has) : EW.bills)
+      .filter(r => !q || [r.supplier, r.billNo, (M[r.id] || {}).no].join(" ").toLowerCase().includes(q));
+    const c = $("#cEwb"); if (c) c.textContent = miss.length;
+    const chip = (k, l) => `<button type="button" class="btn small ewF" data-f="${k}" style="${EW.f === k ? "background:#14213D;color:#fff;border-color:#14213D" : ""}">${l}</button>`;
+    sec.innerHTML = `<div class="banner info">Suppliers give the e-way bill as a <b>hard copy</b> with bills of ${inr(EWB_MIN)} and above. Take a phone photo (or scan) and press <b>Add copy</b> — it is kept with the bill. <b>Download PDF</b> gives one clean PDF to send to Amazon.</div>
+      <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0">${chip("miss", `Copy missing · ${miss.length}`)}${chip("ok", `Copy saved · ${EW.bills.length - miss.length}`)}${chip("all", `All · ${EW.bills.length}`)}
+        <input type="search" class="ewQ" placeholder="Search supplier, bill no., e-way bill no." value="${esc(EW.q)}" style="flex:1;min-width:220px"></div>
+      <div class="tablebox"><table class="ab-t"><thead><tr><th>Bill date</th><th>Supplier</th><th>Bill no.</th><th class="r">Amount</th><th style="width:170px">E-way bill no.</th><th>Copy</th><th></th></tr></thead><tbody>
+      ${list.length ? list.slice(0, 300).map(r => { const d = M[r.id] || {}, n = (d.files || []).length; return `<tr data-id="${esc(r.id)}">
+        <td class="num">${esc(fmtD(r.billDate || ""))} <span class="sub">${esc(String(r.billDate || "").slice(0, 4))}</span></td><td><span class="pn">${esc(r.supplier)}</span></td><td class="mono">${esc(r.billNo)}</td><td class="r num">${inr(r.total, 2)}</td>
+        <td><input class="ewNo" data-id="${esc(r.id)}" value="${esc(d.no || "")}" maxlength="14" inputmode="numeric" placeholder="12 digits" style="width:140px;font-family:ui-monospace,monospace"></td>
+        <td>${n ? `<span class="abEwbP ok">✓ ${n} page${n > 1 ? "s" : ""}</span>` : `<span class="abEwbP miss">Missing</span>`}</td>
+        <td class="r" style="white-space:nowrap"><button class="btn small ewAdd" data-id="${esc(r.id)}">📷 ${n ? "Add page" : "Add copy"}</button>${n ? ` <button class="btn small ewView" data-id="${esc(r.id)}">👁 View</button> <button class="btn small primary ewPdf" data-id="${esc(r.id)}">⬇ PDF</button>` : ""}</td></tr>`; }).join("")
+        : `<tr><td colspan="7" class="sub" style="padding:18px;text-align:center">${EW.f === "miss" ? "Every bill of " + inr(EWB_MIN) + "+ has its e-way bill copy. 👍" : "Nothing here."}</td></tr>`}
+      </tbody></table></div>${list.length > 300 ? `<div class="sub" style="margin-top:6px">Showing 300 of ${list.length} — search to narrow down.</div>` : ""}`;
+    const byId = id => EW.bills.find(x => x.id === id);
+    sec.querySelectorAll(".ewF").forEach(b => b.onclick = () => { EW.f = b.dataset.f; ewTabRender(false); });
+    const qi = sec.querySelector(".ewQ"); qi.oninput = () => { EW.q = qi.value; clearTimeout(EW.t); EW.t = setTimeout(() => { ewTabRender(false); const n = $("#p-ewb .ewQ"); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 250); };
+    sec.querySelectorAll(".ewNo").forEach(i => i.onchange = async () => {
+      const no = i.value.replace(/\s/g, ""), r = byId(i.dataset.id);
+      if (no && !ewbNoOk(no)) { toast("E-way bill no. has 12 digits"); return; }
+      try { await ewbSave(r.id, { ...(M[r.id] || {}), supplier: r.supplier, billNo: r.billNo, billDate: r.billDate, total: r.total, no, files: (M[r.id] || {}).files || [] }); toast("Saved"); } catch (e) { toast("Not saved: " + e.message, 5000); }
+    });
+    sec.querySelectorAll(".ewAdd").forEach(b => b.onclick = () => ewbPick(async fs => {
+      if (!fs.length) return; const r = byId(b.dataset.id); b.disabled = true; b.textContent = "Uploading…";
+      try { await ewbAddFiles(r, fs); toast(`E-way bill copy saved · ${r.supplier} ${r.billNo}`); } catch (e) { toast("Not saved: " + e.message, 6000); }
+      ewTabRender(false);
+    }));
+    sec.querySelectorAll(".ewView").forEach(b => b.onclick = () => { const r = byId(b.dataset.id); ewbView(r, M[r.id] || {}); });
+    sec.querySelectorAll(".ewPdf").forEach(b => b.onclick = async () => {
+      const r = byId(b.dataset.id); b.disabled = true; const t = b.textContent; b.textContent = "Making…";
+      try { await ewbPdf(r, M[r.id] || {}); } catch (e) { toast("Could not make the PDF: " + e.message, 6000); }
+      b.disabled = false; b.textContent = t;
+    });
+  }
+  function ewbTabMount() {
+    const nav = document.querySelector("nav.tabs"), wrap = document.querySelector(".wrap");
+    if (!nav || !wrap || document.getElementById("tabEwb")) return !!document.getElementById("tabEwb");
+    const t = document.createElement("button");
+    t.className = "tab"; t.id = "tabEwb"; t.type = "button"; t.setAttribute("role", "tab"); t.dataset.tab = "ewb"; t.setAttribute("aria-selected", "false");
+    t.innerHTML = `E-way bills<span class="c" id="cEwb">…</span>`;
+    nav.append(t);
+    const sec = document.createElement("section"); sec.className = "panel"; sec.id = "p-ewb"; sec.hidden = true; wrap.append(sec);
+    t.onclick = () => {
+      document.querySelectorAll(".wrap > section.panel").forEach(p => p.hidden = p !== sec);
+      document.querySelectorAll("nav.tabs .tab").forEach(b => b.setAttribute("aria-selected", String(b === t)));
+      ewTabRender(true);
+    };
+    nav.querySelectorAll(".tab").forEach(b => { if (b !== t) b.addEventListener("click", () => { sec.hidden = true; t.setAttribute("aria-selected", "false"); }); });
+    setTimeout(() => ewTabLoad().then(() => { const M = EWB.map || {}, c = $("#cEwb"); if (c) c.textContent = EW.bills.filter(r => !((M[r.id] || {}).files || []).length).length; }).catch(e => console.warn("ewb", e)), 5000);
+    return true;
+  }
+  const iv4 = setInterval(() => { if (ewbTabMount()) clearInterval(iv4); }, 700);
 })();

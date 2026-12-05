@@ -36,6 +36,10 @@
   'Add ASINs' button: paste ASINs / Amazon links (not necessarily ours) -> meesho-robot reads Amazon's catalogue -> added to the pick list as EXT items; Fill uses those details (owner does NOT want an Excel download; axExcel() kept unused).
   Review table: editable title + 'Pack of N' per product (cost, MRP, weight x N, stock / N, title gets '(Pack of N)'); saved online in meeshoTplIndex.packs.<key>; MRP typed for a pack saved as mrp.<ASIN>x<N>.
   Meesho rules checked before download (`issues()`): MRP >= price x 1.10, no learned blocked word in Brand, required boxes filled. Only rows that pass are written to the file.
+- **E-way bill copies** (owner 5 Dec 2026, "suppliers give HARD COPY only, need PDF for Amazon"): block "E-WAY BILLS" at the end of `console/sale-autobill.js`.
+  Bill screen strip (above Products) + tab "E-way bills" (bills >= Rs 50,000, missing first): photo/scan -> Purchase Bills Apps Script `photoUpload`
+  (Drive, billNo "EWB <no>") -> Supabase kind `ewb` id = bill id {no, files, supplier, billNo, billDate, total}; "Download PDF" merges all pages (pdf-lib, A4).
+  No robot can fetch e-way bills from the government portal (captcha + OTP); never build look-alike e-way bill PDFs.
 - Auto sale bills (`console/sale-autobill.js`) is loaded on the Purchase & Sales page (`page.purchase-bills.liquid`)
   by the block `AIKM AUTO SALE BILLS LOADER` just before `</body>`. Keep that block when replacing that template.
   It saves records of kind `autobill_done` and `autobill_map` in Supabase — do not delete them.
