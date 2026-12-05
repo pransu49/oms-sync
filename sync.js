@@ -455,7 +455,7 @@ async function archiveMain() {
     orderDate: o.orderDate, shipmentDate: o.shipmentDate, channel: o.channel, channelOrderId: o.channelOrderId, channelSubOrderId: o.channelSubOrderId,
     asin: o.asin || '', sku: o.sku, productName: o.productName, qty: o.qty, status: o.status,
     // Bulk Refund "Find orders" falls back to the archive for orders older than 15 days (owner 5 Dec 2026) -> it needs the amounts too
-    price: o.price, shippingCharge: o.shippingCharge, taxRate: o.taxRate, orderType: o.orderType }));
+    price: o.price ?? '', shippingCharge: o.shippingCharge ?? '', taxRate: o.taxRate ?? '', orderType: o.orderType ?? '' }));
   await pushToFirestore(shipped, ARCHIVE_DOC);
   console.log(`Archive saved: ${shipped.length} shipped order line(s) of ${all.length}. Done.`);
 }
