@@ -404,6 +404,88 @@ const TAX_CODE_RATE = {
   A_GEN_PEAK_CESS12: 40, A_GEN_STANDARDtoHIGHPEAK2025: 40, A_GEN_HIGHPEAK: 40,
 };
 
+// ── NIGHTLY MRP + GST/HSN AUTO-FIX (owner 5 Dec 2026, "automatic MRP & HSN update daily at 2 AM if any mismatch, all accounts").
+// Runs ONCE per IST day per account, on the first FULL sync at/after 2 AM IST. Same safety rules as the Amazon page's
+// "Fix N MRP / GST-HSN from LOTS" buttons, but stricter: only SAVED ASIN mappings to LOTS (single item, pack, combo) - no name guesses,
+// no vendor mappings. It only QUEUES requests (spapiMrpUpdates / spapiHsnUpdates, source 'nightly'); the normal Step 0 of the
+// next sync sends them to Amazon. A target that Amazon did not take after 2 nights is not queued again (state doc).
+// MRP rules: listing in stock-or-not, Amazon MRP missing or within 0.65-1.35x of LOTS, no "Pack of N" title on a single-item mapping,
+// sale price not above the LOTS MRP. GST: LOTS rate must be a current slab (0/0.25/3/5/18/40). HSN: Amazon missing or different
+// (Amazon's longer code that starts with the LOTS code counts as a match). Max 250 MRP + 250 GST/HSN per account per night.
+// Firebase: per account per night 1 read + 1 write (state doc spapiSnapshots/<acct>_autoFix) + 1 write per queued fix.
+async function runNightlyTaxMrpFix() {
+  if (SYNC_MODE !== 'full' || String(process.env.NIGHTLY_FIX || 'on') === 'off') return;
+  const IST = 5.5 * 3600e3, ist = new Date(Date.now() + IST), day = ist.toISOString().slice(0, 10), hr = ist.getUTCHours();
+  const live = hr >= 2 && hr < 9;   // window 2 AM - 9 AM IST (full runs every 2 h, so at least 3 chances); outside it: preview in the log only, 0 writes
+  const ref = db.collection(SNAP_COL).doc(`${ACCOUNT_LABEL}_autoFix`), st0 = live ? await ref.get() : null, st = st0 && st0.exists ? st0.data() : {};
+  if (live && st.day === day) return;
+  const { lots, map } = await loadCostData();
+  const tries = st.tries || {}, newTries = {}, now = Date.now();
+  const num = (x) => { const n = parseFloat(x); return isNaN(n) ? null : n; };
+  const hsnN = (h) => { const d = String(h == null ? '' : h).replace(/\D/g, ''); return d || null; };
+  const packOf = (t) => { const r = /pack\s*of\s*(\d{1,2})|set\s*of\s*(\d{1,2})|combo\s*of\s*(\d{1,2})|\b(\d{1,2})\s*-?\s*(?:pack|pcs|pieces|units)\b/i.exec(String(t || '')); const n = r ? +(r[1] || r[2] || r[3] || r[4]) : 1; return n >= 1 && n <= 50 ? n : 1; };
+  function lotsFor(asin) {   // LOTS product (or a pack / combo built from LOTS items) for a SAVED mapping
+    const m = map[asin]; if (!m || (m.vendorName && m.vendorName !== 'LOTS') || m.vendor && m.vendor.key) return null;
+    const parts = Array.isArray(m.parts) && m.parts.length ? m.parts : (m.code ? [{ code: m.code, qty: 1 }] : []);
+    if (!parts.length) return null;
+    let mrp = 0, mrpOk = true, gst = null, hsn = null, gOk = true;
+    for (const x of parts) {
+      const p = lots[String(x.code)]; if (!p) return null;
+      const u = Math.max(1, +x.qty || 1) / Math.max(1, parseInt(x.lotsPack) || 1), pm = num(p.mrp), g = num(p.gst);
+      pm && pm > 0 ? mrp += pm * u : mrpOk = false;
+      if (g == null) gOk = false; else if (gst == null || g > gst) { gst = g; hsn = p.hsn || null; }
+    }
+    const single = parts.length === 1 && (+parts[0].qty || 1) === 1 && !(parseInt(parts[0].lotsPack) > 1);
+    return { mrp: mrpOk ? Math.round(mrp * 100) / 100 : null, gst: gOk ? gst : null, hsn: hsnN(hsn), single };
+  }
+  const mrpQ = [], taxQ = [];
+  Object.values(SNAP.inventory).forEach((i) => {
+    if (!i || i.account !== ACCOUNT_LABEL || !i.sku || !i.asin) return;
+    if (i.fulfillmentChannel && i.fulfillmentChannel !== 'DEFAULT') return;   // FBA listings: leave alone
+    const L = lotsFor(i.asin); if (!L) return;
+    // MRP
+    if (L.mrp != null && mrpQ.length < 250) {
+      const am = num(i.mrp), price = num(i.price);
+      const differs = am == null || Math.abs(am - L.mrp) >= 0.5, ratioOk = am == null || (am / L.mrp > 0.65 && am / L.mrp < 1.35);
+      const packTitle = L.single && packOf(i.name) > 1, priceOver = price != null && price > L.mrp;
+      const key = 'm|' + i.sku + '|' + L.mrp, t = tries[key] || 0;
+      if (differs && ratioOk && !packTitle && !priceOver && t < 2) { mrpQ.push([i, L.mrp]); newTries[key] = t + 1; }
+    }
+    // GST + HSN
+    if (taxQ.length < 250) {
+      const fix = {}, amzG = i.taxCode && i.taxCode in TAX_CODE_RATE ? TAX_CODE_RATE[i.taxCode] : null, amzH = hsnN(i.hsnCode);
+      if (L.gst != null && L.gst in GST_CODE && amzG !== L.gst) fix.taxCode = GST_CODE[L.gst];
+      if (L.hsn && (!amzH || (amzH !== L.hsn && !amzH.startsWith(L.hsn)))) fix.hsnCode = L.hsn;
+      const l = i.lastTaxPush;
+      const recent = l && ((l.status === 'failed' && now - l.at < 3 * 864e5) ||
+        (l.status === 'applied' && now - l.at < 864e5 && (!fix.taxCode || l.taxCode === fix.taxCode) && (!fix.hsnCode || l.hsnCode === fix.hsnCode)));
+      const key = 't|' + i.sku + '|' + (fix.taxCode || '') + '|' + (fix.hsnCode || ''), t = tries[key] || 0;
+      if ((fix.taxCode || fix.hsnCode) && !recent && t < 2) { taxQ.push([i, fix]); newTries[key] = t + 1; }
+    }
+  });
+  if (!live) {
+    console.log(`Nightly MRP + GST/HSN fix PREVIEW (runs for real 2-9 AM IST): would queue ${mrpQ.length} MRP and ${taxQ.length} GST/HSN update(s).`);
+    mrpQ.slice(0, 5).forEach(([i, v]) => console.log(`  MRP ${i.sku}: ${i.mrp ?? 'not set'} -> ${v}`));
+    taxQ.slice(0, 5).forEach(([i, f]) => console.log(`  GST/HSN ${i.sku}: ${i.taxCode || '-'} / ${i.hsnCode || '-'} -> ${f.taxCode || 'same'} / ${f.hsnCode || 'same'}`));
+    return;
+  }
+  const W = []; const ts = admin.firestore.FieldValue.serverTimestamp();
+  mrpQ.forEach(([i, v]) => W.push([dbMain.collection('spapiMrpUpdates').doc(`${ACCOUNT_LABEL}_${i.sku}`),
+    { account: ACCOUNT_LABEL, sku: i.sku, oldMrp: i.mrp ?? null, newMrp: v, status: 'pending', source: 'nightly', requestedAt: ts }, false]));
+  taxQ.forEach(([i, f]) => { const d = { account: ACCOUNT_LABEL, sku: i.sku, status: 'pending', source: 'nightly', requestedAt: ts };
+    if (f.taxCode) d.newTaxCode = f.taxCode; if (f.hsnCode) d.newHsnCode = f.hsnCode;
+    W.push([dbMain.collection('spapiHsnUpdates').doc(`${ACCOUNT_LABEL}_${i.sku}`), d, true]); });
+  for (let k = 0; k < W.length; k += 400) { const b = dbMain.batch(); W.slice(k, k + 400).forEach(([r, d, merge]) => merge ? b.set(r, d, { merge: true }) : b.set(r, d)); await b.commit(); }
+  // keep only the tries of targets still open (others are fixed or changed)
+  const keep = {}; Object.keys(newTries).forEach((k) => { keep[k] = newTries[k]; });
+  await ref.set({ day, at: now, mrp: mrpQ.length, tax: taxQ.length, tries: keep });
+  console.log(`Nightly MRP + GST/HSN fix: queued ${mrpQ.length} MRP and ${taxQ.length} GST/HSN update(s) from LOTS (sent at the next sync).`);
+  if (mrpQ.length || taxQ.length) try {
+    const { notify } = require('./telegram');
+    await notify(`🌙 <b>Nightly MRP / GST-HSN fix · ${ACCOUNT_LABEL}</b>\nQueued ${mrpQ.length} MRP + ${taxQ.length} GST/HSN update(s) from LOTS. Amazon is updated at the next sync.`, { html: true, cat: 'system' });
+  } catch (e) { /* Telegram optional */ }
+}
+
 async function syncOrders() {
   // Orders changed since the last sync (new orders AND status changes like cancellations),
   // with a 10-minute overlap. First run / no history: orders created in the last 24 hours.
@@ -3202,6 +3284,7 @@ async function runSync() {
 
   console.log('Step 3a2: removing listings that no longer exist on Amazon...');
   await pruneRemovedListings(asinsFromInventory).catch((e) => console.warn('Prune skipped (sync continues):', e.message || e));
+  await runNightlyTaxMrpFix().catch((e) => console.warn('Nightly MRP/GST fix skipped (sync continues):', e.message || e));
 
   console.log('Step 3b: saving compact snapshot for the Amazon page...');
   await writeSnapshot();

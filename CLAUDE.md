@@ -152,6 +152,13 @@
   Dark navy header + borderless menu buttons (gold Add ASIN, red badges for Fix costs / In loss, group dividers before Needs attention + In loss), KPI cards
   as stat strips (one panel, thin dividers), full-width tab bar with gold underline. The page's tabler icon font does NOT load - the block draws KPI/tab/search
   icons as inline SVG (and swaps the In loss / No orders emoji). Keep it the last block; new header buttons get the same style automatically.
+- **Nightly MRP + GST/HSN auto-fix** (owner 5 Dec 2026, "automatic MRP & HSN update daily at 2 AM if mismatch, all accounts"): `runNightlyTaxMrpFix()` in
+  `spapi-sync.js` (after Step 3a2, FULL runs only). Once per IST day per account, first full run 2-9 AM IST: compares the snapshot listings with LOTS via
+  SAVED ASIN mappings only (single / pack / combo; no name guesses, no vendor mappings, no FBA) and QUEUES `spapiMrpUpdates` / `spapiHsnUpdates`
+  (source 'nightly'); the next sync's Step 0 sends them. MRP: Amazon missing or 0.65-1.35x of LOTS, no Pack-of-N title on a single item, price <= LOTS MRP.
+  GST: current slabs only; HSN: Amazon's longer code starting with LOTS' counts as match. Same target max 2 nights (`tries` in `spapiSnapshots/<acct>_autoFix`).
+  Max 250 + 250 per account per night; Telegram summary. Outside the window full runs only log a PREVIEW (0 writes). Env `NIGHTLY_FIX=off` stops it.
+  Firebase: 1 read + 1 write per account per night + 1 write per queued fix.
 - **Usage meter**: every robot prints `FBMETER ...` (from `fb-meter.js`, first line of each script) and the sync prints
   `FIREBASE OPS` + `FIREBASE OPS BY COLLECTION` — use these to estimate before shipping. `usage-diag.yml` (manual) prints hourly
   Firestore ops per project from Cloud Monitoring.
