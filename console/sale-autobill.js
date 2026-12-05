@@ -1039,6 +1039,11 @@
     }
     list();
   }
+  /* HSN for the e-way bill portal (owner 5 Dec 2026: "INVALID HSN CODE 9109100 / 40299"): spices, dairy etc. start with 0
+     (0910 91 00, 0402 99). As a number the 0 was lost -> portal refused. Codes are 4/6/8 digits: a lost 0 is put back,
+     and a code starting with 0 is sent as text so the 0 stays. */
+  const hsnFix = h => { let x = String(h ?? "").replace(/\D/g, ""); if (x.length % 2 === 1) x = "0" + x; return x; };
+  const hsnOut = h => (/^0/.test(h) ? h : +h || 0);
   function ewbJson(invs, o) {
     const st = D.settings || {}, g = String(st.gstin || "09AARCA8877D2ZZ").toUpperCase(), sc = +g.slice(0, 2);
     const cut = (t, n) => String(t || "").replace(/\s+/g, " ").trim().slice(0, n);
@@ -1054,12 +1059,16 @@
         // one line per HSN + GST rate keeps the e-way bill short (portal limit 250 lines)
         const grp = new Map();
         (v.items || []).forEach(it => {
-          const k = String(it.hsn) + "|" + num(it.gstPct), x = grp.get(k) || { hsn: String(it.hsn), g: num(it.gstPct), q: 0, tx: 0, names: [] };
-          x.q += num(it.qty); x.tx += money(num(it.qty) * num(it.rate)); if (x.names.length < 3) x.names.push(it.name); grp.set(k, x);
+          const h = hsnFix(it.hsn), k = h + "|" + num(it.gstPct), x = grp.get(k) || { hsn: h, g: num(it.gstPct), q: 0, tx: 0, names: [] };
+          // same line maths as the sale bill (qty x rate - discount), so item totals = bill taxable
+          x.q += num(it.qty); x.tx += money(num(it.qty) * num(it.rate) * (1 - num(it.discPct) / 100)); if (x.names.length < 3) x.names.push(it.name); grp.set(k, x);
         });
-        const items = [...grp.values()].map((x, i) => ({
+        // paise rounding: put any difference on the biggest line so the lines add up exactly to the bill's taxable value
+        const gl = [...grp.values()], diff = money(money(v.taxable) - money(gl.reduce((a, x) => a + money(x.tx), 0)));
+        if (gl.length && diff && Math.abs(diff) < 5) { const big = gl.reduce((a, b) => (b.tx > a.tx ? b : a)); big.tx = money(big.tx + diff); }
+        const items = gl.map((x, i) => ({
           itemNo: i + 1, productName: cut(x.names[0], 100), productDesc: cut(x.names.join(", ") + (x.names.length >= 3 ? " etc." : ""), 100),
-          hsnCode: +x.hsn, quantity: money(x.q), qtyUnit: "NOS", taxableAmount: money(x.tx),
+          hsnCode: hsnOut(x.hsn), quantity: money(x.q), qtyUnit: "NOS", taxableAmount: money(x.tx),
           sgstRate: inter ? 0 : x.g / 2, cgstRate: inter ? 0 : x.g / 2, igstRate: inter ? x.g : 0, cessRate: 0, cessNonAdvol: 0,
         }));
         const main = [...grp.values()].sort((a, b) => b.tx - a.tx)[0];
@@ -1070,7 +1079,7 @@
           transactionType: 1, totalValue: money(v.taxable), cgstValue: money(v.cgst), sgstValue: money(v.sgst), igstValue: money(v.igst), cessValue: 0, TotNonAdvolVal: 0,
           OthValue: money(v.roundOff), totInvValue: money(v.total),
           transMode: 1, transDistance: String(o.km), transporterName: "", transporterId: "", transDocNo: "", transDocDate: "", vehicleNo: o.veh, vehicleType: "R",
-          mainHsnCode: main ? +main.hsn : 0, itemList: items,
+          mainHsnCode: main ? hsnOut(main.hsn) : 0, itemList: items,
         };
       }),
     };
