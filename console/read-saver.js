@@ -176,3 +176,16 @@
   new MutationObserver(function () { if (!document.getElementById("aikmBillChip") && document.getElementById("aikmStatus")) { if (window.__aikmBillU) draw(window.__aikmBillU); else tick(); } }).observe(document.documentElement, { childList: true, subtree: true });
   setInterval(tick, 60e3); setTimeout(tick, 4000);
 })();
+
+/* Owner 5 Dec 2026: NimbusPost is not used - hide its row in the "Background syncs" list (the list itself lives in the Shopify console JS). */
+(function () {
+  if (window.__aikmNoNimbusRow) return; window.__aikmNoNimbusRow = true;
+  function hide() {
+    document.querySelectorAll(".sh-row").forEach(function (r) {
+      var n = r.querySelector(".sh-name");
+      if (n && /^\s*NimbusPost sync/.test(n.textContent) && r.style.display !== "none") r.style.display = "none";
+    });
+  }
+  new MutationObserver(hide).observe(document.documentElement, { childList: true, subtree: true });
+  hide();
+})();

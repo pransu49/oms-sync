@@ -1,0 +1,21 @@
+name: Remove NimbusPost health entry (one-off)
+on:
+  workflow_dispatch: {}
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm install --no-save firebase-admin@12
+      - shell: bash
+        run: |
+          node -e "
+          const a=require('firebase-admin');
+          a.initializeApp({credential:a.credential.cert(JSON.parse(process.env.SA))});
+          a.firestore().collection('aikm_admin').doc('syncHealth').update({nimbus:a.firestore.FieldValue.delete()}).then(()=>{console.log('nimbus entry removed');process.exit(0)}).catch(e=>{console.log('failed',e.message);process.exit(1)});
+          "
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
