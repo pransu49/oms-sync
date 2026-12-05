@@ -1970,6 +1970,36 @@
   var k2 = 0, iv2 = setInterval(function () { (document.head || document.documentElement).appendChild(st); if (++k2 > 25) clearInterval(iv2); }, 1000);
 } catch (e) { console.warn("bb pct", e); } })();
 
+/* ===== Dead-save cleaner (owner 5 Dec 2026, "why am I getting this red alert most of the time"): the red bar "Your last action has not
+   reached the cloud yet" came from an Order Mapper save made SIGNED OUT on 17 Nov (before the sign-in gate). Signed-out writes can never
+   pass the Firestore rules, so they wait in the browser forever and keep the bar red. This removes signed-out writes older than 1 hour
+   from the browser's Firebase queues of our 3 live projects (+ test) - never the POS (no sign-in there). 0 Firebase. Keep this block. ===== */
+(function () { try {
+  if (window.__aikmDeadClean || !window.indexedDB || !indexedDB.databases) return; window.__aikmDeadClean = 1;
+  setTimeout(function () {
+    indexedDB.databases().then(function (list) {
+      (list || []).map(function (d) { return d.name || ""; })
+        .filter(function (n) { return /^firestore\//.test(n) && /aikm--order-file|noworry-b7d56|aikm-oms-sync|aikm-test/.test(n) && !/sasta-store-pos/.test(n); })
+        .forEach(function (name) {
+          var rq = indexedDB.open(name); rq.onsuccess = function () { var db = rq.result;
+            try {
+              if (!db.objectStoreNames.contains("mutations")) return db.close();
+              var stores = ["mutations"].concat(db.objectStoreNames.contains("documentMutations") ? ["documentMutations"] : []);
+              var tx = db.transaction(stores, "readwrite"), M = tx.objectStore("mutations"), dead = {}, n = 0;
+              var g = M.getAll(); g.onsuccess = function () {
+                (g.result || []).forEach(function (m) { if (m && m.userId === "" && Date.now() - (m.localWriteTimeMs || 0) > 3600e3) { dead[m.batchId] = 1; M.delete(m.batchId); n++; } });
+                if (n && stores.length > 1) { var c = tx.objectStore("documentMutations").openCursor(); c.onsuccess = function () { var cur = c.result; if (!cur) return;
+                  var k = cur.key; if (Array.isArray(k) && k[0] === "" && dead[k[k.length - 1]]) cur.delete(); cur.continue(); }; }
+              };
+              tx.oncomplete = function () { db.close(); if (n) console.log("AIKM: removed " + n + " old signed-out save(s) from " + name); };
+              tx.onerror = function () { db.close(); };
+            } catch (e) { try { db.close(); } catch (x) {} }
+          };
+        });
+    }).catch(function () {});
+  }, 4000);
+} catch (e) {} })();
+
 /* ===== Premium Inventory table (owner 5 Dec 2026, "properly aligned and managed like big brands"): design layer only, 0 Firebase.
    Fixed column widths, top-aligned cells, joined input+button controls (Price / MAX / MRP / Manual), uniform pills, aligned GST & HSN grid.
    Scoped to #spapiInventoryTable_cards. Keep this block (before the ULTRA skin, which stays last). ===== */

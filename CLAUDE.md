@@ -176,6 +176,10 @@
   in main `aikm_admin/bbDaily.<acct>.<day>` {kh, kn, pct} (same rule, our accounts = ourSellers; written with the existing daily numbers, 0 extra writes);
   days without `pct` fall back to held ÷ (held + lost). Page: 1 read per open (10 min cache). CSS `aikmBbpCss`: header menu on ONE row (search flexes,
   icon-only buttons under 1500 px with tooltips), KPI groups 4:6 (stacked under 1280 px), tables scroll inside their card. COMPACT KPI cards (owner 5 Dec 2026 "too much screen"): ~66 px high, group name in a small left column, 22 px numbers.
+- **Dead-save cleaner** (owner 5 Dec 2026, red bar "Your last action has not reached the cloud yet" most of the time): cause = an Order Mapper
+  save made SIGNED OUT on 17 Nov waiting in the browser's Firebase queue for ever (signed-out writes never pass the rules). Block "Dead-save cleaner"
+  in `amazon-name-search.js` AND at the end of `refund-tab.js` (keep both) deletes signed-out (userId "") queued writes older than 1 h from the
+  IndexedDB queues of the live projects + aikm-test, 4 s after load. Never the POS DB (sasta-store-pos has no sign-in). 0 Firebase.
 - **Premium Inventory table** (owner 5 Dec 2026, "properly aligned like big brands"): block "Premium Inventory table" in `amazon-name-search.js`,
   just BEFORE the ultra skin (style `aikmInvPremCss`, scoped to `#spapiInventoryTable_cards`): fixed column widths, top-aligned cells, joined
   input+button controls (SELL / MAX / MRP / Manual), uniform pills, aligned GST & HSN grid. Design only, 0 Firebase. Keep it.
