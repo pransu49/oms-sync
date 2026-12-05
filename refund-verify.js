@@ -60,10 +60,23 @@ async function call(sp, args) {
 
 (async () => {
   let req = []; try { req = JSON.parse(process.env.REQ || '[]'); } catch (e) {}
+  // AUTO (schedule, 3x a day - owner 6 Dec 2026): every order on the refund list, the Ready list and every scanned parcel
+  // that is not refunded / cancelled yet. No need to press Check status for these.
+  if (!req.length && process.env.AUTO === 'on') {
+    const g = async (d) => { try { const x = await oms.collection('aikm_admin').doc(d).get(); return x.exists ? x.data() : {}; } catch (e) { return {}; } };
+    const [list, prop, scan, prevV] = await Promise.all([g('omsRefundOrders'), g('refundProposals'), g('returnScans'), g('refundVerify')]);
+    const seen = {}, pv = prevV.v || {};
+    const add = (a, o, d) => { if (!/^\d{3}-\d{7}-\d{7}$/.test(o || '') || seen[o]) return; const v = pv[o]; if (v && (v.rf > 0 || v.az === 'Canceled')) return; seen[o] = 1; req.push({ a: a || '', o, d: d || '' }); };
+    (list.orders || []).forEach((x) => add(x.a, x.o, String(x.d || '').slice(0, 10)));
+    (prop.items || []).forEach((x) => add(x.a, x.o, ''));
+    Object.values(scan.s || {}).forEach((x) => x && add(x.a, x.o, ''));
+    console.log(`AUTO: ${req.length} order(s) to check (refund list + Ready list + scanned parcels, already refunded / cancelled skipped).`);
+    if (!req.length) { console.log('Nothing to check.'); process.exit(0); }
+  }
   req = req.filter((x) => x && /^\d{3}-\d{7}-\d{7}$/.test(x.o));
   const want = {}; req.forEach((x) => { want[x.o] = { a: x.a, d: String(x.d || '').slice(0, 10) }; });
   const ids = Object.keys(want); if (!ids.length) throw new Error('No orders received.');
-  const total = ids.length, out = {}; ids.forEach((id) => (out[id] = { at: nowIso() }));
+  const total = ids.length, out = {}; ids.forEach((id) => (out[id] = { at: nowIso(), a: want[id].a || undefined }));
   const live = (step, done) => verRef.set({ live: { state: 'running', step, done: done || 0, total, by: process.env.REQUESTED_BY || 'console', updatedAt: nowIso() } }, { merge: true });
   console.log(`Checking ${total} order(s).`); await live('ProShip…');
 
@@ -131,6 +144,21 @@ async function call(sp, args) {
 
   // 2. Amazon order status — 50 orders per call, per account
   await live('Amazon order status…');
+  // orders without a known account (scanned by order ID): ask every account - only the owner account answers
+  const noAcc = ids.filter((id) => !accountOf(want[id].a));
+  const { connected } = require('./refund-accounts');
+  if (noAcc.length) {
+    for (const A of connected()) {
+      const sp = new SellingPartnerAPI({ region: 'eu', refresh_token: A.token, credentials: { SELLING_PARTNER_APP_CLIENT_ID: process.env.SPAPI_CLIENT_ID, SELLING_PARTNER_APP_CLIENT_SECRET: process.env.SPAPI_CLIENT_SECRET } });
+      const left = noAcc.filter((id) => !accountOf(want[id].a));
+      for (let i = 0; i < left.length; i += 50) {
+        try { const r = await call(sp, { operation: 'getOrders', endpoint: 'orders', query: { MarketplaceIds: ['A21TJRUUN4KGV'], AmazonOrderIds: left.slice(i, i + 50) } });
+          ((r && r.Orders) || []).forEach((o) => { const id = o.AmazonOrderId; if (!want[id]) return; want[id].a = A.name; out[id].a = A.name; if (!want[id].d) want[id].d = String(o.PurchaseDate || '').slice(0, 10); }); } catch (e) {}
+        await sleep(1100);
+      }
+    }
+    console.log(`Account found for ${noAcc.filter((id) => accountOf(want[id].a)).length} of ${noAcc.length} order(s) without one.`);
+  }
   const byAcc = {}; ids.forEach((id) => { const A = accountOf(want[id].a); if (A) (byAcc[A.key] = byAcc[A.key] || { A, ids: [] }).ids.push(id); });
   const sps = {};
   for (const { A, ids: list2 } of Object.values(byAcc)) {

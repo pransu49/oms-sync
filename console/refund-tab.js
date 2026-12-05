@@ -130,7 +130,7 @@ html#aikm body #tab-refund details.rf-how[open] summary{margin-bottom:10px;}\
         '<div class="rf-tabs"><button type="button" class="on" data-rf-view="ready">Ready to refund <b id="rfTabReady"></b></button><button type="button" data-rf-view="scan">Scan returns <b id="rfTabScan"></b></button><button type="button" data-rf-view="find">Find by order ID</button></div>' +
         '<div class="panel rf-ready" id="rfReady"><h2><span class="rf-meta" id="rfReadyAt"></span></h2><div id="rfReadyBody"><div class="rf-empty">Loading…</div></div></div>' +
         '<div class="panel" id="rfScan"><h2><span>Scan returned parcels</span><span class="rf-meta" id="rfScStats"></span>' +
-          '<span class="rf-tools"><button type="button" class="secondary" id="rfScList">List</button><button type="button" class="secondary" id="rfScCsv" title="Download all scans (CSV)"><i class="ti ti-download"></i></button><button type="button" class="btn-gold" id="rfScLoad" title="Load every scanned order that is not refunded yet into the list below">Refund scanned orders</button></span></h2>' +
+          '<span class="rf-tools"><button type="button" class="secondary" id="rfScChk" title="Check courier status, Amazon status and refunds of every scanned order now (also runs by itself 3 times a day)">Check status</button><button type="button" class="secondary" id="rfScList">List</button><button type="button" class="secondary" id="rfScCsv" title="Download all scans (CSV)"><i class="ti ti-download"></i></button><button type="button" class="btn-gold" id="rfScLoad" title="Load every scanned order that is not refunded yet into the list below">Refund scanned orders</button></span></h2>' +
           '<div class="rf-scrow"><input id="rfScIn" placeholder="Scan AWB or order ID here — press Enter" autocomplete="off"><button type="button" class="secondary" id="rfScBulkBtn">Paste many</button></div>' +
           '<div id="rfScBulk" style="display:none"><textarea id="rfScTa" placeholder="One per line: AWB, or order ID, or order ID + AWB"></textarea><div class="rf-row"><button type="button" class="btn-gold" id="rfScAdd">Add all</button><span class="rf-meta">Saved for every device.</span></div></div>' +
           '<div id="rfScMsg"></div><div id="rfScTbl" style="display:none"></div></div>' +
@@ -433,8 +433,8 @@ html#aikm body #tab-refund details.rf-how[open] summary{margin-bottom:10px;}\
       render();
     }, function () {});
   }
-  async function runVerify() {
-    var byO = {}; sel.forEach(function (o) { if (!byO[o.o]) byO[o.o] = { a: o.a, o: o.o, d: isoDay(o.d) }; });
+  async function runVerify(list) {
+    var byO = {}; (list || sel).forEach(function (o) { if (o && o.o && !byO[o.o]) byO[o.o] = { a: o.a || "", o: o.o, d: isoDay(o.d) }; });
     var req = Object.keys(byO).map(function (k) { return byO[k]; });
     if (!req.length) { toast("Load orders first (step 1).", true); return; }
     if (req.length > 1300) { toast("Too many orders for one check (" + req.length + ") — filter by account first.", true); return; }
@@ -568,9 +568,10 @@ html#aikm body #tab-refund details.rf-how[open] summary{margin-bottom:10px;}\
     $("rfScStats").textContent = keys.length ? "Today " + nToday + " · Total " + keys.length + (nMiss ? " · " + nMiss + " not matched" : "") : "";
     if ($("rfScTbl").style.display !== "none") {
       var rows = keys.map(function (k) { return [k, scanRaw[k] || {}]; }).sort(function (a, b) { return String(b[1].t).localeCompare(String(a[1].t)); }).slice(0, 200);
-      $("rfScTbl").innerHTML = '<div class="table-scroll" style="max-height:300px;margin-top:10px"><table class="rf-at"><thead><tr><th>Scanned</th><th>Order</th><th>AWB</th><th>Account</th><th>Refund</th><th></th></tr></thead><tbody>' +
-        rows.map(function (r) { var x = r[1], c = x.o && apiRef[x.o];
-          return "<tr><td>" + esc(when(x.t)) + "</td><td>" + (x.o ? esc(x.o) : '<span class="rf-pill amber">Not matched</span>') + "</td><td>" + esc(x.aw || "—") + "</td><td>" + esc(x.a || "—") + "</td><td>" + (c ? '<span class="rf-ok">Refunded ₹' + c.r + "</span>" : x.o ? "Pending" : "—") + '</td><td><button type="button" class="secondary" data-rf-scdel="' + esc(r[0]) + '" style="padding:2px 7px;min-height:0">×</button></td></tr>'; }).join("") + "</tbody></table></div>";
+      $("rfScTbl").innerHTML = '<div class="table-scroll" style="max-height:300px;margin-top:10px"><table class="rf-at"><thead><tr><th>Scanned</th><th>Order</th><th>AWB</th><th>Account</th><th>Status</th><th></th></tr></thead><tbody>' +
+        rows.map(function (r) { var x = r[1], c = x.o && apiRef[x.o], v = x.o && ver[x.o], k = x.o && v ? verdict({ o: x.o, i: "", nb: "" }) : "";
+          var st = c ? '<span class="rf-ok">Refunded ₹' + c.r + "</span>" : k && k !== "scanned" ? "<span class='rf-ver " + VER[k][1] + "'>" + esc(VER[k][0]) + "</span>" : x.o ? '<span class="rf-meta">Not checked yet</span>' : "—";
+          return "<tr><td>" + esc(when(x.t)) + "</td><td>" + (x.o ? esc(x.o) : '<span class="rf-pill amber">Not matched</span>') + "</td><td>" + esc(x.aw || (v && v.aw) || "—") + "</td><td>" + esc(x.a || (v && v.a) || "—") + "</td><td>" + st + '</td><td><button type="button" class="secondary" data-rf-scdel="' + esc(r[0]) + '" style="padding:2px 7px;min-height:0">×</button></td></tr>'; }).join("") + "</tbody></table></div>";
     }
   }
   function scanCsv() {
@@ -586,6 +587,7 @@ html#aikm body #tab-refund details.rf-how[open] summary{margin-bottom:10px;}\
     $("rfScAdd").addEventListener("click", function () { var v = $("rfScTa").value; $("rfScTa").value = ""; addScans(v.split(/\n/)); });
     $("rfScList").addEventListener("click", function () { var t = $("rfScTbl"); t.style.display = t.style.display === "none" ? "" : "none"; renderScan(); });
     $("rfScCsv").addEventListener("click", scanCsv);
+    $("rfScChk").addEventListener("click", function () { runVerify(Object.keys(scans).filter(function (id) { return !apiRef[id]; }).map(function (id) { return { o: id, a: scans[id].a || "" }; })); });
     $("rfScLoad").addEventListener("click", function () {
       var ids = Object.keys(scans).filter(function (id) { return !apiRef[id]; });
       if (!ids.length) { toast("No scanned order is waiting for a refund.", true); return; }
