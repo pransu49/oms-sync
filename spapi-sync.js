@@ -2777,7 +2777,7 @@ function confirmedLotsFor(item, L) {
 // central inventory push + out-of-stock rule + restocks leave held SKUs alone (no robot fights). qty -1 = "Auto" = remove the hold.
 // Firebase: 1 query + 1 hold read per run, 1 write per update.
 const STOCK_HOLD_MS = 7 * 864e5;
-let MANUAL_HOLD = {};
+let MANUAL_HOLD = {}, CENTRAL_LIVE_MAP = null;
 const isHeld = (sku) => { const h = MANUAL_HOLD[sku]; return !!(h && h.until > Date.now()); };
 async function applyPendingStockUpdates(sellerId) {
   const hRef = db.collection(SNAP_COL).doc(`${ACCOUNT_LABEL}_stockHold`);
@@ -2800,11 +2800,34 @@ async function applyPendingStockUpdates(sellerId) {
       const it = SNAP.inventory[docId];
       if (it && (it.fulfillmentChannel || 'DEFAULT') !== 'DEFAULT') throw new Error('FBA listing - Amazon controls its stock.');
       const n = Math.max(0, Math.min(9999, q));
+      // owner 5 Dec 2026 "update this inventory to central inventory as well": the typed number = OWN godown stock of the product
+      // in Central inventory (main aikm_admin/invCentral own[key]). Key = LOTS code (units x pack size) or A:<ASIN> for vendor products.
+      // Account on "AIKM tool": Central inventory pushes LOTS + own - pending to every listing this run -> no direct push, no hold.
+      // Otherwise (OMS Guru account / combo / not mapped): direct push + 7-day hold as before.
+      let note = '';
+      if (x.central !== false && it && it.asin) {
+        const m = ((await loadCostData()).map || {})[it.asin];
+        const vend = m && m.vendorName && String(m.vendorName).toUpperCase() !== 'LOTS';
+        const ps = !m ? [] : vend ? [{ k: 'A:' + it.asin, need: 1 }] : (Array.isArray(m.parts) && m.parts.length ? m.parts : (m.code ? [{ code: m.code, qty: 1 }] : []))
+          .map((p) => ({ k: String(p.k || p.code), need: p.need || Math.max(1, Number(p.qty) || 1) / Math.max(1, parseInt(p.lotsPack) || 1) }));
+        if (ps.length === 1) {
+          const k = ps[0].k, units = Math.round(n * ps[0].need);
+          const cRef = dbMain.collection('aikm_admin').doc('invCentral');
+          if (CENTRAL_LIVE_MAP == null) { const cd = await cRef.get().catch(() => null); CENTRAL_LIVE_MAP = (cd && cd.exists && cd.data().live) || {}; }
+          await cRef.set({ own: { [k]: { q: units, n: String(it.name || '').slice(0, 80), at: Date.now(), from: 'inventory-tab' } }, ownAt: Date.now() }, { merge: true });
+          note = `own stock ${units} saved in Central inventory (${k})`;
+          if (CENTRAL_LIVE_MAP[ACCOUNT_LABEL]) {
+            if (MANUAL_HOLD[sku]) { upd[sku] = admin.firestore.FieldValue.delete(); delete MANUAL_HOLD[sku]; changed = true; }
+            await doc.ref.update({ status: 'applied', appliedAt: admin.firestore.FieldValue.serverTimestamp(), note: note + ' - Central inventory sets Amazon', error: admin.firestore.FieldValue.delete() });
+            console.log(`Manual stock ${sku}: ${note}; Central inventory pushes it to Amazon.`); continue;
+          }
+        } else note = ps.length ? 'combo product - Central own stock not changed' : 'not mapped - Central own stock not changed';
+      }
       await setAmazonQuantity(sellerId, sku, n);
       snapPatch('inventory', docId, { quantity: n, lastStockPush: { status: 'applied', at: Date.now(), qty: n, reason: 'Manual stock from the Inventory tab' } });
-      await doc.ref.update({ status: 'applied', appliedAt: admin.firestore.FieldValue.serverTimestamp(), error: admin.firestore.FieldValue.delete() });
+      await doc.ref.update({ status: 'applied', appliedAt: admin.firestore.FieldValue.serverTimestamp(), note: note || null, error: admin.firestore.FieldValue.delete() });
       if (x.hold !== false) { MANUAL_HOLD[sku] = { q: n, at: Date.now(), until: Date.now() + STOCK_HOLD_MS }; upd[sku] = MANUAL_HOLD[sku]; changed = true; }
-      console.log(`Manual stock ${sku}: ${n}`);
+      console.log(`Manual stock ${sku}: ${n}${note ? ' (' + note + ')' : ''}`);
     } catch (e) {
       await doc.ref.update({ status: 'failed', error: e.message || String(e), failedAt: admin.firestore.FieldValue.serverTimestamp() });
       console.warn(`Manual stock FAILED for ${sku}:`, e.message || e);

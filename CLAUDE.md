@@ -156,6 +156,9 @@
   listings" in `amazon-name-search.js` (keep it) adds "[Qty] Set" under the Amazon stock pill -> SP-API `spapiStockUpdates/<acct>_<sku %2F>`
   {qty, hold, status:'pending'} -> `applyPendingStockUpdates()` (Step 0b, max 150/run) sets the quantity and HOLDS the SKU 7 days in
   `spapiSnapshots/<acct>_stockHold` {h:{sku:{q,at,until}}}: central inventory push, out-of-stock rule and both restocks skip held SKUs (`isHeld`).
+  CENTRAL (owner 5 Dec 2026, picked "own godown stock"): the typed number is ALSO saved as OWN stock in main `aikm_admin/invCentral`
+  own[<LOTS code> | A:<ASIN>] (units x pack size; combos / unmapped skip this). On an "AIKM tool" account there is NO direct push and no hold -
+  Central inventory pushes LOTS + own - pending to every listing of the product. OMS Guru accounts: direct push + hold as above.
   "Auto" link = qty -1 = hold removed. OMS Guru's own stock push is outside our control (owner must turn it off for that channel).
   Firebase: +2 reads per sync run (~1,000/day SP-API project, all accounts), page ~2 reads per account, 1 write per change.
 - **Premium Inventory table** (owner 5 Dec 2026, "properly aligned like big brands"): block "Premium Inventory table" in `amazon-name-search.js`,

@@ -1708,10 +1708,10 @@
   function days(t) { var d = Math.ceil((t - Date.now()) / 864e5); return d <= 1 ? "1 day" : d + " days"; }
   function cell(sku) {
     var c = cache[acct()] || { h: {}, q: {} }, h = c.h[sku], q = c.q[sku], held = h && h.until > Date.now();
-    var st = q && q.status === "pending" ? '<span style="color:#A86A12">' + (q.qty < 0 ? "Back to auto" : "Setting " + q.qty) + " · next sync</span>"
+    var st = q && q.status === "pending" ? '<span style="color:#A86A12">' + (q.qty < 0 ? "Back to auto" : "Own stock " + q.qty + " → Central") + " · next sync</span>"
       : q && q.status === "failed" ? '<span style="color:#B42318" title="' + esc(q.error || "") + '">Failed: ' + esc(String(q.error || "").slice(0, 50)) + "</span>"
       : held ? '<span style="color:#1E7A4B" title="Robots will not change this stock until then">Manual ' + h.q + " · kept " + days(h.until) + '</span> · <a href="#" data-sq-auto="' + esc(sku) + '" style="color:#8A6D12" title="Let the stock robots manage it again">Auto</a>' : "";
-    return '<div class="edit-row sq-row"><input type="number" min="0" step="1" class="tbl-input num" data-sq-in="' + esc(sku) + '" placeholder="Qty" title="New stock for Amazon. Robots keep it for 7 days."><button class="tbl-push" data-sq-push="' + esc(sku) + '">Set</button></div>' +
+    return '<div class="edit-row sq-row"><input type="number" min="0" step="1" class="tbl-input num" data-sq-in="' + esc(sku) + '" placeholder="Qty" title="Your own godown stock. Saved in Central inventory too (LOTS + own − pending orders on every account)."><button class="tbl-push" data-sq-push="' + esc(sku) + '">Set</button></div>' +
       (st ? '<div class="t-sub sq-st">' + st + "</div>" : "");
   }
   function col(box) { var ths = box.querySelectorAll("thead th"); for (var i = 0; i < ths.length; i++) if (ths[i].getAttribute("data-cm-k") === "qty") return i; return 2; }
@@ -1729,10 +1729,10 @@
     var c = cache[acct()] || (cache[acct()] = { h: {}, q: {} });
     if (!sdb()) return toast("Not connected — reload the page", true);
     try {
-      var d = { account: acct(), sku: sku, qty: n, hold: true, status: "pending", requestedAt: Date.now(), error: null };
+      var d = { account: acct(), sku: sku, qty: n, hold: true, central: true, status: "pending", requestedAt: Date.now(), error: null };
       await sdb().collection("spapiStockUpdates").doc(sid(sku)).set(d);
       c.q[sku] = d; paint(true);
-      toast(n < 0 ? "✓ Stock back to automatic — next sync" : "✓ Stock " + n + " queued — Amazon updates at the next sync (~15 min)");
+      toast(n < 0 ? "✓ Stock back to automatic — next sync" : "✓ Own stock " + n + " queued — Central inventory + Amazon update at the next sync (~15 min)");
     } catch (e) { toast("⚠ Not saved: " + (e.message || e), true); }
   }
   function push(sku) {
