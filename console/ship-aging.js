@@ -191,7 +191,7 @@
     });
     return out.join("\n\n--------------------\n\n");
   }
-  function csv(L) {
+  function csv(L, label) {
     if (!L.length) { toast("Nothing to download"); return; }
     var cols = ["AWB", "Order ID", "Courier", "Account", "Booked on", "Age (days)", "Status now", "No update (days)", "Problem", "Product", "City", "Pincode"];
     var TN = { pickup: "Not picked up", transit: "Stuck in transit", ndr: "Out for delivery / NDR", rto: "RTO not received", lost: "Lost / damaged - claim" };
@@ -199,10 +199,110 @@
     var lines = [cols.join(",")].concat(L.map(function (r) {
       return [r.a, r.id, r.c, r.acct, new Date(r.t).toLocaleDateString("en-GB"), r.age, r.st, r.idle == null ? "" : r.idle, TN[r.ty] || "", r.prod, r.city, r.pin].map(q).join(",");
     }));
-    var cs = Object.keys(groupByCourier(L)), name = "Delayed shipments " + (cs.length === 1 ? cs[0] + " " : "") + L.length + " AWBs " + new Date().toISOString().slice(0, 10) + ".csv";
+    var cs = Object.keys(groupByCourier(L)), name = (label || "Delayed shipments") + " " + (cs.length === 1 ? cs[0] + " " : "") + L.length + " AWBs " + new Date().toISOString().slice(0, 10) + ".csv";
     var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv" })); a.download = name;
     document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   }
+
+
+  /* ---------- KPI card drill-down (owner 6 Dec 2026, "option to check data under each KPI card") ----------
+     Every Shipment Tracking card gets a small "view list" icon (top-right). Click = pop-up with that card's shipments:
+     breakdown chips by courier / account / booked day (click = filter), search, list, Copy AWBs, Download, "Filter the table below".
+     Data = window.__ndRows() (the console's own card flags) -> the list always matches the card number. 0 Firebase. */
+  var EYE = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  function kpiEyes() {
+    var k = document.getElementById("ndKpis"); if (!k) return;
+    k.querySelectorAll(".nd-kpi").forEach(function (b) {
+      if (b.querySelector(".kd-eye")) return;
+      var e = document.createElement("span"); e.className = "kd-eye"; e.setAttribute("role", "button"); e.title = "View the list of these shipments"; e.innerHTML = EYE;
+      e.addEventListener("click", function (ev) { ev.stopPropagation(); ev.preventDefault(); openKpi(b); });
+      b.appendChild(e);
+    });
+  }
+  setInterval(kpiEyes, 1200);
+  var K = null;
+  function kpiKey(b) { return b.classList.contains("nd-kpi-cxl") ? "cancelled" : (b.dataset.f || "all"); }
+  function kpiLabel(b) { var l = b.querySelector(".nd-kpi-l"); return l ? l.textContent.trim() : "Shipments"; }
+  function kpiRows(f) {
+    var rs = typeof window.__ndRows === "function" ? (window.__ndRows() || []) : [], idx = window.__psIdx || {}, now = Date.now();
+    var lines = {}; (window.omsOrdersRaw || []).forEach(function (o) { var k = nid(o.channelOrderId); if (k) (lines[k] = lines[k] || []).push(o); });
+    return rs.filter(function (x) { return f === "all" ? true : f === "cancelled" ? (x.r && x.r.b === "cancelled") : !!(x.flags && x.flags[f]); }).map(function (x) {
+      var r = x.r || {}, L = lines[nid(r.o)] || [], o = L[0] || {}, v = idx[r.o] || {};
+      var t = x.cr && x.cr.getTime ? x.cr.getTime() : (r.cr ? Date.parse(r.cr) : 0);
+      return { a: String(r.a || ""), id: String(r.o || ""), c: r.c || "—", st: r.st || r.b || "", t: t, age: t ? Math.floor((now - t) / DAY) : "",
+        idle: v.u ? Math.floor((now - v.u) / DAY) : null, acct: r.pt || account(o.channel) || "", city: o.buyerCity || "", pin: o.buyerPincode || "",
+        prod: L.filter(function (y) { return !/cancel/i.test(y.status || ""); }).map(function (y) { return (y.productName || y.sku || "") + ((parseInt(y.qty, 10) || 1) > 1 ? " ×" + y.qty : ""); }).join(" + "),
+        day: t ? new Date(t).toLocaleDateString("en-CA") : "" };
+    }).sort(function (p, q) { return (q.age || 0) - (p.age || 0); });
+  }
+  function openKpi(b) {
+    K = { f: kpiKey(b), label: kpiLabel(b), card: b, c: "", acct: "", day: "", q: "", shown: 200 };
+    var m = document.getElementById("kdModal");
+    if (!m) {
+      m = document.createElement("div"); m.id = "kdModal"; m.className = "ag-wrap";
+      m.innerHTML = '<div class="ag-box"><div class="ag-hd"><div><div class="ag-k">SHIPMENT TRACKING · CARD DETAILS</div><div class="ag-t" id="kdTitle"></div><div class="ag-sub" id="kdSub"></div></div>' +
+        '<button type="button" class="ag-x" title="Close">×</button></div><div class="ag-body" id="kdBody"></div></div>';
+      document.body.appendChild(m);
+      m.addEventListener("click", function (e) { if (e.target === m || e.target.classList.contains("ag-x")) m.remove(); });
+    }
+    kdDraw();
+  }
+  document.addEventListener("keydown", function (e) { var m = document.getElementById("kdModal"); if (e.key === "Escape" && m) m.remove(); });
+  function kdDraw() {
+    var m = document.getElementById("kdModal"); if (!m || !K) return;
+    var all = kpiRows(K.f), q = K.q.toLowerCase().trim();
+    var list = all.filter(function (r) {
+      if (K.c && r.c !== K.c) return false; if (K.acct && r.acct !== K.acct) return false; if (K.day && r.day !== K.day) return false;
+      if (q && [r.a, r.id, r.prod, r.st, r.c, r.acct, r.city, r.pin].join(" ").toLowerCase().indexOf(q) < 0) return false;
+      return true;
+    });
+    var by = function (key, base) { var o = {}; base.forEach(function (r) { var k = r[key] || "—"; o[k] = (o[k] || 0) + 1; }); return o; };
+    /* each breakdown counts within the OTHER filters, so the numbers add up to what you'd get */
+    var bc = by("c", all.filter(function (r) { return (!K.acct || r.acct === K.acct) && (!K.day || r.day === K.day); }));
+    var ba = by("acct", all.filter(function (r) { return (!K.c || r.c === K.c) && (!K.day || r.day === K.day); }));
+    var bd = by("day", all.filter(function (r) { return (!K.c || r.c === K.c) && (!K.acct || r.acct === K.acct); }));
+    var chips = function (obj, cur, attr, sortByKey) {
+      var ks = Object.keys(obj).sort(sortByKey ? function (x, y) { return y < x ? -1 : 1; } : function (x, y) { return obj[y] - obj[x]; });
+      return ks.slice(0, sortByKey ? 14 : 12).map(function (k) { var lab = sortByKey && k !== "—" ? new Date(k + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : k;
+        return '<button type="button" class="ag-chip' + (cur === k ? " on" : "") + '" data-' + attr + '="' + esc(k) + '">' + esc(lab) + " <span>" + obj[k] + "</span></button>"; }).join("");
+    };
+    document.getElementById("kdTitle").textContent = K.label + " · " + all.length.toLocaleString("en-IN");
+    document.getElementById("kdSub").textContent = (K.card.title || "Same shipments as the card number") + (list.length !== all.length ? " · " + list.length + " after filters" : "");
+    var shown = list.slice(0, K.shown);
+    var body = document.getElementById("kdBody");
+    body.innerHTML =
+      '<div class="kd-grid"><div><div class="ag-sec">By courier</div><div class="ag-row">' + chips(bc, K.c, "kc") + '</div></div>' +
+      '<div><div class="ag-sec">By account</div><div class="ag-row">' + chips(ba, K.acct, "ka") + '</div></div></div>' +
+      '<div><div class="ag-sec">By booked day</div><div class="ag-row">' + chips(bd, K.day, "kd", true) + "</div></div>" +
+      '<div class="ag-bar"><div><input type="search" id="kdQ" class="kd-q" placeholder="Search AWB, order, product, city…" value="' + esc(K.q) + '"> <b>' + list.length + "</b> shown" +
+        (K.c || K.acct || K.day ? ' <button type="button" class="ag-link" id="kdClr">clear filters</button>' : "") + "</div>" +
+        '<div class="ag-acts"><button type="button" class="ag-btn" id="kdTbl">Filter the table below</button><button type="button" class="ag-btn" id="kdCopy">⧉ Copy AWBs</button>' +
+        '<button type="button" class="ag-btn gold" id="kdCsv">⤓ Download</button></div></div>' +
+      '<div class="ag-tw"><table class="ag-tb"><thead><tr><th>AWB</th><th>Order · account</th><th>Product · city</th><th>Courier</th><th>Status now</th><th>Booked</th><th>Age</th><th title="Days since the status last changed">No update</th></tr></thead><tbody>' +
+      (shown.map(function (r) {
+        var cls = r.age >= 21 ? "red" : r.age >= 10 ? "amber" : "";
+        return '<tr><td class="mono">' + esc(r.a || "—") + (r.a ? '<button type="button" class="ag-cp" data-cp="' + esc(r.a) + '" title="Copy AWB">⧉</button>' : "") + "</td>" +
+          '<td class="mono">' + esc(r.id) + '<div class="ag-s">' + esc(r.acct) + "</div></td>" +
+          '<td class="ag-p">' + (r.prod ? esc(r.prod) : '<span class="ag-s">—</span>') + (r.city ? '<div class="ag-s">' + esc(r.city) + (r.pin ? ", " + esc(r.pin) : "") + "</div>" : "") + "</td>" +
+          "<td>" + esc(r.c) + '</td><td><span class="ag-st">' + esc(pretty(r.st)) + "</span></td><td>" + fmtD(r.t) + '</td><td class="num"><span class="ag-age ' + cls + '">' + (r.age === "" ? "—" : r.age + " d") + "</span></td>" +
+          '<td class="num">' + (r.idle == null ? '<span class="ag-s">—</span>' : r.idle + " d") + "</td></tr>";
+      }).join("") || '<tr><td colspan="8" class="ag-empty">No shipments here.</td></tr>') + "</tbody></table>" +
+      (list.length > K.shown ? '<div class="ag-more"><button type="button" class="ag-btn" id="kdMore">Show 200 more (' + (list.length - K.shown) + " left)</button></div>" : "") + "</div>";
+    var tog = function (attr, key) { body.querySelectorAll("[data-" + attr + "]").forEach(function (b) { b.onclick = function () { var v = b.getAttribute("data-" + attr); K[key] = K[key] === v ? "" : v; K.shown = 200; kdDraw(); }; }); };
+    tog("kc", "c"); tog("ka", "acct"); tog("kd", "day");
+    var clr = body.querySelector("#kdClr"); if (clr) clr.onclick = function () { K.c = K.acct = K.day = ""; kdDraw(); };
+    var qi = body.querySelector("#kdQ"), qt; qi.oninput = function () { clearTimeout(qt); qt = setTimeout(function () { K.q = qi.value; K.shown = 200; kdDraw(); var n = document.getElementById("kdQ"); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 250); };
+    var more = body.querySelector("#kdMore"); if (more) more.onclick = function () { var tw = body.querySelector(".ag-tw"), y = tw.scrollTop; K.shown += 200; kdDraw(); body.querySelector(".ag-tw").scrollTop = y; };
+    body.querySelectorAll("[data-cp]").forEach(function (b) { b.onclick = function () { copy(b.dataset.cp, "AWB copied"); }; });
+    body.querySelector("#kdCopy").onclick = function () { copy(list.map(function (r) { return r.a; }).filter(Boolean).join("\n"), list.length + " AWBs copied"); };
+    body.querySelector("#kdCsv").onclick = function () { csv(list, K.label); };
+    body.querySelector("#kdTbl").onclick = function () {
+      var card = K.card; m.remove();
+      if (card && !card.classList.contains("on")) card.click();
+      var t = document.getElementById("ndTable") || document.getElementById("ndBody"); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" });
+    };
+  }
+  document.addEventListener("aikm-proship-idx", function () { if (document.getElementById("kdModal")) kdDraw(); });
 
   /* ---------- look: navy / gold, uses the console's colour variables ---------- */
   var st = document.createElement("style"); st.id = "aikm-ship-aging-css";
@@ -236,6 +336,10 @@
     ".ag-st.t-pickup{background:#FEF0C7;color:#93370D}.ag-st.t-ndr{background:#F4EBFF;color:#6941C6}.ag-st.t-rto{background:#FFEAD5;color:#C4320A}.ag-st.t-lost{background:#FEE4E2;color:#B42318}" +
     ".ag-age{font-weight:700}.ag-age.amber{color:#B54708}.ag-age.red{color:#B42318}.ag-empty{text-align:center;color:var(--x-muted,#667085);padding:18px}.ag-more{text-align:center;padding:10px}" +
     ".ag-foot{font-size:11px;color:var(--x-muted,#667085)}" +
+    ".kd-eye{position:absolute;top:7px;right:7px;z-index:2;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:7px;color:var(--x-muted,#667085);background:var(--x-surface,#fff);border:1px solid var(--x-line,#e5e7eb);opacity:.75;cursor:pointer;transition:all .15s}" +
+    ".nd-kpi:hover .kd-eye{opacity:1}.kd-eye:hover{background:#0B1220;color:#E9CC6E;border-color:#0B1220;opacity:1}" +
+    ".kd-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:900px){.kd-grid{grid-template-columns:1fr}}" +
+    ".kd-q{height:32px;width:260px;padding:0 10px;border-radius:8px;border:1px solid var(--x-line,#d0d5dd);font:13px Inter,Arial;background:var(--x-surface,#fff);color:inherit;margin-right:6px}" +
     ".ag-toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:1600;background:#0B1220;color:#E9CC6E;padding:10px 16px;border-radius:10px;font:600 13px Inter,Arial;box-shadow:0 10px 30px -10px rgba(0,0,0,.5)}";
   document.head.appendChild(st);
 })();

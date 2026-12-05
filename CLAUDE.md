@@ -371,6 +371,11 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   lost), courier x age table (7-14 / 15-20 / 21-29 / 30+, click = list), list (age, "No update N d" from proshipIndex `u`), Copy AWBs, Copy message for
   courier, Download for courier (CSV; ticked rows or the shown list). 0 Firebase (window.__psIdx). proship.js `keepIdx()`: OPEN shipments (+ lost) are
   kept 60 days (KEEP_OPEN_DAYS), done ones 15; sync stamps `u` when a status changes. Mode `backfill` (one-off) put back open AWBs booked 15-60 days ago.
+- **KPI card lists** (owner 6 Dec 2026, "option to check data under each KPI card"): same file `console/ship-aging.js` adds an eye icon (`.kd-eye`, top-right)
+  to every Shipment Tracking card (re-added every 1.2 s, the console redraws the cards). Click = pop-up `#kdModal` with that card's shipments
+  (window.__ndRows() flags -> always matches the card number; "Cancelled" card = r.b cancelled): chips by courier / account / booked day, search,
+  list, Copy AWBs, Download, "Filter the table below" (clicks the card + scrolls to the table). cancelCard() in proship-tab.js compares `c.dataset.h`
+  (not innerHTML) so the icon survives. 0 Firebase.
 - **Amazon fees in profit** (owner 17 Nov 2026, order 408-3117078-5273165): Amazon's Product Fees ESTIMATE returns closing fee 0 for all
   self-ship SKUs up to Rs 300, but the Finance API shows Rs 20 + 18% GST (Rs 23.60) is really charged. `feeFor()` in `spapi-sync.js`
   uses the higher of the estimate and the rate card (Sasta Store = `selfShipClosing()`: 20 / 26 / 51 / 61; others `closingFee()`),

@@ -1343,7 +1343,7 @@
     }
     var act = document.getElementById("ndActive"), on = !!(act && /cancelled/i.test(act.textContent));
     var html = '<i class="ti ti-ban"></i><div class="nd-kpi-n">' + n.toLocaleString("en-IN") + '</div><div class="nd-kpi-l">Cancelled</div>';
-    if (c.innerHTML !== html) c.innerHTML = html;
+    if (c.dataset.h !== html) { c.dataset.h = html; c.innerHTML = html; }   /* compare our own copy - the card also holds the 'view list' icon (ship-aging.js) */
     c.classList.toggle("on", on);
     /* short labels so every card fits on one line (full text stays as the tooltip) */
     var SHORT = { "Handed over, not picked up": "Not picked up", "Handed over, not picked": "Not picked up", "Delayed delivery": "Late delivery" };
