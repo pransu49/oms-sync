@@ -71,6 +71,7 @@ function lotsFor(asin, L) {
     const c = bestSlab(p); cost = c == null || cost == null ? null : cost + c * need;
     names.push(p.name || x.code);
   }
+  if (cost != null && Array.isArray(m.extra)) m.extra.forEach((e) => { if (Number(e && e.cost) > 0) cost += Number(e.cost); });   // mixed combo vendor items
   return { units, low, cost, name: names.join(' + '), need: parts.length === 1 ? Math.max(1, Number(parts[0].qty) || 1) / Math.max(1, parseInt(parts[0].lotsPack) || 1) : 1 };
 }
 

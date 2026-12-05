@@ -1758,6 +1758,104 @@
   (document.head || document.documentElement).appendChild(st);
 } catch (e) {} })();
 
+/* ===== MIXED COMBO mapping (owner 5 Dec 2026: "Vaseline Jelly (LOTS) + Vaseline Lip Care (vendor) - how can I map"):
+   one listing = LOTS item(s) + purchase-bill item(s) from other vendors. Record = normal LOTS bundle + `extra` [{vendorName, vendorFull,
+   key, item, qty, unitCost, cost, gst, hsn, mrp}]. In the mapping window: with LOTS items picked, a vendor card click ADDS it to the combo;
+   with a vendor item picked, adding a LOTS item keeps the vendor item. Cost = LOTS + vendor (live purchase-bill price), MRP adds up,
+   GST = highest. Robots: knownCost/knownMrp add `extra`; Central inventory = LOTS (+ own stock A:<ASIN> if typed). Keep this block. ===== */
+(function () { try {
+  var MIX = [], MIXFOR = null;
+  /* page `let` globals - read by name (no eval) */
+  var G = function (n) { try { switch (n) { case "spMatchSel": return spMatchSel; case "spVendorPick": return spVendorPick; case "spVendorItem": return spVendorItem; case "spapiMatchModalAsin": return spapiMatchModalAsin; } } catch (e) {} return undefined; };
+  var esc = function (x) { return typeof escapeHtml === "function" ? escapeHtml(x) : String(x == null ? "" : x); };
+  var r2 = function (n) { return Math.round(n * 100) / 100; };
+  function liveItem(e) { try { var pv = pbVendorOf(e.vendorFull || e.vendorName); return pv && pv.items[e.key] || null; } catch (x) { return null; } }
+  function cur(e) { var it = liveItem(e), q = Math.max(1, +e.qty || 1);
+    return { unit: it ? it.cost : +e.unitCost || (+e.cost || 0) / q, mrp: it && it.mrp ? it.mrp : (+e.mrp || 0) / q, gst: it ? it.gst : e.gst, hsn: (it && it.hsn) || e.hsn || "", q: q }; }
+  function toExtra(vname, it, qty) { var pv = null; try { pv = pbVendorOf(vname); } catch (x) {} var q = Math.max(1, +qty || 1);
+    return { vendorName: vname, vendorFull: pv ? pv.name : vname, key: it.key, item: it.name, qty: q, unitCost: it.cost, cost: r2(it.cost * q), gst: it.gst, hsn: it.hsn || "", mrp: it.mrp ? r2(it.mrp * q) : null, billNo: it.billNo || "", billDate: it.date || "" }; }
+  function fresh(e) { var c = cur(e); e.unitCost = c.unit; e.cost = r2(c.unit * c.q); e.mrp = c.mrp ? r2(c.mrp * c.q) : null; e.gst = c.gst; e.hsn = c.hsn; return e; }
+  function label(parts, ex) { var a = (parts || []).map(function (x) { return (x.name || x.code) + " ×" + (x.qty || 1); }).concat(ex.map(function (e) { return e.item + " ×" + e.qty; })); return "Combo: " + a.join(" + "); }
+
+  /* vendor item picked, then a LOTS item added -> keep the vendor item in the combo (the page would drop it) */
+  document.addEventListener("click", function (e) { var card = e.target.closest && e.target.closest("#spapiMatchModalResults .spapi-match-result-item[data-code]"); if (!card) return;
+    var vp = G("spVendorPick"), vi = G("spVendorItem"); if (!vp || !vi) return;
+    var pv = pbVendorOf(vp), it = pv && pv.items[vi.key]; if (it && !MIX.some(function (x) { return x.key === it.key; })) MIX.push(toExtra(vp, it, vi.qty || 1));
+  }, true);
+  document.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-mx]"); if (!b) return; e.preventDefault(); e.stopPropagation();
+    var i = +b.getAttribute("data-mi"), x = MIX[i]; if (!x) return; var a = b.getAttribute("data-mx");
+    if (a === "del") MIX.splice(i, 1); else { x.qty = Math.max(1, Math.min(999, x.qty + (a === "plus" ? 1 : -1))); fresh(x); }
+    renderSpMatchSel(); }, true);
+  document.addEventListener("change", function (e) { var inp = e.target.closest && e.target.closest("[data-mxq]"); if (!inp) return; e.stopPropagation();
+    var x = MIX[+inp.getAttribute("data-mxq")]; if (x) { x.qty = Math.max(1, Math.min(999, parseInt(inp.value) || 1)); fresh(x); renderSpMatchSel(); } }, true);
+  /* save: LOTS bundle + extra; a saved vendor-only / LOTS-only mapping clears old extra */
+  function writeExtra(asin, parts) { var rec = STORE.asinLotsMap[asin]; if (!rec) return;
+    var had = Array.isArray(rec.extra) && rec.extra.length, ex = MIXFOR === asin && !(typeof isVendorRec === "function" && isVendorRec(rec)) ? MIX.map(fresh) : [];
+    if (!ex.length && !had && !("extra" in rec)) return;
+    rec.extra = ex; if (ex.length) rec.name = label(parts || rec.parts, ex);
+    fsMerge("spapiAsinLotsMap", "map", { [asin]: rec }); }
+  var done = false;
+  function install(n) {
+    if (done) return;
+    var need = ["isBundleRec", "bundleMatch", "openSpapiMatchModal", "spPickVendorItem", "renderSpMatchSel", "saveSpapiBundle", "saveSpapiVendor"];
+    if (need.some(function (k) { return typeof window[k] !== "function"; })) return void (n < 90 && setTimeout(function () { install(n + 1); }, 1000));
+    done = true;
+  /* --- cost on the page: a mixed record is a bundle; vendor items are added to its cost / MRP / GST --- */
+  if (typeof window.isBundleRec === "function") { var oIs = window.isBundleRec;
+    window.isBundleRec = function (m) { return oIs(m) || !!(m && Array.isArray(m.extra) && m.extra.length && Array.isArray(m.parts) && m.parts.length); }; }
+  if (typeof window.bundleMatch === "function") { var oBM = window.bundleMatch;
+    window.bundleMatch = function (asin, m) { var r = oBM.apply(this, arguments);
+      try { if (m && Array.isArray(m.extra) && m.extra.length) { var p = lotsPriceByCode["BUNDLE:" + asin];
+        if (p) { var add = 0, mrp = 0, mOk = p.mrp != null, gst = p.gst, hsn = p.hsn;
+          m.extra.forEach(function (e) { var c = cur(e); add += c.unit * c.q; c.mrp > 0 ? mrp += c.mrp * c.q : mOk = false; var g = parseFloat(c.gst); if (!isNaN(g) && (gst == null || g > gst)) { gst = g; hsn = c.hsn || hsn; } });
+          if (p.slabs && p.slabs.length) p.slabs = [{ min: 1, max: Infinity, price: r2(p.slabs[0].price + add) }];
+          p.mrp = mOk ? r2(p.mrp + mrp) : null; p.gst = gst; p.hsn = hsn; p.name = label(m.parts, m.extra); p.mixed = true; }
+        r.name = label(m.parts, m.extra); } } catch (e) {}
+      return r; }; }
+
+  /* --- mapping window --- */
+  function inWin() { return !!G("spapiMatchModalAsin"); }
+  if (typeof window.openSpapiMatchModal === "function") { var oOpen = window.openSpapiMatchModal;
+    window.openSpapiMatchModal = function (asin) { var rec = (window.STORE && STORE.asinLotsMap || {})[asin];
+      MIX = rec && !(typeof isVendorRec === "function" && isVendorRec(rec)) && Array.isArray(rec.extra) ? rec.extra.map(function (e) { return Object.assign({}, e); }) : []; MIXFOR = asin;
+      var r = oOpen.apply(this, arguments); try { renderSpMatchSel(); } catch (e) {} return r; }; }
+  if (typeof window.spPickVendorItem === "function") { var oPVI = window.spPickVendorItem;
+    window.spPickVendorItem = function (vname, key) { var sel = G("spMatchSel") || [];
+      if (sel.length && !G("spVendorPick")) { var pv = pbVendorOf(vname), it = pv && pv.items[key]; if (!it) return oPVI.apply(this, arguments);
+        var ex = MIX.find(function (e) { return e.key === key && (e.vendorFull === pv.name || e.vendorName === vname); });
+        if (ex) { ex.qty = Math.min(999, ex.qty + 1); fresh(ex); } else MIX.push(toExtra(vname, it, 1));
+        renderSpMatchSel(); var q = document.getElementById("spapiMatchModalInput"); if (q) { q.value = ""; q.focus(); } try { spapiMatchModalDoSearch(); } catch (e) {}
+        typeof spToast === "function" && spToast("✓ " + it.name + " added to the combo"); return; }
+      return oPVI.apply(this, arguments); }; }
+  if (typeof window.renderSpMatchSel === "function") { var oR = window.renderSpMatchSel;
+    window.renderSpMatchSel = function () { var r = oR.apply(this, arguments);
+      try { if (MIXFOR !== G("spapiMatchModalAsin")) { MIX = []; MIXFOR = G("spapiMatchModalAsin"); }
+        var box = document.getElementById("spapiMatchSel"); if (!box || G("spVendorPick") || !MIX.length) return r;
+        var sel = G("spMatchSel") || [], rows = MIX.map(function (e, i) { var c = cur(e);
+          return '<div class="mm-row mm-row2 mx-row"><div class="mm-nm"><b><span class="mm-src vend">' + esc(e.vendorName) + "</span>" + esc(e.item) + '</b><div class="cd">₹' + c.unit.toFixed(2) + " per unit incl. GST" + (c.mrp ? " · MRP ₹" + c.mrp : "") + (c.gst != null ? " · GST " + c.gst + "%" : "") + " · vendor item in this combo</div></div>" +
+            '<div class="mm-ctl"><div class="mm-ctl1"><span class="mm-ql">Qty</span><div class="mm-qty"><button type="button" data-mx="minus" data-mi="' + i + '">−</button><input type="number" min="1" max="999" value="' + e.qty + '" data-mxq="' + i + '"><button type="button" data-mx="plus" data-mi="' + i + '">+</button></div><button type="button" class="mm-del" data-mx="del" data-mi="' + i + '" title="Remove">×</button></div></div></div>'; }).join("");
+        var sum = box.querySelector(".mm-sum"); if (sum) sum.insertAdjacentHTML("beforebegin", rows); else box.insertAdjacentHTML("beforeend", rows);
+        var lots = null; try { var v = buildBundleProduct("preview", sel); lots = v && v.slabs.length ? v.slabs[0].price : null; } catch (x) {}
+        var vend = MIX.reduce(function (s, e) { var c = cur(e); return s + c.unit * c.q; }, 0);
+        box.insertAdjacentHTML("beforeend", '<div class="mm-sum mx-sum"><span><b>Mixed combo</b></span><span>LOTS <b>' + (lots != null ? "₹" + r2(lots) : "—") + "</b></span><span>Vendor <b>₹" + r2(vend) + "</b></span><span>Total cost <b>" + (lots != null ? "₹" + r2(lots + vend) : "—") + "</b></span></div>" +
+          (sel.length ? "" : '<div class="mm-empty" style="color:#B42318">Add at least one LOTS item, or remove the vendor items.</div>'));
+      } catch (e) { console.warn("mixed combo", e); }
+      return r; }; }
+  if (typeof window.saveSpapiBundle === "function") { var oSB = window.saveSpapiBundle;
+    window.saveSpapiBundle = function (asin, parts) { var prev = (STORE.asinLotsMap[asin] || {}).extra; var r = oSB.apply(this, arguments);
+      try { var rec = STORE.asinLotsMap[asin]; if (rec && prev && !("extra" in rec)) rec.extra = prev; writeExtra(asin, parts);
+        if (MIX.length) { try { matchMemo.delete ? matchMemo.delete(asin) : 0; } catch (x) {} } } catch (e) { console.warn("mixed save", e); }
+      return r; }; }
+  if (typeof window.saveSpapiVendor === "function") { var oSV = window.saveSpapiVendor;
+    window.saveSpapiVendor = function (asin) { var had = Array.isArray((STORE.asinLotsMap[asin] || {}).extra) && STORE.asinLotsMap[asin].extra.length; var r = oSV.apply(this, arguments);
+      try { if (had) { STORE.asinLotsMap[asin].extra = []; fsMerge("spapiAsinLotsMap", "map", { [asin]: STORE.asinLotsMap[asin] }); } } catch (e) {} MIX = []; return r; }; }
+  }
+  install(0);
+  var st = document.createElement("style"); st.id = "aikmMixCss";
+  st.textContent = "#spapiMatchSel .mx-row{border-left:3px solid #C9A24B}#spapiMatchSel .mx-sum{background:#FBF6E9;border:1px solid #EADFC3}";
+  (document.head || document.documentElement).appendChild(st);
+} catch (e) { console.warn("mixed combo block", e); } })();
+
 /* ===== Premium Inventory table (owner 5 Dec 2026, "properly aligned and managed like big brands"): design layer only, 0 Firebase.
    Fixed column widths, top-aligned cells, joined input+button controls (Price / MAX / MRP / Manual), uniform pills, aligned GST & HSN grid.
    Scoped to #spapiInventoryTable_cards. Keep this block (before the ULTRA skin, which stays last). ===== */

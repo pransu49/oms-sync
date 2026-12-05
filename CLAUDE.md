@@ -161,6 +161,12 @@
   Central inventory pushes LOTS + own - pending to every listing of the product. OMS Guru accounts: direct push + hold as above.
   "Auto" link = qty -1 = hold removed. OMS Guru's own stock push is outside our control (owner must turn it off for that channel).
   Firebase: +2 reads per sync run (~1,000/day SP-API project, all accounts), page ~2 reads per account, 1 write per change.
+- **Mixed combo mapping** (owner 5 Dec 2026, "LOTS item + vendor item in one listing"): block "MIXED COMBO mapping" in `amazon-name-search.js`
+  (keep it). A LOTS bundle record may carry `extra` [{vendorName, vendorFull, key, item, qty, unitCost, cost, gst, hsn, mrp}] (purchase-bill
+  items). Mapping window: with LOTS items picked, clicking a vendor card ADDS it to the combo; a picked vendor item is kept when a LOTS item is added.
+  Page cost (wrapped isBundleRec / bundleMatch) = LOTS + vendor (live bill price), MRP sum, highest GST. Robots: `knownCost` / `knownMrp` add
+  `extra` (`extraOf`/`extraCost` in spapi-sync.js), robot-audit too; nightly MRP/HSN fix skips mixed; Central inventory = LOTS stock, plus optional
+  own part `A:<ASIN>` (counts only once own stock is typed; manual stock on a mixed listing saves own[A:<ASIN>]). Saving vendor-only / LOTS-only clears `extra`.
 - **Premium Inventory table** (owner 5 Dec 2026, "properly aligned like big brands"): block "Premium Inventory table" in `amazon-name-search.js`,
   just BEFORE the ultra skin (style `aikmInvPremCss`, scoped to `#spapiInventoryTable_cards`): fixed column widths, top-aligned cells, joined
   input+button controls (SELL / MAX / MRP / Manual), uniform pills, aligned GST & HSN grid. Design only, 0 Firebase. Keep it.

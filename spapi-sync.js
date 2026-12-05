@@ -425,7 +425,7 @@ async function runNightlyTaxMrpFix() {
   const hsnN = (h) => { const d = String(h == null ? '' : h).replace(/\D/g, ''); return d || null; };
   const packOf = (t) => { const r = /pack\s*of\s*(\d{1,2})|set\s*of\s*(\d{1,2})|combo\s*of\s*(\d{1,2})|\b(\d{1,2})\s*-?\s*(?:pack|pcs|pieces|units)\b/i.exec(String(t || '')); const n = r ? +(r[1] || r[2] || r[3] || r[4]) : 1; return n >= 1 && n <= 50 ? n : 1; };
   function lotsFor(asin) {   // LOTS product (or a pack / combo built from LOTS items) for a SAVED mapping
-    const m = map[asin]; if (!m || (m.vendorName && m.vendorName !== 'LOTS') || m.vendor && m.vendor.key) return null;
+    const m = map[asin]; if (!m || (m.vendorName && m.vendorName !== 'LOTS') || m.vendor && m.vendor.key || (Array.isArray(m.extra) && m.extra.length)) return null;   // mixed combos: owner fixes MRP/HSN by hand
     const parts = Array.isArray(m.parts) && m.parts.length ? m.parts : (m.code ? [{ code: m.code, qty: 1 }] : []);
     if (!parts.length) return null;
     let mrp = 0, mrpOk = true, gst = null, hsn = null, gOk = true;
@@ -1117,6 +1117,11 @@ async function loadCostData() {
   costData = { lots, map: merged, manual: (man.exists && man.data().costs) || {} };
   return costData;
 }
+// MIXED COMBO (owner 5 Dec 2026, "one listing = LOTS item + vendor item"): a LOTS mapping may carry `extra` =
+// [{vendorName, vendorFull, key, item, qty, unitCost, cost, gst, hsn, mrp}] = purchase-bill items bought from other vendors.
+// Their cost (incl. GST, x qty) is ADDED to the LOTS cost; stock comes from LOTS (+ own stock A:<ASIN> in Central if typed).
+const extraOf = (m) => (m && Array.isArray(m.extra) ? m.extra.filter((e) => e && Number(e.cost) > 0) : []);
+const extraCost = (m) => extraOf(m).reduce((s, e) => s + Number(e.cost), 0);
 function bestSlab(p) { const s = (p && p.slabs) || []; let b = null; s.forEach((x) => { const v = Number(x.price); if (v > 0 && (b == null || v < b)) b = v; }); return b; }
 async function knownMrp(i) {
   const c = await loadCostData(), m = c.map[i.asin] || c.map[String(i.asin).toUpperCase()];
@@ -1125,6 +1130,7 @@ async function knownMrp(i) {
   const parts = Array.isArray(m.parts) && m.parts.length ? m.parts : (m.code ? [{ code: m.code, qty: 1 }] : []);
   let t = 0;
   for (const x of parts) { const p = c.lots[String(x.code)], v = Number(p && p.mrp); if (!(v > 0)) return null; t += v * Math.max(1, Number(x.qty) || 1) / Math.max(1, parseInt(x.lotsPack) || 1); }
+  for (const e of (Array.isArray(m.extra) ? m.extra : [])) { const v = Number(e && e.mrp); if (!(v > 0)) return null; t += v; }
   return t > 0 ? Math.round(t * 100) / 100 : null;
 }
 async function knownCost(i) {
@@ -1140,7 +1146,8 @@ async function knownCost(i) {
     const p = c.lots[String(x.code)], b = bestSlab(p); if (b == null) return null;
     cost += b * Math.max(1, Number(x.qty) || 1) / Math.max(1, parseInt(x.lotsPack) || 1);
   }
-  return { cost: Math.round(cost * 100) / 100, src: 'LOTS' };
+  const ex = extraCost(m);
+  return { cost: Math.round((cost + ex) * 100) / 100, src: ex ? 'LOTS + ' + extraOf(m).map((e) => e.vendorName).join(' + ') : 'LOTS' };
 }
 // Amazon lists at most 20 offers. When all 20 are cheaper than us our offer is simply not in the list:
 // that is a price problem (the Buy Box pricer handles it), not a listing to relist.
@@ -2810,6 +2817,8 @@ async function applyPendingStockUpdates(sellerId) {
         const vend = m && m.vendorName && String(m.vendorName).toUpperCase() !== 'LOTS';
         const ps = !m ? [] : vend ? [{ k: 'A:' + it.asin, need: 1 }] : (Array.isArray(m.parts) && m.parts.length ? m.parts : (m.code ? [{ code: m.code, qty: 1 }] : []))
           .map((p) => ({ k: String(p.k || p.code), need: p.need || Math.max(1, Number(p.qty) || 1) / Math.max(1, parseInt(p.lotsPack) || 1) }));
+        const mixed = !vend && m && Array.isArray(m.extra) && m.extra.length;
+        if (mixed) ps.splice(0, ps.length, { k: 'A:' + it.asin, need: 1 });   // mixed combo: typed stock = own stock of the vendor part (caps the combo)
         if (ps.length === 1) {
           const k = ps[0].k, units = Math.round(n * ps[0].need);
           const cRef = dbMain.collection('aikm_admin').doc('invCentral');
@@ -2881,7 +2890,10 @@ async function runCentralInventory(sellerId) {
   const partsOf = (asin) => { const m = amap[asin]; if (!m) return null;
     if (m.vendorName && String(m.vendorName).toUpperCase() !== 'LOTS') return [{ k: 'A:' + asin, need: 1, own: true }];
     const ps = Array.isArray(m.parts) && m.parts.length ? m.parts : (m.code ? [{ code: m.code, qty: 1 }] : []);
-    return ps.length ? ps.map((x) => ({ k: String(x.code), need: Math.max(1, Number(x.qty) || 1) / Math.max(1, parseInt(x.lotsPack) || 1) })) : null; };
+    if (!ps.length) return null;
+    const out = ps.map((x) => ({ k: String(x.code), need: Math.max(1, Number(x.qty) || 1) / Math.max(1, parseInt(x.lotsPack) || 1) }));
+    if (Array.isArray(m.extra) && m.extra.length) out.push({ k: 'A:' + asin, need: 1, own: true, opt: true });   // vendor part of a mixed combo: counts only once own stock is typed
+    return out; };
   const pendK = {};
   allPend.forEach((u) => Object.entries(u).forEach(([asin, q]) => { const ps = partsOf(asin); if (ps) ps.forEach((x) => { pendK[x.k] = (pendK[x.k] || 0) + q * x.need; }); }));
   const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : null; };
@@ -2900,8 +2912,8 @@ async function runCentralInventory(sellerId) {
     // not-linked rows also carry the Amazon title + photo [6, 7] so the Central inventory tab can show them for mapping (owner 20 Nov 2026)
     const nmImg = () => [String(it.name || '').slice(0, 140), it.img || ''];
     if (!ps) { rows.push([it.sku, it.asin || '', '', null, amz, 'unlinked', ...nmImg()]); continue; }
-    let units = Infinity, low = Infinity, ok = true, ownOnly = ps.every((x) => x.own);
-    for (const x of ps) { const I = info(x.k, x.own); if (!I.known) { ok = false; break; } units = Math.min(units, Math.floor(Math.max(0, I.free) / x.need)); low = Math.min(low, I.free); }
+    let units = Infinity, low = Infinity, ok = true, ownOnly = ps.every((x) => x.own && !x.opt);
+    for (const x of ps) { const I = info(x.k, x.own); if (!I.known && x.opt) continue; if (!I.known) { ok = false; break; } units = Math.min(units, Math.floor(Math.max(0, I.free) / x.need)); if (!x.opt) low = Math.min(low, I.free); }
     if (!ok) { rows.push([it.sku, it.asin, ps.map((x) => x.k + '*' + x.need).join('+'), null, amz, 'nostock', ...nmImg()]); continue; }
     const min = ownOnly ? 1 : OOS_LOTS_BELOW, target = low < min || units < 1 ? 0 : Math.min(units, INV_CAP);
     if (target === 0 && amz > 0) toZero++;
