@@ -792,6 +792,7 @@ async function syncInventory() {
     const cols = lines[i].split('\t');
     const sku = cols[skuIdx];
     if (!sku) continue;
+    if (isUserDeleted(sku)) continue;   // deleted by the owner from the tool - Amazon's report can still list it for a few hours
 
     const asin = cols[asinIdx] || null;
     if (asin) { asins.push(asin); skuToAsinMap[sku] = asin; }
@@ -1269,7 +1270,7 @@ async function runRelistRobot(sellerId) {
       console.log(`Relist robot: ${Object.keys(st.pfix).length} listing(s) already had a price fix today.`);
     } catch (e) { console.warn('price-fix history not loaded:', e.message || e); }
   }
-  const inv = Object.values(SNAP.inventory).filter((i) => i && i.account === ACCOUNT_LABEL && i.sku && i.asin && reportSkus.has(i.sku));
+  const inv = Object.values(SNAP.inventory).filter((i) => i && i.account === ACCOUNT_LABEL && i.sku && i.asin && reportSkus.has(i.sku) && !isUserDeleted(i.sku));
   const eligible = inv.filter((i) => (i.fulfillmentChannel || 'DEFAULT') === 'DEFAULT' && (i.quantity || 0) > 0 && i.price > 0);
   const checked = eligible.filter((i) => relistFresh.has(i.asin));
   const isNot = (i) => { const o = relistFresh.get(i.asin) || []; return o.length > 0 && !o.some((x) => x.isMine) && !pricedOut(i, o); };
@@ -2679,10 +2680,17 @@ async function flagPendingRefundRequests() {
   await batch.commit();
 }
 
+// Owner 5 Dec 2026 ("delete listing from the tool and Amazon both"): SKUs deleted by the owner are remembered 14 days in ONE doc
+// spapiSnapshots/<acct>_userDeleted {s:{sku:{t,a}}} so the relist robot never brings them back while Amazon's listings report still shows them.
+let USER_DELETED = {};
+const isUserDeleted = (sku) => { const x = USER_DELETED[sku]; return !!(x && Date.now() - x.t < 14 * 864e5); };
 async function applyPendingListingDeletions(sellerId) {
+  const udRef = db.collection(SNAP_COL).doc(`${ACCOUNT_LABEL}_userDeleted`);
+  try { const u = await udRef.get(); USER_DELETED = (u.exists && u.data().s) || {}; } catch (e) { USER_DELETED = {}; }
   const pendingSnap = await dbMain.collection('spapiListingDeletions')
     .where('account', '==', ACCOUNT_LABEL).where('status', '==', 'pending').get();
-  if (pendingSnap.empty) { console.log('No pending listing deletions.'); return; }
+  if (pendingSnap.empty) { console.log(`No pending listing deletions (${Object.keys(USER_DELETED).length} remembered).`); return; }
+  const udAdd = {};
   const docs = pendingSnap.docs.slice(0, 200);   // bulk duplicate delete (12 Nov 2026): max 200 per run, rest next run
   console.log(`Applying ${docs.length} of ${pendingSnap.size} pending listing deletion(s)...`);
 
@@ -2702,11 +2710,17 @@ async function applyPendingListingDeletions(sellerId) {
         deletedAt: admin.firestore.FieldValue.serverTimestamp(),
       });
       await doc.ref.update({ status: 'applied', appliedAt: admin.firestore.FieldValue.serverTimestamp() });
+      USER_DELETED[sku] = udAdd[sku] = { t: Date.now(), a: invData?.asin || asin || null };
+      delete SNAP.inventory[`${ACCOUNT_LABEL}_${sidSafe(sku)}`];   // gone from the tool at once (the listings report can lag a few hours)
       console.log(`Listing deleted for SKU ${sku}`);
     } catch (e) {
       await doc.ref.update({ status: 'failed', error: e.message || String(e), failedAt: admin.firestore.FieldValue.serverTimestamp() });
       console.warn(`Listing deletion FAILED for SKU ${sku}:`, e.message || e);
     }
+  }
+  if (Object.keys(udAdd).length) {
+    const keep = {}; Object.entries(USER_DELETED).forEach(([k, v]) => { if (v && Date.now() - v.t < 14 * 864e5) keep[k] = v; });
+    await udRef.set({ s: keep, at: Date.now() }).catch((e) => console.warn('userDeleted not saved:', e.message || e));
   }
 }
 

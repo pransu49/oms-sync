@@ -180,6 +180,11 @@
   save made SIGNED OUT on 17 Nov waiting in the browser's Firebase queue for ever (signed-out writes never pass the rules). Block "Dead-save cleaner"
   in `amazon-name-search.js` AND at the end of `refund-tab.js` (keep both) deletes signed-out (userId "") queued writes older than 1 h from the
   IndexedDB queues of the live projects + aikm-test, 4 s after load. Never the POS DB (sasta-store-pos has no sign-in). 0 Firebase.
+- **Delete listing** (owner 5 Dec 2026, "delete a listing from the tool and Amazon both"): block "Delete listing" in `amazon-name-search.js` (keep it):
+  trash button in the LAST column of each Inventory row -> confirm -> main `spapiListingDeletions/<acct>_<sku %2F>` (source `inventory-tab`, same queue
+  as Duplicate ASINs; "Undo" deletes the doc while pending). Robot `applyPendingListingDeletions` deletes on Amazon, drops it from SNAP.inventory and
+  remembers the SKU 14 days in `spapiSnapshots/<acct>_userDeleted` {s:{sku:{t,a}}}: the listings report parse and the relist robot skip it (`isUserDeleted`),
+  so it never comes back. Firebase: +1 read per sync run (~500/day SP-API project), page 1 query per account, 1 write per delete.
 - **Premium Inventory table** (owner 5 Dec 2026, "properly aligned like big brands"): block "Premium Inventory table" in `amazon-name-search.js`,
   just BEFORE the ultra skin (style `aikmInvPremCss`, scoped to `#spapiInventoryTable_cards`): fixed column widths, top-aligned cells, joined
   input+button controls (SELL / MAX / MRP / Manual), uniform pills, aligned GST & HSN grid. Design only, 0 Firebase. Keep it.

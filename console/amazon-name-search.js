@@ -2000,6 +2000,80 @@
   }, 4000);
 } catch (e) {} })();
 
+/* ===== Delete listing (owner 5 Dec 2026, "option to delete a listing from the tool and Amazon both"): Inventory tab, trash button in the
+   last column of every row -> confirm -> main spapiListingDeletions/<acct>_<sku %2F> {status 'pending', source 'inventory-tab'} (same queue as
+   Duplicate ASINs) -> robot applyPendingListingDeletions deletes it on Amazon at the next sync, drops it from the snapshot and remembers it
+   14 days (spapiSnapshots/<acct>_userDeleted) so the relist robot / a lagging listings report never brings it back. "Undo" while still pending.
+   Firebase: 1 query per account per page open (pending list), 1 write per delete / undo. Keep this block. ===== */
+(function () { try {
+  var Q = {}, busy = {};
+  var acct = function () { return typeof spapiCurrentAccount !== "undefined" ? spapiCurrentAccount : ""; };
+  var mdb = function () { return typeof fbDb !== "undefined" ? fbDb : null; };
+  var toast = function (m, b) { typeof spToast === "function" ? spToast(m, b) : alert(m); };
+  var esc = function (x) { return typeof escapeHtml === "function" ? escapeHtml(x) : String(x == null ? "" : x); };
+  var sid = function (a, sku) { return a + "_" + String(sku).replace(/\//g, "%2F"); };
+  var ICON = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>';
+  function load(a) { if (Q[a] || busy[a] || !mdb()) return; busy[a] = 1;
+    mdb().collection("spapiListingDeletions").where("account", "==", a).where("status", "in", ["pending", "failed"]).get()
+      .then(function (s) { var q = {}; s.forEach(function (d) { var x = d.data(); if (x.sku) q[x.sku] = x; }); Q[a] = q; busy[a] = 0; paint(true); })
+      .catch(function () { busy[a] = 0; Q[a] = Q[a] || {}; }); }
+  function paint(force) {
+    var box = document.getElementById("spapiInventoryTable_cards"); if (!box) return;
+    var a = acct(); if (!Q[a]) load(a); var q = Q[a] || {};
+    box.querySelectorAll("tr[data-sku]").forEach(function (tr) {
+      var td = tr.lastElementChild; if (!td) return; var sku = tr.getAttribute("data-sku"), x = q[sku], old = td.querySelector(".ld-wrap");
+      var state = x ? x.status : "", key = state + "|" + sku;
+      if (old && old.getAttribute("data-k") === key && !force) return;
+      if (old) old.remove();
+      tr.classList.toggle("ld-pending", state === "pending");
+      td.insertAdjacentHTML("beforeend", '<div class="ld-wrap" data-k="' + esc(key) + '">' + (state === "pending"
+        ? '<span class="ld-tag" title="Deleted on Amazon at the next sync (about 15 min)">Deleting</span><a href="#" class="ld-undo" data-ld-undo="' + esc(sku) + '">Undo</a>'
+        : (state === "failed" ? '<span class="ld-fail" title="' + esc(x.error || "") + '">Delete failed</span>' : "") +
+          '<button type="button" class="ld-btn" data-ld="' + esc(sku) + '" title="Delete this listing from Amazon and the tool">' + ICON + "</button>") + "</div>");
+    });
+  }
+  async function del(sku) {
+    var a = acct(), tr = document.querySelector('#spapiInventoryTable_cards tr[data-sku="' + (window.CSS && CSS.escape ? CSS.escape(sku) : sku) + '"]');
+    var name = tr ? ((tr.querySelector(".t-name") || {}).textContent || "").trim().slice(0, 90) : "";
+    var asin = ""; try { var it = (spapiInventoryRaw || []).find(function (i) { return i.sku === sku; }); asin = it && it.asin || ""; } catch (e) {}
+    if (!confirm("Delete this listing from Amazon?\n\n" + (name ? name + "\n" : "") + "SKU " + sku + (asin ? " · ASIN " + asin : "") + "\n\nIt is removed at the next sync (about 15 min). After that it cannot be undone - you would have to list it again with Add ASIN.")) return;
+    if (!mdb()) return toast("Not connected — reload the page", true);
+    try {
+      var d = { account: a, sku: sku, name: name || null, asin: asin || null, status: "pending", source: "inventory-tab", requestedAt: firebase.firestore.FieldValue.serverTimestamp() };
+      await mdb().collection("spapiListingDeletions").doc(sid(a, sku)).set(d);
+      (Q[a] = Q[a] || {})[sku] = { status: "pending", sku: sku }; paint(true);
+      toast("✓ Delete queued — removed from Amazon at the next sync");
+    } catch (e) { toast("⚠ Not saved: " + (e.message || e), true); }
+  }
+  async function undo(sku) {
+    var a = acct(); if (!mdb()) return;
+    try {
+      var ref = mdb().collection("spapiListingDeletions").doc(sid(a, sku)), s = await ref.get();
+      if (s.exists && s.data().status !== "pending") return toast("Too late — Amazon already deleted it", true);
+      await ref.delete(); if (Q[a]) delete Q[a][sku]; paint(true); toast("✓ Delete cancelled");
+    } catch (e) { toast("⚠ " + (e.message || e), true); }
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-ld]"); if (b) { e.preventDefault(); e.stopPropagation(); return del(b.getAttribute("data-ld")); }
+    var u = e.target.closest && e.target.closest("[data-ld-undo]"); if (u) { e.preventDefault(); e.stopPropagation(); undo(u.getAttribute("data-ld-undo")); }
+  }, true);
+  var obs = null, n = 0, iv = setInterval(function () {
+    var box = document.getElementById("spapiInventoryTable_cards");
+    if (box && !obs) { obs = new MutationObserver(function () { paint(false); }); obs.observe(box, { childList: true, subtree: true }); paint(false); clearInterval(iv); }
+    if (++n > 240) clearInterval(iv);
+  }, 500);
+  var lastA = ""; setInterval(function () { if (acct() !== lastA) { lastA = acct(); paint(true); } }, 1500);
+  var st = document.createElement("style"); st.id = "aikmDelCss";
+  st.textContent = "#spapiInventoryTable_cards .ld-wrap{display:flex;flex-direction:column;align-items:center;gap:4px}" +
+    "#spapiInventoryTable_cards .ld-btn{width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #EADBD8;background:#fff;color:#B42318;border-radius:8px;cursor:pointer;padding:0}" +
+    "#spapiInventoryTable_cards .ld-btn:hover{background:#FDECEC;border-color:#F3B0A8}" +
+    "#spapiInventoryTable_cards .ld-tag{font:600 10px Inter,sans-serif;color:#B42318;background:#FDECEC;border-radius:999px;padding:2px 7px;white-space:nowrap}" +
+    "#spapiInventoryTable_cards .ld-undo{font-size:11px;color:#8A6D12}#spapiInventoryTable_cards .ld-fail{font-size:10px;color:#B42318;white-space:nowrap}" +
+    "#spapiInventoryTable_cards tr.ld-pending td{opacity:.55}#spapiInventoryTable_cards tr.ld-pending td:last-child{opacity:1}" +
+    "html body #spapiInventoryTable_cards .sp-tbl th:nth-child(10){width:64px!important}";
+  (document.head || document.documentElement).appendChild(st);
+} catch (e) { console.warn("delete listing", e); } })();
+
 /* ===== Premium Inventory table (owner 5 Dec 2026, "properly aligned and managed like big brands"): design layer only, 0 Firebase.
    Fixed column widths, top-aligned cells, joined input+button controls (Price / MAX / MRP / Manual), uniform pills, aligned GST & HSN grid.
    Scoped to #spapiInventoryTable_cards. Keep this block (before the ULTRA skin, which stays last). ===== */
