@@ -2004,6 +2004,7 @@
    last column of every row -> confirm -> main spapiListingDeletions/<acct>_<sku %2F> {status 'pending', source 'inventory-tab'} (same queue as
    Duplicate ASINs) -> robot applyPendingListingDeletions deletes it on Amazon at the next sync, drops it from the snapshot and remembers it
    14 days (spapiSnapshots/<acct>_userDeleted) so the relist robot / a lagging listings report never brings it back. "Undo" while still pending.
+   The page's own old delete button (.tbl-del, invisible: its icon font never loads; no undo; broke on SKUs with "/") is hidden.
    Firebase: 1 query per account per page open (pending list), 1 write per delete / undo. Keep this block. ===== */
 (function () { try {
   var Q = {}, busy = {};
@@ -2027,9 +2028,9 @@
       if (old) old.remove();
       tr.classList.toggle("ld-pending", state === "pending");
       td.insertAdjacentHTML("beforeend", '<div class="ld-wrap" data-k="' + esc(key) + '">' + (state === "pending"
-        ? '<span class="ld-tag" title="Deleted on Amazon at the next sync (about 15 min)">Deleting</span><a href="#" class="ld-undo" data-ld-undo="' + esc(sku) + '">Undo</a>'
+        ? '<span class="ld-tag" title="Deleted on Amazon at the next sync (about 15 min)">Deleting</span><a href="#" class="ld-undo" data-ldel-undo="' + esc(sku) + '">Undo</a>'
         : (state === "failed" ? '<span class="ld-fail" title="' + esc(x.error || "") + '">Delete failed</span>' : "") +
-          '<button type="button" class="ld-btn" data-ld="' + esc(sku) + '" title="Delete this listing from Amazon and the tool">' + ICON + "</button>") + "</div>");
+          '<button type="button" class="ld-btn" data-ldel="' + esc(sku) + '" title="Delete this listing from Amazon and the tool">' + ICON + "</button>") + "</div>");
     });
   }
   async function del(sku) {
@@ -2054,8 +2055,8 @@
     } catch (e) { toast("⚠ " + (e.message || e), true); }
   }
   document.addEventListener("click", function (e) {
-    var b = e.target.closest && e.target.closest("[data-ld]"); if (b) { e.preventDefault(); e.stopPropagation(); return del(b.getAttribute("data-ld")); }
-    var u = e.target.closest && e.target.closest("[data-ld-undo]"); if (u) { e.preventDefault(); e.stopPropagation(); undo(u.getAttribute("data-ld-undo")); }
+    var b = e.target.closest && e.target.closest("[data-ldel]"); if (b) { e.preventDefault(); e.stopPropagation(); return del(b.getAttribute("data-ldel")); }
+    var u = e.target.closest && e.target.closest("[data-ldel-undo]"); if (u) { e.preventDefault(); e.stopPropagation(); undo(u.getAttribute("data-ldel-undo")); }
   }, true);
   var obs = null, n = 0, iv = setInterval(function () {
     var box = document.getElementById("spapiInventoryTable_cards");
@@ -2064,7 +2065,7 @@
   }, 500);
   var lastA = ""; setInterval(function () { if (acct() !== lastA) { lastA = acct(); paint(true); } }, 1500);
   var st = document.createElement("style"); st.id = "aikmDelCss";
-  st.textContent = "#spapiInventoryTable_cards .ld-wrap{display:flex;flex-direction:column;align-items:center;gap:4px}" +
+  st.textContent = "#spapiInventoryTable_cards .tbl-del{display:none!important}#spapiInventoryTable_cards .ld-wrap{display:flex;flex-direction:column;align-items:center;gap:4px}" +
     "#spapiInventoryTable_cards .ld-btn{width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #EADBD8;background:#fff;color:#B42318;border-radius:8px;cursor:pointer;padding:0}" +
     "#spapiInventoryTable_cards .ld-btn:hover{background:#FDECEC;border-color:#F3B0A8}" +
     "#spapiInventoryTable_cards .ld-tag{font:600 10px Inter,sans-serif;color:#B42318;background:#FDECEC;border-radius:999px;padding:2px 7px;white-space:nowrap}" +
