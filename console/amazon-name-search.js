@@ -1777,6 +1777,26 @@
   function fresh(e) { var c = cur(e); e.unitCost = c.unit; e.cost = r2(c.unit * c.q); e.mrp = c.mrp ? r2(c.mrp * c.q) : null; e.gst = c.gst; e.hsn = c.hsn; return e; }
   function label(parts, ex) { var a = (parts || []).map(function (x) { return (x.name || x.code) + " ×" + (x.qty || 1); }).concat(ex.map(function (e) { return e.item + " ×" + e.qty; })); return "Combo: " + a.join(" + "); }
 
+  /* owner 5 Dec 2026 "taking only 1 item - the previous one gets removed": clicking a vendor CHIP clears the LOTS items and a vendor item
+     click replaces everything. Now: LOTS items picked (or kept from before the chip click) + vendor item click = ADD to the combo. */
+  var KEEP = [];
+  function setSt(sel) { try { spMatchSel = sel; spVendorPick = ""; spVendorItem = null; spVendorOnly = false; } catch (e) {} }
+  document.addEventListener("click", function (e) {
+    var chip = e.target.closest && e.target.closest("#mmvList [data-v]");
+    if (chip) { var s0 = G("spMatchSel") || []; if (s0.length) KEEP = s0.map(function (x) { return Object.assign({}, x); }); return; }
+    var card = e.target.closest && e.target.closest("#spapiMatchModalResults [data-vk]"); if (!card) return;
+    var base = (G("spMatchSel") || []).length ? G("spMatchSel") : KEEP; if (!base.length) return;
+    var vn = card.getAttribute("data-vn") || G("spVendorPick"), key = card.getAttribute("data-vk"), pv = null; try { pv = pbVendorOf(vn); } catch (x) {}
+    var it = pv && pv.items[key]; if (!it) return;
+    e.preventDefault(); e.stopPropagation();
+    var ex = MIX.find(function (x) { return x.key === key && (x.vendorFull === pv.name || x.vendorName === vn); });
+    if (ex) { ex.qty = Math.min(999, ex.qty + 1); fresh(ex); } else MIX.push(toExtra(vn, it, 1));
+    setSt(base.slice()); KEEP = [];
+    try { renderVendorList(); } catch (x) {} renderSpMatchSel();
+    var q = document.getElementById("spapiMatchModalInput"); if (q) { q.value = ""; q.placeholder = typeof SP_ALL_PH !== "undefined" ? SP_ALL_PH : q.placeholder; q.focus(); }
+    try { spapiMatchModalDoSearch(); } catch (x) {}
+    typeof spToast === "function" && spToast("✓ " + it.name + " added to the combo");
+  }, true);
   /* vendor item picked, then a LOTS item added -> keep the vendor item in the combo (the page would drop it) */
   document.addEventListener("click", function (e) { var card = e.target.closest && e.target.closest("#spapiMatchModalResults .spapi-match-result-item[data-code]"); if (!card) return;
     var vp = G("spVendorPick"), vi = G("spVendorItem"); if (!vp || !vi) return;
@@ -1817,7 +1837,7 @@
   function inWin() { return !!G("spapiMatchModalAsin"); }
   if (typeof window.openSpapiMatchModal === "function") { var oOpen = window.openSpapiMatchModal;
     window.openSpapiMatchModal = function (asin) { var rec = (window.STORE && STORE.asinLotsMap || {})[asin];
-      MIX = rec && !(typeof isVendorRec === "function" && isVendorRec(rec)) && Array.isArray(rec.extra) ? rec.extra.map(function (e) { return Object.assign({}, e); }) : []; MIXFOR = asin;
+      KEEP = []; MIX = rec && !(typeof isVendorRec === "function" && isVendorRec(rec)) && Array.isArray(rec.extra) ? rec.extra.map(function (e) { return Object.assign({}, e); }) : []; MIXFOR = asin;
       var r = oOpen.apply(this, arguments); try { renderSpMatchSel(); } catch (e) {} return r; }; }
   if (typeof window.spPickVendorItem === "function") { var oPVI = window.spPickVendorItem;
     window.spPickVendorItem = function (vname, key) { var sel = G("spMatchSel") || [];
