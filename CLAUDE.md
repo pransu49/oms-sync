@@ -152,6 +152,9 @@
   Dark navy header + borderless menu buttons (gold Add ASIN, red badges for Fix costs / In loss, group dividers before Needs attention + In loss), KPI cards
   as stat strips (one panel, thin dividers), full-width tab bar with gold underline. The page's tabler icon font does NOT load - the block draws KPI/tab/search
   icons as inline SVG (and swaps the In loss / No orders emoji). Keep it the last block; new header buttons get the same style automatically.
+- **Premium Inventory table** (owner 5 Dec 2026, "properly aligned like big brands"): block "Premium Inventory table" in `amazon-name-search.js`,
+  just BEFORE the ultra skin (style `aikmInvPremCss`, scoped to `#spapiInventoryTable_cards`): fixed column widths, top-aligned cells, joined
+  input+button controls (SELL / MAX / MRP / Manual), uniform pills, aligned GST & HSN grid. Design only, 0 Firebase. Keep it.
 - **Nightly MRP + GST/HSN auto-fix** (owner 5 Dec 2026, "automatic MRP & HSN update daily at 2 AM if mismatch, all accounts"): `runNightlyTaxMrpFix()` in
   `spapi-sync.js` (after Step 3a2, FULL runs only). Once per IST day per account, first full run 2-9 AM IST: compares the snapshot listings with LOTS via
   SAVED ASIN mappings only (single / pack / combo; no name guesses, no vendor mappings, no FBA) and QUEUES `spapiMrpUpdates` / `spapiHsnUpdates`

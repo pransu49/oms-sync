@@ -1684,6 +1684,59 @@
   var lastA = ""; setInterval(function () { if (acct() !== lastA) { lastA = acct(); paint(true); } }, 1500);
 } catch (e) {} })();
 
+/* ===== Premium Inventory table (owner 5 Dec 2026, "properly aligned and managed like big brands"): design layer only, 0 Firebase.
+   Fixed column widths, top-aligned cells, joined input+button controls (Price / MAX / MRP / Manual), uniform pills, aligned GST & HSN grid.
+   Scoped to #spapiInventoryTable_cards. Keep this block (before the ULTRA skin, which stays last). ===== */
+(function () { try {
+  var T = "#spapiInventoryTable_cards", B = "1px solid #DCD6C8";
+  var W = [24, 10, 8, 6.5, 11, 8.5, 10, 8.5, 16];
+  var css = W.map(function (w, i) { return T + " .sp-tbl th:nth-child(" + (i + 1) + "){width:" + w + "%!important}"; }).join("") +
+  T + " .sp-tbl th:nth-child(10){width:44px!important}" +
+  T + " .sp-tbl{table-layout:fixed!important;width:100%!important;min-width:1380px;border-collapse:separate!important;border-spacing:0!important}" +
+  T + " .sp-tbl thead th{background:#FAF8F3!important;color:#64748B!important;font:600 10.5px/1 Inter,system-ui,sans-serif!important;letter-spacing:.08em!important;text-transform:uppercase;padding:13px 14px!important;border-bottom:1px solid #E7E2D6!important;white-space:nowrap;position:sticky;top:0;z-index:2}" +
+  T + " .sp-tbl tbody td{vertical-align:top!important;padding:16px 14px!important;border-bottom:1px solid #EFEBE2!important;font-size:12.5px;line-height:1.45;overflow:hidden}" +
+  T + " .sp-tbl tbody tr:hover td{background:#FCFAF5!important}" +
+  T + " .pcell{display:flex!important;gap:12px!important;align-items:flex-start!important}" +
+  T + " .pthumb{flex:0 0 48px!important;width:48px!important;height:48px!important;border:1px solid #ECE7DC!important;border-radius:10px!important;background:#fff!important;padding:3px;display:flex;align-items:center;justify-content:center;overflow:hidden}" +
+  T + " .pthumb img{max-width:100%!important;max-height:100%!important;object-fit:contain!important}" +
+  T + " .pinfo{min-width:0}" +
+  T + " .t-name{font-weight:600!important;color:#0F1B33!important;font-size:13px!important;line-height:1.4!important;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:6px}" +
+  T + " .id-line{display:flex!important;gap:6px;align-items:baseline;font-size:11px!important;line-height:1.55!important;color:#475569}" +
+  T + " .id-k{flex:0 0 34px;color:#94A3B8;font-size:9.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase}" +
+  T + " .id-line .t-mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace!important;font-size:11px!important;color:#334155!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
+  T + " .lst-date{margin-top:5px;font-size:10.5px!important;color:#94A3B8!important}" +
+  T + " .match-btn{display:block!important;text-align:left!important;width:100%;padding:0!important;background:none!important;border:0!important;font-size:12px!important;line-height:1.4!important;white-space:normal!important}" +
+  T + " .match-btn>*{display:-webkit-box!important;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}" +
+  T + " .pill{display:inline-flex!important;align-items:center;height:22px!important;padding:0 9px!important;border-radius:999px!important;font-size:11px!important;font-weight:600!important;line-height:1!important;white-space:nowrap;border:0!important}" +
+  T + " .pill.good," + T + " .pill.ok{background:#E8F5EE!important;color:#147A47!important}" +
+  T + " .pill.bad{background:#FDECEC!important;color:#B42318!important}" +
+  T + " .pill.warn{background:#FFF4E0!important;color:#A15C00!important}" +
+  T + " .pill.na{background:#F1F3F6!important;color:#667085!important}" +
+  T + " td>.num:first-child{font-size:14px!important;font-weight:700!important;color:#0F1B33!important;margin-bottom:8px}" +
+  T + " .edit-row{display:flex!important;align-items:center!important;gap:0!important;margin-top:6px!important;flex-wrap:nowrap!important}" +
+  T + " .edit-row .lbl{flex:0 0 34px;font-size:9.5px!important;font-weight:600;letter-spacing:.06em;color:#94A3B8!important;text-transform:uppercase}" +
+  T + " td:nth-child(5)>.edit-row::before{content:'SELL';flex:0 0 34px;font-size:9.5px;font-weight:600;letter-spacing:.06em;color:#94A3B8}" +
+  T + " .tbl-input," + T + " .tbl-select{height:30px!important;min-width:0!important;width:100%!important;flex:1 1 auto;border:" + B + "!important;border-right:0!important;border-radius:8px 0 0 8px!important;padding:0 9px!important;font-size:12px!important;background:#fff!important;box-shadow:none!important;color:#0F1B33}" +
+  T + " .tbl-input:focus," + T + " .tbl-select:focus{outline:0;border-color:#C9A227!important;box-shadow:0 0 0 3px rgba(201,162,39,.15)!important}" +
+  T + " .tbl-input:last-child{border-right:" + B + "!important;border-radius:8px!important}" +
+  T + " .tbl-push{flex:0 0 auto;height:30px!important;padding:0 11px!important;border:1px solid #0F1B33!important;background:#0F1B33!important;color:#fff!important;border-radius:0 8px 8px 0!important;font-size:11.5px!important;font-weight:600!important;cursor:pointer;margin:0!important}" +
+  T + " .tbl-push:hover{background:#1E2F55!important}" +
+  T + " .mq-wrap{margin-top:6px!important}" +
+  T + " .mq-row .tbl-push{background:#fff!important;color:#0F1B33!important;border-color:#DCD6C8!important}" +
+  T + " .t-sub{font-size:11px!important;color:#667085!important;line-height:1.45!important;margin-top:5px}" +
+  T + " td:nth-child(7){font-size:11.5px}" +
+  T + " td:nth-child(7)>*{margin-bottom:4px}" +
+  T + " .tx-grid{display:grid!important;grid-template-columns:34px 1fr 1fr 16px!important;column-gap:8px!important;row-gap:5px!important;align-items:center}" +
+  T + " .tx-h{font-size:9.5px!important;font-weight:600;letter-spacing:.06em;color:#94A3B8!important;text-transform:uppercase}" +
+  T + " .tx-l{font-size:10px!important;font-weight:600;color:#94A3B8!important;letter-spacing:.04em}" +
+  T + " .tx-v{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px!important;color:#0F1B33}" +
+  T + " .tx-act{margin-top:8px;font-size:11px}" +
+  T + " .tx-man summary{font-size:11px;color:#8A6D12;cursor:pointer;margin-top:4px}";
+  var s = document.getElementById("aikmInvPremCss");
+  if (!s) { s = document.createElement("style"); s.id = "aikmInvPremCss"; }
+  s.textContent = css; (document.head || document.documentElement).appendChild(s);
+} catch (e) { console.warn("inv premium", e); } })();
+
 /* ===== ULTRA PREMIUM SKIN (owner 4-5 Dec 2026, "ultra premium like a big-brand SaaS" - owner picked look B). Design layer only:
    header (brand · account switch · sync), tool menu row, KPI cards and tab bar. Loaded LAST so it wins over older styles.
    Also swaps the emoji on "In loss" / "No orders" for line icons. 0 Firebase. Keep this block at the end of the file. ===== */
