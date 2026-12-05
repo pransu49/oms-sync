@@ -1,0 +1,241 @@
+/* ===== Delayed shipments (owner 6 Dec 2026): "analyse shipments which are getting late or not delivered even after 15, 21, 30 days -
+   it will help us to raise with courier to close them".
+   Button "Delayed shipments · N" in Shipment Tracking (date-wise panel header) -> pop-up:
+   age chips (7 / 15 / 21 / 30 / 45 days or typed), type chips (not picked up / in transit / out for delivery-NDR / RTO / lost),
+   courier x age table (click a number = that list), list with age + "no update for N days", and per courier:
+   Download for courier (CSV), Copy AWBs, Copy escalation message.
+   Data = aikm_admin/proshipIndex via proship-tab.js's listener (window.__psIdx) -> 0 extra Firebase reads.
+   proship.js keeps OPEN shipments 60 days (delivered ones 15). Product / ship-by come from OMS lines (OMS keeps ~15 days). ===== */
+(function () {
+  if (window.__aikmShipAging) return; window.__aikmShipAging = true;
+  var DAY = 864e5;
+  var S = { min: 15, type: "all", courier: "", acct: "", band: "", q: "", shown: 200, sel: {} };
+  try { var sv = parseInt(localStorage.getItem("aikm_aging_min"), 10); if (sv >= 1) S.min = sv; } catch (e) {}
+  var BANDS = [["7-14", 7, 14], ["15-20", 15, 20], ["21-29", 21, 29], ["30+", 30, 9999]];
+  var TYPES = [["all", "All not delivered"], ["pickup", "Not picked up"], ["transit", "In transit"], ["ndr", "Out for delivery / NDR"], ["rto", "RTO not back"], ["lost", "Lost / damaged"]];
+
+  function esc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function nid(v) { return String(v || "").replace(/^`+/, "").replace(/^#/, "").replace(/\s+/g, "").trim(); }
+  function fmtD(ms) { return ms ? new Date(ms).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : "—"; }
+  function account(ch) { return String(ch || "").replace(/\s*-\s*(Amazon|Meesho|Flipkart|Snapdeal|Shopify).*$/i, "").trim(); }
+  function pretty(st) { st = String(st || "Booked").replace(/_/g, " ").toLowerCase().replace(/\b\w/g, function (c) { return c.toUpperCase(); }); return st === "Order Placed" ? "Pickup pending" : st; }
+  /* open = not delivered, not cancelled, not back with us */
+  function typeOf(v) {
+    if (v.s === "cancelled" || v.s === "delivered" || v.s === "rto_delivered") return "";
+    var st = String(v.st || "ORDER_PLACED").toUpperCase().replace(/[\s-]+/g, "_");
+    if (/CANCEL/.test(st)) return "";
+    if (v.s === "lost" || /LOST|DAMAGE|DESTROY/.test(st)) return "lost";
+    if (/^RTO/.test(st) || v.s === "rto") return /RTO_DELIVERED/.test(st) ? "" : "rto";
+    if (/DELIVERED/.test(st) && !/UNDELIVERED|OUT_FOR/.test(st)) return "";
+    if (/PICKUP_FAIL|NOT_PICKED|PICKUP_EXCEPTION|ORDER_PLACED|PICKUP_PENDING|OUT_FOR_PICKUP|AWB_REGISTERED|MANIFEST|BOOKED|PICKUP_SCHEDULED|READY_TO_SHIP|^PENDING/.test(st)) return "pickup";
+    if (/OUT_FOR_DELIVERY|UNDELIVERED|NDR|FAILED|EXCEPTION|ATTEMPT/.test(st)) return "ndr";
+    return "transit";
+  }
+  function bandOf(age) { for (var i = 0; i < BANDS.length; i++) if (age >= BANDS[i][1] && age <= BANDS[i][2]) return BANDS[i][0]; return ""; }
+
+  var cache = null, cacheKey = null;
+  function allRows() {
+    var idx = window.__psIdx; if (!idx) return [];
+    var key = idx; if (cache && cacheKey === key) return cache;
+    var lines = {}; (window.omsOrdersRaw || []).forEach(function (o) { var k = nid(o.channelOrderId); if (k) (lines[k] = lines[k] || []).push(o); });
+    var now = Date.now(), out = [];
+    Object.keys(idx).forEach(function (k) {
+      var v = idx[k]; if (!v || !v.a || !v.t) return;
+      var ty = typeOf(v); if (!ty) return;
+      var L = lines[nid(k)] || [], o = L[0] || {};
+      var prod = L.filter(function (x) { return !/cancel/i.test(x.status || ""); }).map(function (x) { return (x.productName || x.sku || "") + ((parseInt(x.qty, 10) || 1) > 1 ? " ×" + x.qty : ""); }).join(" + ");
+      out.push({ id: k, a: String(v.a), c: v.c || "ProShip", ty: ty, st: pretty(v.st), t: v.t, age: Math.floor((now - v.t) / DAY),
+        idle: v.u ? Math.floor((now - v.u) / DAY) : null, acct: v.ac || account(o.channel) || "", prod: prod, city: o.buyerCity || "", pin: o.buyerPincode || "" });
+    });
+    out.sort(function (a, b) { return b.age - a.age; });
+    cache = out; cacheKey = key; return out;
+  }
+  function base() { return allRows().filter(function (r) { return r.age >= 7; }); }
+  function filtered() {
+    var q = S.q.toLowerCase().trim();
+    return base().filter(function (r) {
+      if (S.band) { if (bandOf(r.age) !== S.band) return false; } else if (r.age < S.min) return false;
+      if (S.type !== "all" && r.ty !== S.type) return false;
+      if (S.courier && r.c !== S.courier) return false;
+      if (S.acct && r.acct !== S.acct) return false;
+      if (q && [r.a, r.id, r.prod, r.st, r.c, r.acct, r.city, r.pin].join(" ").toLowerCase().indexOf(q) < 0) return false;
+      return true;
+    });
+  }
+
+  /* ---------- button in Shipment Tracking ---------- */
+  function addBtn() {
+    var head = document.querySelector("#ndDaysPanel .nd-days-head"); if (!head) return;
+    var b = document.getElementById("agOpen");
+    if (!b) {
+      b = document.createElement("button"); b.type = "button"; b.id = "agOpen"; b.className = "ag-open";
+      b.title = "Shipments not delivered after 7 / 15 / 21 / 30 days - courier-wise, to raise with the courier";
+      b.addEventListener("click", open);
+      var pl = head.querySelector(".pl-all"); if (pl) pl.parentNode.insertBefore(b, pl); else head.appendChild(b);
+    }
+    var n = allRows().filter(function (r) { return r.age >= 15; }).length;
+    var h = '<i class="ti ti-hourglass-high"></i> Delayed shipments' + (window.__psIdx ? ' <span class="ag-n">' + n + ' · 15d+</span>' : "");
+    if (b.innerHTML !== h) b.innerHTML = h;
+  }
+  setInterval(addBtn, 2000);
+  document.addEventListener("aikm-proship-idx", function () { cache = null; addBtn(); if (document.getElementById("agModal")) draw(); });
+
+  /* ---------- pop-up ---------- */
+  document.addEventListener("keydown", function (e) { var m = document.getElementById("agModal"); if (e.key === "Escape" && m) m.remove(); });
+  function open() {
+    if (!window.__psIdx) { alert("Shipments are still loading - try again in a few seconds."); return; }
+    var m = document.getElementById("agModal");
+    if (!m) {
+      m = document.createElement("div"); m.id = "agModal"; m.className = "ag-wrap";
+      m.innerHTML = '<div class="ag-box"><div class="ag-hd"><div><div class="ag-k">SHIPMENT TRACKING · PROSHIP</div><div class="ag-t">Delayed shipments — not delivered yet</div>' +
+        '<div class="ag-sub">Counted from the day the AWB was booked. Delivered, cancelled and RTO-received parcels are not shown.</div></div>' +
+        '<button type="button" class="ag-x" title="Close">×</button></div><div class="ag-body"></div></div>';
+      document.body.appendChild(m);
+      m.addEventListener("click", function (e) { if (e.target === m || e.target.classList.contains("ag-x")) m.remove(); });
+    }
+    S.shown = 200; S.sel = {}; draw();
+  }
+
+  function chip(on, attr, val, label) { return '<button type="button" class="ag-chip' + (on ? " on" : "") + '" data-' + attr + '="' + esc(val) + '">' + label + "</button>"; }
+  function draw() {
+    var m = document.getElementById("agModal"); if (!m) return;
+    var body = m.querySelector(".ag-body"), B = base(), list = filtered();
+    var couriers = {}, accts = {}; B.forEach(function (r) { couriers[r.c] = 1; if (r.acct) accts[r.acct] = 1; });
+    var tCount = {}; B.forEach(function (r) { if (r.age >= S.min || S.band) tCount[r.ty] = (tCount[r.ty] || 0) + 1; tCount.all = (tCount.all || 0) + (r.age >= S.min || S.band ? 1 : 0); });
+
+    /* courier x age matrix (type + account filters apply, age/courier filters don't) */
+    var mx = {}, tot = {};
+    B.forEach(function (r) {
+      if (S.type !== "all" && r.ty !== S.type) return; if (S.acct && r.acct !== S.acct) return;
+      var b = bandOf(r.age); if (!b) return;
+      var row = mx[r.c] = mx[r.c] || { n: 0 }; row[b] = (row[b] || 0) + 1; row.n++; tot[b] = (tot[b] || 0) + 1; tot.n = (tot.n || 0) + 1;
+    });
+    var cs = Object.keys(mx).sort(function (a, b) { return mx[b].n - mx[a].n; });
+    var cell = function (c, b, n) { var on = S.courier === c && S.band === b; return '<td class="num">' + (n ? '<button type="button" class="ag-cell' + (on ? " on" : "") + (b === "30+" ? " red" : b === "21-29" ? " amber" : "") + '" data-cc="' + esc(c) + '" data-cb="' + b + '">' + n + "</button>" : '<span class="ag-z">·</span>') + "</td>"; };
+    var matrix = '<table class="ag-mx"><thead><tr><th>Courier</th>' + BANDS.map(function (b) { return "<th>" + b[0] + " days</th>"; }).join("") + "<th>Total 7d+</th></tr></thead><tbody>" +
+      (cs.length ? cs.map(function (c) { return "<tr><td><b>" + esc(c) + "</b></td>" + BANDS.map(function (b) { return cell(c, b[0], mx[c][b[0]] || 0); }).join("") + cell(c, "", mx[c].n) + "</tr>"; }).join("") : '<tr><td colspan="6" class="ag-empty">Nothing older than 7 days — all clear.</td></tr>') +
+      (cs.length > 1 ? '<tr class="ag-tot"><td>All couriers</td>' + BANDS.map(function (b) { return '<td class="num">' + (tot[b[0]] || "·") + "</td>"; }).join("") + '<td class="num">' + (tot.n || 0) + "</td></tr>" : "") + "</tbody></table>";
+
+    var ageChips = [7, 15, 21, 30, 45].map(function (d) { return chip(!S.band && S.min === d, "min", d, d + "+ days"); }).join("") +
+      '<label class="ag-num">or <input type="number" min="1" max="60" id="agMin" value="' + (S.band ? "" : S.min) + '"> days</label>';
+    var typeChips = TYPES.map(function (t) { return chip(S.type === t[0], "type", t[0], t[1] + ' <span>' + (tCount[t[0]] || 0) + "</span>"); }).join("");
+    var sel = function (id, cur, all, lab) { return '<select id="' + id + '"><option value="">' + lab + "</option>" + Object.keys(all).sort().map(function (x) { return '<option' + (x === cur ? " selected" : "") + ">" + esc(x) + "</option>"; }).join("") + "</select>"; };
+
+    var shown = list.slice(0, S.shown), nSel = Object.keys(S.sel).length;
+    var rows = shown.map(function (r) {
+      var cls = r.age >= 30 ? "red" : r.age >= 21 ? "amber" : "";
+      return '<tr><td><input type="checkbox" data-sel="' + esc(r.a) + '"' + (S.sel[r.a] ? " checked" : "") + "></td>" +
+        '<td class="mono">' + esc(r.a) + '<button type="button" class="ag-cp" data-cp="' + esc(r.a) + '" title="Copy AWB">⧉</button></td>' +
+        '<td class="mono">' + esc(r.id) + '<div class="ag-s">' + esc(r.acct) + "</div></td>" +
+        '<td class="ag-p">' + (r.prod ? esc(r.prod) : '<span class="ag-s">—</span>') + (r.city ? '<div class="ag-s">' + esc(r.city) + (r.pin ? ", " + esc(r.pin) : "") + "</div>" : "") + "</td>" +
+        "<td>" + esc(r.c) + '</td><td><span class="ag-st t-' + r.ty + '">' + esc(r.st) + "</span></td>" +
+        "<td>" + fmtD(r.t) + '</td><td class="num"><span class="ag-age ' + cls + '">' + r.age + " d</span></td>" +
+        '<td class="num">' + (r.idle == null ? '<span class="ag-s" title="Tracked from 6 Dec 2026">—</span>' : r.idle + " d") + "</td></tr>";
+    }).join("");
+
+    body.innerHTML =
+      '<div class="ag-row">' + ageChips + '<span class="ag-sp"></span>' + sel("agCourier", S.courier, couriers, "All couriers") + sel("agAcct", S.acct, accts, "All accounts") +
+        '<input type="search" id="agQ" placeholder="Search AWB, order, product, city…" value="' + esc(S.q) + '"></div>' +
+      '<div class="ag-row">' + typeChips + "</div>" +
+      '<div class="ag-sec">Courier-wise · click a number to open that list</div>' + matrix +
+      '<div class="ag-bar"><div><b>' + list.length + "</b> shipment" + (list.length === 1 ? "" : "s") + (S.band ? " · " + S.band + " days" : " · " + S.min + "+ days") + (S.courier ? " · " + esc(S.courier) : "") +
+        (S.band || S.courier ? ' <button type="button" class="ag-link" id="agClr">clear</button>' : "") + (nSel ? " · <b>" + nSel + "</b> ticked" : "") + "</div>" +
+        '<div class="ag-acts"><button type="button" class="ag-btn" id="agCopy">⧉ Copy AWBs</button><button type="button" class="ag-btn" id="agMsg">✉ Copy message for courier</button>' +
+        '<button type="button" class="ag-btn gold" id="agCsv">⤓ Download for courier</button></div></div>' +
+      '<div class="ag-tw"><table class="ag-tb"><thead><tr><th><input type="checkbox" id="agAll"></th><th>AWB</th><th>Order · account</th><th>Product · city</th><th>Courier</th><th>Status now</th><th>Booked</th><th>Age</th><th title="Days since the status last changed">No update</th></tr></thead><tbody>' +
+      (rows || '<tr><td colspan="9" class="ag-empty">No shipments match.</td></tr>') + "</tbody></table>" +
+      (list.length > S.shown ? '<div class="ag-more"><button type="button" class="ag-btn" id="agMore">Show 200 more (' + (list.length - S.shown) + " left)</button></div>" : "") + "</div>" +
+      '<div class="ag-foot">Open parcels are kept 60 days. "No update" is counted from 6 Dec 2026 onwards. Product and city show only for orders still in OMS (~15 days).</div>';
+
+    body.querySelectorAll("[data-min]").forEach(function (b) { b.onclick = function () { S.min = +b.dataset.min; S.band = ""; S.shown = 200; save(); draw(); }; });
+    body.querySelectorAll("[data-type]").forEach(function (b) { b.onclick = function () { S.type = b.dataset.type; S.shown = 200; draw(); }; });
+    body.querySelectorAll("[data-cc]").forEach(function (b) { b.onclick = function () { var c = b.dataset.cc, bd = b.dataset.cb; if (S.courier === c && S.band === bd) { S.courier = ""; S.band = ""; } else { S.courier = c; S.band = bd; if (!bd) S.min = 7; } S.shown = 200; draw(); }; });
+    var mi = body.querySelector("#agMin"); mi.onchange = function () { var v = parseInt(mi.value, 10); if (v >= 1) { S.min = Math.min(v, 60); S.band = ""; save(); draw(); } };
+    body.querySelector("#agCourier").onchange = function () { S.courier = this.value; S.shown = 200; draw(); };
+    body.querySelector("#agAcct").onchange = function () { S.acct = this.value; S.shown = 200; draw(); };
+    var q = body.querySelector("#agQ"), qt; q.oninput = function () { clearTimeout(qt); qt = setTimeout(function () { S.q = q.value; S.shown = 200; draw(); var n = document.getElementById("agQ"); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 250); };
+    var clr = body.querySelector("#agClr"); if (clr) clr.onclick = function () { S.band = ""; S.courier = ""; draw(); };
+    var more = body.querySelector("#agMore"); if (more) more.onclick = function () { var y = body.querySelector(".ag-tw").scrollTop; S.shown += 200; draw(); body.querySelector(".ag-tw").scrollTop = y; };
+    body.querySelectorAll("[data-sel]").forEach(function (c) { c.onchange = function () { if (c.checked) S.sel[c.dataset.sel] = 1; else delete S.sel[c.dataset.sel]; var y = body.querySelector(".ag-tw").scrollTop; draw(); body.querySelector(".ag-tw").scrollTop = y; }; });
+    var all = body.querySelector("#agAll"); all.checked = shown.length > 0 && shown.every(function (r) { return S.sel[r.a]; });
+    all.onchange = function () { shown.forEach(function (r) { if (all.checked) S.sel[r.a] = 1; else delete S.sel[r.a]; }); draw(); };
+    body.querySelectorAll("[data-cp]").forEach(function (b) { b.onclick = function () { copy(b.dataset.cp, "AWB copied"); }; });
+    body.querySelector("#agCopy").onclick = function () { var L = pick(); copy(L.map(function (r) { return r.a; }).join("\n"), L.length + " AWBs copied"); };
+    body.querySelector("#agMsg").onclick = function () { copy(message(pick()), "Message copied - paste it in the courier's email / WhatsApp"); };
+    body.querySelector("#agCsv").onclick = function () { csv(pick()); };
+  }
+  function save() { try { localStorage.setItem("aikm_aging_min", String(S.min)); } catch (e) {} }
+  /* ticked rows if any, else the whole filtered list */
+  function pick() { var L = filtered(), n = Object.keys(S.sel).length; return n ? L.filter(function (r) { return S.sel[r.a]; }) : L; }
+
+  function copy(t, ok) {
+    if (!t) { toast("Nothing to copy"); return; }
+    var done = function () { toast(ok); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, fb); else fb();
+    function fb() { var ta = document.createElement("textarea"); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); done(); } catch (e) { alert(t); } ta.remove(); }
+  }
+  function toast(t) { var x = document.createElement("div"); x.className = "ag-toast"; x.textContent = t; document.body.appendChild(x); setTimeout(function () { x.remove(); }, 2600); }
+
+  function groupByCourier(L) { var g = {}; L.forEach(function (r) { (g[r.c] = g[r.c] || []).push(r); }); return g; }
+  function message(L) {
+    if (!L.length) return "";
+    var g = groupByCourier(L), out = [];
+    Object.keys(g).forEach(function (c) {
+      var R = g[c].slice().sort(function (a, b) { return b.age - a.age; }), oldest = R[0], newest = R[R.length - 1];
+      var one = R.length === 1, when = one ? " booked on " + fmtD(oldest.t) + " (now " + oldest.age + " days old) is" :
+        " booked between " + fmtD(oldest.t) + " and " + fmtD(newest.t) + " (now " + newest.age + "–" + oldest.age + " days old) are";
+      out.push("Dear " + c + " team,\n\nThe following " + (one ? "shipment" : R.length + " shipments") + when + " still NOT delivered. Please share the current status / proof of delivery for each AWB," +
+        " and for any parcel that cannot be traced, mark it LOST and process our claim.\n\n" +
+        R.map(function (r, i) { return (i + 1) + ". AWB " + r.a + " · Order " + r.id + " · booked " + fmtD(r.t) + " (" + r.age + " d) · " + r.st; }).join("\n") +
+        "\n\nPlease reply with an update within 48 hours.\n\nRegards,\nAIKM Pharma Pvt Ltd");
+    });
+    return out.join("\n\n--------------------\n\n");
+  }
+  function csv(L) {
+    if (!L.length) { toast("Nothing to download"); return; }
+    var cols = ["AWB", "Order ID", "Courier", "Account", "Booked on", "Age (days)", "Status now", "No update (days)", "Problem", "Product", "City", "Pincode"];
+    var TN = { pickup: "Not picked up", transit: "Stuck in transit", ndr: "Out for delivery / NDR", rto: "RTO not received", lost: "Lost / damaged - claim" };
+    var q = function (v) { v = String(v == null ? "" : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    var lines = [cols.join(",")].concat(L.map(function (r) {
+      return [r.a, r.id, r.c, r.acct, new Date(r.t).toLocaleDateString("en-GB"), r.age, r.st, r.idle == null ? "" : r.idle, TN[r.ty] || "", r.prod, r.city, r.pin].map(q).join(",");
+    }));
+    var cs = Object.keys(groupByCourier(L)), name = "Delayed shipments " + (cs.length === 1 ? cs[0] + " " : "") + L.length + " AWBs " + new Date().toISOString().slice(0, 10) + ".csv";
+    var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv" })); a.download = name;
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+
+  /* ---------- look: navy / gold, uses the console's colour variables ---------- */
+  var st = document.createElement("style"); st.id = "aikm-ship-aging-css";
+  st.textContent =
+    ".ag-open{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;margin-left:8px;padding:6px 12px;border-radius:8px;font:600 12px Inter,Arial,sans-serif;color:#B42318;background:#FEE4E2;border:1px solid #FECDCA;white-space:nowrap}" +
+    ".ag-open:hover{background:#B42318;color:#fff}.ag-open .ag-n{padding:1px 7px;border-radius:20px;background:rgba(180,35,24,.12);font-size:11px}.ag-open:hover .ag-n{background:rgba(255,255,255,.2)}" +
+    ".ag-wrap{position:fixed;inset:0;z-index:1500;background:rgba(11,18,32,.55);display:flex;align-items:center;justify-content:center;padding:2vh 2vw;font-family:Inter,Arial,sans-serif}" +
+    ".ag-box{width:min(1320px,96vw);max-height:94vh;display:flex;flex-direction:column;background:var(--x-surface,#fff);color:var(--x-text,#0B1220);border-radius:16px;box-shadow:0 30px 80px -20px rgba(0,0,0,.5);overflow:hidden;border:1px solid var(--x-line,#e5e7eb)}" +
+    ".ag-hd{display:flex;justify-content:space-between;align-items:flex-start;padding:16px 20px 12px;background:#0B1220;color:#F7F3E8}" +
+    ".ag-k{font-size:10px;letter-spacing:.14em;font-weight:700;color:#E9CC6E}.ag-t{font-size:18px;font-weight:700;margin-top:2px}.ag-sub{font-size:12px;opacity:.7;margin-top:2px}" +
+    ".ag-x{all:unset;cursor:pointer;font-size:26px;line-height:1;color:#E9CC6E;padding:0 4px}" +
+    ".ag-body{padding:14px 20px 12px;overflow:auto;display:flex;flex-direction:column;gap:10px;min-height:0}" +
+    ".ag-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.ag-sp{flex:1}" +
+    ".ag-chip{all:unset;cursor:pointer;padding:5px 11px;border-radius:20px;font-size:12px;font-weight:600;border:1px solid var(--x-line,#e5e7eb);background:var(--x-surface-2,#f8f7f3);color:var(--x-text-2,#344054)}" +
+    ".ag-chip span{opacity:.65;margin-left:2px}.ag-chip.on{background:#0B1220;color:#E9CC6E;border-color:#0B1220}" +
+    ".ag-num{font-size:12px;color:var(--x-muted,#667085);margin-left:4px}.ag-num input{width:52px;padding:4px 6px;border-radius:7px;border:1px solid var(--x-line,#d0d5dd);font:inherit;background:var(--x-surface,#fff);color:inherit}" +
+    ".ag-row select,.ag-row input[type=search]{height:32px;padding:0 10px;border-radius:8px;border:1px solid var(--x-line,#d0d5dd);font:13px Inter,Arial;background:var(--x-surface,#fff);color:inherit}.ag-row input[type=search]{width:240px}" +
+    ".ag-sec{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;color:var(--x-muted,#667085);margin-top:2px}" +
+    ".ag-mx,.ag-tb{width:100%;border-collapse:collapse;font-size:12.5px}.ag-mx th,.ag-tb th{position:sticky;top:0;background:var(--x-surface-2,#f8f7f3);text-align:left;font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--x-muted,#667085);padding:7px 10px;border-bottom:1px solid var(--x-line,#e5e7eb);z-index:1}" +
+    ".ag-mx td,.ag-tb td{padding:6px 10px;border-bottom:1px solid var(--x-line,#eef0f3);vertical-align:middle}.ag-mx{max-width:760px}.ag-tot td{font-weight:700;background:var(--x-surface-2,#f8f7f3)}" +
+    ".num{text-align:right;font-variant-numeric:tabular-nums}.ag-z{color:var(--x-muted,#98a2b3)}" +
+    ".ag-cell{all:unset;cursor:pointer;min-width:30px;text-align:center;padding:2px 8px;border-radius:7px;font-weight:700;background:var(--x-surface-2,#f2f4f7)}.ag-cell:hover{outline:1px solid #B8912B}" +
+    ".ag-cell.amber{background:#FEF0C7;color:#93370D}.ag-cell.red{background:#FEE4E2;color:#B42318}.ag-cell.on{background:#0B1220;color:#E9CC6E}" +
+    ".ag-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding-top:4px;font-size:13px}.ag-acts{display:flex;gap:6px;flex-wrap:wrap}" +
+    ".ag-btn{all:unset;cursor:pointer;padding:7px 13px;border-radius:9px;font-size:12.5px;font-weight:600;border:1px solid var(--x-line,#d0d5dd);background:var(--x-surface,#fff)}.ag-btn:hover{border-color:#B8912B}" +
+    ".ag-btn.gold{background:#B8912B;border-color:#B8912B;color:#1A1405}.ag-btn.gold:hover{background:#0B1220;color:#E9CC6E}.ag-link{all:unset;cursor:pointer;color:#B8912B;text-decoration:underline;font-size:12px}" +
+    ".ag-tw{overflow:auto;max-height:46vh;border:1px solid var(--x-line,#e5e7eb);border-radius:10px}.ag-tb tbody tr:hover td{background:var(--x-surface-2,#faf8f2)}" +
+    ".mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;white-space:nowrap}.ag-s{font-family:Inter,Arial;font-size:11px;color:var(--x-muted,#667085)}.ag-p{max-width:300px}" +
+    ".ag-cp{all:unset;cursor:pointer;margin-left:5px;color:var(--x-muted,#98a2b3)}.ag-cp:hover{color:#B8912B}" +
+    ".ag-st{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:600;background:#EEF4FF;color:#3538CD;white-space:nowrap}" +
+    ".ag-st.t-pickup{background:#FEF0C7;color:#93370D}.ag-st.t-ndr{background:#F4EBFF;color:#6941C6}.ag-st.t-rto{background:#FFEAD5;color:#C4320A}.ag-st.t-lost{background:#FEE4E2;color:#B42318}" +
+    ".ag-age{font-weight:700}.ag-age.amber{color:#B54708}.ag-age.red{color:#B42318}.ag-empty{text-align:center;color:var(--x-muted,#667085);padding:18px}.ag-more{text-align:center;padding:10px}" +
+    ".ag-foot{font-size:11px;color:var(--x-muted,#667085)}" +
+    ".ag-toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:1600;background:#0B1220;color:#E9CC6E;padding:10px 16px;border-radius:10px;font:600 13px Inter,Arial;box-shadow:0 10px 30px -10px rgba(0,0,0,.5)}";
+  document.head.appendChild(st);
+})();

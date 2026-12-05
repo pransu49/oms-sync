@@ -365,6 +365,12 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   "Rejected · N" = OMS push failures + Amazon confirm failures; amazon-confirm.js keeps only failures of the last 3 days in `amazonConfirm.ids`
   (owner 20 Nov 2026: 109 InvalidCarrier errors from 31 Oct stayed on screen 20 days). Older failures stay in idsJson.
 
+- **Delayed shipments** (owner 6 Dec 2026, "late / not delivered after 15, 21, 30 days - raise with courier"): `console/ship-aging.js`, loader block
+  `aikmShipAgingJs` at the end of `console/proship-tab.js` (keep it). Button "Delayed shipments · N 15d+" in Shipment Tracking's date-wise panel header ->
+  pop-up: age chips 7/15/21/30/45 (+ typed, localStorage `aikm_aging_min`), type chips (not picked up / in transit / out for delivery-NDR / RTO not back /
+  lost), courier x age table (7-14 / 15-20 / 21-29 / 30+, click = list), list (age, "No update N d" from proshipIndex `u`), Copy AWBs, Copy message for
+  courier, Download for courier (CSV; ticked rows or the shown list). 0 Firebase (window.__psIdx). proship.js `keepIdx()`: OPEN shipments (+ lost) are
+  kept 60 days (KEEP_OPEN_DAYS), done ones 15; sync stamps `u` when a status changes. Mode `backfill` (one-off) put back open AWBs booked 15-60 days ago.
 - **Amazon fees in profit** (owner 17 Nov 2026, order 408-3117078-5273165): Amazon's Product Fees ESTIMATE returns closing fee 0 for all
   self-ship SKUs up to Rs 300, but the Finance API shows Rs 20 + 18% GST (Rs 23.60) is really charged. `feeFor()` in `spapi-sync.js`
   uses the higher of the estimate and the rate card (Sasta Store = `selfShipClosing()`: 20 / 26 / 51 / 61; others `closingFee()`),
@@ -387,7 +393,7 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   map window closes the tab redraws, and warns "Not saved" if nothing changed. `inv-diag.yml` input `asins` = read-only lookup of ASINs in
   the saved mappings (main + overflow) + plan status. Plan row [8] = time the robot set the listing to 0 on Amazon (lastStockPush / push loop); the tab sorts the newest OOS first (All + Out of stock views) and shows "OOS on Amazon · x ago" (owner 20 Nov 2026). Firebase: ~4 reads + 2 writes per sync run (~1,500 reads, ~770 writes/day all accounts); screen 5 reads per open.
 - **Amazon PII (restricted role "Direct-to-Consumer Shipping", applied 17 Nov 2026, retention declared 31-90 days)**: buyer name / address / phone
-  may be kept at most 90 days after shipment. Today: OMS live orders 15 days (replaced each sync), proshipIndex 15 days, rtoIndex rebuilt from
+  may be kept at most 90 days after shipment. Today: OMS live orders 15 days (replaced each sync), proshipIndex 15 days (undelivered ones 60 days; it holds no buyer fields), rtoIndex rebuilt from
   90-day reports, omsArchive has NO buyer fields. Any new store of buyer details MUST drop them within 90 days of shipment, never go into
   git/logs/Telegram, and be readable only by signed-in staff. Code scanning: `codeql.yml` (every push + weekly) + `dependabot.yml`.
 - **Security controls for Amazon restricted role** (owner 17 Nov 2026, first application REJECTED for: no test environment, no 30-day scans +

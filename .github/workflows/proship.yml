@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'check | ship | sync | cancel | selftest (selftest = practice run on the ProShip sandbox, dummy order only)'
+        description: 'check | ship | sync | cancel | stat | backfill (backfill = put back undelivered shipments of the last 60 days) | selftest (selftest = practice run on the ProShip sandbox, dummy order only)'
         required: false
         default: 'check'
       job_id:

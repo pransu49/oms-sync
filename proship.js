@@ -153,10 +153,23 @@ async function readIndex() {
   const d = await idxRef().get();
   try { return d.exists && d.get('data') ? JSON.parse(d.get('data')) : {}; } catch (e) { return {}; }
 }
+// Delayed shipments (owner 6 Dec 2026, "late / not delivered after 15, 21, 30 days - raise with courier"): delivered / cancelled /
+// RTO-delivered / lost shipments stay KEEP_DAYS (15), shipments still OPEN stay up to KEEP_OPEN_DAYS (60) so the console can age them.
+// No buyer data in the index, so 60 days is inside the 90-day Amazon PII limit anyway.
+const KEEP_OPEN_DAYS = 60;
+function keepIdx(idx) {
+  const now = Date.now(), cut = now - KEEP_DAYS * 864e5, cutOpen = now - KEEP_OPEN_DAYS * 864e5, next = {};
+  const keys = Object.keys(idx).filter((k) => { const v = idx[k]; if (!v || !v.a) return false; const t = v.t || 0;
+    return t > cut || ((!DONE[v.s] || v.s === 'lost') && t > cutOpen); });   // lost/damaged kept too (claims)
+  // old OPEN shipments first (they are what the delayed view is for, few of them), then newest first
+  const old = (k) => ((idx[k].t || 0) <= cut ? 1 : 0);
+  keys.sort((a, b) => (old(b) - old(a)) || ((idx[b].t || 0) - (idx[a].t || 0)));
+  const oldN = keys.filter(old).length, lim = Math.min(oldN, 2000);
+  keys.filter((k, i) => !old(k) || i < lim).slice(0, MAX_IDX).forEach((k) => { next[k] = idx[k]; });
+  return next;
+}
 async function writeIndex(idx) {
-  const cut = Date.now() - KEEP_DAYS * 864e5, next = {};
-  Object.keys(idx).filter((k) => idx[k] && idx[k].a && (idx[k].t || 0) > cut)
-    .sort((a, b) => (idx[b].t || 0) - (idx[a].t || 0)).slice(0, MAX_IDX).forEach((k) => { next[k] = idx[k]; });
+  const next = keepIdx(idx);
   await idxRef().set({ data: JSON.stringify(next), count: Object.keys(next).length, updatedAt: now() });
   return next;
 }
@@ -168,9 +181,7 @@ async function mergeIndex(fn) {
     const d = await tx.get(idxRef());
     let cur = {}; try { cur = d.exists && d.get('data') ? JSON.parse(d.get('data')) : {}; } catch (e) { cur = {}; }
     fn(cur);
-    const cut = Date.now() - KEEP_DAYS * 864e5, next = {};
-    Object.keys(cur).filter((k) => cur[k] && cur[k].a && (cur[k].t || 0) > cut)
-      .sort((a, b) => (cur[b].t || 0) - (cur[a].t || 0)).slice(0, MAX_IDX).forEach((k) => { next[k] = cur[k]; });
+    const next = keepIdx(cur);
     tx.set(idxRef(), { data: JSON.stringify(next), count: Object.keys(next).length, updatedAt: now() });
     out = next;
   });
@@ -418,12 +429,47 @@ async function modeSync() {
   if (changed) await mergeIndex((cur) => {
     Object.keys(upd).forEach((k) => { const v = cur[k], u = upd[k]; if (!v || String(v.a) !== u.a) return; // AWB replaced meanwhile: leave it
       if (v.s === 'cancelled' && u.s !== 'cancelled') return;                                              // our own cancel wins
-      v.s = u.s; v.st = u.st; if (u.c && !v.c) v.c = u.c; if (u.r > 0) v.r = u.r; });
+      if (v.st !== u.st || v.s !== u.s) v.u = Date.now(); v.s = u.s; v.st = u.st; if (u.c && !v.c) v.c = u.c; if (u.r > 0) v.r = u.r; });
   });
   console.log(`SYNC DONE — ${open.length} live AWBs, ${seen} found in ProShip's list, ${changed} changed.`);
   const stc = {}; Object.keys(idx).forEach((k) => { const v = idx[k], st = (upd[k] && upd[k].st) || v.st || '?'; const key = (v.s === 'cancelled' ? 'CANCELLED/' : '') + st; stc[key] = (stc[key] || 0) + 1; }); console.log('STATUS COUNTS', JSON.stringify(stc));
   const fa = {}; Object.keys(idx).forEach((k) => { const v = idx[k], r = (upd[k] && upd[k].r) || v.r; if (r > 0) (fa[v.ac || '?'] = fa[v.ac || '?'] || []).push(r); });
   Object.keys(fa).forEach((a) => console.log(`AVG FREIGHT ${a}: Rs ${r2(fa[a].reduce((x, y) => x + y, 0) / fa[a].length)} over ${fa[a].length} shipments (min ${Math.min(...fa[a])}, max ${Math.max(...fa[a])})`));
+}
+
+// One-off (owner 6 Dec 2026): put back shipments booked 15-60 days ago that are still NOT delivered (the index used to drop
+// everything after 15 days). Reads ProShip's order list day by day (created date), adds only open AWBs the index does not have.
+// Firebase: 1 read + 1 write. ProShip: ~1 call per 50 shipments booked in that window.
+async function modeBackfill() {
+  fb(); await signin();
+  const idx = await readIndex(), haveAwb = {}; Object.keys(idx).forEach((k) => { haveAwb[String(idx[k].a)] = 1; });
+  const ist = (ms) => new Date(ms + 5.5 * 3600e3).toISOString().slice(0, 10);
+  const add = {}; let rowsN = 0, dateKey = '';
+  const rowTime = (o, fallback) => {
+    if (!dateKey) dateKey = Object.keys(o).find((k) => /creat|booked|order_?date|orderdate/i.test(k) && typeof o[k] !== 'object' && !isNaN(Date.parse(o[k]))) || '-';
+    const t = dateKey !== '-' ? Date.parse(o[dateKey]) : NaN; return isNaN(t) ? fallback : t;
+  };
+  for (let back = KEEP_OPEN_DAYS; back >= KEEP_DAYS - 1; back--) {
+    const dayMs = Date.now() - back * 864e5, d = ist(dayMs), noon = Date.parse(d + 'T06:30:00Z');
+    let dayN = 0;
+    for (let offset = 0; offset < 5000; offset += 50) {
+      const j = await getWithBody('/api/order/external/details', { created_from: d, created_to: d, offset, limit: 50 });
+      const rows = (j && j.data) || []; rowsN += rows.length; dayN += rows.length;
+      rows.forEach((o) => {
+        const awb = String(o.awbNumber || ''), ref = String(o.reference || o.referenceNumber || '').replace(/^[`#]+/, '').trim();
+        if (!awb || !ref || haveAwb[awb]) return;
+        const st = clip(o.orderStatus || '', 40), b = bucket(NaN, st); if (DONE[b] && b !== 'lost') return;
+        const fr = r2(num((o.merchantPricing || {}).price || 0));
+        add[ref] = { a: awb, c: courierOf(o.courierDetail), s: b, st, t: rowTime(o, noon), bf: 1 }; if (fr > 0) add[ref].r = fr; haveAwb[awb] = 1;
+      });
+      if (rows.length < 50) break; await sleep(200);
+    }
+    console.log(`  ${d}: ${dayN} shipments in ProShip`);
+  }
+  console.log(`BACKFILL — ${rowsN} ProShip rows read (date field: ${dateKey || '-'}), ${Object.keys(add).length} open shipments to add back.`);
+  const ages = {}; Object.keys(add).forEach((k) => { const a = Math.floor((Date.now() - add[k].t) / 864e5), b = a >= 30 ? '30+' : a >= 21 ? '21-29' : '15-20'; ages[b + ' ' + (add[k].c || '?') + ' ' + add[k].st] = (ages[b + ' ' + (add[k].c || '?') + ' ' + add[k].st] || 0) + 1; });
+  Object.keys(ages).sort().forEach((k) => console.log('  ' + k + ': ' + ages[k]));
+  if (Object.keys(add).length) await mergeIndex((cur) => { Object.keys(add).forEach((k) => { if (!cur[k] || !cur[k].a) cur[k] = add[k]; }); });
 }
 
 // read-only health check of the ONE index doc the console reads (1 read): age, size, counts by status and by booking day (IST)
@@ -509,7 +555,7 @@ if (require.main === module) {
   // the sandbox is for the practice run only: its fake AWBs must never reach the real index / OMS Guru / Amazon
   const prod = /^https:\/\/proship\.prozo\.com$/i.test(BASE), sandbox = /^https:\/\/proshipdev\.prozo\.com$/i.test(BASE);
   if (MODE === 'selftest' ? !sandbox : !prod) { console.error(`FAILED: mode "${MODE}" is not allowed on ${BASE}`); process.exit(1); }
-  ({ check: modeCheck, ship: modeShip, sync: modeSync, jobs: modeJobs, cancel: modeCancel, stat: modeStat, selftest: modeSelftest }[MODE] || (async () => { throw new Error('Unknown MODE ' + MODE); }))()
+  ({ check: modeCheck, ship: modeShip, sync: modeSync, jobs: modeJobs, cancel: modeCancel, stat: modeStat, backfill: modeBackfill, selftest: modeSelftest }[MODE] || (async () => { throw new Error('Unknown MODE ' + MODE); }))()
     .then(() => process.exit(process.exitCode || 0))
     .catch((e) => { console.error('FAILED:', e.message); process.exit(1); });
 }
