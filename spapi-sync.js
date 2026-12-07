@@ -917,6 +917,11 @@ async function fetchHsnTaxData(sellerId, skuList) {
 
 // Amazon's batch call returns offers for up to 20 ASINs at once (rate: 1 call / 10 s), which is
 // ~3x faster than one-by-one. Any ASIN the batch doesn't return falls back to the single call.
+// Owner 7 Dec 2026 ("Not selling - after relisting it always shows the same ASIN"): Amazon answers "NoBuyableOffers" (0 offers from
+// ANY seller) for products it has blocked / brand-gated / merged (Tata Tea 500g, Saffola Gold, Nescafe 24g ...). Our own listing still
+// looks BUYABLE, so the sales rules kept relisting them every 2-3 days for nothing. Such ASINs are marked 'no_buyable' and never relisted.
+const NO_BUYABLE = new Set();
+const isNoBuyable = (p) => !!p && (p.status === 'NoBuyableOffers' || (!(p.Offers || []).length && p.Summary && Number(p.Summary.TotalOfferCount) === 0));
 async function prefetchOffersBatch(asinList) {
   const out = new Map();
   let ok = 0, fail = 0;
@@ -932,7 +937,7 @@ async function prefetchOffersBatch(asinList) {
         const code = r.status && r.status.statusCode;
         const p = (r.body && (r.body.payload || r.body)) || null;
         const asin = (p && p.ASIN) || (r.request && (r.request.Asin || r.request.ASIN)) || group[idx];
-        if (code === 200 && p && asin) out.set(asin, p.Offers || []);
+        if (code === 200 && p && asin) { out.set(asin, p.Offers || []); if (isNoBuyable(p)) NO_BUYABLE.add(asin); }
       });
       ok++;
     } catch (e) {
@@ -977,6 +982,7 @@ async function syncCompetitivePricing(asinList) {
         });
         if (!firstLogged) { console.log('Sample getItemOffers for', asin, ':', JSON.stringify(res).slice(0, 500)); firstLogged = true; }
         rawOffers = res.Offers || res.payload?.Offers || [];
+        if (isNoBuyable(res.payload || res)) NO_BUYABLE.add(asin);
       }
       offers = rawOffers.map((o) => ({
         sellerId: o.SellerId || '',
@@ -999,7 +1005,7 @@ async function syncCompetitivePricing(asinList) {
     const myPrice = myOffer?.price ?? null;
     const myLandedPrice = myOffer?.landedPrice ?? null;
 
-    let buyBoxStatus = 'no_offer';
+    let buyBoxStatus = NO_BUYABLE.has(asin) ? 'no_buyable' : 'no_offer';
     if (myOffer) buyBoxStatus = iHoldBuyBox ? 'held' : 'lost';
     if (buyBoxStatus === 'held') buyBoxHeld++;
     else if (buyBoxStatus === 'lost') buyBoxLost++;
@@ -1288,8 +1294,10 @@ async function runRelistRobot(sellerId) {
   //   Rule 3: no order in the last 30 days -> relist with the same price (listing must be 30+ days old)
   const sales = salesByAsin(), taken = new Set(ready.map((x) => x.i.asin));
   const rule1 = [], rule3 = [];
+  const noBuy = [];
   if (RELIST_SALES_RULES) eligible.forEach((i) => {
     if (taken.has(i.asin) || resting(i)) return;
+    if (NO_BUYABLE.has(i.asin)) { noBuy.push(i); return; }   // Amazon shows no seller at all - a relist can't fix it
     const s2 = sales[i.asin] || { last: Infinity, mid: 0 };
     if (s2.last >= 7 && s2.mid >= 4) rule1.push({ i, reason: 'sales_stopped_7d', minAge: 7, last: s2.last });
     else if (s2.last >= 30) rule3.push({ i, reason: 'no_sales_30d', minAge: 30, last: s2.last });
@@ -1297,12 +1305,13 @@ async function runRelistRobot(sellerId) {
   rule3.sort((a, b) => b.last - a.last);
   const salesReady = rule1.concat(rule3).slice(0, RELIST_SALES_MAX_PER_RUN);
   ready.push(...salesReady);
+  if (noBuy.length) console.log(`Relist robot: ${noBuy.length} listing(s) skipped - Amazon shows NO buyable offer from any seller (blocked / gated product).`);
   console.log(`Relist robot: ${ready.length - salesReady.length} not-selling ready; sales rules: ${rule1.length} stopped selling (7 days), ${rule3.length} no sale 30+ days -> ${salesReady.length} this run.`);
   // quota (12 Nov 2026): the same "still stuck" note (no price, blocked, skipped...) for the same ASIN is saved to the
   // log at most once a day - the page still shows the latest one from the snapshot. Real actions are always logged.
   st.logged = st.logged || {};
   Object.keys(st.logged).forEach((k) => { if (now - st.logged[k] > 864e5) delete st.logged[k]; });
-  const REPEAT = /^(price_issue|blocked|buyable|failed|gone|bb_skip|learn_war)$/;
+  const REPEAT = /^(price_issue|blocked|buyable|failed|gone|bb_skip|learn_war|no_buyable)$/;
   const log = (i, rec) => {
     const doc = { account: ACCOUNT_LABEL, asin: i.asin, name: i.name || '', oldSku: i.sku, price: i.price, mrp: i.mrp || null, qty: i.quantity, at: Date.now(), ...rec };
     snapPatch('pricing', `${ACCOUNT_LABEL}_${sidSafe(i.asin)}`, { relist: doc });
@@ -1311,6 +1320,7 @@ async function runRelistRobot(sellerId) {
     if (REPEAT.test(rec.status || '')) st.logged[lk] = doc.at;
     return dbMain.collection('spapiRelistLog').doc(`${ACCOUNT_LABEL}_${sidSafe(i.asin)}_${doc.at}`).set(doc).catch((e) => console.warn('relist log', e.message || e));
   };
+  for (const i of noBuy.slice(0, 60)) await log(i, { status: 'no_buyable', why: 'Amazon shows NO seller on this product (0 buyable offers from anyone) - it is blocked, brand-gated or merged by Amazon. Relisting cannot fix it.', fixNote: 'Check the product page on Amazon; if it says "Currently unavailable", ask Seller Support or delete this listing.' });
   for (const job of ready) {
     const i = job.i, oldSku = i.sku, asin = i.asin, reason = job.reason;
     let oldWhy = null;

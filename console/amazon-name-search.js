@@ -1609,14 +1609,14 @@
    "Not selling" KPI 27). The KPI counts only IN-STOCK ASINs with no active offer; the column also listed out-of-stock listings
    (Amazon hides an offer with 0 stock). Now: "Not selling · in stock" (= the KPI) and "Out of stock". 0 Firebase. ===== */
 (function () { try {
-  var OLD = "You're not selling", NS = "Not selling · in stock", OOS = "Out of stock";
+  var OLD = "You're not selling", NS = "Not selling · in stock", OOS = "Out of stock", BLK = "Amazon blocked · no seller";
   function wrap() {
     if (typeof window.cmApply !== "function" || window.cmApply.__bbSplit) return !!(window.cmApply && window.cmApply.__bbSplit);
     var orig = window.cmApply;
     var f = function (t, rows, cols, skipKey) {
       if (t === "pricing" && Array.isArray(rows)) {
         var inS = {}; try { (spapiInventoryRaw || []).forEach(function (e) { if (e.asin && (e.quantity || 0) > 0) inS[e.asin] = 1; }); } catch (e) {}
-        rows.forEach(function (r) { if (r && r.v && r.v.bb === OLD) r.v.bb = inS[(r.raw || {}).asin] ? NS : OOS; });
+        rows.forEach(function (r) { if (!r || !r.v) return; if ((r.raw || {}).buyBoxStatus === "no_buyable") { r.v.bb = BLK; return; } if (r.v.bb === OLD) r.v.bb = inS[(r.raw || {}).asin] ? NS : OOS; });
         try { var fs = CM.state.pricing && CM.state.pricing.filters && CM.state.pricing.filters.bb; if (fs && fs.has(OLD)) { fs.delete(OLD); fs.add(NS); fs.add(OOS); } } catch (e) {}
       }
       return orig.apply(this, arguments);
@@ -1624,6 +1624,19 @@
     f.__bbSplit = true; window.cmApply = f; return true;
   }
   var n = 0, iv = setInterval(function () { if (wrap() || ++n > 120) clearInterval(iv); }, 500); wrap();
+  /* owner 7 Dec 2026: products Amazon shows NO seller for (robot status 'no_buyable' - blocked / gated / merged by Amazon) are not
+     counted in the "Not selling" KPI any more (a relist can't fix them); the tile's tooltip says how many there are. */
+  function blockedSet() { var s = {}; try { (spapiPricingRaw || []).forEach(function (e) { if (e && e.buyBoxStatus === "no_buyable") s[e.asin] = 1; }); } catch (e) {} return s; }
+  var kw = setInterval(function () {
+    if (typeof window.computeSpapiKpis !== "function" || window.computeSpapiKpis.__blk) return;
+    var oc = window.computeSpapiKpis, g = function () { var k = oc.apply(this, arguments);
+      try { var b = blockedSet(), inS = {}, mine = 0; (spapiInventoryRaw || []).forEach(function (e) { if (e.asin && (e.quantity || 0) > 0) inS[e.asin] = 1; });
+        Object.keys(b).forEach(function (a) { if (inS[a]) mine++; }); k.notSelling = Math.max(0, (k.notSelling || 0) - mine); k.blockedByAmazon = mine; window.__aikmBlocked = mine; } catch (e) {}
+      return k; }; g.__blk = 1; window.computeSpapiKpis = g; try { renderSpapiKpis(); } catch (e) {} clearInterval(kw);
+  }, 700);
+  setInterval(function () { var t = document.querySelector('#spapiKpiBar .ap-kt[data-filter="notSelling"]'); if (!t || window.__aikmBlocked == null) return;
+    var tip = "In stock, no active offer from you - the relist robot handles these. " + window.__aikmBlocked + " more in stock are blocked by Amazon (no seller at all on the product page) - see Competitor Pricing, Buy Box filter \"" + BLK + "\".";
+    if (t.title !== tip) t.title = tip; }, 3000);
 } catch (e) {} })();
 
 /* ===== Max order quantity on EXISTING listings (owner 1 Dec 2026, "min and max order quantity"): Inventory tab, Price cell gets

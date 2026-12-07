@@ -185,6 +185,12 @@
   as Duplicate ASINs; "Undo" deletes the doc while pending). Robot `applyPendingListingDeletions` deletes on Amazon, drops it from SNAP.inventory and
   remembers the SKU 14 days in `spapiSnapshots/<acct>_userDeleted` {s:{sku:{t,a}}}: the listings report parse and the relist robot skip it (`isUserDeleted`),
   so it never comes back. Firebase: +1 read per sync run (~500/day SP-API project), page 1 query per account, 1 write per delete.
+- **Amazon-blocked products** (owner 7 Dec 2026, "Not selling - after relisting it always shows the same ASIN"): Tata Tea 500g, Saffola Gold,
+  Nescafe 24g etc. answered getItemOffers `NoBuyableOffers` (0 offers from ANY seller - blocked / gated / merged by Amazon) while our own listing
+  looked BUYABLE, so the SALES rules (no sale 7/30 days) relisted them every 2-3 days for nothing. Now `NO_BUYABLE` (batch + single offer calls)
+  -> pricing `buyBoxStatus: 'no_buyable'`; the relist robot skips them and logs status `no_buyable` (once a day). Page: Buy Box column
+  "Amazon blocked · no seller", and they are NOT counted in the "Not selling" KPI (tooltip gives the count). Read-only `spapi-check.yml`
+  mode `offerscheck:ASIN1,ASIN2` prints Amazon's offer status + catalog relationships.
 - **Premium Inventory table** (owner 5 Dec 2026, "properly aligned like big brands"): block "Premium Inventory table" in `amazon-name-search.js`,
   just BEFORE the ultra skin (style `aikmInvPremCss`, scoped to `#spapiInventoryTable_cards`): fixed column widths, top-aligned cells, joined
   input+button controls (SELL / MAX / MRP / Manual), uniform pills, aligned GST & HSN grid. Design only, 0 Firebase. Keep it.
