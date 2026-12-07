@@ -3484,7 +3484,23 @@ async function setPriceTest(arg) {
   console.log('After 2 min:', JSON.stringify(out).slice(0, 2000));
   await db.collection(SNAP_COL).doc(`${ACCOUNT_LABEL}_debug`).set({ sku: 'setprice', at: Date.now(), check: JSON.stringify(out).slice(0, 9000) });
 }
-if (/^setprice:/i.test(process.env.SYNC_MODE || '')) { setPriceTest(process.env.SYNC_MODE.slice(9)).then(() => process.exit(0)).catch((e) => { console.error('setprice failed:', e.message || e); process.exit(1); }); }
+// Read-only (owner 7 Dec 2026, "Not selling - after relisting it always shows the same ASIN"): what Amazon's offer + catalog APIs say per ASIN.
+async function offersCheck(list) {
+  for (const asin of String(list).split(',').map((s) => s.trim()).filter(Boolean)) {
+    const out = { asin };
+    try { const r = await spClient.callAPI({ operation: 'getItemOffers', endpoint: 'productPricing', path: { Asin: asin }, query: { MarketplaceId: MARKETPLACE_ID, ItemCondition: 'New' } });
+      const p = r.payload || r; out.status = p.status; out.summary = p.Summary && { total: p.Summary.TotalOfferCount, n: p.Summary.NumberOfOffers, bb: p.Summary.BuyBoxPrices };
+      out.offers = (p.Offers || []).map((o) => [o.SellerId === process.env.SPAPI_SELLER_ID ? 'US' : 'other', o.ListingPrice && o.ListingPrice.Amount, o.IsBuyBoxWinner ? 'BB' : '', o.IsFulfilledByAmazon ? 'FBA' : '']);
+    } catch (e) { out.offersErr = e.message || String(e); }
+    try { const c = await spClient.callAPI({ operation: 'getCatalogItem', endpoint: 'catalogItems', path: { asin }, query: { marketplaceIds: [MARKETPLACE_ID], includedData: ['summaries', 'relationships'] }, options: { version: '2022-04-01' } });
+      out.catalog = { title: (((c.summaries || [])[0] || {}).itemName || '').slice(0, 60), rel: JSON.stringify(c.relationships || []).slice(0, 300) };
+    } catch (e) { out.catalogErr = e.message || String(e); }
+    console.log('OFFERSCHECK', JSON.stringify(out));
+    await new Promise((r) => setTimeout(r, 2500));
+  }
+}
+if (/^offerscheck:/i.test(process.env.SYNC_MODE || '')) { offersCheck(process.env.SYNC_MODE.slice(12)).then(() => process.exit(0)).catch((e) => { console.error('check failed:', e.message || e); process.exit(1); }); }
+else if (/^setprice:/i.test(process.env.SYNC_MODE || '')) { setPriceTest(process.env.SYNC_MODE.slice(9)).then(() => process.exit(0)).catch((e) => { console.error('setprice failed:', e.message || e); process.exit(1); }); }
 else if (/^restrictions:/i.test(process.env.SYNC_MODE || '')) { restrictionCheck(process.env.SYNC_MODE.slice(13)).then(() => process.exit(0)).catch((e) => { console.error('check failed:', e.message || e); process.exit(1); }); }
 else if (/^listingcheck:/i.test(process.env.SYNC_MODE || '')) { listingCheck(process.env.SYNC_MODE.slice(13)).then(() => process.exit(0)).catch((e) => { console.error('check failed:', e.message || e); process.exit(1); }); }
 else if (/^relistpreview:/i.test(process.env.SYNC_MODE || '')) { relistPreview(process.env.SYNC_MODE.slice(14).trim()).then(() => process.exit(0)).catch((e) => { console.error('relist preview failed:', e.message || e); process.exit(1); }); }
