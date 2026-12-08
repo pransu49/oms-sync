@@ -3611,7 +3611,21 @@ async function offersCheck(list) {
     await new Promise((r) => setTimeout(r, 2500));
   }
 }
-if (/^offerscheck:/i.test(process.env.SYNC_MODE || '')) { offersCheck(process.env.SYNC_MODE.slice(12)).then(() => process.exit(0)).catch((e) => { console.error('check failed:', e.message || e); process.exit(1); }); }
+// Read-only: print every Finance event group of the last 90 days (amounts + dates only) to compare with Seller Central's Payments page.
+async function balanceCheck() {
+  let tok = null, n = 0;
+  do {
+    const q = tok ? { NextToken: tok } : { FinancialEventGroupStartedAfter: new Date(Date.now() - 90 * 864e5).toISOString(), MaxResultsPerPage: 100 };
+    const res = await spClient.callAPI({ operation: 'listFinancialEventGroups', endpoint: 'finances', query: q });
+    const p = res.payload || res;
+    (p.FinancialEventGroupList || []).forEach((g) => { n++; console.log('BALGROUP', JSON.stringify({ st: g.ProcessingStatus, fts: g.FundTransferStatus, start: g.FinancialEventGroupStart, end: g.FinancialEventGroupEnd,
+      ftd: g.FundTransferDate, orig: g.OriginalTotal, conv: g.ConvertedTotal, beg: g.BeginningBalance, tail: g.AccountTail ? 'yes' : '', trace: g.TraceId ? 'yes' : '' })); });
+    tok = p.NextToken || null;
+  } while (tok && n < 500);
+  console.log('BALGROUPS', n);
+}
+if (/^balancecheck$/i.test(process.env.SYNC_MODE || '')) { balanceCheck().then(() => process.exit(0)).catch((e) => { console.error('check failed:', e.message || e); process.exit(1); }); }
+else if (/^offerscheck:/i.test(process.env.SYNC_MODE || '')) { offersCheck(process.env.SYNC_MODE.slice(12)).then(() => process.exit(0)).catch((e) => { console.error('check failed:', e.message || e); process.exit(1); }); }
 else if (/^setprice:/i.test(process.env.SYNC_MODE || '')) { setPriceTest(process.env.SYNC_MODE.slice(9)).then(() => process.exit(0)).catch((e) => { console.error('setprice failed:', e.message || e); process.exit(1); }); }
 else if (/^restrictions:/i.test(process.env.SYNC_MODE || '')) { restrictionCheck(process.env.SYNC_MODE.slice(13)).then(() => process.exit(0)).catch((e) => { console.error('check failed:', e.message || e); process.exit(1); }); }
 else if (/^listingcheck:/i.test(process.env.SYNC_MODE || '')) { listingCheck(process.env.SYNC_MODE.slice(13)).then(() => process.exit(0)).catch((e) => { console.error('check failed:', e.message || e); process.exit(1); }); }
