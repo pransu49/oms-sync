@@ -2166,10 +2166,15 @@
       if (failed) { try { spToast("⚠ Amazon data could not load — press Refresh", true); } catch (e) {} setTimeout(function () { try { delete spapiSessionCache[acct]; } catch (e) {} }, 0); }
       return out;
     };
-    // the page may already have loaded EMPTY with the old code -> load again once
-    setTimeout(function () { try {
-      if (!(spapiInventoryRaw || []).length && !(spapiOrdersRaw || []).length && typeof startSpapiSync === "function") { delete spapiSessionCache[spapiCurrentAccount]; startSpapiSync(true); }
-    } catch (e) {} }, 1500);
+    // The page's first load (spBoot) runs BEFORE this file arrives, so it still uses the old reader and can end EMPTY.
+    // Wait until that first load is done; if the account shows no listings and no orders, load it again with the fixed reader.
+    (function after(k) { try {
+      if (typeof spBootDone === "undefined" || !spBootDone) { if (k < 600) setTimeout(function () { after(k + 1); }, 500); return; }
+      var cnt = document.getElementById("spapiInventoryCount");
+      if ((!(spapiInventoryRaw || []).length && !(spapiOrdersRaw || []).length) || (cnt && cnt.textContent.trim() === "0" && (spapiInventoryRaw || []).length)) {
+        delete spapiSessionCache[spapiCurrentAccount]; startSpapiSync(true);
+      }
+    } catch (e) {} })(0);
   })(0);
 } catch (e) {} })();
 
