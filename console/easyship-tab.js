@@ -112,8 +112,28 @@ P+".esx-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;}",
 P+".esx-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 6px 5px 11px;border-radius:20px;background:var(--x-raise);font-size:12.5px;font-weight:600;color:var(--x-text);}",
 P+".esx-chip a{display:inline-flex;width:20px;height:20px;align-items:center;justify-content:center;border-radius:50%;color:var(--x-muted);text-decoration:none;}",
 P+".esx-chip a:hover{background:var(--x-red-soft);color:var(--x-red);}",
+/* console button styles override ours - force them (owner 8 Dec 2026: switch looked like 2 boxes, hero buttons lost colour) */
+P+"#subtab-easyship{flex-wrap:nowrap !important;align-items:center !important;gap:10px !important;}",
+P+"#subtab-easyship > *,"+P+"#mpCtl > *{flex-shrink:0;}",
+P+"#subtab-easyship .subbtn,"+P+"#subtab-easyship .esx-date{height:38px !important;min-height:38px !important;box-sizing:border-box !important;margin:0 !important;}",
+P+"#subtab-easyship .esx-more-btn{background:var(--x-surface) !important;color:var(--x-text) !important;border:1px solid var(--x-line-2) !important;border-radius:10px !important;padding:0 14px !important;display:inline-flex !important;align-items:center !important;gap:6px !important;font-weight:600 !important;}",
+P+".mp-switch{height:38px;box-sizing:border-box;align-items:center;gap:2px;}",
+P+".mp-switch button{all:unset !important;box-sizing:border-box !important;cursor:pointer !important;display:inline-flex !important;align-items:center !important;gap:7px !important;height:30px !important;padding:0 14px !important;border-radius:9px !important;font-size:13px !important;font-weight:600 !important;white-space:nowrap !important;color:var(--x-muted) !important;background:transparent !important;border:0 !important;box-shadow:none !important;}",
+P+".mp-switch button.on{background:var(--x-surface) !important;color:var(--x-text) !important;box-shadow:0 1px 3px rgba(14,26,46,.16) !important;}",
+P+".esx .esx-btn{all:unset !important;box-sizing:border-box !important;cursor:pointer !important;display:inline-flex !important;align-items:center !important;justify-content:center !important;gap:9px !important;height:46px !important;padding:0 20px !important;border-radius:12px !important;font-size:14px !important;font-weight:600 !important;white-space:nowrap !important;}",
+P+".esx .esx-btn.gold{background:linear-gradient(180deg,#E7C866,#D4AF37) !important;color:#1A1405 !important;box-shadow:0 8px 22px -10px rgba(212,175,55,.8) !important;}",
+P+".esx .esx-btn.ghost{background:rgba(255,255,255,.08) !important;color:#fff !important;border:1px solid rgba(255,255,255,.22) !important;}",
+P+".esx .esx-btn i{color:inherit !important;font-size:18px !important;}",
+P+".esx .esx-btn[disabled]{opacity:.5 !important;}",
+P+".esx .esx-dl{all:unset !important;box-sizing:border-box !important;cursor:pointer !important;display:inline-flex !important;align-items:center !important;gap:7px !important;height:34px !important;padding:0 14px !important;border-radius:9px !important;border:1px solid var(--x-line-2) !important;font-size:12.5px !important;font-weight:600 !important;color:var(--x-text) !important;background:var(--x-surface) !important;}",
+P+".esx .esx-dl:hover{border-color:var(--x-gold) !important;color:var(--x-gold) !important;}",
+P+".esx-tabs button{all:unset !important;cursor:pointer !important;padding:6px 12px !important;border-radius:8px !important;font-size:12.5px !important;font-weight:600 !important;color:var(--x-muted) !important;background:transparent !important;}",
+P+".esx-tabs button.on{background:var(--x-surface) !important;color:var(--x-text) !important;box-shadow:0 1px 2px rgba(14,26,46,.12) !important;}",
+P+".esx-menu button{all:unset !important;box-sizing:border-box !important;display:flex !important;align-items:center !important;gap:10px !important;width:100% !important;padding:9px 10px !important;border-radius:8px !important;font-size:13px !important;font-weight:500 !important;color:var(--x-text) !important;background:transparent !important;cursor:pointer !important;}",
+P+".esx-menu button:hover{background:var(--x-raise) !important;}",
+P+".esx-link{all:unset !important;cursor:pointer !important;display:inline-flex !important;align-items:center !important;gap:6px !important;font-size:12.5px !important;font-weight:600 !important;color:var(--x-gold) !important;padding:6px 10px !important;border-radius:8px !important;}",
 "@media (max-width:1100px){"+P+".esx-grid{grid-template-columns:1fr;}}",
-"@media (max-width:720px){"+P+".mp-switch{width:100%;} "+P+".mp-switch button{flex:1;justify-content:center;padding:8px 6px;} "+P+".esx-stats{grid-template-columns:repeat(2,minmax(0,1fr));} "+P+".esx-stat:nth-child(3){border-left:0;} "+P+".esx-stat:nth-child(n+3){border-top:1px solid var(--x-line);} "+P+".esx-hero{padding:20px;} "+P+".esx-title{font-size:24px;} "+P+".esx-acts,"+P+".esx-btn{width:100%;} "+P+".esx-date input{width:120px;}}"
+"@media (max-width:720px){"+P+"#subtab-easyship{flex-wrap:wrap !important;} "+P+".mp-switch{width:100%;} "+P+".mp-switch button{flex:1;justify-content:center;padding:8px 6px;} "+P+".esx-stats{grid-template-columns:repeat(2,minmax(0,1fr));} "+P+".esx-stat:nth-child(3){border-left:0;} "+P+".esx-stat:nth-child(n+3){border-top:1px solid var(--x-line);} "+P+".esx-hero{padding:20px;} "+P+".esx-title{font-size:24px;} "+P+".esx-acts,"+P+".esx-btn{width:100%;} "+P+".esx-date input{width:120px;}}"
 ].join("\n");document.head.appendChild(st);})();
 
 (function () {
