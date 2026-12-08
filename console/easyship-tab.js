@@ -151,6 +151,35 @@ P+".esx-upc b{font-size:15px !important;font-weight:700 !important;color:var(--x
 P+".esx-upc:hover{border-color:var(--x-gold) !important;}",
 P+".esx-upc.on{border-color:var(--x-gold) !important;background:var(--x-gold-soft) !important;}",
 P+".esx-upc.late{background:var(--x-red-soft) !important;border-color:transparent !important;} "+P+".esx-upc.late span,"+P+".esx-upc.late b{color:var(--x-red) !important;}",
+/* ===== premium SaaS toolbar (owner 8 Dec 2026) ===== */
+P+"#subtab-easyship{background:var(--x-surface) !important;border:1px solid var(--x-line) !important;border-radius:16px !important;padding:6px !important;box-shadow:0 1px 2px rgba(14,26,46,.04),0 8px 24px -16px rgba(14,26,46,.18) !important;margin:0 0 16px !important;gap:8px !important;min-height:54px;box-sizing:border-box;}",
+P+".mp-switch{height:42px !important;padding:4px !important;border:0 !important;border-radius:12px !important;background:var(--x-raise) !important;gap:2px !important;}",
+P+".mp-switch button{height:34px !important;padding:0 14px !important;border-radius:9px !important;font-size:13px !important;}",
+P+".mp-switch button i{font-size:16px !important;color:inherit !important;}",
+P+".mp-switch button.on{background:var(--x-surface) !important;color:var(--x-text) !important;box-shadow:0 1px 2px rgba(14,26,46,.08),0 2px 8px -2px rgba(14,26,46,.14) !important;}",
+P+".mp-switch button.on i{color:var(--x-gold) !important;}",
+P+".mp-switch button:not(.on):hover{color:var(--x-text) !important;}",
+P+"#subtab-easyship > .esx-up{position:relative;padding:0 6px 0 14px !important;margin-left:4px;gap:6px !important;}",
+P+"#subtab-easyship > .esx-up:before{content:'';position:absolute;left:0;top:8px;bottom:8px;width:1px;background:var(--x-line);}",
+P+".esx-up-l{font-size:10.5px !important;letter-spacing:.12em !important;color:var(--x-muted) !important;margin-right:6px !important;}",
+P+".esx-upc{flex-direction:column !important;align-items:flex-start !important;justify-content:center !important;gap:1px !important;height:42px !important;min-width:84px;padding:0 12px !important;border-radius:11px !important;border:1px solid transparent !important;background:transparent !important;transition:background .15s,border-color .15s;}",
+P+".esx-upc span{font-size:10.5px !important;font-weight:600 !important;letter-spacing:.02em !important;color:var(--x-muted) !important;line-height:1.1 !important;}",
+P+".esx-upc b{font-size:16px !important;font-weight:700 !important;line-height:1.15 !important;color:var(--x-text) !important;}",
+P+".esx-upc:hover{background:var(--x-raise) !important;border-color:transparent !important;}",
+P+".esx-upc.on{background:var(--x-gold-soft) !important;border-color:var(--x-gold-line) !important;box-shadow:inset 0 -2px 0 var(--x-gold) !important;}",
+P+".esx-upc.on span{color:var(--x-gold-2,#9A7614) !important;}",
+P+".esx-upc.late{background:var(--x-red-soft) !important;}",
+P+"#subtab-easyship .esx-date{height:42px !important;min-height:42px !important;gap:8px !important;padding:0 6px 0 12px !important;border:1px solid var(--x-line) !important;border-radius:11px !important;background:var(--x-surface-2) !important;}",
+P+".esx-date i{font-size:17px !important;color:var(--x-gold) !important;}",
+P+".esx-date span{font-size:10.5px !important;font-weight:700 !important;letter-spacing:.12em !important;color:var(--x-muted) !important;}",
+P+".esx-date input{font-size:13.5px !important;font-weight:600 !important;width:128px !important;color:var(--x-text) !important;}",
+P+"#subtab-easyship .esx-more-btn{width:42px !important;height:42px !important;min-height:42px !important;padding:0 !important;justify-content:center !important;border:1px solid var(--x-line) !important;border-radius:11px !important;background:var(--x-surface) !important;color:var(--x-text-2) !important;}",
+P+"#subtab-easyship .esx-more-btn i{font-size:19px !important;}",
+P+"#subtab-easyship .esx-more-btn:hover,"+P+".esx-more.open .esx-more-btn{background:var(--x-raise) !important;color:var(--x-text) !important;}",
+P+"#subtab-easyship .es-btn-main,"+P+"#subtab-easyship .mp-btn-main{height:42px !important;min-height:42px !important;padding:0 18px 0 14px !important;border-radius:11px !important;display:inline-flex !important;align-items:center !important;gap:8px !important;font-size:13.5px !important;font-weight:600 !important;background:linear-gradient(180deg,#1B2F52,#0F1E35) !important;color:#fff !important;border:1px solid #0F1E35 !important;box-shadow:0 1px 0 rgba(255,255,255,.08) inset,0 6px 16px -8px rgba(15,30,53,.7) !important;}",
+P+"#subtab-easyship .es-btn-main i,"+P+"#subtab-easyship .mp-btn-main i{color:#E7C866 !important;font-size:15px !important;}",
+P+"#subtab-easyship .es-btn-main:hover,"+P+"#subtab-easyship .mp-btn-main:hover{filter:brightness(1.12);}",
+P+"#subtab-easyship .es-btn-main[disabled],"+P+"#subtab-easyship .mp-btn-main[disabled]{opacity:.55 !important;}",
 "@media (max-width:1500px){"+P+".esx-up-l{display:none;}}",
 "@media (max-width:1100px){"+P+".esx-grid{grid-template-columns:1fr;}}",
 "@media (max-width:720px){"+P+"#subtab-easyship{flex-wrap:wrap !important;} "+P+".mp-switch{width:100%;} "+P+".mp-switch button{flex:1;justify-content:center;padding:8px 6px;} "+P+".esx-stats{grid-template-columns:repeat(2,minmax(0,1fr));} "+P+".esx-stat:nth-child(3){border-left:0;} "+P+".esx-stat:nth-child(n+3){border-top:1px solid var(--x-line);} "+P+".esx-hero{flex-wrap:wrap;padding:14px;} "+P+".esx-acts{width:100%;} "+P+".esx .esx-btn{flex:1;} "+P+".esx-date input{width:120px;}}"
@@ -174,15 +203,15 @@ P+".esx-upc.late{background:var(--x-red-soft) !important;border-color:transparen
     sub.className = "subtabbar no-print"; sub.id = "subtab-easyship"; sub.style.display = "none";
     sub.innerHTML = '<span class="subtab-label">Amazon Easy Ship</span>' +
       '<div class="esx-up" id="esUpcoming" title="Easy Ship orders waiting in OMS New, by SLA date — click a date to pick it"></div>' +
-      '<label class="esx-date" for="esDate">SLA <input type="date" id="esDate"></label>' +
-      '<div class="esx-more"><button type="button" class="subbtn esx-more-btn"><i class="ti ti-dots"></i> More</button><div class="esx-menu">' +
+      '<label class="esx-date" for="esDate"><i class="ti ti-calendar-event"></i><span>SLA</span><input type="date" id="esDate"></label>' +
+      '<div class="esx-more"><button type="button" class="subbtn esx-more-btn" title="More: Preview, Rebuild labels, Test 1 order, Off days" aria-label="More"><i class="ti ti-dots"></i></button><div class="esx-menu">' +
         '<button type="button" id="esDryBtn"><i class="ti ti-eye"></i><span>Preview<small>See what would be packed — packs nothing</small></span></button>' +
         '<button type="button" id="esLabelsBtn"><i class="ti ti-refresh"></i><span>Rebuild labels<small>For orders already packed in OMS</small></span></button>' +
         '<button type="button" id="esTestBtn"><i class="ti ti-flask"></i><span>Test 1 order</span></button>' +
         '<hr><button type="button" id="esOffOpen"><i class="ti ti-calendar-off"></i><span>Off days</span></button>' +
         '<div class="esx-foot">Auto 11:30 AM, Mon–Sat, for the next working day · pickup 2–4 PM on the SLA date</div>' +
       '</div></div>' +
-      '<button type="button" class="subbtn es-btn-main" id="esRunBtn"><i class="ti ti-player-play"></i> Run now</button>';
+      '<button type="button" class="subbtn es-btn-main" id="esRunBtn"><i class="ti ti-player-play-filled"></i> Run now</button>';
     content.insertBefore(sub, content.firstChild);
 
     var p = document.createElement("div");

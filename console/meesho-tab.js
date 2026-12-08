@@ -51,12 +51,12 @@
     var ctl = document.createElement("div");
     ctl.id = "mpCtl"; ctl.style.cssText = "display:none;flex:1;align-items:center;gap:10px;";
     ctl.innerHTML = '<span style="flex:1"></span>' +
-      '<div class="esx-more"><button type="button" class="subbtn esx-more-btn"><i class="ti ti-dots"></i> More</button><div class="esx-menu">' +
+      '<div class="esx-more"><button type="button" class="subbtn esx-more-btn" title="More: Preview, Test 1 order" aria-label="More"><i class="ti ti-dots"></i></button><div class="esx-menu">' +
         '<button type="button" id="mpDryBtn"><i class="ti ti-eye"></i><span>Preview<small>See what would be packed — packs nothing</small></span></button>' +
         '<button type="button" id="mpTestBtn"><i class="ti ti-flask"></i><span>Test 1 order</span></button>' +
         '<div class="esx-foot">Auto 11:30 AM, Mon–Sat · packs all New Meesho + Snapdeal orders · labels also on Telegram</div>' +
       '</div></div>' +
-      '<button type="button" class="subbtn mp-btn-main" id="mpRunBtn"><i class="ti ti-player-play"></i> Run now</button>';
+      '<button type="button" class="subbtn mp-btn-main" id="mpRunBtn"><i class="ti ti-player-play-filled"></i> Run now</button>';
     sub.appendChild(ctl);
     sw.addEventListener("click", function (e) { var b = e.target.closest("button[data-mode]"); if (b) setMode(b.dataset.mode); });
 
@@ -93,7 +93,7 @@
     var sub = $("subtab-easyship"), tab = $("tab-easyship"), p = $("tab-mp"); if (!sub || !tab || !p) return;
     var open = easyOpen(), mp = mode === "meesho";
     [].slice.call(document.querySelectorAll("#mpSwitch button")).forEach(function (b) { var on = b.dataset.mode === mode; b.classList.toggle("on", on); b.setAttribute("aria-selected", on ? "true" : "false"); });
-    [].slice.call(sub.querySelectorAll("[data-es-ctl]")).forEach(function (el) { if (el.classList.contains("subtab-label")) return; el.style.display = mp ? "none" : ""; });
+    [].slice.call(sub.querySelectorAll("[data-es-ctl]")).forEach(function (el) { if (el.classList.contains("subtab-label")) return; if (mp) el.style.setProperty("display", "none", "important"); else el.style.removeProperty("display"); });
     $("mpCtl").style.display = mp ? "flex" : "none";
     // Easy Ship page: hide it in Meesho mode (only while the Easy Ship tab is open; otherwise leave it to the console)
     if (open) tab.style.display = mp ? "none" : ""; else tab.style.display = "";
