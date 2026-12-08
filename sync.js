@@ -463,13 +463,13 @@ async function saveChannelDash(orders) {
   const prev = (await ref.get()).data() || {};
   let old = {};
   try { old = JSON.parse(prev.days || '{}'); } catch (e) {}
-  if (!prev.seeded) {   // once: older days from the 60-day archive (shipped orders only; revenue = price x qty + shipping x qty)
+  if (prev.seeded !== 2) {   // once (v2 shape): older days from the 60-day archive (shipped orders only; revenue = price x qty + shipping x qty)
     try {
       const arc = [];
       (await db.collection('aikm_admin').doc('omsArchive').collection('chunks').get()).forEach((d) => (d.data().orders || []).forEach((o) => arc.push(o)));
-      old = Object.assign(dayStats(arc, (o, q) => (numv(o.price) + numv(o.shippingCharge)) * q), old);
+      old = dayStats(arc, (o, q) => (numv(o.price) + numv(o.shippingCharge)) * q);   // older-shape days are dropped
       console.log(`Channel dashboard: seeded ${Object.keys(old).length} day(s) from the archive (${arc.length} lines).`);
-    } catch (e) { console.log('Archive seed skipped:', e.message || e); }
+    } catch (e) { old = {}; console.log('Archive seed skipped:', e.message || e); }
   }
   const live = dayStats(orders, (o, q) => numv(o.total) || (numv(o.price) + numv(o.shippingCharge)) * q);
   const lk = Object.keys(live).sort(), from = lk[0] || '9999';
@@ -490,8 +490,8 @@ async function saveChannelDash(orders) {
   }
   const body = JSON.stringify({ days, open });
   const hash = crypto.createHash('md5').update(body).digest('hex');
-  if (hash === prev.hash && prev.seeded) { console.log('Channel dashboard: unchanged.'); return; }
-  await ref.set({ days: JSON.stringify(days), open, hash, seeded: true, at: admin.firestore.FieldValue.serverTimestamp() });
+  if (hash === prev.hash && prev.seeded === 2) { console.log('Channel dashboard: unchanged.'); return; }
+  await ref.set({ days: JSON.stringify(days), open, hash, seeded: 2, at: admin.firestore.FieldValue.serverTimestamp() });
   console.log(`Channel dashboard saved: ${Object.keys(days).length} day(s), ~${Math.round(body.length / 1024)} KB.`);
 }
 
