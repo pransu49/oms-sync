@@ -534,8 +534,11 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   (robot's own `robot_*` price moves excluded) and `flushActLog()` (end of run()) saves ONE doc `spapiSnapshots/<acct>_actLog` {j: JSON
   [[t,type,id,status,error,detail]]} (7 days, max 800). Page adds the still-`pending` docs of each list. Firebase: robot +1 read +1 write per run only
   when something happened (≤ ~500 + 500/day SP-API project); page ~10 reads + 1 per waiting request per open (cached 2 min).
-- **Amazon balance on the AIKM dashboard** (owner 8 Dec 2026, "fetch available balance from Seller Central, visible on /pages/aikm"): `fetchBalance()` in
-  `spapi-sync.js` (every run, 1 Finance API call `listFinancialEventGroups`, 45 days) -> field `bal` {t total of OPEN groups' OriginalTotal, cur, n, start,
-  next = start + 7 d, last:{a,d,st} newest closed group, at} in `spapiSnapshots/<acct>_dash` (if the call fails the previous `bal` is kept: +1 read only then).
-  Card "Amazon balance" (`console/aikm-balance.js`) above "Refunds pending" on `/pages/aikm`, from the dashboard's own SPD (0 extra reads). Loaded by ONE
-  script line before </body> in `page.aikm.liquid` (owner pastes). Seller Central "available balance" = total - reserve; the reserve is NOT in any API.
+- **Amazon balance on the AIKM dashboard** (owner 8 Dec 2026): `fetchBalance()` in `spapi-sync.js` (every run, Finance API `listFinancialEventGroups`,
+  60 days, max 4 pages) -> field `bal` v2 in `spapiSnapshots/<acct>_dash`: {v:2, t total of OPEN groups, s:[{t,start,cad,next}] one per payout SERIES
+  (an account can have several, e.g. Sasta daily + weekly; series = open group walked back through closed groups whose End = its Start), cad = median
+  days of its last 6 closed groups, next = open start + cad; tr = closed groups still Processing ("on the way to bank"), paid30 = Succeeded positive
+  transfers in 30 d, last {a,d,st} = newest Succeeded positive, at}. (v1 assumed 7 days + picked Unknown/negative groups = wrong, owner 8 Dec 2026.)
+  If the call fails the previous `bal` is kept. Read-only check: `spapi-check.yml` mode `balancecheck` (prints BALGROUP lines).
+  Shown by `console/aikm-balance.js` as a navy band BELOW the KPI cards, ABOVE the Performance graph (inserted before `section.row.r1`), from the
+  dashboard's own SPD (0 extra reads). Loaded by ONE script line before </body> in `page.aikm.liquid` (owner pastes). Reserve is not in any API.

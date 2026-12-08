@@ -335,23 +335,53 @@ async function checkPiiAccess() {
 // last CLOSED group with a transfer = last payout. The reserve Amazon keeps back is NOT in any API, so "available" can't be exact.
 // Saved as `bal` in spapiSnapshots/<acct>_dash (the doc the dashboard already reads): {t total, cur, start, next, last:{a,d,st}, at}.
 async function fetchBalance() {
+  // Amazon balance for the AIKM dashboard (owner 8 Dec 2026, "payment data is wrong" -> rewritten same day).
+  // Amazon keeps SEPARATE payout series per account (Sasta: a daily one + a weekly one): each series = one OPEN group + closed groups
+  // chained end -> start. Per series: balance = open group's OriginalTotal, payout rhythm = median length of its last closed groups,
+  // next payout ~ open start + rhythm. "On the way to bank" = closed groups whose transfer is still Processing / Initiated.
+  // "Last payout" = newest closed group with a Succeeded transfer and an amount > 0 (Unknown / negative groups are carried forward, not paid).
   try {
     if (apiGuard.isBlocked('finances', 'listFinancialEventGroups')) return null;
-    const res = await spClient.callAPI({ operation: 'listFinancialEventGroups', endpoint: 'finances',
-      query: { FinancialEventGroupStartedAfter: new Date(Date.now() - 45 * 864e5).toISOString(), MaxResultsPerPage: 100 } });
-    const p = res.payload || res, list = p.FinancialEventGroupList || [];
+    const list = []; let tok = null, calls = 0;
+    do {
+      const q = tok ? { NextToken: tok } : { FinancialEventGroupStartedAfter: new Date(Date.now() - 60 * 864e5).toISOString(), MaxResultsPerPage: 100 };
+      const res = await spClient.callAPI({ operation: 'listFinancialEventGroups', endpoint: 'finances', query: q });
+      const p = res.payload || res; (p.FinancialEventGroupList || []).forEach((g) => list.push(g)); tok = p.NextToken || null; calls++;
+    } while (tok && calls < 4);
     const amt = (m) => Number(m && (m.CurrencyAmount != null ? m.CurrencyAmount : m.Amount)) || 0;
-    const open = list.filter((g) => /open/i.test(g.ProcessingStatus || ''));
-    const closed = list.filter((g) => /closed/i.test(g.ProcessingStatus || '') && (g.FundTransferDate || g.FinancialEventGroupEnd))
-      .sort((a, b) => Date.parse(b.FundTransferDate || b.FinancialEventGroupEnd) - Date.parse(a.FundTransferDate || a.FinancialEventGroupEnd));
-    const total = open.reduce((s, g) => s + amt(g.OriginalTotal), 0);
-    const start = open.map((g) => Date.parse(g.FinancialEventGroupStart)).filter(Number.isFinite).sort((a, b) => a - b)[0] || null;
-    const L = closed[0];
-    const bal = { t: Math.round(total * 100) / 100, cur: ((open[0] || L || {}).OriginalTotal || {}).CurrencyCode || 'INR', n: open.length,
-      start, next: start ? start + 7 * 864e5 : null, at: Date.now(),
-      last: L ? { a: Math.round(amt(L.ConvertedTotal || L.OriginalTotal) * 100) / 100, d: Date.parse(L.FundTransferDate || L.FinancialEventGroupEnd) || null,
-        st: L.FundTransferStatus || '' } : null };
-    console.log(`Amazon balance: ₹${bal.t} in ${open.length} open group(s)` + (L ? ` · last payout ₹${bal.last.a} on ${new Date(bal.last.d).toISOString().slice(0, 10)} (${bal.last.st})` : ''));
+    const T = (x) => { const t = Date.parse(x || ''); return Number.isFinite(t) ? t : null; };
+    const r2b = (n) => Math.round(n * 100) / 100;
+    const byStart = {}; list.forEach((g) => { const t = T(g.FinancialEventGroupStart); if (t != null) (byStart[t] = byStart[t] || []).push(g); });
+    const used = new Set(), series = [];
+    list.filter((g) => /open/i.test(g.ProcessingStatus || '')).forEach((o) => {
+      const chain = [o]; used.add(o); let cur = o;
+      for (let i = 0; i < 200; i++) {   // walk back: the group that ENDED when this one started
+        const st = T(cur.FinancialEventGroupStart);
+        const prev = list.find((g) => !used.has(g) && /closed/i.test(g.ProcessingStatus || '') && Math.abs((T(g.FinancialEventGroupEnd) || 0) - st) < 5000);
+        if (!prev) break; used.add(prev); chain.push(prev); cur = prev;
+      }
+      series.push(chain);
+    });
+    const now = Date.now(), DAYMS = 864e5, out = [];
+    let total = 0, transit = 0, paid30 = 0, last = null, cur = 'INR';
+    series.forEach((ch) => {
+      const o = ch[0], closed = ch.slice(1);
+      const lens = closed.slice(0, 6).map((g) => (T(g.FinancialEventGroupEnd) - T(g.FinancialEventGroupStart)) / DAYMS).filter((x) => x > 0).sort((a, b) => a - b);
+      const cad = lens.length ? lens[Math.floor(lens.length / 2)] : 7;
+      const start = T(o.FinancialEventGroupStart), bal = amt(o.OriginalTotal);
+      cur = (o.OriginalTotal || {}).CurrencyCode || cur; total += bal;
+      out.push({ t: r2b(bal), start, cad: Math.round(cad * 10) / 10, next: start ? start + Math.max(1, Math.round(cad)) * DAYMS : null });
+    });
+    list.filter((g) => /closed/i.test(g.ProcessingStatus || '')).forEach((g) => {
+      const a = amt(g.ConvertedTotal || g.OriginalTotal), d = T(g.FundTransferDate) || T(g.FinancialEventGroupEnd), fs = String(g.FundTransferStatus || '');
+      if (/processing|initiated|pending|in ?progress/i.test(fs) && a > 0) transit += a;
+      if (/succe/i.test(fs) && a > 0) { if (d && now - d < 30 * DAYMS) paid30 += a; if (!last || d > last.d) last = { a: r2b(a), d, st: fs }; }
+    });
+    const nexts = out.map((x) => x.next).filter(Boolean).sort((a, b) => a - b);
+    const bal = { v: 2, t: r2b(total), cur, n: out.length, s: out, next: nexts[0] || null, tr: r2b(transit), paid30: r2b(paid30), last, at: now,
+      start: out.map((x) => x.start).filter(Boolean).sort((a, b) => a - b)[0] || null };
+    console.log(`Amazon balance: ₹${bal.t} in ${out.length} payout series (${out.map((x) => '₹' + x.t + ' every ~' + x.cad + ' d').join(', ')}) · on the way to bank ₹${bal.tr}` +
+      (last ? ` · last payout ₹${last.a} on ${new Date(last.d).toISOString().slice(0, 10)}` : '') + ` · paid 30 d ₹${bal.paid30}`);
     return bal;
   } catch (e) { console.log('Amazon balance not read:', e.message || e); return null; }
 }

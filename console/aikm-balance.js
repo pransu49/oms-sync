@@ -1,71 +1,160 @@
-/* ===== AIKM DASHBOARD · AMAZON BALANCE (owner 8 Dec 2026, "fetch available balance from Seller Central - make it visible on /pages/aikm") =====
-   Card "Amazon balance" on the AIKM dashboard (page.aikm.liquid), placed above "Refunds pending": one tile per Amazon account with the money
-   Amazon holds now (Seller Central "Total balance"), the expected next payout date and the last payout. Data = field `bal` that every SP-API sync
-   writes into spapiSnapshots/<acct>_dash (fetchBalance() in spapi-sync.js, Finance API listFinancialEventGroups). The dashboard already reads
-   those 5 docs (global SPD), so this card costs 0 Firebase reads. Amazon's reserve is not in any API -> "available" = total minus reserve
-   (shown as a note). Loaded by one <script> line before </body> in page.aikm.liquid (owner pastes). ===== */
+/* ===== AIKM DASHBOARD · AMAZON BALANCE (owner 8 Dec 2026) =====
+   Premium navy band "Amazon balance" on /pages/aikm, placed BELOW the KPI cards and ABOVE the Performance graph (owner 8 Dec 2026).
+   Data = field `bal` that every SP-API sync writes into spapiSnapshots/<acct>_dash (fetchBalance() in spapi-sync.js, Finance API
+   listFinancialEventGroups). v2 (8 Dec 2026, "payment data is wrong"): one account can have several payout series (Sasta: daily + weekly),
+   next payout = open group start + that series' real rhythm (daily accounts pay every day, not every 7 days), "on the way to bank" =
+   closed groups still Processing, last payout = newest Succeeded positive transfer, paid30 = paid to bank in 30 days.
+   The dashboard already reads those 5 docs (global SPD) -> 0 Firebase reads. Amazon's reserve is not in any API.
+   Loaded by one <script> line before </body> in page.aikm.liquid (owner pastes). ===== */
 (function () {
-  if (window.__aikmBal) return; window.__aikmBal = true;
+  if (window.__aikmBal2) return; window.__aikmBal2 = true;
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
   var inr = function (n) { n = Math.round(+n || 0); return (n < 0 ? "−₹" : "₹") + Math.abs(n).toLocaleString("en-IN"); };
-  var day = function (t) { if (!t) return "—"; var d = new Date(t); return d.getDate() + " " + d.toLocaleString("en-US", { month: "short" }); };
-  var ago = function (t) { if (!t) return ""; var m = Math.round((Date.now() - t) / 6e4); return m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago"; };
+  var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  var ist = function (t) { return new Date(+t + 330 * 6e4); };
+  var dkey = function (t) { var d = ist(t); return d.getUTCFullYear() * 1e4 + d.getUTCMonth() * 100 + d.getUTCDate(); };
+  var day = function (t) { if (!t) return "—"; var d = ist(t); return d.getUTCDate() + " " + MON[d.getUTCMonth()]; };
+  var when = function (t) {
+    if (!t) return "—"; var k = dkey(t), n = Date.now();
+    if (k === dkey(n)) return "Today"; if (k === dkey(n + 864e5)) return "Tomorrow"; if (k === dkey(n - 864e5)) return "Yesterday";
+    return day(t);
+  };
+  var ago = function (t) { if (!t) return ""; var m = Math.round((Date.now() - t) / 6e4); return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago"; };
+  var rhythm = function (c) { c = +c || 0; return !c ? "" : c <= 1.5 ? "Daily payout" : c <= 8 ? "Weekly payout" : "Every " + Math.round(c) + " days"; };
   var NAMES = { praso: "Praso", sastastore: "Sasta Store", vishal: "Vishal E-Commerce", munda: "Ecommerce Munda", aikm: "AIKM Pharma" };
   var ORDER = ["praso", "sastastore", "vishal", "munda", "aikm"];
+  var I = {
+    bank: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l9-6 9 6"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 21h18"/></svg>',
+    truck: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v14M6 11l6 6 6-6"/><path d="M4 21h16"/></svg>',
+    cal: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+    ok: '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>',
+    ext: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>'
+  };
 
-  var css = document.createElement("style");
-  css.textContent =
-    "#abCard .ab-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-top:12px}" +
-    "#abCard .ab-t{border:1px solid #E7E1D3;border-radius:12px;padding:12px 14px;background:#FFFDF8}" +
-    "#abCard .ab-n{font:600 12px Inter,sans-serif;color:#4A5468;display:flex;justify-content:space-between;gap:8px}" +
-    "#abCard .ab-n small{font-weight:500;color:#8B909B}" +
-    "#abCard .ab-v{font:600 24px Lexend,sans-serif;color:#14213D;margin:6px 0 2px;font-variant-numeric:tabular-nums}" +
-    "#abCard .ab-v.neg{color:#B42318}" +
-    "#abCard .ab-l{font:12px Inter,sans-serif;color:#6B7280;line-height:1.6}#abCard .ab-l b{color:#14213D;font-weight:600}" +
-    "#abCard .ab-tot{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-top:4px}" +
-    "#abCard .ab-tot b{font:600 28px Lexend,sans-serif;color:#14213D}#abCard .ab-tot span{font:12.5px Inter,sans-serif;color:#6B7280}" +
-    "#abCard .ab-note{margin-top:12px;font:12px Inter,sans-serif;color:#8A6A1F;background:#FBF6EA;border:1px solid #F0E3C2;border-radius:9px;padding:8px 12px}" +
-    "#abCard .ab-wait{color:#8B909B;font:13px Inter,sans-serif;margin-top:12px}";
+  var css = document.createElement("style"); css.id = "aikmBalCss";
+  css.textContent = [
+    "#abBand{position:relative;overflow:hidden;margin:0 0 16px;border-radius:18px;color:#F4EEDD;background:radial-gradient(120% 140% at 100% 0%,#1E3760 0%,#13274A 45%,#0C1A31 100%);box-shadow:0 18px 40px -22px rgba(12,26,49,.75);border:1px solid rgba(227,196,122,.22)}",
+    "#abBand:before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(227,196,122,.08),transparent);transform:translateX(-100%);animation:abShine 6s ease-in-out 1.2s infinite;pointer-events:none}",
+    "@keyframes abShine{0%{transform:translateX(-100%)}40%,100%{transform:translateX(100%)}}",
+    "#abBand .ab-in{position:relative;display:grid;grid-template-columns:minmax(300px,380px) 1fr;gap:22px;padding:18px 20px}",
+    "#abBand .ab-k{font:600 10.5px Lexend,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#E3C47A;display:flex;align-items:center;gap:8px}",
+    "#abBand .ab-k i{width:6px;height:6px;border-radius:50%;background:#3DD68C;box-shadow:0 0 0 0 rgba(61,214,140,.6);animation:abPulse 2s infinite}",
+    "@keyframes abPulse{0%{box-shadow:0 0 0 0 rgba(61,214,140,.55)}70%{box-shadow:0 0 0 7px rgba(61,214,140,0)}100%{box-shadow:0 0 0 0 rgba(61,214,140,0)}}",
+    "#abBand .ab-big{font:600 36px/1.1 Lexend,sans-serif;color:#fff;margin:8px 0 2px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}",
+    "#abBand .ab-big.neg{color:#FFB4A8}",
+    "#abBand .ab-s{font:12px Inter,sans-serif;color:rgba(244,238,221,.62)}",
+    "#abBand .ab-st{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}",
+    "#abBand .ab-c{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:11px;padding:8px 10px;min-width:0}",
+    "#abBand .ab-c .h{display:flex;align-items:center;gap:6px;font:500 11px Inter,sans-serif;color:rgba(244,238,221,.6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+    "#abBand .ab-c .h svg{color:#E3C47A;flex:none}",
+    "#abBand .ab-c b{display:block;font:600 15px Lexend,sans-serif;color:#fff;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}",
+    "#abBand .ab-r{min-width:0;display:flex;flex-direction:column}",
+    "#abBand .ab-rh{display:flex;align-items:center;gap:10px;margin-bottom:10px}",
+    "#abBand .ab-rh span{font:600 12px Inter,sans-serif;color:rgba(244,238,221,.75)}",
+    "#abBand .ab-rh a{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font:600 12px Inter,sans-serif;color:#E3C47A;text-decoration:none;padding:6px 10px;border-radius:9px;border:1px solid rgba(227,196,122,.35)}",
+    "#abBand .ab-rh a:hover{background:rgba(227,196,122,.12)}",
+    "#abBand .ab-g{display:grid;grid-template-columns:repeat(5,minmax(150px,1fr));gap:10px;flex:1}",
+    "#abBand .ab-t{background:rgba(255,255,255,.96);color:#111A2E;border-radius:12px;padding:11px 12px;min-width:0;position:relative;border-top:3px solid #C9A24B;transition:transform .2s ease,box-shadow .2s ease}",
+    "#abBand .ab-t:hover{transform:translateY(-2px);box-shadow:0 10px 22px -12px rgba(0,0,0,.5)}",
+    "#abBand .ab-t.top{border-top-color:#2FB37A}",
+    "#abBand .ab-n{display:flex;justify-content:space-between;align-items:center;gap:6px;font:600 11.5px Inter,sans-serif;color:#4B5468;white-space:nowrap}",
+    "#abBand .ab-n em{font-style:normal;font:600 9.5px Inter,sans-serif;color:#8A6A1F;background:#F7F0DE;border-radius:20px;padding:2px 7px}",
+    "#abBand .ab-v{font:600 21px Lexend,sans-serif;margin:4px 0 6px;font-variant-numeric:tabular-nums}",
+    "#abBand .ab-v.neg{color:#B42318}#abBand .ab-v.na{color:#A3A8B2}",
+    "#abBand .ab-l{font:11.5px/1.65 Inter,sans-serif;color:#6B7280}",
+    "#abBand .ab-l b{color:#111A2E;font-weight:600}",
+    "#abBand .ab-p{display:inline-flex;align-items:center;gap:3px;font:600 10px Inter,sans-serif;border-radius:20px;padding:1px 6px;margin-left:3px;vertical-align:1px}",
+    "#abBand .ab-p.ok{background:#E6F6EE;color:#18794E}#abBand .ab-p.wt{background:#FFF4DB;color:#9A6700}",
+    "#abBand .ab-ft{position:relative;padding:9px 20px;border-top:1px solid rgba(255,255,255,.07);font:11.5px Inter,sans-serif;color:rgba(244,238,221,.55)}",
+    "#abBand .ab-ft b{color:rgba(244,238,221,.85);font-weight:600}",
+    "#abBand .ab-wait{font:13px Inter,sans-serif;color:rgba(244,238,221,.7);padding:22px 20px}",
+    "#abBand .ab-fade{animation:abIn .5s ease both}@keyframes abIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}",
+    "@media (max-width:1400px){#abBand .ab-in{grid-template-columns:1fr}#abBand .ab-g{grid-template-columns:repeat(5,minmax(160px,1fr));overflow-x:auto;padding-bottom:4px;scroll-snap-type:x mandatory}#abBand .ab-t{scroll-snap-align:start}}",
+    "@media (max-width:700px){#abBand{border-radius:14px}#abBand .ab-in{padding:14px;gap:14px}#abBand .ab-big{font-size:30px}#abBand .ab-st{grid-template-columns:1fr 1fr}#abBand .ab-st .ab-c:last-child{grid-column:1/-1}#abBand .ab-g{grid-template-columns:repeat(5,minmax(170px,1fr))}#abBand .ab-ft{padding:9px 14px}#abBand .ab-rh a span{display:none}}",
+    "@media (prefers-reduced-motion:reduce){#abBand:before,#abBand .ab-k i,#abBand .ab-fade{animation:none}}"
+  ].join("");
   document.head.appendChild(css);
 
-  function card() {
-    var c = document.getElementById("abCard"); if (c) return c;
-    var ref = document.getElementById("rfg"); ref = ref && ref.closest(".row"); if (!ref) return null;
-    var row = document.createElement("div"); row.className = "row";
-    row.innerHTML = '<div class="card" id="abCard" style="flex:1"><div class="ch"><h2>Amazon balance</h2><span class="sub" id="abSub"></span>' +
-      '<span class="r"><a href="https://sellercentral.amazon.in/payments/dashboard/index.html" target="_blank" rel="noopener">Open Seller Central payments →</a></span></div><div id="abBody"></div></div>';
-    ref.parentNode.insertBefore(row, ref);
-    return document.getElementById("abCard");
+  function band() {
+    var b = document.getElementById("abBand");
+    var kp = document.getElementById("kpis");
+    var ref = document.querySelector("section.row.r1");
+    if (!ref && kp) ref = kp.nextElementSibling;
+    if (!ref) return null;
+    if (!b) {
+      b = document.createElement("section"); b.id = "abBand"; b.setAttribute("aria-label", "Amazon balance");
+      b.innerHTML = '<div id="abBody"><div class="ab-wait">Loading Amazon balance…</div></div>';
+    }
+    if (b.nextElementSibling !== ref) ref.parentNode.insertBefore(b, ref);   // keep it right above the graph
+    var old = document.getElementById("abCard"); if (old) { var row = old.closest(".row"); (row || old).remove(); }  // old v1 card
+    return b;
   }
-  var lastKey = "";
+
+  // one account -> normalised view (handles v1 docs until the next sync writes v2)
+  function view(b) {
+    var v2 = b.v === 2, s = v2 && b.s ? b.s : [];
+    var next = 0, cad = 0;
+    s.forEach(function (x) { if (x.next && (!next || x.next < next)) { next = x.next; cad = x.cad; } });
+    if (!v2) next = 0;
+    return { t: +b.t || 0, v2: v2, next: next, cad: cad, tr: +b.tr || 0, paid30: +b.paid30 || 0, last: b.last, at: b.at || 0, n: s.length };
+  }
+
+  var lastKey = "", PAINTED = false;
   function paint() {
-    if (!card()) return;
+    var host = band(); if (!host) return;
     var spd = []; try { spd = SPD || []; } catch (e) {}
     var by = {}; spd.forEach(function (d) { if (d && d.account) by[d.account] = d; });
     var accts = ORDER.filter(function (a) { return by[a]; }).concat(Object.keys(by).filter(function (a) { return ORDER.indexOf(a) < 0; }));
-    var key = accts.map(function (a) { var b = by[a].bal; return a + ":" + (b ? b.t + "/" + b.at : "-"); }).join("|");
+    var key = accts.map(function (a) { var b = by[a].bal; return a + ":" + (b ? b.t + "/" + b.at + "/" + (b.v || 1) : "-"); }).join("|") + "|" + dkey(Date.now());
     if (key === lastKey) return; lastKey = key;
+    var body = document.getElementById("abBody");
     var withBal = accts.filter(function (a) { return by[a].bal; });
     if (!withBal.length) {
-      document.getElementById("abSub").textContent = "";
-      document.getElementById("abBody").innerHTML = '<div class="ab-wait">' + (accts.length ? "Balances arrive with the next Amazon sync of each account (about 15 min)." : "Loading…") + "</div>";
+      body.innerHTML = '<div class="ab-wait">' + (accts.length ? "Amazon balances arrive with the next Amazon sync of each account (about 15 min)." : "Loading Amazon balance…") + "</div>";
       return;
     }
-    var total = 0, newest = 0, nextAll = 0;
-    withBal.forEach(function (a) { var b = by[a].bal; total += +b.t || 0; newest = Math.max(newest, b.at || 0); if (b.next && (!nextAll || b.next < nextAll)) nextAll = b.next; });
-    document.getElementById("abSub").textContent = withBal.length + " of " + accts.length + " accounts · updated " + ago(newest);
-    document.getElementById("abBody").innerHTML =
-      '<div class="ab-tot"><b>' + inr(total) + '</b><span>total with Amazon now' + (nextAll ? " · next payout from ~" + day(nextAll) : "") + "</span></div>" +
-      '<div class="ab-g">' + accts.map(function (a) {
-        var d = by[a], b = d.bal, nm = NAMES[a] || d.name || a;
-        if (!b) return '<div class="ab-t"><div class="ab-n">' + esc(nm) + '</div><div class="ab-v" style="color:#8B909B">—</div><div class="ab-l">Arrives with the next sync</div></div>';
-        var L = b.last;
-        return '<div class="ab-t"><div class="ab-n">' + esc(nm) + "<small>" + ago(b.at) + "</small></div>" +
-          '<div class="ab-v' + (b.t < 0 ? " neg" : "") + '">' + inr(b.t) + "</div>" +
-          '<div class="ab-l">' + (b.next ? "Next payout ~<b>" + day(b.next) + "</b>" + (b.start ? " · since " + day(b.start) : "") : "No open balance") + "<br>" +
-          (L ? "Last payout <b>" + inr(L.a) + "</b> on " + day(L.d) + (L.st && !/succe/i.test(L.st) ? " (" + esc(L.st.toLowerCase()) + ")" : "") : "No payout in 45 days") + "</div></div>";
-      }).join("") + "</div>" +
-      '<div class="ab-note">This is Amazon\'s <b>total balance</b> (same as Seller Central). Your <b>available balance</b> = this minus the reserve Amazon holds for returns and claims — Amazon does not share the reserve through its API. A minus amount means fees / refunds are more than sales so far in this cycle.</div>';
+    var V = {}, total = 0, tr = 0, paid = 0, newest = 0, next = 0, anyV1 = false, best = "", bestT = -1e15;
+    withBal.forEach(function (a) {
+      var x = V[a] = view(by[a].bal);
+      total += x.t; tr += x.tr; paid += x.paid30; newest = Math.max(newest, x.at);
+      if (x.next && (!next || x.next < next)) next = x.next;
+      if (!x.v2) anyV1 = true;
+      if (x.t > bestT) { bestT = x.t; best = a; }
+    });
+    var stat = function (ic, h, v) { return '<div class="ab-c"><div class="h">' + ic + h + "</div><b>" + v + "</b></div>"; };
+    var tiles = accts.map(function (a) {
+      var d = by[a], nm = NAMES[a] || d.name || a, x = V[a];
+      if (!x) return '<div class="ab-t"><div class="ab-n">' + esc(nm) + '</div><div class="ab-v na">—</div><div class="ab-l">Arrives with the next sync</div></div>';
+      var L = x.last, lastTxt = "No payout in 60 days";
+      if (L) {
+        var ok = /succe/i.test(L.st || "Succeeded");
+        lastTxt = "Last <b>" + inr(L.a) + "</b> · " + day(L.d) + (ok ? '<span class="ab-p ok">' + I.ok + "Paid</span>" : '<span class="ab-p wt">' + esc(String(L.st).toLowerCase()) + "</span>");
+      }
+      var nx = x.v2 ? (x.next ? "Next <b>" + when(x.next) + "</b>" + (x.cad ? " · " + rhythm(x.cad).replace(" payout", "") : "") : "No open balance")
+                    : "Next payout: after the next sync";
+      var trTxt = x.tr > 0 ? "<br>On the way <b>" + inr(x.tr) + "</b>" : "";
+      return '<div class="ab-t' + (a === best && withBal.length > 1 && x.t > 0 ? " top" : "") + '" title="' + esc(nm) + " · updated " + ago(x.at) + '">' +
+        '<div class="ab-n">' + esc(nm) + (x.n > 1 ? "<em>" + x.n + " payouts</em>" : "") + "</div>" +
+        '<div class="ab-v' + (x.t < 0 ? " neg" : "") + '">' + inr(x.t) + "</div>" +
+        '<div class="ab-l">' + nx + trTxt + "<br>" + lastTxt + "</div></div>";
+    }).join("");
+    body.innerHTML =
+      '<div class="ab-in' + (PAINTED ? "" : " ab-fade") + '">' +
+        "<div>" +
+          '<div class="ab-k"><i></i>Amazon balance · live</div>' +
+          '<div class="ab-big' + (total < 0 ? " neg" : "") + '">' + inr(total) + "</div>" +
+          '<div class="ab-s">With Amazon now · ' + withBal.length + " of " + accts.length + " accounts · updated " + ago(newest) + "</div>" +
+          '<div class="ab-st">' +
+            stat(I.truck, "To bank", tr > 0 ? inr(tr) : anyV1 ? "—" : "₹0") +
+            stat(I.cal, "Next payout", next ? when(next) : "—") +
+            stat(I.bank, "Paid · 30 days", paid > 0 ? inr(paid) : anyV1 ? "—" : "₹0") +
+          "</div>" +
+        "</div>" +
+        '<div class="ab-r"><div class="ab-rh"><span>By account</span><a href="https://sellercentral.amazon.in/payments/dashboard/index.html" target="_blank" rel="noopener">' + I.ext + "<span>Seller Central payments</span></a></div>" +
+          '<div class="ab-g">' + tiles + "</div></div>" +
+      "</div>" +
+      '<div class="ab-ft">Same as Seller Central <b>total balance</b>. Available to withdraw = total − reserve (Amazon holds a reserve for returns/claims; it is not shared through the API).</div>';
+    PAINTED = true;
   }
   setInterval(paint, 2000); paint();
 })();
