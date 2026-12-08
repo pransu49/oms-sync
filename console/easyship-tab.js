@@ -141,6 +141,17 @@ P+".esx-cp:hover{color:var(--x-gold) !important;}",
 P+".esx-sum{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px;}",
 P+".esx-sum span{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:10px;border:1px solid var(--x-line);background:var(--x-surface-2);font-size:12.5px;color:var(--x-text-2);}",
 P+".esx-sum b{font-size:14px;color:var(--x-text);}",
+P+"#subtab-easyship > .esx-up{flex:1 1 0 !important;min-width:0 !important;}",
+P+".esx-up{flex:1;min-width:0;display:flex;align-items:center;gap:6px;overflow-x:auto;scrollbar-width:none;padding:0 6px;}",
+P+".esx-up::-webkit-scrollbar{display:none;}",
+P+".esx-up-l{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--x-muted) !important;white-space:nowrap;margin-right:2px;}",
+P+".esx-upc{all:unset !important;box-sizing:border-box !important;cursor:pointer !important;display:inline-flex !important;align-items:center !important;gap:7px !important;height:38px !important;padding:0 10px !important;border-radius:10px !important;border:1px solid var(--x-line-2) !important;background:var(--x-surface) !important;white-space:nowrap !important;flex-shrink:0;}",
+P+".esx-upc span{font-size:12px !important;font-weight:600 !important;color:var(--x-muted) !important;}",
+P+".esx-upc b{font-size:15px !important;font-weight:700 !important;color:var(--x-text) !important;font-variant-numeric:tabular-nums;}",
+P+".esx-upc:hover{border-color:var(--x-gold) !important;}",
+P+".esx-upc.on{border-color:var(--x-gold) !important;background:var(--x-gold-soft) !important;}",
+P+".esx-upc.late{background:var(--x-red-soft) !important;border-color:transparent !important;} "+P+".esx-upc.late span,"+P+".esx-upc.late b{color:var(--x-red) !important;}",
+"@media (max-width:1500px){"+P+".esx-up-l{display:none;}}",
 "@media (max-width:1100px){"+P+".esx-grid{grid-template-columns:1fr;}}",
 "@media (max-width:720px){"+P+"#subtab-easyship{flex-wrap:wrap !important;} "+P+".mp-switch{width:100%;} "+P+".mp-switch button{flex:1;justify-content:center;padding:8px 6px;} "+P+".esx-stats{grid-template-columns:repeat(2,minmax(0,1fr));} "+P+".esx-stat:nth-child(3){border-left:0;} "+P+".esx-stat:nth-child(n+3){border-top:1px solid var(--x-line);} "+P+".esx-hero{flex-wrap:wrap;padding:14px;} "+P+".esx-acts{width:100%;} "+P+".esx .esx-btn{flex:1;} "+P+".esx-date input{width:120px;}}"
 ].join("\n");document.head.appendChild(st);})();
@@ -162,7 +173,7 @@ P+".esx-sum b{font-size:14px;color:var(--x-text);}",
     var sub = document.createElement("div");
     sub.className = "subtabbar no-print"; sub.id = "subtab-easyship"; sub.style.display = "none";
     sub.innerHTML = '<span class="subtab-label">Amazon Easy Ship</span>' +
-      '<span style="flex:1"></span>' +
+      '<div class="esx-up" id="esUpcoming" title="Easy Ship orders waiting in OMS New, by SLA date — click a date to pick it"></div>' +
       '<label class="esx-date" for="esDate">SLA <input type="date" id="esDate"></label>' +
       '<div class="esx-more"><button type="button" class="subbtn esx-more-btn"><i class="ti ti-dots"></i> More</button><div class="esx-menu">' +
         '<button type="button" id="esDryBtn"><i class="ti ti-eye"></i><span>Preview<small>See what would be packed — packs nothing</small></span></button>' +
@@ -187,7 +198,6 @@ P+".esx-sum b{font-size:14px;color:var(--x-text);}",
       '<section class="esx-card" id="esIssues" style="display:none"></section>' +
       '<div class="esx-grid"><div class="esx-col">' +
         '<section class="esx-card"><div class="esx-ch"><h3>Labels</h3><span class="esx-cnt" id="esLabelsFor"></span></div><div id="esLabels"></div></section>' +
-        '<section class="esx-card"><div class="esx-ch"><h3>Coming up</h3><span class="esx-cnt">Easy Ship orders in New</span></div><div id="esUpcoming"></div></section>' +
       '</div><div class="esx-col">' +
         '<section class="esx-card"><div class="esx-ch"><h3>Picklist</h3><span class="esx-cnt" id="esPickCount"></span></div><div id="esPick"></div></section>' +
       "</div></div></div>" +
@@ -219,6 +229,11 @@ P+".esx-sum b{font-size:14px;color:var(--x-text);}",
     var n = 0, t = setInterval(function () { var b = document.querySelector('.tabbtn[data-tab="easyship"]'); if (b && document.readyState !== "loading") { b.click(); clearInterval(t); } if (++n > 40) clearInterval(t); }, 300);
   }
 
+  document.addEventListener("click", function (e) {
+    var c = e.target.closest("[data-esx-sla]"); if (!c) return;
+    var di = $("esDate"); di.value = c.dataset.esxSla; di.dataset.touched = "1";
+    document.querySelectorAll(".esx-upc").forEach(function (x) { x.classList.toggle("on", x === c); });
+  });
   /* "More" menus (also used by the Meesho page) */
   document.addEventListener("click", function (e) {
     var btn = e.target.closest(".esx-more-btn"), box = btn && btn.parentNode;
@@ -425,9 +440,9 @@ P+".esx-sum b{font-size:14px;color:var(--x-text);}",
 
     // coming up
     var days = Object.keys(up).filter(function (k) { return k !== "unknown"; }).sort().slice(0, 6);
-    $("esUpcoming").innerHTML = days.length ? '<div class="esx-days">' + days.map(function (k) {
-      return '<div class="esx-day' + (k < today() ? " late" : "") + '"><span>' + (k < today() ? "Overdue · " : k === today() ? "Today · " : "") + day(k) + "</span><b>" + up[k].total + "</b></div>";
-    }).join("") + "</div>" : empty("ti-calendar", "Shows after the first run");
+    $("esUpcoming").innerHTML = days.length ? '<span class="esx-up-l">Coming up</span>' + days.map(function (k) {
+      return '<button type="button" class="esx-upc' + (k < today() ? " late" : "") + ($("esDate").value === k ? " on" : "") + '" data-esx-sla="' + k + '"><span>' + (k < today() ? "Overdue " + nice(k) : k === today() ? "Today" : day(k).replace(",", "")) + "</span><b>" + up[k].total + "</b></button>";
+    }).join("") : "";
   }
 
   /* ---------- 3. download a label PDF (stored in parts) ---------- */
