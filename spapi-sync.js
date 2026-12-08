@@ -476,16 +476,42 @@ async function writeDashSummary() {
   });
   const used = new Set(); Object.values(days).forEach((d) => Object.keys(d.p).forEach((k) => used.add(k)));
   Object.keys(names).forEach((k) => { if (!used.has(k)) delete names[k]; });
+  // SALES STOPPED (owner 8 Dec 2026, dashboard card): products with NO sale in the last 7 days that sold well in the 30 days before
+  // (>= 5 units), still IN STOCK on this account (Amazon qty > 0; out of stock is skipped). With today's Buy Box state as the likely reason.
+  const stop = [];
+  try {
+    const u7 = {}, up = {}, rp = {}, last = {}, ttl = {}, c7 = now - 7 * 864e5, c37 = now - 37 * 864e5;
+    for (const o of Object.values(SNAP.orders)) {
+      if (!o || (o.account && o.account !== ACCOUNT_LABEL) || o.isCanceled || /^cancel/i.test(o.status || '')) continue;
+      const t = Date.parse(o.purchaseDate); if (isNaN(t) || t < c37) continue;
+      (Array.isArray(o.items) ? o.items : []).forEach((it) => {
+        const a = it.asin; if (!a) return; const q = Number(it.qty) || 1;
+        if (!last[a] || t > last[a]) last[a] = t; if (it.title && !ttl[a]) ttl[a] = String(it.title);
+        if (t >= c7) u7[a] = (u7[a] || 0) + q; else { up[a] = (up[a] || 0) + q; rp[a] = (rp[a] || 0) + (Number(it.price) || 0); }
+      });
+    }
+    const stock = {}, price = {}, nm = {};
+    Object.values(SNAP.inventory).forEach((i) => { if (!i || i.account !== ACCOUNT_LABEL || !i.asin) return;
+      stock[i.asin] = (stock[i.asin] || 0) + (Number(i.quantity) || 0); if (Number(i.quantity) > 0 && i.price) price[i.asin] = i.price; if (i.name && !nm[i.asin]) nm[i.asin] = i.name; });
+    Object.keys(up).forEach((a) => {
+      if (u7[a] || up[a] < 5 || !(stock[a] > 0)) return;
+      const p = SNAP.pricing[`${ACCOUNT_LABEL}_${sidSafe(a)}`] || {}, bw = p.buyBoxWinnerSellerId;
+      const bb = p.buyBoxStatus === 'held' ? 'held' : p.buyBoxStatus === 'lost' ? (bw && OUR_SELLER_IDS.has(bw) ? 'ours' : 'lost')
+        : p.buyBoxStatus === 'no_buyable' ? 'blocked' : p.buyBoxStatus === 'no_offer' ? 'notsell' : '';
+      stop.push([a, String(ttl[a] || nm[a] || a).slice(0, 70), up[a], Math.round(rp[a]), dk(last[a]), stock[a], price[a] || p.myPrice || null, bb, p.buyBoxWinnerPrice || null]);
+    });
+    stop.sort((x, y) => y[2] - x[2]); stop.splice(30);
+  } catch (e) { console.warn('Sales-stopped list skipped:', e.message || e); }
   const bal = await fetchBalance();
   let prevDashBal = null;
   if (!bal) { try { const pd = await db.collection(SNAP_COL).doc(`${ACCOUNT_LABEL}_dash`).get(); prevDashBal = pd.exists ? pd.get('bal') || null : null; } catch (e) {} }
   await db.collection(SNAP_COL).doc(`${ACCOUNT_LABEL}_dash`).set({
     account: ACCOUNT_LABEL, name: process.env.ACCOUNT_NAME || ACCOUNT_LABEL, at: now,
     ordersSyncedAt: ordersSyncedOk ? RUN_STARTED : ((prevSnapMeta && prevSnapMeta.ordersSyncedAt) || null),
-    days, names, open, cod, shipAvg: shipAvg ? shipAvg.v : null,
+    days, names, open, cod, stop, shipAvg: shipAvg ? shipAvg.v : null,
     ...(bal ? { bal } : { bal: (prevDashBal || null) }),
   });
-  console.log(`Dashboard summary written (~${Math.round(JSON.stringify({ days, names }).length / 1024)} KB): ${Object.keys(days).length} days, ${used.size} products, open ${JSON.stringify(open)}, COD to come ${JSON.stringify(cod)}`);
+  console.log(`Dashboard summary written (~${Math.round(JSON.stringify({ days, names }).length / 1024)} KB): ${Object.keys(days).length} days, ${used.size} products, open ${JSON.stringify(open)}, COD to come ${JSON.stringify(cod)}, sales stopped ${stop.length}`);
 }
 
 async function loadProductTypeCache() {

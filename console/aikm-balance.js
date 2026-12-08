@@ -165,3 +165,13 @@
   }
   setInterval(paint, 2000); paint();
 })();
+
+/* ===== Loader: "Sales stopped" card (console/aikm-stopped.js, owner 8 Dec 2026) - keep this block when replacing this file ===== */
+(function () {
+  if (window.__aikmStopLoader) return; window.__aikmStopLoader = true;
+  var f = "console/aikm-stopped.js", R = "pransu49/oms-sync", v = Math.floor(Date.now() / 6e5);
+  function js(u) { var s = document.createElement("script"); s.src = u; document.body.appendChild(s); }
+  fetch("https://raw.githubusercontent.com/" + R + "/main/" + f + "?v=" + v).then(function (r) { if (!r.ok) throw 0; return r.text(); })
+    .then(function (t) { js(URL.createObjectURL(new Blob([t], { type: "text/javascript" }))); })
+    .catch(function () { js("https://cdn.jsdelivr.net/gh/" + R + "@main/" + f + "?v=" + v); });
+})();

@@ -546,4 +546,8 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   `refreshCodOrders()` (after fillMissingDeliveryDates, max 4 getOrders-by-id calls/run) fills older orders of 20 days and re-checks open Easy Ship
   COD every 4 h. `writeDashSummary` writes `cod` {n, a, es:[n,a] Easy Ship = Amazon payout, ss:[n,a] self-ship = courier collects, unk not yet
   checked, at} = COD orders of 30 days not delivered / returned / cancelled (self-ship state from proshipIndex on FULL runs, kept in
-  `<acct>_meta.codShp`). Band chip "COD to come" + per-account line. 0 extra Firebase reads/writes.
+  `<acct>_meta.codShp`). Band chip "COD to come" + per-account line. 0 extra Firebase reads/writes.- **Sales stopped card** (owner 8 Dec 2026, "products with no sale in 7 days that sold well earlier, exclude out of stock"): `writeDashSummary()`
+  writes `stop` in `spapiSnapshots/<acct>_dash` = top 30 [asin, title, units days 8-37, revenue, last sale day, Amazon stock, our price, buy box
+  state held/lost/ours/notsell/blocked, buy box price]; rule 0 units in 7 days, >= 5 units in the 30 days before, stock > 0. Shown by
+  `console/aikm-stopped.js` (card under the Needs attention / Top products row of /pages/aikm, account chips, top 10 + Show all, sorted by lost
+  revenue), loaded by the block at the END of `console/aikm-balance.js` - keep it. 0 extra Firebase reads/writes.
