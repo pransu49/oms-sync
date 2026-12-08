@@ -65,8 +65,8 @@
     p.innerHTML = '<div class="esx">' +
       '<section class="esx-hero"><div class="esx-hero-txt"><div class="esx-eyebrow" id="mpEyebrow">Meesho + Snapdeal</div>' +
         '<div class="esx-title" id="mpTitle">Loading…</div><div class="esx-sub"><span class="esx-dot" id="mpDot"></span><span id="mpSub">Connecting…</span></div></div>' +
-        '<div class="esx-acts"><button type="button" class="esx-btn ghost" id="mpPickPdfBtn" style="display:none"><i class="ti ti-list-check"></i> Picklist PDF</button>' +
-        '<button type="button" class="esx-btn gold" id="mpAllBtn" style="display:none"><i class="ti ti-download"></i> Download all labels</button></div>' +
+        '<div class="esx-acts"><button type="button" class="esx-btn esx-ghost" id="mpPickPdfBtn" style="display:none"><i class="ti ti-list-check"></i> Picklist PDF</button>' +
+        '<button type="button" class="esx-btn esx-gold" id="mpAllBtn" style="display:none"><i class="ti ti-download"></i> Download all labels</button></div>' +
         '<div class="esx-prog" id="mpProg" style="display:none"></div></section>' +
       '<div id="mpNote"></div>' +
       '<div class="esx-stats" id="mpStats"></div>' +
