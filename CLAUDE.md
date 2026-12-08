@@ -107,7 +107,7 @@
   row: search · filters/actions · count · export (36 px, same button style). Competitor Pricing's bulk-price bar (`#bpBar`, display:contents) is
   INSIDE that row; Buy Box lost + OMS hints became (i) tooltips; OMS auto-map buttons moved into the OMS search row.
   Top search (owner 13 Nov 2026, block "Top search" — keep it): ONE search box `#apTopQ` in the header menu row types into the open tab's own
-  (now hidden) `.ap-search input` and fires input/keyup/change. New tabs: keep a `.ap-search input` in `.ap-tools` and it works automatically.
+  (now hidden) `.ap-search input` and fires input/keyup/change. New tabs: keep a `.ap-search input` in `.ap-tools` and it works automatically. The box is NEVER hidden (owner 8 Dec 2026); text typed before the table loads is sent once its search box appears.
 - **New listing = NEW product on Amazon** (owner 13 Nov 2026): header button "New listing" (`console/new-listing.js`, loader block `aikmNewListingJs`
   at the end of `amazon-name-search.js` — keep it). Requests in SP-API `spapiNewListingRequests/<acct>_<id>` {v:2, title, brand, barcode, mrp, price,
   cost, lotsCode, gst, hsn, qty, image, bullets, description, productType?, extra{}, create}. Robot `applyPendingNewListings`: barcode already on
