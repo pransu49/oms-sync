@@ -796,6 +796,14 @@ async function syncInventory() {
 
   // Compare against the snapshot (0 reads) instead of reading every inventory doc.
   const existingBySku = SNAP.inventory;
+  // Price just pushed by us wins over the listings report for 12 h (owner 8 Dec 2026: Savlon pushed at 117 - live on Amazon - but the
+  // tool kept showing 118 because Amazon's listings report still had the old price). Uses the saved manual-price list (1 read per run).
+  const keepPrice = {};
+  try {
+    const hd = await db.collection('spapiSnapshots').doc(`manualHold_${ACCOUNT_LABEL}`).get();
+    Object.entries((hd.exists && hd.get('map')) || {}).forEach(([k, v]) => { if (v && v.price && Date.now() - (v.at || 0) < 12 * 36e5) keepPrice[k] = Number(v.price); });
+  } catch (e) { /* no list - report price is used */ }
+  Object.entries(RECENT_PUSH).forEach(([k, v]) => { keepPrice[k] = v; });
 
   const batch = db.batch();
   let changedCount = 0, skippedCount = 0;
@@ -826,6 +834,7 @@ async function syncInventory() {
       price: parseFloat(cols[priceIdx]) || null,
       mrp: mrpIdx >= 0 ? (parseFloat(cols[mrpIdx]) || null) : null,
     };
+    if (keepPrice[sku] && newData.price && Math.abs(newData.price - keepPrice[sku]) >= 0.01) newData.price = keepPrice[sku];
     const old = existingBySku[docId];
     const changed = !old || old.quantity !== newData.quantity || old.price !== newData.price
       || old.mrp !== newData.mrp || old.name !== newData.name
@@ -1700,6 +1709,7 @@ function fitPriceLimits(po, price, mrp) {
 }
 // Prices you set yourself (Loss Orders / Self-Ship / Amazon page) in the last 7 days - the robot never lowers these.
 const MANUAL_HOLD_MS = 7 * 864e5;
+const RECENT_PUSH = {};   // sku -> price pushed in THIS run (the listings report can still show the old one)
 async function loadManualPrices() {
   // Read saver (7 Nov 2026): a bulk price drop queues 1,000+ requests, and reading every one on every sync cost
   // ~1,400 reads per run. Now a small saved list (spapiSnapshots/manualHold_<account>) keeps the prices you set
@@ -2055,6 +2065,7 @@ async function applyPendingPriceUpdates(sellerId) {
       // Write new price directly to inventory so UI stays in sync
       await db.collection('spapiInventory').doc(`${ACCOUNT_LABEL}_${sidSafe(sku)}`).set({ price: newPrice }, { merge: true });
       snapPatch('inventory', `${ACCOUNT_LABEL}_${sidSafe(sku)}`, { price: newPrice });
+      RECENT_PUSH[sku] = Number(newPrice);
       console.log(`Price updated for SKU ${sku}: now ${newPrice}`);
     } catch (e) {
       await doc.ref.update({ status: 'failed', error: e.message || String(e), failedAt: admin.firestore.FieldValue.serverTimestamp() });

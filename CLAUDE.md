@@ -515,3 +515,6 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   the page's fetchSpapiData threw "chunk changed" and dropped ALL data. Block "Snapshot load fix" in `amazon-name-search.js` (keep it) replaces
   fetchSpapiData: missing chunk = skipped, real errors retry 3x. `writeSnapshot()` checks once a day that every unchanged chunk exists
   (`meta.chunksCheckedAt`, ~95 reads/account/day) and rewrites missing ones; surplus chunks are deleted 20 s after the meta switch (was 0 s).
+- **Pushed price wins over a lagging report** (owner 8 Dec 2026, Savlon pushed at 117 - verified live - page kept 118): Amazon's listings report
+  can carry the OLD price for hours and the inventory parse overwrote the pushed price. Now the parse keeps our own price for 12 h
+  (`manualHold_<acct>` map + `RECENT_PUSH` of this run). +1 read per sync run (~500/day SP-API project).
