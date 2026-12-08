@@ -5,7 +5,7 @@
 (function () {
   "use strict";
   if (window.__aikmPremTheme) return; window.__aikmPremTheme = 1;
-  var AIKM_PREMIUM_DEFAULT = false;
+  var AIKM_PREMIUM_DEFAULT = true;
   var KEY = "aikm_theme", root = document.documentElement;
   function getPref() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
   function setPref(v) { try { localStorage.setItem(KEY, v); } catch (e) {} }
