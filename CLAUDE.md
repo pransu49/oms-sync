@@ -191,6 +191,9 @@
   -> pricing `buyBoxStatus: 'no_buyable'`; the relist robot skips them and logs status `no_buyable` (once a day). Page: Buy Box column
   "Amazon blocked · no seller", and they are NOT counted in the "Not selling" KPI (tooltip gives the count). Read-only `spapi-check.yml`
   mode `offerscheck:ASIN1,ASIN2` prints Amazon's offer status + catalog relationships.
+- **Search hidden characters** (owner 8 Dec 2026, ASIN B08B8W4N6R "in Amazon inventory but not found in our tool"): the listing WAS in the tool;
+  the ASIN copied from Seller Central carried an invisible U+200E mark. Block "Search: drop hidden characters" in `amazon-name-search.js` (keep it)
+  strips such marks (+ leading spaces) from every text/search box as you type or paste.
 - **Premium Inventory table** (owner 5 Dec 2026, "properly aligned like big brands"): block "Premium Inventory table" in `amazon-name-search.js`,
   just BEFORE the ultra skin (style `aikmInvPremCss`, scoped to `#spapiInventoryTable_cards`): fixed column widths, top-aligned cells, joined
   input+button controls (SELL / MAX / MRP / Manual), uniform pills, aligned GST & HSN grid. Design only, 0 Firebase. Keep it.
