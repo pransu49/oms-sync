@@ -273,10 +273,17 @@
       if (v.status === "Cancelled" || (op && op.date && (v.invoiceDate || "") < op.date)) continue;
       (v.items || []).forEach(it => { if (it.name) ev(v.invoiceDate, mergeTo(it.key || pkey(it)), -(num(it.qty) + num(it.free))); });
     }
+    /* SAVED AUTO BILLS also come off stock here, under today's merged product (owner 8 Dec 2026, "billing in negative"):
+       they used to be taken off only inside the planner under the key they were saved with — after a Duplicates merge that
+       old key no longer held the purchases, so the merged product looked fuller than it was and got billed again. */
+    for (const v of Object.values(abSales)) {
+      if (v.status === "Cancelled" || (op && op.date && (v.invoiceDate || "") < op.date)) continue;
+      (v.items || []).forEach(it => { if (it.name) ev(v.invoiceDate, mergeTo(it.key || pkey(it)), -(num(it.qty) + num(it.free))); });
+    }
     by("stock_adj").forEach(r => { const a = r.data || {}; if (!(op && op.date && (a.date || "") < op.date)) ev(a.date, mergeTo(a.key), num(a.qty)); });
     stockEv.sort((a, b) => a.date.localeCompare(b.date));
     PLAN = null;
-    D = { lastInv, stockEv, abSales, orders, asinMap, mm, lots, settings, merge, prods, byCode, byBc, byName, userMap, done, customers, loadedAt: Date.now() };
+    D = { mergeTo, lastInv, stockEv, abSales, orders, asinMap, mm, lots, settings, merge, prods, byCode, byBc, byName, userMap, done, customers, loadedAt: Date.now() };
     return D;
   }
 
@@ -407,7 +414,7 @@
         if (sd) for (const L of sd.lines.values()) queue.push({ day, key: L.key, p: L.p, qty: L.qty, via: L.via, src: L.src, ids: L.ids });
         const id = day + "__" + co.gstin, done = D.done[id];
         const d = { co, id, date: day, done: done || null, orders: sd ? sd.orders : new Set(), unmatched: sd ? sd.unmatched : new Map(), lines: new Map(), from: "", to: "" };
-        const take = (e, qty) => {
+        const take = (e, qty, keepStock) => {
           const L = d.lines.get(e.key) || { key: e.key, p: e.p, qty: 0, via: e.via, src: new Map(), days: new Set(), ids: new Map() };
           if (e.ids) for (const [k, v] of e.ids) L.ids.set(k, v);
           L.qty = Math.round((L.qty + qty) * 1000) / 1000; L.days.add(e.day);
@@ -415,15 +422,15 @@
           d.lines.set(e.key, L);
           if (!d.from || e.day < d.from) d.from = e.day; if (!d.to || e.day > d.to) d.to = e.day;
           e.qty = Math.round((e.qty - qty) * 1000) / 1000;
-          stock.set(e.key, Math.round((st(e.key) - qty) * 1000) / 1000);
+          if (!keepStock) stock.set(e.key, Math.round((st(e.key) - qty) * 1000) / 1000);
         };
         if (done) {
-          // a saved bill: remove exactly what it billed from the queue (oldest first) and from stock
+          // a saved bill: remove exactly what it billed from the queue (oldest first). Its stock was already taken off
+          // when the data loaded (all saved auto bills, merged keys), so it is not taken off a second time here.
           const inv = D.abSales[done.invoiceId];
           for (const it of (inv && inv.items) || []) {
-            let left = num(it.qty);
-            for (const e of queue) { if (left <= 0) break; if (e.key !== it.key || e.qty <= 0) continue; const t = Math.min(e.qty, left); take(e, t); left = Math.round((left - t) * 1000) / 1000; }
-            if (left > 0) stock.set(it.key, st(it.key) - left);
+            let left = num(it.qty); const ik = D.mergeTo(it.key);
+            for (const e of queue) { if (left <= 0) break; if ((e.key !== it.key && e.key !== ik) || e.qty <= 0) continue; const t = Math.min(e.qty, left); take(e, t, true); left = Math.round((left - t) * 1000) / 1000; }
           }
         } else if (day < D.lastInv) {
           /* an invoice with a later date already exists: no new bill on this older date (number order), goods move forward */
