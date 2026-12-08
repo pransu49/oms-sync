@@ -1,12 +1,126 @@
 /* AIKM Admin Console — Easy Ship tab. Loaded by one <script> line in page.dalbhaat-admin-console.liquid
-   !! The LAST block of this file loads the Bulk Refund tab. NEVER delete it when editing this file. !! */
-(function(){var st=document.createElement('style');st.textContent="\nhtml#aikm body #tab-easyship .es-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px;}\nhtml#aikm body #tab-easyship .es-state{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:20px;border:1px solid var(--x-line);background:var(--x-surface);font-size:12.5px;font-weight:600;color:var(--x-text-2);}\nhtml#aikm body #tab-easyship .es-dot{width:8px;height:8px;border-radius:50%;background:var(--x-muted);}\nhtml#aikm body #tab-easyship .es-state.run .es-dot{background:var(--x-amber);animation:esPulse 1.2s infinite;}\nhtml#aikm body #tab-easyship .es-state.ok .es-dot{background:var(--x-green);}\nhtml#aikm body #tab-easyship .es-state.bad .es-dot{background:var(--x-red);}\n@keyframes esPulse{50%{opacity:.35;}}\nhtml#aikm body #tab-easyship .es-meta{font-size:12px;color:var(--x-muted);}\nhtml#aikm body #tab-easyship .es-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;}\nhtml#aikm body #tab-easyship .es-acc{display:flex;align-items:center;gap:14px;padding:12px 14px;border:1px solid var(--x-line);border-radius:10px;background:var(--x-surface-2);margin-bottom:8px;}\nhtml#aikm body #tab-easyship .es-acc-ic{width:38px;height:38px;flex:0 0 38px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:var(--x-gold-soft);color:var(--x-gold);font-size:19px;}\nhtml#aikm body #tab-easyship .es-acc-name{font-weight:600;font-size:13.5px;color:var(--x-text);}\nhtml#aikm body #tab-easyship .es-acc-sub{font-size:12px;color:var(--x-muted);margin-top:2px;}\nhtml#aikm body #tab-easyship .es-acc-info{flex:1;min-width:0;}\nhtml#aikm body #tab-easyship .es-empty{padding:18px;text-align:center;color:var(--x-muted);font-size:13px;border:1px dashed var(--x-line-2);border-radius:10px;}\nhtml#aikm body #tab-easyship .es-tag{display:inline-block;padding:1px 8px;border-radius:20px;font-size:11px;font-weight:600;background:var(--x-red-soft);color:var(--x-red);}\nhtml#aikm body #tab-easyship .es-tag.amber{background:var(--x-amber-soft);color:var(--x-amber);}\nhtml#aikm body #tab-easyship .es-rule{font-size:12px;color:var(--x-muted);line-height:1.6;}\nhtml#aikm body #tab-easyship .es-rule b{color:var(--x-text-2);}\nhtml#aikm body #subtab-easyship .es-btn-main{background:var(--x-primary) !important;color:var(--x-primary-ink) !important;border-color:var(--x-primary) !important;}\nhtml#aikm body #tab-easyship td.num{text-align:right;font-variant-numeric:tabular-nums;font-weight:600;}\n@media (max-width:1100px){html#aikm body #tab-easyship .es-grid{grid-template-columns:1fr;}}\n";document.head.appendChild(st);})();
+   !! The LAST blocks of this file load the Bulk Refund tab and the Meesho + Snapdeal page. NEVER delete them when editing this file. !!
+   Design (owner 8 Dec 2026 "easy for all, remove unwanted text, big-brand design"): one navy hero card with the two jobs staff do
+   (Download all labels · Picklist PDF), one stat strip, labels + picklist side by side, one "Needs attention" card only when needed.
+   Rarely used buttons (Preview, Rebuild labels, Test 1 order, Off days) sit in the "More" menu. Shared .esx styles are used by meesho-tab.js too.
+   Direct links: /pages/console?tab=easyship  (Amazon)  ·  /pages/console?tab=meesho  (Meesho + Snapdeal). */
+(function(){var st=document.createElement('style');st.id="aikmEsxCss";var P="html#aikm body ";st.textContent=[
+/* top bar */
+P+"#subtab-easyship{gap:10px;flex-wrap:wrap;}",
+P+".mp-switch button{white-space:nowrap;}",
+P+"#subtab-easyship .es-btn-main,"+P+"#subtab-easyship .mp-btn-main{background:var(--x-primary) !important;color:var(--x-primary-ink) !important;border-color:var(--x-primary) !important;font-weight:600;padding-left:16px;padding-right:18px;}",
+P+".esx-date{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 6px 0 12px;border:1px solid var(--x-line-2);border-radius:10px;background:var(--x-surface);font-size:12px;font-weight:600;color:var(--x-muted);}",
+P+".esx-date input{border:0 !important;background:transparent !important;box-shadow:none !important;min-height:30px !important;height:30px;padding:0 4px !important;width:138px;font-weight:600;color:var(--x-text);}",
+P+".esx-more{position:relative;display:inline-flex;}",
+P+".esx-menu{display:none;position:fixed;z-index:3000;width:270px;padding:6px;border:1px solid var(--x-line);border-radius:12px;background:var(--x-surface);box-shadow:0 18px 48px -12px rgba(14,26,46,.35);}",
+P+".esx-more.open .esx-menu{display:block;}",
+P+".esx-menu button{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;width:100%;padding:9px 10px;border-radius:8px;font-size:13px;font-weight:500;color:var(--x-text);cursor:pointer;}",
+P+".esx-menu button i{font-size:17px;color:var(--x-muted);width:18px;text-align:center;}",
+P+".esx-menu button:hover{background:var(--x-raise);}",
+P+".esx-menu button[disabled]{opacity:.45;pointer-events:none;}",
+P+".esx-menu small{display:block;font-size:11.5px;color:var(--x-muted);font-weight:400;margin-top:1px;}",
+P+".esx-menu hr{border:0;border-top:1px solid var(--x-line);margin:6px 4px;}",
+P+".esx-menu .esx-foot{padding:6px 10px 4px;font-size:11px;line-height:1.5;color:var(--x-muted);}",
+P+".mp-switch{display:inline-flex;padding:3px;border:1px solid var(--x-line);border-radius:12px;background:var(--x-raise);}",
+P+".mp-switch button{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:7px;padding:8px 15px;border-radius:9px;font-size:13px;font-weight:600;color:var(--x-muted);transition:background .15s,color .15s;}",
+P+".mp-switch button.on{background:var(--x-surface);color:var(--x-text);box-shadow:0 1px 3px rgba(14,26,46,.14);}",
+/* page */
+P+".esx{display:flex;flex-direction:column;gap:16px;}",
+P+".esx > div:empty{display:none;}",
+P+".esx-hero{position:relative;overflow:hidden;display:flex;align-items:center;gap:24px;flex-wrap:wrap;padding:26px 28px;border-radius:18px;background:radial-gradient(120% 140% at 100% 0%,#1E3558 0%,#0F1E35 55%,#0B1729 100%);color:#fff;border:1px solid rgba(231,200,102,.18);}",
+P+".esx-hero:after{content:'';position:absolute;inset:auto -60px -90px auto;width:260px;height:260px;border-radius:50%;background:radial-gradient(circle,rgba(212,175,55,.16),transparent 70%);pointer-events:none;}",
+P+".esx-hero-txt{flex:1;min-width:240px;}",
+P+".esx-eyebrow{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#E7C866;}",
+P+".esx-title{font-size:30px;line-height:1.15;font-weight:700;letter-spacing:-.02em;margin:8px 0 8px;color:#fff;}",
+P+".esx-sub{display:flex;align-items:center;gap:8px;font-size:13px;color:#B9C3D4;}",
+P+".esx-dot{width:8px;height:8px;border-radius:50%;background:#7C879B;flex:0 0 8px;}",
+P+".esx-dot.ok{background:#5FC184;box-shadow:0 0 0 4px rgba(95,193,132,.18);}",
+P+".esx-dot.run{background:#E9B04F;box-shadow:0 0 0 4px rgba(233,176,79,.2);animation:esxPulse 1.2s infinite;}",
+P+".esx-dot.bad{background:#F0787A;box-shadow:0 0 0 4px rgba(240,120,122,.2);}",
+"@keyframes esxPulse{50%{opacity:.35;}}",
+P+".esx-acts{display:flex;gap:10px;flex-wrap:wrap;position:relative;z-index:1;}",
+P+".esx-btn{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:9px;height:46px;padding:0 20px;border-radius:12px;font-size:14px;font-weight:600;white-space:nowrap;transition:transform .12s,background .15s,box-shadow .15s;}",
+P+".esx-btn i{font-size:18px;}",
+P+".esx-btn.gold{background:linear-gradient(180deg,#E7C866,#D4AF37);color:#1A1405;box-shadow:0 8px 22px -10px rgba(212,175,55,.8);}",
+P+".esx-btn.gold:hover{transform:translateY(-1px);box-shadow:0 12px 26px -10px rgba(212,175,55,.9);}",
+P+".esx-btn.ghost{background:rgba(255,255,255,.08);color:#fff;border:1px solid rgba(255,255,255,.2);}",
+P+".esx-btn.ghost:hover{background:rgba(255,255,255,.14);}",
+P+".esx-btn[disabled]{opacity:.5;pointer-events:none;}",
+P+".esx-prog{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.08);overflow:hidden;}",
+P+".esx-prog:before{content:'';position:absolute;top:0;bottom:0;width:35%;background:linear-gradient(90deg,transparent,#E7C866,transparent);animation:esxSlide 1.6s infinite;}",
+"@keyframes esxSlide{from{left:-35%;}to{left:100%;}}",
+P+".esx-note{display:flex;align-items:center;gap:10px;padding:11px 16px;border-radius:12px;font-size:13px;color:var(--x-text-2);background:var(--x-gold-soft);border:1px solid var(--x-gold-line);}",
+P+".esx-note i{font-size:17px;color:var(--x-gold);}",
+P+".esx-note.bad{background:var(--x-red-soft);border-color:transparent;color:var(--x-red);} "+P+".esx-note.bad i{color:var(--x-red);}",
+P+".esx-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--x-line);border-radius:16px;background:var(--x-surface);box-shadow:var(--x-shadow);}",
+P+".esx-stat{padding:16px 20px;border-left:1px solid var(--x-line);min-width:0;}",
+P+".esx-stat:first-child{border-left:0;}",
+P+".esx-stat-l{font-size:12px;font-weight:600;color:var(--x-muted);}",
+P+".esx-stat-n{font-size:26px;font-weight:700;letter-spacing:-.02em;color:var(--x-text);margin-top:4px;font-variant-numeric:tabular-nums;line-height:1.1;}",
+P+".esx-stat-s{font-size:12px;color:var(--x-muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}",
+P+".esx-stat.bad .esx-stat-n{color:var(--x-red);} "+P+".esx-stat.bad{cursor:pointer;}",
+P+".esx-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start;}",
+P+".esx-col{display:flex;flex-direction:column;gap:16px;min-width:0;}",
+P+".esx-card{border:1px solid var(--x-line);border-radius:16px;background:var(--x-surface);box-shadow:var(--x-shadow);padding:18px 20px;min-width:0;}",
+P+".esx-ch{display:flex;align-items:center;gap:10px;margin-bottom:12px;}",
+P+".esx-ch h3{margin:0;font-size:15px;font-weight:700;color:var(--x-text);letter-spacing:-.01em;}",
+P+".esx-ch .esx-cnt{font-size:12px;font-weight:600;color:var(--x-muted);}",
+P+".esx-ch .esx-sp{flex:1;}",
+P+".esx-link{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--x-gold);padding:6px 10px;border-radius:8px;}",
+P+".esx-link:hover{background:var(--x-gold-soft);}",
+P+".esx-row{display:flex;align-items:center;gap:14px;padding:11px 0;border-top:1px solid var(--x-line);}",
+P+".esx-row:first-child{border-top:0;padding-top:2px;}",
+P+".esx-av{width:38px;height:38px;flex:0 0 38px;border-radius:11px;display:flex;align-items:center;justify-content:center;background:var(--x-gold-soft);color:var(--x-gold-2,#9A7614);font-size:13px;font-weight:700;letter-spacing:.02em;}",
+P+".esx-row.old .esx-av{background:var(--x-raise);color:var(--x-muted);}",
+P+".esx-ri{flex:1;min-width:0;}",
+P+".esx-rn{font-size:13.5px;font-weight:600;color:var(--x-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}",
+P+".esx-rs{font-size:12px;color:var(--x-muted);margin-top:2px;}",
+P+".esx-dl{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 14px;border-radius:9px;border:1px solid var(--x-line-2);font-size:12.5px;font-weight:600;color:var(--x-text);background:var(--x-surface);}",
+P+".esx-dl:hover{border-color:var(--x-gold);color:var(--x-gold);}",
+P+".esx-dl i{font-size:16px;}",
+P+".esx-dl[disabled]{opacity:.5;pointer-events:none;}",
+P+".esx details{margin-top:6px;border-top:1px solid var(--x-line);}",
+P+".esx summary{cursor:pointer;list-style:none;padding:12px 0 4px;font-size:12.5px;font-weight:600;color:var(--x-muted);display:flex;align-items:center;gap:6px;}",
+P+".esx summary::-webkit-details-marker{display:none;}",
+P+".esx summary:before{content:'\\203A';font-size:16px;transition:transform .15s;display:inline-block;}",
+P+".esx details[open] summary:before{transform:rotate(90deg);}",
+P+".esx-empty{padding:26px 16px;text-align:center;color:var(--x-muted);font-size:13px;}",
+P+".esx-empty i{display:block;font-size:26px;margin-bottom:6px;opacity:.6;}",
+P+".esx-tbl{max-height:460px;overflow:auto;margin:0 -20px -18px;border-top:1px solid var(--x-line);}",
+P+".esx-tbl table{width:100%;border-collapse:collapse;font-size:13px;}",
+P+".esx-tbl th{position:sticky;top:0;z-index:1;background:var(--x-surface-2);text-align:left;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--x-muted);padding:10px 12px;border-bottom:1px solid var(--x-line);}",
+P+".esx-tbl td{padding:10px 12px;border-bottom:1px solid var(--x-line);color:var(--x-text);vertical-align:top;}",
+P+".esx-tbl th:first-child,"+P+".esx-tbl td:first-child{padding-left:20px;} "+P+".esx-tbl th:last-child,"+P+".esx-tbl td:last-child{padding-right:20px;}",
+P+".esx-tbl tr:last-child td{border-bottom:0;}",
+P+".esx-tbl tbody tr:hover td{background:var(--x-surface-2);}",
+P+".esx-tbl td.q{width:54px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums;}",
+P+".esx-tbl td.mono{font-family:ui-monospace,Menlo,monospace;font-size:12px;white-space:nowrap;}",
+P+".esx-tag{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11.5px;font-weight:600;background:var(--x-red-soft);color:var(--x-red);}",
+P+".esx-tag.amber{background:var(--x-amber-soft);color:var(--x-amber);}",
+P+".esx-tabs{display:inline-flex;gap:4px;padding:3px;border-radius:10px;background:var(--x-raise);}",
+P+".esx-tabs button{all:unset;cursor:pointer;padding:6px 12px;border-radius:8px;font-size:12.5px;font-weight:600;color:var(--x-muted);}",
+P+".esx-tabs button.on{background:var(--x-surface);color:var(--x-text);box-shadow:0 1px 2px rgba(14,26,46,.12);}",
+P+".esx-days{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;}",
+P+".esx-day{padding:12px 14px;border:1px solid var(--x-line);border-radius:12px;background:var(--x-surface-2);}",
+P+".esx-day b{display:block;font-size:20px;font-weight:700;color:var(--x-text);font-variant-numeric:tabular-nums;}",
+P+".esx-day span{font-size:12px;color:var(--x-muted);font-weight:600;}",
+P+".esx-day.late{border-color:transparent;background:var(--x-red-soft);} "+P+".esx-day.late span,"+P+".esx-day.late b{color:var(--x-red);}",
+P+".esx-modal{position:fixed;inset:0;z-index:3500;display:none;align-items:center;justify-content:center;background:rgba(7,12,21,.5);padding:16px;}",
+P+".esx-modal.show{display:flex;}",
+P+".esx-modal .esx-card{width:100%;max-width:420px;}",
+P+".esx-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;}",
+P+".esx-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 6px 5px 11px;border-radius:20px;background:var(--x-raise);font-size:12.5px;font-weight:600;color:var(--x-text);}",
+P+".esx-chip a{display:inline-flex;width:20px;height:20px;align-items:center;justify-content:center;border-radius:50%;color:var(--x-muted);text-decoration:none;}",
+P+".esx-chip a:hover{background:var(--x-red-soft);color:var(--x-red);}",
+"@media (max-width:1100px){"+P+".esx-grid{grid-template-columns:1fr;}}",
+"@media (max-width:720px){"+P+".mp-switch{width:100%;} "+P+".mp-switch button{flex:1;justify-content:center;padding:8px 6px;} "+P+".esx-stats{grid-template-columns:repeat(2,minmax(0,1fr));} "+P+".esx-stat:nth-child(3){border-left:0;} "+P+".esx-stat:nth-child(n+3){border-top:1px solid var(--x-line);} "+P+".esx-hero{padding:20px;} "+P+".esx-title{font-size:24px;} "+P+".esx-acts,"+P+".esx-btn{width:100%;} "+P+".esx-date input{width:120px;}}"
+].join("\n");document.head.appendChild(st);})();
 
 (function () {
   if (window.__aikmEasyShip) return; window.__aikmEasyShip = true;
   var REPO = "pransu49/oms-sync", WF = "easyship.yml", TK = "aikm_gh_sync_token";
 
-  /* ---------- 1. add sidebar item, page header and page ---------- */
+  /* ---------- 1. sidebar item, top bar and page ---------- */
   function mount() {
     var bar = document.getElementById("mainTabbar"), content = document.querySelector(".app-content");
     if (!bar || !content || document.getElementById("tab-easyship")) return;
@@ -19,55 +133,72 @@
     var sub = document.createElement("div");
     sub.className = "subtabbar no-print"; sub.id = "subtab-easyship"; sub.style.display = "none";
     sub.innerHTML = '<span class="subtab-label">Amazon Easy Ship</span>' +
-      '<span class="es-meta">Auto 11:30 AM for next working day · 2 PM pickup · bulky prepaid orders packed too</span>' +
       '<span style="flex:1"></span>' +
-      '<label class="es-meta" for="esDate" style="display:flex;align-items:center;gap:6px;">SLA date <input type="date" id="esDate" style="min-height:34px;width:150px;"></label>' +
-      '<button type="button" class="subbtn" id="esDryBtn" title="Shows what would be packed — packs nothing"><i class="ti ti-eye"></i> Preview</button>' +
-      '<button type="button" class="subbtn" id="esLabelsBtn" title="Builds the label PDFs again for orders already packed — packs nothing"><i class="ti ti-file-download"></i> Get labels</button>' +
-      '<button type="button" class="subbtn" id="esTestBtn" title="Packs just 1 order — for testing"><i class="ti ti-flask"></i> Test 1 order</button>' +
+      '<label class="esx-date" for="esDate">SLA <input type="date" id="esDate"></label>' +
+      '<div class="esx-more"><button type="button" class="subbtn esx-more-btn"><i class="ti ti-dots"></i> More</button><div class="esx-menu">' +
+        '<button type="button" id="esDryBtn"><i class="ti ti-eye"></i><span>Preview<small>See what would be packed — packs nothing</small></span></button>' +
+        '<button type="button" id="esLabelsBtn"><i class="ti ti-refresh"></i><span>Rebuild labels<small>For orders already packed in OMS</small></span></button>' +
+        '<button type="button" id="esTestBtn"><i class="ti ti-flask"></i><span>Test 1 order</span></button>' +
+        '<hr><button type="button" id="esOffOpen"><i class="ti ti-calendar-off"></i><span>Off days</span></button>' +
+        '<div class="esx-foot">Auto 11:30 AM, Mon–Sat, for the next working day · pickup 2–4 PM on the SLA date</div>' +
+      '</div></div>' +
       '<button type="button" class="subbtn es-btn-main" id="esRunBtn"><i class="ti ti-player-play"></i> Run now</button>';
     content.insertBefore(sub, content.firstChild);
 
     var p = document.createElement("div");
     p.id = "tab-easyship"; p.className = "tabpanel";
-    p.innerHTML =
-      '<div class="es-head"><span class="es-state" id="esState"><span class="es-dot"></span><span id="esStateTxt">Connecting…</span></span><span class="es-meta" id="esLastLine"></span></div>' +
-      '<div class="cx-kpis" style="grid-template-columns:repeat(4,minmax(0,1fr)) !important;">' +
-        kpi("esKpiPacked", "Packed (last run)", "esKpiPackedSub") + kpi("esKpiFailed", "Failed", "esKpiFailedSub") +
-        kpi("esKpiCheck", "Check manually", "esKpiCheckSub") + kpi("esKpiNext", "Due tomorrow", "esKpiNextSub") +
-      "</div>" +
-      '<div class="es-grid"><div>' +
-        '<div class="panel"><h2>Labels <span id="esLabelsFor" class="es-meta"></span><button type="button" class="btn-gold" id="esAllBtn" style="margin-left:auto;display:none;"><i class="ti ti-files"></i> Download all labels (1 PDF)</button></h2><div id="esLabels"></div></div>' +
-        '<div class="panel"><h2>Failed — fix in OMS Guru <span class="es-meta" id="esFailedCount"></span></h2><div id="esFailed"></div></div>' +
-        '<div class="panel"><h2>Skipped — bulky COD orders <span class="es-meta" id="esSkipCount"></span></h2><small class="hint">Not packed by the robot: COD orders with more than 4 units or over 3 kg (bulky prepaid orders are packed). Ship these yourself.</small><div id="esSkip" style="margin-top:10px"></div></div>' +
-        '<div class="panel"><h2>Check manually <span class="es-meta" id="esCheckCount"></span></h2><small class="hint">Not packed — the two Easy Ship rules (no mobile number + no Self-Fulfilled tag) did not agree, or the order already has an invoice.</small><div id="esCheck" style="margin-top:10px"></div></div>' +
-      '</div><div>' +
-        '<div class="panel"><h2>Picklist <span class="es-meta" id="esPickCount"></span><button type="button" class="secondary" id="esPickPdfBtn" style="margin-left:auto;display:none;"><i class="ti ti-file-type-pdf"></i> Picklist PDF (A4)</button></h2><div id="esPick"></div></div>' +
-        '<div class="panel"><h2>Off days <span class="es-meta">· Sundays are always off</span></h2><small class="hint">No auto-run and no pickup on these dates. The 11:30 AM run prepares the next working day.</small>' +
-          '<div style="display:flex;gap:8px;margin:10px 0;"><input type="date" id="esOffInput" style="width:160px;"><button type="button" class="secondary" id="esOffAdd"><i class="ti ti-plus"></i> Add off day</button></div><div id="esOffList" class="mh-chips"></div><div class="es-meta" id="esNextWork" style="margin-top:8px;"></div></div>' +
-        '<div class="panel"><h2>Coming up (Easy Ship in New)</h2><div id="esUpcoming"></div></div>' +
-        '<div class="panel"><h2>How it works</h2><div class="es-rule">' +
-          "<b>When:</b> every working day at 11:30 AM it packs orders for the <b>next working day</b> (Sundays and off days skipped). Run now = the date you pick.<br>" +
-          "<b>Which orders:</b> Amazon New orders with <b>no buyer mobile</b> and <b>no Self-Fulfilled tag</b>, SLA date today (or overdue).<br>" +
-          "<b>Skipped:</b> <b>COD</b> orders with <b>more than 4 units</b> or <b>over 3 kg</b> (OMS weight) — listed separately, never packed. Bulky <b>prepaid</b> orders are packed as normal.<br>" +
-          "<b>Pickup slot:</b> always <b>2:00–4:00 PM on the SLA date</b>, never earlier.<br>" +
-          "<b>Labels:</b> one PDF per account, sorted by product, product name + qty already printed on each label.<br>" +
-          "<b>Weights:</b> taken from OMS Guru.</div></div>" +
-      "</div></div>";
+    p.innerHTML = '<div class="esx">' +
+      '<section class="esx-hero"><div class="esx-hero-txt"><div class="esx-eyebrow" id="esEyebrow">Amazon Easy Ship</div>' +
+        '<div class="esx-title" id="esTitle">Loading…</div><div class="esx-sub"><span class="esx-dot" id="esDot"></span><span id="esSub">Connecting…</span></div></div>' +
+        '<div class="esx-acts"><button type="button" class="esx-btn ghost" id="esPickPdfBtn" style="display:none"><i class="ti ti-list-check"></i> Picklist PDF</button>' +
+        '<button type="button" class="esx-btn gold" id="esAllBtn" style="display:none"><i class="ti ti-download"></i> Download all labels</button></div>' +
+        '<div class="esx-prog" id="esProg" style="display:none"></div></section>' +
+      '<div id="esNote"></div>' +
+      '<div class="esx-stats" id="esStats"></div>' +
+      '<section class="esx-card" id="esIssues" style="display:none"></section>' +
+      '<div class="esx-grid"><div class="esx-col">' +
+        '<section class="esx-card"><div class="esx-ch"><h3>Labels</h3><span class="esx-cnt" id="esLabelsFor"></span></div><div id="esLabels"></div></section>' +
+        '<section class="esx-card"><div class="esx-ch"><h3>Coming up</h3><span class="esx-cnt">Easy Ship orders in New</span></div><div id="esUpcoming"></div></section>' +
+      '</div><div class="esx-col">' +
+        '<section class="esx-card"><div class="esx-ch"><h3>Picklist</h3><span class="esx-cnt" id="esPickCount"></span></div><div id="esPick"></div></section>' +
+      "</div></div></div>" +
+      '<div class="esx-modal" id="esOffModal"><section class="esx-card"><div class="esx-ch"><h3>Off days</h3><span class="esx-sp"></span><button type="button" class="esx-link" id="esOffClose"><i class="ti ti-x"></i></button></div>' +
+        '<div class="esx-rs" style="margin-bottom:12px">No auto-run and no pickup on these dates. Sundays are always off.</div>' +
+        '<div style="display:flex;gap:8px;"><input type="date" id="esOffInput" style="flex:1;"><button type="button" class="esx-dl" id="esOffAdd"><i class="ti ti-plus"></i> Add</button></div>' +
+        '<div id="esOffList" class="esx-chips"></div><div class="esx-rs" id="esNextWork" style="margin-top:12px;"></div></section></div>';
     content.appendChild(p);
 
     var di = document.getElementById("esDate"); di.value = today(); di.min = today();
     di.addEventListener("change", function () { di.dataset.touched = "1"; });
     function pick() { return di.value || today(); }
-    document.getElementById("esRunBtn").addEventListener("click", function () { var d = pick(); runNow({ dry_run: "false", limit: "0", sla_date: d }, "Pack ALL Easy Ship orders with SLA " + nice(d) + (d === today() ? " (plus overdue)" : "") + "?\nPickup: " + nice(d < today() ? today() : d) + ", 2:00–4:00 PM."); });
-    document.getElementById("esTestBtn").addEventListener("click", function () { var d = pick(); runNow({ dry_run: "false", limit: "1", sla_date: d }, "Pack just 1 Easy Ship order with SLA " + nice(d) + " as a test?"); });
-    document.getElementById("esLabelsBtn").addEventListener("click", function () { runNow({ dry_run: "false", limit: "0", sla_date: pick(), collect: "true" }); });
-    document.getElementById("esDryBtn").addEventListener("click", function () { runNow({ dry_run: "true", limit: "0", sla_date: pick() }); });
-  }
-  function kpi(id, label, subId) {
-    return '<div class="cx-kpi"><div class="cx-kpi-label">' + label + '</div><div class="cx-kpi-num" id="' + id + '">–</div><div class="cx-kpi-sub" id="' + subId + '">&nbsp;</div></div>';
+    $("esRunBtn").addEventListener("click", function () { var d = pick(); runNow({ dry_run: "false", limit: "0", sla_date: d }, "Pack ALL Easy Ship orders with SLA " + nice(d) + (d === today() ? " (plus overdue)" : "") + "?\nPickup: " + nice(d < today() ? today() : d) + ", 2:00–4:00 PM."); });
+    $("esTestBtn").addEventListener("click", function () { var d = pick(); runNow({ dry_run: "false", limit: "1", sla_date: d }, "Pack just 1 Easy Ship order with SLA " + nice(d) + " as a test?"); });
+    $("esLabelsBtn").addEventListener("click", function () { runNow({ dry_run: "false", limit: "0", sla_date: pick(), collect: "true" }); });
+    $("esDryBtn").addEventListener("click", function () { runNow({ dry_run: "true", limit: "0", sla_date: pick() }); });
+    $("esOffOpen").addEventListener("click", function () { listenOff(); renderOff(); $("esOffModal").classList.add("show"); });
+    $("esOffClose").addEventListener("click", function () { $("esOffModal").classList.remove("show"); });
+    $("esOffModal").addEventListener("click", function (e) { if (e.target === this) this.classList.remove("show"); });
+    deepLink();
   }
   mount(); document.addEventListener("DOMContentLoaded", mount);
+
+  /* direct link: /pages/console?tab=easyship or ?tab=meesho opens this page */
+  function deepLink() {
+    var q = ""; try { q = (new URLSearchParams(location.search).get("tab") || "").toLowerCase(); } catch (e) {}
+    if (!/^(easyship|easy-ship|meesho|snapdeal)$/.test(q)) return;
+    try { localStorage.setItem("aikm_es_mode", /meesho|snapdeal/.test(q) ? "meesho" : "amazon"); } catch (e) {}
+    var n = 0, t = setInterval(function () { var b = document.querySelector('.tabbtn[data-tab="easyship"]'); if (b && document.readyState !== "loading") { b.click(); clearInterval(t); } if (++n > 40) clearInterval(t); }, 300);
+  }
+
+  /* "More" menus (also used by the Meesho page) */
+  document.addEventListener("click", function (e) {
+    var btn = e.target.closest(".esx-more-btn"), box = btn && btn.parentNode;
+    document.querySelectorAll(".esx-more.open").forEach(function (m) { if (m !== box) m.classList.remove("open"); });
+    if (!btn) return;
+    var open = box.classList.toggle("open");
+    if (open) { var r = btn.getBoundingClientRect(), m = box.querySelector(".esx-menu"); m.style.top = (r.bottom + 6) + "px"; m.style.right = Math.max(8, window.innerWidth - r.right) + "px"; }
+  });
+  window.addEventListener("scroll", function () { document.querySelectorAll(".esx-more.open").forEach(function (m) { m.classList.remove("open"); }); }, true);
 
   /* ---------- helpers ---------- */
   function $(id) { return document.getElementById(id); }
@@ -78,18 +209,17 @@
   function offDays() { return offList.slice().sort(); }
   function listenOff() {
     if (offUnsub || !mainDb()) return;
-    offUnsub = mainDb().collection("aikm_admin").doc("easyShipSettings").onSnapshot(function (d) { offList = (d.exists && d.data().offDays) || []; if (data) render(); }, function () {});
+    offUnsub = mainDb().collection("aikm_admin").doc("easyShipSettings").onSnapshot(function (d) { offList = (d.exists && d.data().offDays) || []; renderOff(); if (data) render(); }, function () {});
   }
   function isWorking(iso) { return new Date(iso + "T00:00:00Z").getUTCDay() !== 0 && offDays().indexOf(iso) < 0; }
   function nextWorking(iso) { var d = addDays(iso, 1); for (var i = 0; i < 30 && !isWorking(d); i++) d = addDays(d, 1); return d; }
   function renderOff() {
     var el = $("esOffList"); if (!el) return;
     var od = offDays().filter(function (d) { return d >= today(); });
-    el.innerHTML = od.length ? od.map(function (d) { return '<span class="mh-chip">' + nice(d) + ' <a href="#" data-es-off-del="' + d + '" title="Remove" style="color:var(--x-red);text-decoration:none;">×</a></span>'; }).join("") : '<span class="es-meta">No extra off days.</span>';
-    $("esNextWork").innerHTML = "Next auto-run prepares: <b>SLA " + nice(nextWorking(today())) + "</b>" + (isWorking(today()) ? "" : " (today is off — no run today)");
+    el.innerHTML = od.length ? od.map(function (d) { return '<span class="esx-chip">' + day(d) + ' <a href="#" data-es-off-del="' + d + '" title="Remove">×</a></span>'; }).join("") : '<span class="esx-rs">No extra off days.</span>';
+    $("esNextWork").innerHTML = "Next auto-run packs <b>SLA " + day(nextWorking(today())) + "</b>" + (isWorking(today()) ? "" : " · today is off, no run today");
   }
   async function saveOff(list) {
-    if (!db()) return;
     if (!mainDb()) return toast("Still connecting — try again.", true);
     try { await mainDb().collection("aikm_admin").doc("easyShipSettings").set({ offDays: list, updatedAt: new Date().toISOString() }, { merge: true }); toast("Off days saved."); } catch (e) { toast("Could not save: " + e.message, true); }
   }
@@ -103,16 +233,54 @@
     if (del) { e.preventDefault(); saveOff(offDays().filter(function (d) { return d !== del.dataset.esOffDel; })); }
   });
   function nice(iso) { if (!iso) return "–"; var d = new Date(iso + "T00:00:00Z"); return d.toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" }); }
+  function day(iso) { if (!iso) return "–"; return new Date(iso + "T00:00:00Z").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }); }
   function when(ts) { if (!ts) return ""; var d = new Date(ts); return d.toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" }); }
   function toast(msg, warn) {
     var t = document.createElement("div"); t.className = "mh-toast" + (warn ? " warn" : ""); t.textContent = msg;
     document.body.appendChild(t); requestAnimationFrame(function () { t.classList.add("show"); });
     setTimeout(function () { t.classList.remove("show"); setTimeout(function () { t.remove(); }, 300); }, 4500);
   }
-  function table(head, rows) {
-    return '<div class="table-scroll" style="max-height:360px;"><table class="data"><thead><tr>' + head.map(function (h) { return "<th>" + h + "</th>"; }).join("") +
-      "</tr></thead><tbody>" + rows.join("") + "</tbody></table></div>";
+  function pname(s) { s = String(s || ""); var k = s.indexOf(" - "); return k > 0 ? s.slice(k + 3) : s; }
+  function initials(a) { var w = String(a || "").replace(/[^A-Za-z ]/g, " ").trim().split(/\s+/); return ((w[0] || "?")[0] + ((w[1] || "")[0] || "")).toUpperCase(); }
+  function kb(n) { return n > 1024 ? (n / 1024).toFixed(1) + " MB" : n + " KB"; }
+
+  /* shared look, also used by meesho-tab.js through window.aikmEsx */
+  function tbl(head, rows) {
+    return '<div class="esx-tbl"><table><thead><tr>' + head.map(function (h) { return "<th" + (h === "Qty" ? ' style="text-align:right"' : "") + ">" + h + "</th>"; }).join("") + "</tr></thead><tbody>" + rows.join("") + "</tbody></table></div>";
   }
+  function empty(icon, txt) { return '<div class="esx-empty"><i class="ti ' + icon + '"></i>' + txt + "</div>"; }
+  function stat(label, n, sub, bad, jump) { return '<div class="esx-stat' + (bad ? " bad" : "") + '"' + (jump ? ' data-esx-jump="' + jump + '"' : "") + '><div class="esx-stat-l">' + label + '</div><div class="esx-stat-n">' + n + '</div><div class="esx-stat-s">' + (sub || "&nbsp;") + "</div></div>"; }
+  function labelRow(acc, pages, size, extra, attrs, old) {
+    return '<div class="esx-row' + (old ? " old" : "") + '"><div class="esx-av">' + initials(acc) + '</div><div class="esx-ri"><div class="esx-rn">' + esc(acc) + '</div><div class="esx-rs">' +
+      pages + " labels" + (size ? " · " + kb(size) : "") + (extra || "") + '</div></div><button type="button" class="esx-dl" ' + attrs + '><i class="ti ti-download"></i>' + (old ? "" : " PDF") + "</button></div>";
+  }
+  function pickTable(pk) {
+    var rows = pk.slice().sort(function (a, b) { return b.qty - a.qty || pname(a.sku).localeCompare(pname(b.sku)); });
+    return tbl(["Qty", "Product"], rows.map(function (x) { return '<tr><td class="q">' + x.qty + "</td><td>" + esc(pname(x.sku)) + "</td></tr>"; }));
+  }
+  /* "Needs attention" card: groups = [{key,label,rows:[...], head:[...], row:fn}] */
+  var issueTab = {};
+  function issues(elId, groups) {
+    var el = $(elId); if (!el) return;
+    var g = groups.filter(function (x) { return x.rows.length; });
+    if (!g.length) { el.style.display = "none"; el.innerHTML = ""; return; }
+    var on = issueTab[elId]; if (!g.some(function (x) { return x.key === on; })) on = g[0].key; issueTab[elId] = on;
+    var cur = g.filter(function (x) { return x.key === on; })[0], n = g.reduce(function (a, x) { return a + x.rows.length; }, 0);
+    el.style.display = "";
+    el.innerHTML = '<div class="esx-ch"><h3>Needs attention</h3><span class="esx-cnt">' + n + ' orders</span><span class="esx-sp"></span><div class="esx-tabs">' +
+      g.map(function (x) { return '<button type="button" data-esx-it="' + elId + "|" + x.key + '" class="' + (x.key === on ? "on" : "") + '">' + x.label + " · " + x.rows.length + "</button>"; }).join("") + "</div></div>" +
+      (cur.hint ? '<div class="esx-rs" style="margin:-4px 0 12px">' + cur.hint + "</div>" : "") + tbl(cur.head, cur.rows.map(cur.row));
+    el._groups = groups;
+  }
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest("[data-esx-it]"); if (t) { var p = t.dataset.esxIt.split("|"); issueTab[p[0]] = p[1]; var el = $(p[0]); if (el && el._groups) issues(p[0], el._groups); return; }
+    var j = e.target.closest("[data-esx-jump]"); if (j) { var c = $(j.dataset.esxJump); if (c && c.style.display !== "none") c.scrollIntoView({ behavior: "smooth", block: "start" }); }
+  });
+  function hero(pfx, o) {
+    $(pfx + "Eyebrow").textContent = o.eyebrow; $(pfx + "Title").textContent = o.title; $(pfx + "Sub").textContent = o.sub;
+    $(pfx + "Dot").className = "esx-dot " + (o.state || ""); $(pfx + "Prog").style.display = o.state === "run" ? "" : "none";
+  }
+  window.aikmEsx = { tbl: tbl, empty: empty, stat: stat, labelRow: labelRow, pickTable: pickTable, issues: issues, hero: hero, pname: pname, day: day, when: when, esc: esc };
 
   /* ---------- 2. live data (reads only while this page is open) ---------- */
   var unsub = null, data = null, esDb = null;
@@ -128,7 +296,7 @@
   function mainDb() { return typeof fbDb !== "undefined" && fbDb ? fbDb : null; }
   function listen() {
     if (unsub || !db()) return;
-    unsub = db().collection("aikm_admin").doc("easyShip").onSnapshot(function (d) { data = d.exists ? d.data() : {}; render(); }, function () { setState("bad", "Could not read Easy Ship data"); });
+    unsub = db().collection("aikm_admin").doc("easyShip").onSnapshot(function (d) { data = d.exists ? d.data() : {}; render(); }, function () { hero("es", { eyebrow: "Amazon Easy Ship", title: "Could not load", sub: "Could not read Easy Ship data — refresh the page", state: "bad" }); });
   }
   function stop() { if (unsub) { unsub(); unsub = null; } if (offUnsub) { offUnsub(); offUnsub = null; } }
   document.addEventListener("click", function (e) {
@@ -148,88 +316,70 @@
     if (document.hidden) stop(); else if (open) listen();
   });
 
-  function setState(cls, txt) { var s = $("esState"); if (!s) return; s.className = "es-state " + (cls || ""); $("esStateTxt").textContent = txt; }
-
   function render() {
-    if (!$("tab-easyship")) return;
+    if (!$("tab-easyship") || !data) return;
     var live = data.live || {}, last = data.last || null, dry = data.lastDry || null;
-    listenOff(); renderOff();
+    listenOff();
     var di = $("esDate"); if (di && !di.dataset.touched) di.value = nextWorking(today());
     var running = live.state === "running" && Date.now() - new Date(live.updatedAt).getTime() < 12 * 60000;
-    setState(running ? "run" : live.state === "failed" ? "bad" : last ? "ok" : "", running ? live.step : live.state === "failed" ? live.step : last ? "Last run " + when(last.finishedAt) : "Not run yet");
     ["esRunBtn", "esTestBtn", "esDryBtn", "esLabelsBtn"].forEach(function (id) { if ($(id)) $(id).disabled = running; });
-
-    // dry-run preview is shown when it is newer than the last real run
     var showDry = dry && (!last || dry.finishedAt > last.finishedAt);
     var cur = showDry ? dry : last;
-    $("esLastLine").textContent = cur ? (showDry ? "Preview only (nothing packed) · " : "") + "SLA " + nice(cur.target) + " · " + (cur.trigger === "schedule" ? "auto 11:30 AM" : cur.trigger || "manual") + (cur.limit ? " · test (" + cur.limit + " order)" : "") : "";
 
-    var failed = (cur && cur.failed) || [], check = (cur && cur.check) || [];
-    document.querySelector("#tab-easyship .cx-kpi-label").textContent = showDry ? "Ready to pack (preview)" : "Packed (last run)";
-    $("esKpiPacked").textContent = cur ? (showDry ? (cur.preview || []).length : cur.packed || 0) : "–";
-    $("esKpiPackedSub").textContent = cur ? (showDry ? "would be packed" : "of " + (cur.found || 0) + " Easy Ship due") : "";
-    $("esKpiFailed").textContent = cur ? failed.length : "–";
-    $("esKpiFailedSub").textContent = failed.length ? "need fixing in OMS" : cur ? "none" : "";
-    $("esKpiCheck").textContent = cur ? check.length : "–";
-    $("esKpiCheckSub").textContent = check.length ? "rules disagree" : cur ? "none" : "";
-    var up = (cur && cur.upcoming) || {}, tom = addDays(today(), 1), nx = up[tom] || { total: 0 };
-    $("esKpiNext").textContent = cur ? nx.total : "–";
-    $("esKpiNextSub").textContent = "SLA " + nice(tom);
-    document.querySelectorAll("#tab-easyship .cx-kpi")[1].classList.toggle("cx-kpi-danger", failed.length > 0);
-    document.querySelectorAll("#tab-easyship .cx-kpi")[2].classList.toggle("cx-kpi-warn", check.length > 0);
+    // hero = labels of the last real run
+    var lf = (last && last.labelFiles) || {}, accs = Object.keys(lf);
+    var nLab = accs.reduce(function (a, k) { return a + (lf[k].pages || 0); }, 0);
+    var pk = (last && last.picklist) || [], units = pk.reduce(function (a, x) { return a + x.qty; }, 0);
+    var trig = last ? (last.trigger === "schedule" ? "auto 11:30 AM" : "started by hand") : "";
+    hero("es", {
+      eyebrow: last ? "SLA " + day(last.target) + "  ·  Pickup 2–4 PM" : "Amazon Easy Ship",
+      title: running ? "Packing orders…" : nLab ? nLab + " labels ready" : "No labels yet",
+      sub: running ? (live.step || "Working") : live.state === "failed" ? "Last run failed — " + (live.step || "") : last ? "Packed " + when(last.finishedAt) + " · " + trig : "Pick the SLA date and tap Run now",
+      state: running ? "run" : live.state === "failed" ? "bad" : last ? "ok" : ""
+    });
+    $("esAllBtn").style.display = nLab && !running ? "" : "none";
+    $("esPickPdfBtn").style.display = pk.length && !running ? "" : "none";
+
+    $("esNote").innerHTML = showDry ? '<div class="esx-note"><i class="ti ti-eye"></i><span><b>Preview</b> (nothing packed) · ' + (dry.preview || []).length + " orders ready for SLA " + day(dry.target) + " · " + when(dry.finishedAt) + "</span></div>" : "";
+
+    // stats
+    var failed = (cur && cur.failed) || [], check = (cur && cur.check) || [], skip = (cur && cur.skipped) || [];
+    var att = failed.length + check.length + skip.length;
+    var up = (cur && cur.upcoming) || {}, nxt = nextWorking(today()), nx = up[nxt] || { total: 0 };
+    $("esStats").innerHTML =
+      stat(showDry ? "Ready to pack" : "Orders packed", cur ? (showDry ? (cur.preview || []).length : cur.packed || 0) : "–", cur ? (showDry ? "preview" : "of " + (cur.found || 0) + " due") : "") +
+      stat("Units to pick", last ? units : "–", last ? pk.length + " products" : "") +
+      stat("Needs attention", cur ? att : "–", att ? "tap to see" : cur ? "all clear" : "", att > 0, att ? "esIssues" : "") +
+      stat("Due " + nice(nxt), cur ? nx.total : "–", "next working day");
     var sc = $("esSideCount"); if (sc) { sc.textContent = failed.length + check.length; sc.style.display = failed.length + check.length ? "" : "none"; }
 
+    issues("esIssues", [
+      { key: "f", label: "Not packed", rows: failed, hint: "Fix in OMS Guru, then Run now again.", head: ["Order", "Account", "Product", "Reason"],
+        row: function (f) { return '<tr><td class="mono">' + esc(f.orderId) + "</td><td>" + esc(f.account) + "</td><td>" + esc(pname(f.sku)) + '</td><td><span class="esx-tag">' + esc(f.reason) + "</span></td></tr>"; } },
+      { key: "s", label: "Bulky COD", rows: skip, hint: "COD orders over 4 units or 3 kg — ship these yourself.", head: ["Order", "Account", "Product", "Why"],
+        row: function (f) { return '<tr><td class="mono">' + esc(f.orderId) + "</td><td>" + esc(f.account) + "</td><td>" + esc(pname(f.sku)) + '</td><td><span class="esx-tag amber">' + esc(f.reason) + "</span></td></tr>"; } },
+      { key: "c", label: "Check", rows: check, hint: "Could not tell if these are Easy Ship — check in OMS.", head: ["Order", "Account", "SLA", "Reason"],
+        row: function (f) { return '<tr><td class="mono">' + esc(f.orderId) + "</td><td>" + esc(f.account) + "</td><td>" + nice(f.sla) + '</td><td><span class="esx-tag amber">' + esc(f.reason) + "</span></td></tr>"; } }
+    ]);
+
     // labels
-    var lf = last && last.labelFiles ? last.labelFiles : {};
-    var accs = Object.keys(lf);
-    $("esAllBtn").style.display = accs.length > 1 ? "" : "none";
-    $("esPickPdfBtn").style.display = (last && (last.picklist || []).length) ? "" : "none";
-    $("esLabelsFor").textContent = last ? "· SLA " + nice(last.target) + " · " + when(last.finishedAt) : "";
-    $("esLabels").innerHTML = accs.length ? accs.map(function (a) {
-      var f = lf[a];
-      return '<div class="es-acc"><div class="es-acc-ic"><i class="ti ti-file-type-pdf"></i></div><div class="es-acc-info"><div class="es-acc-name">' + esc(a) + '</div><div class="es-acc-sub">' +
-        f.pages + " labels · " + (f.sizeKB > 1024 ? (f.sizeKB / 1024).toFixed(1) + " MB" : f.sizeKB + " KB") + '</div></div><button type="button" class="btn-gold" data-es-dl="' + esc(a) + '"><i class="ti ti-download"></i> Download PDF</button></div>';
-    }).join("") : '<div class="es-empty">No labels yet' + (showDry ? " — this was only a preview." : ".") + "</div>";
-    (data.history || []).slice(1).forEach(function (h) {
-      Object.keys(h.labelFiles || {}).forEach(function (a) {
-        $("esLabels").insertAdjacentHTML("beforeend", '<div class="es-acc" style="opacity:.75"><div class="es-acc-ic" style="background:var(--x-raise);color:var(--x-muted)"><i class="ti ti-history"></i></div><div class="es-acc-info"><div class="es-acc-name">' + esc(a) + '</div><div class="es-acc-sub">Earlier run · SLA ' + nice(h.target) + " · " + h.labelFiles[a].pages + ' labels</div></div><button type="button" class="secondary" data-es-dl="' + esc(a) + '" data-es-run="' + esc(h.runId) + '"><i class="ti ti-download"></i></button></div>');
-      });
+    $("esLabelsFor").textContent = last ? "SLA " + nice(last.target) : "";
+    var h = accs.map(function (a) { return labelRow(a, lf[a].pages, lf[a].sizeKB, "", 'data-es-dl="' + esc(a) + '"'); }).join("");
+    var old = "", oldN = 0;
+    (data.history || []).slice(1).forEach(function (r) {
+      Object.keys(r.labelFiles || {}).forEach(function (a) { oldN++; old += labelRow(a, r.labelFiles[a].pages, 0, " · SLA " + nice(r.target), 'data-es-dl="' + esc(a) + '" data-es-run="' + esc(r.runId) + '"', true); });
     });
+    $("esLabels").innerHTML = (h || empty("ti-file-off", "No labels yet")) + (oldN ? "<details><summary>Earlier runs · " + oldN + " files</summary>" + old + "</details>" : "");
 
-    var skip = (cur && cur.skipped) || [];
-    $("esSkipCount").textContent = skip.length ? "· " + skip.length : "";
-    $("esSkip").innerHTML = skip.length ? table(["Order", "Account", "Product", "Why skipped"], skip.map(function (f) {
-      return "<tr><td class='cx-awb'>" + esc(f.orderId) + "</td><td>" + esc(f.account) + "</td><td>" + esc(f.sku) + "</td><td><span class='es-tag amber'>" + esc(f.reason) + "</span></td></tr>";
-    })) : '<div class="es-empty">Nothing skipped.</div>';
+    // picklist
+    $("esPickCount").textContent = pk.length ? units + " units · " + pk.length + " products" : "";
+    $("esPick").innerHTML = pk.length ? pickTable(pk) : empty("ti-list-check", "Shows after orders are packed");
 
-    // failed / check
-    $("esFailedCount").textContent = failed.length ? "· " + failed.length : "";
-    $("esFailed").innerHTML = failed.length ? table(["Order", "Account", "Product", "Reason"], failed.map(function (f) {
-      return "<tr><td class='cx-awb'>" + esc(f.orderId) + "</td><td>" + esc(f.account) + "</td><td>" + esc(f.sku) + "</td><td><span class='es-tag'>" + esc(f.reason) + "</span></td></tr>";
-    })) : '<div class="es-empty">Nothing failed.</div>';
-    $("esCheckCount").textContent = check.length ? "· " + check.length : "";
-    $("esCheck").innerHTML = check.length ? table(["Order", "Account", "SLA", "Reason"], check.map(function (f) {
-      return "<tr><td class='cx-awb'>" + esc(f.orderId) + "</td><td>" + esc(f.account) + "</td><td>" + nice(f.sla) + "</td><td><span class='es-tag amber'>" + esc(f.reason) + "</span></td></tr>";
-    })) : '<div class="es-empty">Nothing to check.</div>';
-
-    // picklist (real run) or preview list (dry run)
-    if (showDry && !(last && (last.picklist || []).length)) {
-      var pv = cur.preview || [], agg = {};
-      pv.forEach(function (o) { agg[o.account] = (agg[o.account] || 0) + 1; });
-      $("esPickCount").textContent = "· preview";
-      $("esPick").innerHTML = pv.length ? table(["Account", "Orders"], Object.keys(agg).map(function (a) { return "<tr><td>" + esc(a) + "</td><td class='num'>" + agg[a] + "</td></tr>"; })) : '<div class="es-empty">Nothing due.</div>';
-    } else {
-      var pk = (last && last.picklist) || [];
-      $("esPickCount").textContent = pk.length ? "· SLA " + nice(last.target) + " · " + pk.length + " products · " + pk.reduce(function (s, x) { return s + x.qty; }, 0) + " units" : "";
-      $("esPick").innerHTML = pk.length ? table(["Product", "Qty"], pk.map(function (x) { return "<tr><td>" + esc(x.sku) + "</td><td class='num'>" + x.qty + "</td></tr>"; })) : '<div class="es-empty">No packed orders yet.</div>';
-    }
-
-    // upcoming
-    var days = Object.keys(up).filter(function (k) { return k !== "unknown"; }).sort();
-    $("esUpcoming").innerHTML = days.length ? table(["SLA date", "Orders", "By account"], days.slice(0, 8).map(function (k) {
-      var ba = up[k].byAccount || {};
-      return "<tr><td>" + nice(k) + (k < today() ? " <span class='es-tag'>overdue</span>" : k === today() ? " <span class='es-tag amber'>today</span>" : "") + "</td><td class='num'>" + up[k].total + "</td><td class='es-meta'>" + Object.keys(ba).map(function (a) { return esc(a) + " " + ba[a]; }).join(" · ") + "</td></tr>";
-    })) : '<div class="es-empty">Shows after the first run.</div>';
+    // coming up
+    var days = Object.keys(up).filter(function (k) { return k !== "unknown"; }).sort().slice(0, 6);
+    $("esUpcoming").innerHTML = days.length ? '<div class="esx-days">' + days.map(function (k) {
+      return '<div class="esx-day' + (k < today() ? " late" : "") + '"><span>' + (k < today() ? "Overdue · " : k === today() ? "Today · " : "") + day(k) + "</span><b>" + up[k].total + "</b></div>";
+    }).join("") + "</div>" : empty("ti-calendar", "Shows after the first run");
   }
 
   /* ---------- 3. download a label PDF (stored in parts) ---------- */
@@ -238,14 +388,11 @@
     var acc = btn.dataset.esDl, runId = btn.dataset.esRun;
     var src = runId ? (data.history || []).filter(function (h) { return h.runId === runId; })[0] : data.last;
     var f = src && src.labelFiles && src.labelFiles[acc]; if (!f) return;
-    var old = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<i class="ti ti-loader"></i> Preparing…';
+    var old = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<i class="ti ti-loader"></i>';
     try {
       var parts = await Promise.all(f.docIds.map(function (id) { return db().collection("aikm_admin").doc("easyShip").collection("labels").doc(id).get(); }));
       var bytes = parts.map(function (d) { var b = d.get("data"); return b && b.toUint8Array ? b.toUint8Array() : new Uint8Array(0); });
-      var blob = new Blob(bytes, { type: "application/pdf" });
-      var a = document.createElement("a"); a.href = URL.createObjectURL(blob);
-      a.download = f.fileName || ("EasyShip_" + acc + ".pdf"); document.body.appendChild(a); a.click();
-      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+      saveBlob(new Blob(bytes, { type: "application/pdf" }), f.fileName || ("EasyShip_" + acc + ".pdf"));
     } catch (err) { toast("Download failed: " + err.message, true); }
     btn.disabled = false; btn.innerHTML = old;
   });
@@ -278,84 +425,81 @@
       await loadLib("https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js", function () { return window.PDFLib; });
       var out = await PDFLib.PDFDocument.create(), pages = 0;
       for (var i = 0; i < accs.length; i++) {
-        btn.innerHTML = '<i class="ti ti-loader"></i> ' + esc(accs[i]) + " (" + (i + 1) + "/" + accs.length + ")…";
+        btn.innerHTML = '<i class="ti ti-loader"></i> ' + (i + 1) + " of " + accs.length + "…";
         var src = await PDFLib.PDFDocument.load(await labelBytes(lf[accs[i]]), { ignoreEncryption: true });
         var cp = await out.copyPages(src, src.getPageIndices());
         cp.forEach(function (pg) { out.addPage(pg); }); pages += cp.length;
       }
-      btn.innerHTML = '<i class="ti ti-loader"></i> Saving ' + pages + " labels…";
+      btn.innerHTML = '<i class="ti ti-loader"></i> Saving…';
       var bytes = await out.save({ useObjectStreams: true });
       saveBlob(new Blob([bytes], { type: "application/pdf" }), "EasyShip_ALL_SLA-" + (data.last.target || today()) + ".pdf");
-      toast(pages + " labels in one PDF (" + accs.join(", ") + ").");
+      toast(pages + " labels in one PDF.");
     } catch (err) { toast("Download failed: " + err.message, true); }
     btn.disabled = false; btn.innerHTML = old;
   });
 
-  /* ---------- 3c. premium compact A4 picklist PDF ---------- */
+  /* ---------- 3c. premium compact A4 picklist PDF (also used by the Meesho page: window.aikmPicklistPdf) ---------- */
+  async function picklistPdf(o) {
+    await loadLib("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js", function () { return window.jspdf; });
+    await loadLib("https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js", function () { return window.jspdf && window.jspdf.jsPDF && window.jspdf.jsPDF.API && window.jspdf.jsPDF.API.autoTable; });
+    var NAVY = [14, 26, 46], GOLD = [201, 162, 74], CREAM = [250, 246, 236], INK = [20, 33, 58], MUTE = [107, 115, 133];
+    var doc = new jspdf.jsPDF({ unit: "mm", format: "a4", compress: true }), W = 210, M = 10;
+    var pk = o.pk.slice(), units = pk.reduce(function (a, x) { return a + x.qty; }, 0), lf = o.accounts || {};
+    var gen = new Date().toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" });
+    pk.sort(function (a, b) { return pname(a.sku).localeCompare(pname(b.sku)); }); // shelf order
+    var rows = pk.map(function (x, i) { return [i + 1, pname(x.sku), x.qty, ""]; });
+    function header() {
+      doc.setFillColor.apply(doc, NAVY); doc.rect(0, 0, W, 22, "F");
+      doc.setFillColor.apply(doc, GOLD); doc.rect(0, 22, W, 0.8, "F");
+      doc.setTextColor.apply(doc, GOLD); doc.setFont("helvetica", "bold"); doc.setFontSize(12.5);
+      doc.text("AIKM PHARMA PRIVATE LIMITED", M, 10);
+      doc.setTextColor(255, 255, 255); doc.setFont("helvetica", "normal"); doc.setFontSize(8.5);
+      doc.text(o.title + "  ·  Picklist", M, 16);
+      doc.setFont("helvetica", "bold"); doc.setFontSize(11); doc.setTextColor.apply(doc, GOLD);
+      doc.text(o.dateLabel, W - M, 10, { align: "right" });
+      doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor(220, 224, 232);
+      doc.text((o.pickup ? o.pickup + "  ·  " : "") + "Generated " + gen, W - M, 16, { align: "right" });
+    }
+    header();
+    var y = 27, boxes = [["PRODUCTS", String(pk.length)], ["UNITS", String(units)], ["ORDERS", String(o.orders || 0)]], bw = 30;
+    boxes.forEach(function (b, i) {
+      var x = M + i * (bw + 3);
+      doc.setFillColor.apply(doc, CREAM); doc.setDrawColor.apply(doc, GOLD); doc.setLineWidth(0.25); doc.roundedRect(x, y, bw, 12, 1.5, 1.5, "FD");
+      doc.setFontSize(6.5); doc.setTextColor.apply(doc, MUTE); doc.setFont("helvetica", "bold"); doc.text(b[0], x + 3, y + 4.2);
+      doc.setFontSize(12); doc.setTextColor.apply(doc, INK); doc.text(b[1], x + 3, y + 10);
+    });
+    var lx = M + 3 * (bw + 3) + 4;
+    doc.setFontSize(7.5); doc.setTextColor.apply(doc, MUTE); doc.setFont("helvetica", "bold"); doc.text("LABELS BY ACCOUNT", lx, y + 3.4);
+    doc.setFont("helvetica", "normal"); doc.setTextColor.apply(doc, INK);
+    Object.keys(lf).forEach(function (a, i) { doc.text(a + "  " + lf[a], lx + (i % 2) * 52, y + 7.6 + Math.floor(i / 2) * 3.6); });
+    doc.autoTable({
+      startY: y + 16 + Math.max(0, Math.ceil(Object.keys(lf).length / 2) - 2) * 3.6, margin: { left: M, right: M, top: 26, bottom: 12 },
+      head: [["#", "Product", "Qty", "Picked"]], body: rows,
+      theme: "plain", styles: { font: "helvetica", fontSize: 7.6, cellPadding: { top: 0.85, bottom: 0.85, left: 1.6, right: 1.6 }, textColor: INK, lineColor: [230, 224, 210], lineWidth: { bottom: 0.15 }, overflow: "ellipsize" },
+      headStyles: { fillColor: NAVY, textColor: GOLD, fontStyle: "bold", fontSize: 7, cellPadding: { top: 2, bottom: 2, left: 1.6, right: 1.6 } },
+      alternateRowStyles: { fillColor: [252, 250, 245] },
+      columnStyles: { 0: { cellWidth: 8, halign: "right", textColor: MUTE }, 1: { cellWidth: 154 }, 2: { cellWidth: 14, halign: "right", fontStyle: "bold", fontSize: 8.6 }, 3: { cellWidth: 14, halign: "center" } },
+      didDrawCell: function (d) { if (d.section === "body" && d.column.index === 3) { doc.setDrawColor.apply(doc, MUTE); doc.setLineWidth(0.25); doc.rect(d.cell.x + d.cell.width / 2 - 1.6, d.cell.y + d.cell.height / 2 - 1.6, 3.2, 3.2); } },
+      didDrawPage: function (d) { if (d.pageNumber > 1) header(); }
+    });
+    var fy = doc.lastAutoTable.finalY + 4;
+    if (fy < 285) { doc.setFont("helvetica", "bold"); doc.setFontSize(8.5); doc.setTextColor.apply(doc, INK); doc.text("Total units: " + units, W - M, fy, { align: "right" }); }
+    var n = doc.getNumberOfPages();
+    for (var i = 1; i <= n; i++) {
+      doc.setPage(i); doc.setFontSize(6.8); doc.setTextColor.apply(doc, MUTE); doc.setFont("helvetica", "normal");
+      doc.text("Picked by ____________________     Checked by ____________________", M, 292);
+      doc.text("Page " + i + " of " + n, W - M, 292, { align: "right" });
+    }
+    doc.save(o.file);
+  }
+  window.aikmPicklistPdf = picklistPdf;
   document.addEventListener("click", async function (e) {
     var btn = e.target.closest("#esPickPdfBtn"); if (!btn || !data.last) return;
-    var L = data.last, pk = (L.picklist || []).slice(); if (!pk.length) return;
+    var L = data.last, pk = L.picklist || []; if (!pk.length) return;
+    var acc = {}; Object.keys(L.labelFiles || {}).forEach(function (a) { acc[a] = L.labelFiles[a].pages; });
     var old = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<i class="ti ti-loader"></i> Building…';
-    try {
-      await loadLib("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js", function () { return window.jspdf; });
-      await loadLib("https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js", function () { return window.jspdf && window.jspdf.jsPDF && window.jspdf.jsPDF.API && window.jspdf.jsPDF.API.autoTable; });
-      var NAVY = [14, 26, 46], GOLD = [201, 162, 74], CREAM = [250, 246, 236], INK = [20, 33, 58], MUTE = [107, 115, 133];
-      var doc = new jspdf.jsPDF({ unit: "mm", format: "a4", compress: true }), W = 210, M = 10;
-      var units = pk.reduce(function (a, x) { return a + x.qty; }, 0);
-      var lf = L.labelFiles || {};
-      var gen = new Date().toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" });
-      // sort by product name so pickers walk the shelf in order
-      pk.sort(function (a, b) { var n = function (s) { var k = s.indexOf(" - "); return k > 0 ? s.slice(k + 3) : s; }; return n(a.sku).localeCompare(n(b.sku)); });
-      var rows = pk.map(function (x, i) {
-        var k = x.sku.indexOf(" - "), code = k > 0 ? x.sku.slice(0, k) : x.sku, name = k > 0 ? x.sku.slice(k + 3) : "";
-        return [i + 1, name || code, x.qty, ""];
-      });
-      function header() {
-        doc.setFillColor.apply(doc, NAVY); doc.rect(0, 0, W, 22, "F");
-        doc.setFillColor.apply(doc, GOLD); doc.rect(0, 22, W, 0.8, "F");
-        doc.setTextColor.apply(doc, GOLD); doc.setFont("helvetica", "bold"); doc.setFontSize(12.5);
-        doc.text("AIKM PHARMA PRIVATE LIMITED", M, 10);
-        doc.setTextColor(255, 255, 255); doc.setFont("helvetica", "normal"); doc.setFontSize(8.5);
-        doc.text("Amazon Easy Ship  ·  Picklist", M, 16);
-        doc.setFont("helvetica", "bold"); doc.setFontSize(11); doc.setTextColor.apply(doc, GOLD);
-        doc.text("SLA " + nice(L.target), W - M, 10, { align: "right" });
-        doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor(220, 224, 232);
-        doc.text("Pickup 2:00–4:00 PM  ·  Generated " + gen, W - M, 16, { align: "right" });
-      }
-      header();
-      // summary strip
-      var y = 27, boxes = [["PRODUCTS", String(pk.length)], ["UNITS", String(units)], ["ORDERS", String(L.packed || 0)]], bw = 30;
-      boxes.forEach(function (b, i) {
-        var x = M + i * (bw + 3);
-        doc.setFillColor.apply(doc, CREAM); doc.setDrawColor.apply(doc, GOLD); doc.setLineWidth(0.25); doc.roundedRect(x, y, bw, 12, 1.5, 1.5, "FD");
-        doc.setFontSize(6.5); doc.setTextColor.apply(doc, MUTE); doc.setFont("helvetica", "bold"); doc.text(b[0], x + 3, y + 4.2);
-        doc.setFontSize(12); doc.setTextColor.apply(doc, INK); doc.text(b[1], x + 3, y + 10);
-      });
-      doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor.apply(doc, MUTE);
-      var lx = M + 3 * (bw + 3) + 4;
-      doc.setFont("helvetica", "bold"); doc.text("LABELS BY ACCOUNT", lx, y + 3.4);
-      doc.setFont("helvetica", "normal"); doc.setTextColor.apply(doc, INK);
-      Object.keys(lf).forEach(function (a, i) { doc.text(a + "  " + lf[a].pages, lx + (i % 2) * 52, y + 7.6 + Math.floor(i / 2) * 3.6); });
-      doc.autoTable({
-        startY: y + 16, margin: { left: M, right: M, top: 26, bottom: 12 },
-        head: [["#", "Product", "Qty", "Picked"]], body: rows,
-        theme: "plain", styles: { font: "helvetica", fontSize: 7.6, cellPadding: { top: 0.85, bottom: 0.85, left: 1.6, right: 1.6 }, textColor: INK, lineColor: [230, 224, 210], lineWidth: { bottom: 0.15 }, overflow: "ellipsize" },
-        headStyles: { fillColor: NAVY, textColor: GOLD, fontStyle: "bold", fontSize: 7, cellPadding: { top: 2, bottom: 2, left: 1.6, right: 1.6 } },
-        alternateRowStyles: { fillColor: [252, 250, 245] },
-        columnStyles: { 0: { cellWidth: 8, halign: "right", textColor: MUTE }, 1: { cellWidth: 154 }, 2: { cellWidth: 14, halign: "right", fontStyle: "bold", fontSize: 8.6 }, 3: { cellWidth: 14, halign: "center" } },
-        didDrawCell: function (d) { if (d.section === "body" && d.column.index === 3) { doc.setDrawColor.apply(doc, MUTE); doc.setLineWidth(0.25); doc.rect(d.cell.x + d.cell.width / 2 - 1.6, d.cell.y + d.cell.height / 2 - 1.6, 3.2, 3.2); } },
-        didDrawPage: function (d) { if (d.pageNumber > 1) header(); }
-      });
-      var fy = doc.lastAutoTable.finalY + 4;
-      if (fy < 285) { doc.setFont("helvetica", "bold"); doc.setFontSize(8.5); doc.setTextColor.apply(doc, INK); doc.text("Total units: " + units, W - M, fy, { align: "right" }); }
-      var n = doc.getNumberOfPages();
-      for (var i = 1; i <= n; i++) {
-        doc.setPage(i); doc.setFontSize(6.8); doc.setTextColor.apply(doc, MUTE); doc.setFont("helvetica", "normal");
-        doc.text("Picked by ____________________     Checked by ____________________", M, 292);
-        doc.text("Page " + i + " of " + n, W - M, 292, { align: "right" });
-      }
-      doc.save("Picklist_EasyShip_SLA-" + (L.target || today()) + ".pdf");
-    } catch (err) { toast("Picklist PDF failed: " + err.message, true); }
+    try { await picklistPdf({ title: "Amazon Easy Ship", dateLabel: "SLA " + nice(L.target), pickup: "Pickup 2:00–4:00 PM", pk: pk, orders: L.packed, accounts: acc, file: "Picklist_EasyShip_SLA-" + (L.target || today()) + ".pdf" }); }
+    catch (err) { toast("Picklist PDF failed: " + err.message, true); }
     btn.disabled = false; btn.innerHTML = old;
   });
 
@@ -372,17 +516,18 @@
     var tok = await getToken();
     if (!tok) { toast("GitHub token missing — click any 'Sync OMS now' button once to set it up, then try again.", true); return; }
     inputs.trigger = "console"; inputs.sla_date = inputs.sla_date || "";
-    setState("run", "Starting…");
+    hero("es", { eyebrow: $("esEyebrow").textContent, title: "Starting…", sub: "Asking the robot to start", state: "run" });
     try {
       var r = await fetch("https://api.github.com/repos/" + REPO + "/actions/workflows/" + WF + "/dispatches", {
         method: "POST", headers: { Accept: "application/vnd.github+json", Authorization: "Bearer " + tok, "Content-Type": "application/json" },
         body: JSON.stringify({ ref: "main", inputs: inputs }) });
       if (r.status !== 204) throw new Error("GitHub said " + r.status);
-      toast(inputs.collect === "true" ? "Collecting labels — about 3–10 minutes." : inputs.dry_run === "true" ? "Preview started — results in about 2–4 minutes." : "Easy Ship run started — labels appear here when done (5–20 minutes).");
+      toast(inputs.collect === "true" ? "Rebuilding labels — about 3–10 minutes." : inputs.dry_run === "true" ? "Preview started — results in about 2–4 minutes." : "Easy Ship run started — labels appear here when done (5–20 minutes).");
       listen();
-    } catch (err) { setState("bad", "Could not start: " + err.message); toast("Could not start: " + err.message, true); }
+    } catch (err) { hero("es", { eyebrow: "Amazon Easy Ship", title: "Could not start", sub: err.message, state: "bad" }); toast("Could not start: " + err.message, true); }
   }
 })();
+
 
 /* ===== DO NOT REMOVE — loads the Bulk Refund tab (console/refund-tab.js). =====
    Keep this block at the end of this file when editing the Easy Ship tab.

@@ -1,6 +1,6 @@
 /* AIKM Admin Console — Meesho + Snapdeal page inside the Easy Ship tab.
    A switch in the Easy Ship top bar flips between [Amazon Easy Ship | Meesho + Snapdeal].
-   The Meesho page is its own block (#tab-mp) shown in place of #tab-easyship, with the same layout.
+   The Meesho page is its own block (#tab-mp) shown in place of #tab-easyship, same .esx design (styles + helpers window.aikmEsx from easyship-tab.js).
    Loaded by the block at the end of console/easyship-tab.js (aikmMeeshoJs).
    Data: aikm-oms-sync Firestore, aikm_admin/marketplacePack (written by marketplace-pack.js). */
 (function () {
@@ -8,42 +8,6 @@
   var REPO = "pransu49/oms-sync", WF = "marketplace-pack.yml", TK = "aikm_gh_sync_token", MODE_KEY = "aikm_es_mode";
   var OMS_CFG = { apiKey: "AIzaSyCKvAQr48JeVTJzvwcCg0YBNf7SBdaCVsk", authDomain: "aikm-oms-sync.firebaseapp.com", projectId: "aikm-oms-sync",
     storageBucket: "aikm-oms-sync.firebasestorage.app", messagingSenderId: "464184383750", appId: "1:464184383750:web:4fb422b90e519a87d76687" };
-
-  var P = "html#aikm body #tab-mp ";
-  var st = document.createElement("style");
-  st.textContent =
-    /* switch in the top bar */
-    "html#aikm body .mp-switch{display:inline-flex;padding:3px;border:1px solid var(--x-line);border-radius:11px;background:var(--x-surface-2);margin-right:6px;}" +
-    "html#aikm body .mp-switch button{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:7px;padding:7px 14px;border-radius:8px;font:600 13px/1 'Inter',sans-serif;color:var(--x-muted);transition:background .15s,color .15s;}" +
-    "html#aikm body .mp-switch button i{font-size:15px;}" +
-    "html#aikm body .mp-switch button:hover{color:var(--x-text);}" +
-    "html#aikm body .mp-switch button.on{background:var(--x-surface);color:var(--x-text);box-shadow:0 1px 2px rgba(15,30,53,.12);}" +
-    "html#aikm body .mp-switch button:focus-visible{outline:2px solid var(--x-gold);outline-offset:2px;}" +
-    "html#aikm body #subtab-easyship .mp-btn-main{background:var(--x-primary) !important;color:var(--x-primary-ink) !important;border-color:var(--x-primary) !important;}" +
-    "html#aikm body #subtab-easyship .mp-meta{font-size:12px;color:var(--x-muted);}" +
-    /* page — same look as the Easy Ship page */
-    P + ".es-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px;}" +
-    P + ".es-state{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:20px;border:1px solid var(--x-line);background:var(--x-surface);font-size:12.5px;font-weight:600;color:var(--x-text-2);}" +
-    P + ".es-dot{width:8px;height:8px;border-radius:50%;background:var(--x-muted);}" +
-    P + ".es-state.run .es-dot{background:var(--x-amber);animation:esPulse 1.2s infinite;}" +
-    P + ".es-state.ok .es-dot{background:var(--x-green);}" +
-    P + ".es-state.bad .es-dot{background:var(--x-red);}" +
-    P + ".es-meta{font-size:12px;color:var(--x-muted);}" +
-    P + ".es-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;}" +
-    P + ".es-acc{display:flex;align-items:center;gap:14px;padding:12px 14px;border:1px solid var(--x-line);border-radius:10px;background:var(--x-surface-2);margin-bottom:8px;}" +
-    P + ".es-acc-ic{width:38px;height:38px;flex:0 0 38px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:var(--x-gold-soft);color:var(--x-gold);font-size:19px;}" +
-    P + ".es-acc-name{font-weight:600;font-size:13.5px;color:var(--x-text);}" +
-    P + ".es-acc-sub{font-size:12px;color:var(--x-muted);margin-top:2px;}" +
-    P + ".es-acc-info{flex:1;min-width:0;}" +
-    P + ".es-empty{padding:18px;text-align:center;color:var(--x-muted);font-size:13px;border:1px dashed var(--x-line-2);border-radius:10px;}" +
-    P + ".es-tag{display:inline-block;padding:1px 8px;border-radius:20px;font-size:11px;font-weight:600;background:var(--x-red-soft);color:var(--x-red);}" +
-    P + ".es-tag.amber{background:var(--x-amber-soft);color:var(--x-amber);}" +
-    P + ".es-rule{font-size:12px;color:var(--x-muted);line-height:1.6;}" +
-    P + ".es-rule b{color:var(--x-text-2);}" +
-    P + "td.num{text-align:right;font-variant-numeric:tabular-nums;font-weight:600;}" +
-    "@keyframes esPulse{50%{opacity:.35;}}" +
-    "@media (max-width:1100px){" + P + ".es-grid{grid-template-columns:1fr;}}";
-  document.head.appendChild(st);
 
   var data = {}, unsub = null, mpDb = null;
   var mode = "amazon"; try { mode = localStorage.getItem(MODE_KEY) === "meesho" ? "meesho" : "amazon"; } catch (e) {}
@@ -85,35 +49,34 @@
       '<button type="button" role="tab" data-mode="meesho"><i class="ti ti-shopping-bag"></i>Meesho + Snapdeal</button>';
     sub.insertBefore(sw, sub.firstChild);
     var ctl = document.createElement("div");
-    ctl.id = "mpCtl"; ctl.style.cssText = "display:none;flex:1;align-items:center;gap:8px;flex-wrap:wrap;";
-    ctl.innerHTML = '<span class="mp-meta">Auto 11:30 AM (Mon–Sat) · packs all New orders · labels also on Telegram</span><span style="flex:1"></span>' +
-      '<button type="button" class="subbtn" id="mpDryBtn" title="Shows what would be packed — packs nothing"><i class="ti ti-eye"></i> Preview</button>' +
-      '<button type="button" class="subbtn" id="mpTestBtn" title="Packs just 1 order — for testing"><i class="ti ti-flask"></i> Test 1 order</button>' +
+    ctl.id = "mpCtl"; ctl.style.cssText = "display:none;flex:1;align-items:center;gap:10px;";
+    ctl.innerHTML = '<span style="flex:1"></span>' +
+      '<div class="esx-more"><button type="button" class="subbtn esx-more-btn"><i class="ti ti-dots"></i> More</button><div class="esx-menu">' +
+        '<button type="button" id="mpDryBtn"><i class="ti ti-eye"></i><span>Preview<small>See what would be packed — packs nothing</small></span></button>' +
+        '<button type="button" id="mpTestBtn"><i class="ti ti-flask"></i><span>Test 1 order</span></button>' +
+        '<div class="esx-foot">Auto 11:30 AM, Mon–Sat · packs all New Meesho + Snapdeal orders · labels also on Telegram</div>' +
+      '</div></div>' +
       '<button type="button" class="subbtn mp-btn-main" id="mpRunBtn"><i class="ti ti-player-play"></i> Run now</button>';
     sub.appendChild(ctl);
     sw.addEventListener("click", function (e) { var b = e.target.closest("button[data-mode]"); if (b) setMode(b.dataset.mode); });
 
     var p = document.createElement("div");
     p.id = "tab-mp"; p.style.display = "none";
-    p.innerHTML =
-      '<div class="es-head"><span class="es-state" id="mpState"><span class="es-dot"></span><span id="mpStateTxt">Connecting…</span></span><span class="es-meta" id="mpLastLine"></span></div>' +
-      '<div class="cx-kpis" style="grid-template-columns:repeat(4,minmax(0,1fr)) !important;">' +
-        kpi("mpKpiPacked", "Packed (last run)", "mpKpiPackedSub") + kpi("mpKpiFailed", "Not packed", "mpKpiFailedSub") +
-        kpi("mpKpiCheck", "Check in OMS", "mpKpiCheckSub") + kpi("mpKpiWait", "Waiting in New", "mpKpiWaitSub") +
-      "</div>" +
-      '<div class="es-grid"><div>' +
-        '<div class="panel"><h2>Labels <span id="mpLabelsFor" class="es-meta"></span><button type="button" class="btn-gold" id="mpAllBtn" style="margin-left:auto;display:none;"><i class="ti ti-files"></i> Download all labels (1 PDF)</button></h2><div id="mpLabels"></div></div>' +
-        '<div class="panel"><h2>Not packed — fix in OMS Guru <span class="es-meta" id="mpFailedCount"></span></h2><div id="mpFailed"></div></div>' +
-        '<div class="panel"><h2>Check in OMS <span class="es-meta" id="mpCheckCount"></span></h2><small class="hint">Not packed — the order already has a label but is still in New, or its page could not be opened.</small><div id="mpCheck" style="margin-top:10px"></div></div>' +
-      "</div><div>" +
-        '<div class="panel"><h2 id="mpPickTitle">Picklist <span class="es-meta" id="mpPickCount"></span></h2><div id="mpPick"></div></div>' +
-        '<div class="panel"><h2>How it works</h2><div class="es-rule">' +
-          "<b>When:</b> every day at 11:30 AM, Monday to Saturday (no auto-run on Sunday). Run now = straight away.<br>" +
-          "<b>Which orders:</b> all <b>New</b> orders of the Meesho and Snapdeal accounts in OMS Guru. Amazon orders are never touched.<br>" +
-          "<b>Packing:</b> same as ticking the orders in OMS Guru's New tab and clicking <b>Pack Orders</b>; box size / weight come from OMS.<br>" +
-          "<b>Check:</b> an order counts as packed only when OMS shows its shipping label (waits up to 15 min).<br>" +
-          "<b>Labels:</b> one PDF per account here; on Telegram all accounts come in ONE combined PDF, sorted by product.</div></div>" +
-      "</div></div>";
+    p.innerHTML = '<div class="esx">' +
+      '<section class="esx-hero"><div class="esx-hero-txt"><div class="esx-eyebrow" id="mpEyebrow">Meesho + Snapdeal</div>' +
+        '<div class="esx-title" id="mpTitle">Loading…</div><div class="esx-sub"><span class="esx-dot" id="mpDot"></span><span id="mpSub">Connecting…</span></div></div>' +
+        '<div class="esx-acts"><button type="button" class="esx-btn ghost" id="mpPickPdfBtn" style="display:none"><i class="ti ti-list-check"></i> Picklist PDF</button>' +
+        '<button type="button" class="esx-btn gold" id="mpAllBtn" style="display:none"><i class="ti ti-download"></i> Download all labels</button></div>' +
+        '<div class="esx-prog" id="mpProg" style="display:none"></div></section>' +
+      '<div id="mpNote"></div>' +
+      '<div class="esx-stats" id="mpStats"></div>' +
+      '<section class="esx-card" id="mpIssues" style="display:none"></section>' +
+      '<div class="esx-grid"><div class="esx-col">' +
+        '<section class="esx-card"><div class="esx-ch"><h3>Labels</h3><span class="esx-cnt" id="mpLabelsFor"></span></div><div id="mpLabels"></div></section>' +
+        '<section class="esx-card" id="mpPrevCard" style="display:none"><div class="esx-ch"><h3>Waiting in New</h3><span class="esx-cnt" id="mpPrevCount"></span></div><div id="mpPrev"></div></section>' +
+      '</div><div class="esx-col">' +
+        '<section class="esx-card"><div class="esx-ch"><h3>Picklist</h3><span class="esx-cnt" id="mpPickCount"></span></div><div id="mpPick"></div></section>' +
+      "</div></div></div>";
     tab.insertAdjacentElement("afterend", p);
 
     $("mpRunBtn").addEventListener("click", function () { runNow({ dry_run: "false", limit: "0" }, "Pack ALL New Meesho + Snapdeal orders now?"); });
@@ -141,65 +104,74 @@
   /* ---------- live data: only while the Meesho page is showing ---------- */
   function listen() {
     if (unsub || !db()) return;
-    unsub = db().collection("aikm_admin").doc("marketplacePack").onSnapshot(function (d) { data = d.exists ? d.data() : {}; render(); }, function () { setState("bad", "Could not read Meesho data"); });
+    unsub = db().collection("aikm_admin").doc("marketplacePack").onSnapshot(function (d) { data = d.exists ? d.data() : {}; render(); }, function () { setState("bad", "Could not read Meesho data — refresh the page"); });
   }
   function stop() { if (unsub) { unsub(); unsub = null; } }
   document.addEventListener("click", function (e) { if (e.target.closest(".tabbtn[data-tab]")) setTimeout(function () { mount(); apply(); }, 0); });
   document.addEventListener("visibilitychange", function () { if (document.hidden) stop(); else apply(); });
   setInterval(function () { if (mount()) apply(); }, 1500);
 
-  function setState(cls, txt) { var s = $("mpState"); if (!s) return; s.className = "es-state " + (cls || ""); $("mpStateTxt").textContent = txt; }
-  function setKpi(id, n, sub, label) { $(id).textContent = n; $(id + "Sub").innerHTML = sub || "&nbsp;"; if (label) $(id + "L").textContent = label; }
+  function X() { return window.aikmEsx; }
+  function setState(cls, txt) { if (X() && $("mpTitle")) X().hero("mp", { eyebrow: $("mpEyebrow").textContent, title: cls === "run" ? "Starting…" : "Could not start", sub: txt, state: cls }); }
 
   function render() {
-    if (!$("tab-mp")) return;
-    var live = data.live || {}, last = data.last || null, dry = data.lastDry || null;
+    if (!$("tab-mp") || !X()) return;
+    var E = X(), live = data.live || {}, last = data.last || null, dry = data.lastDry || null;
     var running = live.state === "running" && Date.now() - new Date(live.updatedAt).getTime() < 12 * 60000;
-    setState(running ? "run" : live.state === "failed" ? "bad" : last ? "ok" : "", running ? live.step : live.state === "failed" ? live.step : last ? "Last run " + when(last.finishedAt) : "Not run yet");
     ["mpRunBtn", "mpTestBtn", "mpDryBtn"].forEach(function (id) { if ($(id)) $(id).disabled = running; });
     var showDry = dry && (!last || dry.at > last.finishedAt);
-    $("mpLastLine").textContent = last ? nice(last.date) + " · " + (last.trigger === "schedule" ? "auto 11:30 AM" : last.trigger || "manual") : "";
 
-    var failed = (last && last.failed) || [], check = (last && last.check) || [];
-    setKpi("mpKpiPacked", last ? last.packed || 0 : "–", last ? "on " + nice(last.date) : "");
-    setKpi("mpKpiFailed", last ? failed.length : "–", failed.length ? "need fixing in OMS" : last ? "none" : "");
-    setKpi("mpKpiCheck", last ? check.length : "–", check.length ? "look in OMS" : last ? "none" : "");
-    setKpi("mpKpiWait", dry ? dry.wouldPack || 0 : "–", dry ? "at " + when(dry.at) + " (Preview)" : "click Preview");
-    var kp = document.querySelectorAll("#tab-mp .cx-kpi");
-    kp[1].classList.toggle("cx-kpi-danger", failed.length > 0); kp[2].classList.toggle("cx-kpi-warn", check.length > 0);
-
-    // labels (latest run + earlier runs)
     var files = (last && last.files) || {}, accs = Object.keys(files).filter(function (a) { return files[a].pages; });
-    $("mpLabelsFor").textContent = last ? "· " + nice(last.date) : "";
-    $("mpAllBtn").style.display = accs.length > 1 ? "" : "none";
-    var h = accs.map(function (a) { return labelRow(a, files[a], last.runId, false); }).join("");
-    (data.history || []).forEach(function (r) { if (!last || r.runId === last.runId) return; Object.keys(r.files || {}).forEach(function (a) { if (r.files[a].pages) h += labelRow(a, r.files[a], r.runId, true, r.date); }); });
-    $("mpLabels").innerHTML = h || '<div class="es-empty">No labels yet.</div>';
+    var nLab = accs.reduce(function (a, k) { return a + files[k].pages; }, 0);
+    var pk = (last && last.picklist) || [], units = pk.reduce(function (a, x) { return a + x.qty; }, 0);
+    E.hero("mp", {
+      eyebrow: "Meesho + Snapdeal" + (last ? "  ·  " + E.day(last.date) : ""),
+      title: running ? "Packing orders…" : nLab ? nLab + " labels ready" : "No labels yet",
+      sub: running ? (live.step || "Working") : live.state === "failed" ? "Last run failed — " + (live.step || "") : last ? "Packed " + E.when(last.finishedAt) + " · " + (last.trigger === "schedule" ? "auto 11:30 AM" : "started by hand") : "Tap Run now to pack New orders",
+      state: running ? "run" : live.state === "failed" ? "bad" : last ? "ok" : ""
+    });
+    $("mpAllBtn").style.display = accs.some(function (a) { return (files[a].docIds || []).length; }) && !running ? "" : "none";
+    $("mpPickPdfBtn").style.display = pk.length && !running && window.aikmPicklistPdf ? "" : "none";
+    $("mpNote").innerHTML = showDry ? '<div class="esx-note"><i class="ti ti-eye"></i><span><b>Preview</b> (nothing packed) · ' + (dry.wouldPack || 0) + " orders waiting in New · " + E.when(dry.at) + "</span></div>" : "";
 
-    $("mpFailedCount").textContent = failed.length ? "· " + failed.length : "";
-    $("mpFailed").innerHTML = failed.length ? table(["Order", "Account", "Product", "Why"], failed.map(function (f) { return "<tr><td>" + esc(f.orderId) + "</td><td>" + esc(f.account) + "</td><td>" + esc(f.sku) + '</td><td><span class="es-tag">' + esc(f.reason) + "</span></td></tr>"; })) : '<div class="es-empty">Nothing — all packed.</div>';
-    $("mpCheckCount").textContent = check.length ? "· " + check.length : "";
-    $("mpCheck").innerHTML = check.length ? table(["Order", "Account", "Why"], check.map(function (f) { return "<tr><td>" + esc(f.orderId) + "</td><td>" + esc(f.account) + '</td><td><span class="es-tag amber">' + esc(f.reason) + "</span></td></tr>"; })) : '<div class="es-empty">Nothing to check.</div>';
+    var failed = (last && last.failed) || [], check = (last && last.check) || [], att = failed.length + check.length;
+    $("mpStats").innerHTML =
+      E.stat("Orders packed", last ? last.packed || 0 : "–", last ? "on " + nice(last.date) : "") +
+      E.stat("Units to pick", last ? units : "–", last ? pk.length + " products" : "") +
+      E.stat("Needs attention", last ? att : "–", att ? "tap to see" : last ? "all clear" : "", att > 0, att ? "mpIssues" : "") +
+      E.stat("Waiting in New", showDry ? dry.wouldPack || 0 : "–", showDry ? "preview " + E.when(dry.at) : "More → Preview");
 
-    // picklist, or the preview list when the newest thing is a preview
-    if (showDry) {
-      var pv = dry.preview || [];
-      $("mpPickTitle").firstChild.textContent = "Ready to pack (preview) ";
-      $("mpPickCount").textContent = "· " + pv.length + " orders";
-      $("mpPick").innerHTML = pv.length ? table(["Order", "Account", "Product"], pv.map(function (o) { return "<tr><td>" + esc(o.orderId) + "</td><td>" + esc(o.account) + "</td><td>" + esc(o.sku) + "</td></tr>"; })) : '<div class="es-empty">No Meesho / Snapdeal orders in New.</div>';
-    } else {
-      var pk = (last && last.picklist) || [];
-      $("mpPickTitle").firstChild.textContent = "Picklist ";
-      $("mpPickCount").textContent = pk.length ? "· " + pk.reduce(function (a, x) { return a + x.qty; }, 0) + " units" : "";
-      $("mpPick").innerHTML = pk.length ? table(["Qty", "Product (SKU)"], pk.map(function (x) { return '<tr><td class="num">' + x.qty + "</td><td>" + esc(x.sku) + "</td></tr>"; })) : '<div class="es-empty">No picklist yet.</div>';
-    }
+    E.issues("mpIssues", [
+      { key: "f", label: "Not packed", rows: failed, hint: "Fix in OMS Guru, then Run now again.", head: ["Order", "Account", "Product", "Reason"],
+        row: function (f) { return '<tr><td class="mono">' + esc(f.orderId) + "</td><td>" + esc(f.account) + "</td><td>" + esc(E.pname(f.sku)) + '</td><td><span class="esx-tag">' + esc(f.reason) + "</span></td></tr>"; } },
+      { key: "c", label: "Check in OMS", rows: check, hint: "Has a label but still in New, or the order page did not open.", head: ["Order", "Account", "Reason"],
+        row: function (f) { return '<tr><td class="mono">' + esc(f.orderId) + "</td><td>" + esc(f.account) + '</td><td><span class="esx-tag amber">' + esc(f.reason) + "</span></td></tr>"; } }
+    ]);
+
+    // labels: this run + earlier runs (folded)
+    $("mpLabelsFor").textContent = last ? nice(last.date) : "";
+    var h = accs.map(function (a) { var f = files[a]; return E.labelRow(a, f.pages, f.sizeKB, f.missing && f.missing.length ? " · " + f.missing.length + " missing" : "", 'data-mp-dl="' + esc(a) + '" data-mp-run="' + esc(last.runId) + '"'); }).join("");
+    var old = "", oldN = 0;
+    (data.history || []).forEach(function (r) { if (!last || r.runId === last.runId) return; Object.keys(r.files || {}).forEach(function (a) { if (!r.files[a].pages) return; oldN++; old += E.labelRow(a, r.files[a].pages, 0, " · " + nice(r.date), 'data-mp-dl="' + esc(a) + '" data-mp-run="' + esc(r.runId) + '"', true); }); });
+    $("mpLabels").innerHTML = (h || E.empty("ti-file-off", "No labels yet")) + (oldN ? "<details><summary>Earlier runs · " + oldN + " files</summary>" + old + "</details>" : "");
+
+    $("mpPickCount").textContent = pk.length ? units + " units · " + pk.length + " products" : "";
+    $("mpPick").innerHTML = pk.length ? E.pickTable(pk) : E.empty("ti-list-check", "Shows after orders are packed");
+
+    var pv = showDry ? dry.preview || [] : [];
+    $("mpPrevCard").style.display = showDry ? "" : "none";
+    $("mpPrevCount").textContent = pv.length + " orders · preview";
+    $("mpPrev").innerHTML = pv.length ? E.tbl(["Order", "Account", "Product"], pv.map(function (o) { return '<tr><td class="mono">' + esc(o.orderId) + "</td><td>" + esc(o.account) + "</td><td>" + esc(E.pname(o.sku)) + "</td></tr>"; })) : E.empty("ti-inbox", "No Meesho / Snapdeal orders in New");
   }
-  function labelRow(acc, f, runId, old, date) {
-    var size = f.sizeKB ? " · " + (f.sizeKB > 1024 ? (f.sizeKB / 1024).toFixed(1) + " MB" : f.sizeKB + " KB") : "";
-    return '<div class="es-acc"' + (old ? ' style="opacity:.75"' : "") + '><div class="es-acc-ic"><i class="ti ' + (old ? "ti-history" : "ti-file-text") + '"></i></div><div class="es-acc-info"><div class="es-acc-name">' + esc(acc) +
-      '</div><div class="es-acc-sub">' + (old ? "Earlier run · " + nice(date) + " · " : "") + f.pages + " labels" + size + (f.missing && f.missing.length ? " · " + f.missing.length + " missing" : "") + "</div></div>" +
-      '<button type="button" class="' + (old ? "secondary" : "btn-gold") + '" data-mp-dl="' + esc(acc) + '" data-mp-run="' + esc(runId) + '"><i class="ti ti-download"></i>' + (old ? "" : " Download PDF") + "</button></div>";
-  }
+
+  document.addEventListener("click", async function (e) {
+    var btn = e.target.closest("#mpPickPdfBtn"); if (!btn || !data.last || !window.aikmPicklistPdf) return;
+    var L = data.last, acc = {}; Object.keys(L.files || {}).forEach(function (a) { if (L.files[a].pages) acc[a] = L.files[a].pages; });
+    var old = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<i class="ti ti-loader"></i> Building…';
+    try { await window.aikmPicklistPdf({ title: "Meesho + Snapdeal", dateLabel: nice(L.date), pk: L.picklist || [], orders: L.packed, accounts: acc, file: "Picklist_Meesho_Snapdeal_" + (L.date || "") + ".pdf" }); }
+    catch (err) { toast("Picklist PDF failed: " + err.message, true); }
+    btn.disabled = false; btn.innerHTML = old;
+  });
 
   /* ---------- downloads ---------- */
   function fileFor(acc, runId) {
@@ -222,7 +194,7 @@
     var btn = e.target.closest("[data-mp-dl]"); if (!btn || !db()) return;
     var f = fileFor(btn.dataset.mpDl, btn.dataset.mpRun);
     if (!f || !(f.docIds || []).length) { toast("This PDF is not saved in the console — check Telegram.", true); return; }
-    var old = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<i class="ti ti-loader"></i> Preparing…';
+    var old = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<i class="ti ti-loader"></i>';
     try { saveBlob(new Blob([await bytesOf(f)], { type: "application/pdf" }), f.fileName || "labels.pdf"); }
     catch (err) { toast("Download failed: " + err.message, true); }
     btn.disabled = false; btn.innerHTML = old;
@@ -243,7 +215,7 @@
       await loadPdfLib();
       var out = await PDFLib.PDFDocument.create(), pages = 0;
       for (var i = 0; i < accs.length; i++) {
-        btn.innerHTML = '<i class="ti ti-loader"></i> ' + esc(accs[i]) + " (" + (i + 1) + "/" + accs.length + ")…";
+        btn.innerHTML = '<i class="ti ti-loader"></i> ' + (i + 1) + " of " + accs.length + "…";
         var src = await PDFLib.PDFDocument.load(await bytesOf(files[accs[i]]), { ignoreEncryption: true });
         var cp = await out.copyPages(src, src.getPageIndices());
         cp.forEach(function (pg) { out.addPage(pg); }); pages += cp.length;
