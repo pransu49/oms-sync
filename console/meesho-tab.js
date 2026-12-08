@@ -65,8 +65,8 @@
     p.innerHTML = '<div class="esx">' +
       '<section class="esx-hero"><div class="esx-hero-txt"><div class="esx-eyebrow" id="mpEyebrow">Meesho + Snapdeal</div>' +
         '<div class="esx-title" id="mpTitle">Loading…</div><div class="esx-sub"><span class="esx-dot" id="mpDot"></span><span id="mpSub">Connecting…</span></div></div>' +
-        '<div class="esx-acts"><button type="button" class="esx-btn esx-ghost" id="mpPickPdfBtn" style="display:none"><i class="ti ti-list-check"></i> Picklist PDF</button>' +
-        '<button type="button" class="esx-btn esx-gold" id="mpAllBtn" style="display:none"><i class="ti ti-download"></i> Download all labels</button></div>' +
+        '<div class="esx-acts"><button type="button" class="esx-btn esx-ghost" id="mpPickPdfBtn" style="display:none !important;background:rgba(255,255,255,.08) !important;color:#fff !important;border:1px solid rgba(255,255,255,.28) !important;"><i class="ti ti-list-check"></i> Picklist PDF</button>' +
+        '<button type="button" class="esx-btn esx-gold" id="mpAllBtn" style="display:none !important;background:linear-gradient(180deg,#E7C866,#D4AF37) !important;color:#1A1405 !important;border:0 !important;"><i class="ti ti-download"></i> Download all labels</button></div>' +
         '<div class="esx-prog" id="mpProg" style="display:none"></div></section>' +
       '<div id="mpNote"></div>' +
       '<div class="esx-stats" id="mpStats"></div>' +
@@ -130,8 +130,8 @@
       sub: running ? (live.step || "Working") : live.state === "failed" ? "Last run failed — " + (live.step || "") : last ? "Packed " + E.when(last.finishedAt) + " · " + (last.trigger === "schedule" ? "auto 11:30 AM" : "started by hand") : "Tap Run now to pack New orders",
       state: running ? "run" : live.state === "failed" ? "bad" : last ? "ok" : ""
     });
-    $("mpAllBtn").style.display = accs.some(function (a) { return (files[a].docIds || []).length; }) && !running ? "" : "none";
-    $("mpPickPdfBtn").style.display = pk.length && !running && window.aikmPicklistPdf ? "" : "none";
+    $("mpAllBtn").style.setProperty("display", (accs.some(function (a) { return (files[a].docIds || []).length; }) && !running) ? "inline-flex" : "none", "important");
+    $("mpPickPdfBtn").style.setProperty("display", (pk.length && !running && window.aikmPicklistPdf) ? "inline-flex" : "none", "important");
     $("mpNote").innerHTML = showDry ? '<div class="esx-note"><i class="ti ti-eye"></i><span><b>Preview</b> (nothing packed) · ' + (dry.wouldPack || 0) + " orders waiting in New · " + E.when(dry.at) + "</span></div>" : "";
 
     var failed = (last && last.failed) || [], check = (last && last.check) || [], att = failed.length + check.length;
@@ -143,9 +143,9 @@
 
     E.issues("mpIssues", [
       { key: "f", label: "Not packed", rows: failed, hint: "Fix in OMS Guru, then Run now again.", head: ["Order", "Account", "Product", "Reason"],
-        row: function (f) { return '<tr><td class="mono">' + esc(f.orderId) + "</td><td>" + esc(f.account) + "</td><td>" + esc(E.pname(f.sku)) + '</td><td><span class="esx-tag">' + esc(f.reason) + "</span></td></tr>"; } },
+        row: function (f) { return "<tr>" + E.oidCell(f.orderId) + E.acctCell(f.account) + "<td>" + esc(E.pname(f.sku)) + "</td>" + E.whyCell(f.reason) + "</tr>"; } },
       { key: "c", label: "Check in OMS", rows: check, hint: "Has a label but still in New, or the order page did not open.", head: ["Order", "Account", "Reason"],
-        row: function (f) { return '<tr><td class="mono">' + esc(f.orderId) + "</td><td>" + esc(f.account) + '</td><td><span class="esx-tag amber">' + esc(f.reason) + "</span></td></tr>"; } }
+        row: function (f) { return "<tr>" + E.oidCell(f.orderId) + E.acctCell(f.account) + E.whyCell(f.reason, 1) + "</tr>"; } }
     ]);
 
     // labels: this run + earlier runs (folded)
