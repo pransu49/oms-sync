@@ -194,6 +194,9 @@
 - **Search hidden characters** (owner 8 Dec 2026, ASIN B08B8W4N6R "in Amazon inventory but not found in our tool"): the listing WAS in the tool;
   the ASIN copied from Seller Central carried an invisible U+200E mark. Block "Search: drop hidden characters" in `amazon-name-search.js` (keep it)
   strips such marks (+ leading spaces) from every text/search box as you type or paste.
+  Same day, 2nd cause: opening the page straight on a tab (`?tab=inventory#sastastore`) sometimes drew the table BEFORE the account's data
+  arrived and never redrew ("Nothing here yet" while the tab said 1,520). Block "Empty-table watchdog" (keep it) redraws a visible Inventory /
+  Pricing / Orders table showing that message once its data is loaded (spDirty + spRender, every 2 s for 3 min, then every 10 s).
 - **Premium Inventory table** (owner 5 Dec 2026, "properly aligned like big brands"): block "Premium Inventory table" in `amazon-name-search.js`,
   just BEFORE the ultra skin (style `aikmInvPremCss`, scoped to `#spapiInventoryTable_cards`): fixed column widths, top-aligned cells, joined
   input+button controls (SELL / MAX / MRP / Manual), uniform pills, aligned GST & HSN grid. Design only, 0 Firebase. Keep it.

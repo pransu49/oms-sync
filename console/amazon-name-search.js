@@ -2107,6 +2107,29 @@
   document.addEventListener("change", function (e) { clean(e, true); }, true);
 } catch (e) {} })();
 
+/* ===== Empty-table watchdog (owner 8 Dec 2026, "still not searching"): opening the page straight on a tab (?tab=inventory#sastastore)
+   sometimes drew the table BEFORE the account's data arrived and never again -> "Nothing here yet" / "No matching listings" although the
+   tab said 1,520. Every 2 s (first 3 min, then every 10 s) a visible Inventory / Competitor Pricing / Orders table that shows the empty
+   message while its data is loaded is redrawn with the page's own spRender(). 0 Firebase. Keep this block. ===== */
+(function () { try {
+  var MAP = { spapiInventoryTable_cards: ["inventory", function () { return typeof spapiInventoryRaw !== "undefined" ? spapiInventoryRaw : []; }],
+              spapiPricingTable_cards: ["pricing", function () { return typeof spapiPricingRaw !== "undefined" ? spapiPricingRaw : []; }],
+              spapiOrdersTable_cards: ["orders", function () { return typeof spapiOrdersRaw !== "undefined" ? spapiOrdersRaw : []; }] };
+  var t0 = Date.now(), lastFix = {};
+  function check() {
+    Object.keys(MAP).forEach(function (id) {
+      var box = document.getElementById(id); if (!box || !box.offsetParent) return;
+      var data = []; try { data = MAP[id][1]() || []; } catch (e) {}
+      if (!data.length) return;
+      var empty = /Nothing here yet|No records found/i.test(box.textContent || "") && !box.querySelector("tr[data-sku], tr[data-asin], tr[data-oid], tbody tr td:nth-child(3)");
+      if (!empty || Date.now() - (lastFix[id] || 0) < 4000) return;
+      lastFix[id] = Date.now();
+      try { if (typeof spDirty === "object" && spDirty) spDirty[MAP[id][0]] = true; spRender(); } catch (e) {}
+    });
+  }
+  (function loop() { check(); setTimeout(loop, Date.now() - t0 < 180000 ? 2000 : 10000); })();
+} catch (e) {} })();
+
 /* ===== Premium Inventory table (owner 5 Dec 2026, "properly aligned and managed like big brands"): design layer only, 0 Firebase.
    Fixed column widths, top-aligned cells, joined input+button controls (Price / MAX / MRP / Manual), uniform pills, aligned GST & HSN grid.
    Scoped to #spapiInventoryTable_cards. Keep this block (before the ULTRA skin, which stays last). ===== */
