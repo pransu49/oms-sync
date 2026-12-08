@@ -542,3 +542,8 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   If the call fails the previous `bal` is kept. Read-only check: `spapi-check.yml` mode `balancecheck` (prints BALGROUP lines).
   Shown by `console/aikm-balance.js` as a navy band BELOW the KPI cards, ABOVE the Performance graph (inserted before `section.row.r1`), from the
   dashboard's own SPD (0 extra reads). Loaded by ONE script line before </body> in `page.aikm.liquid` (owner pastes). Reserve is not in any API.
+  COD TO COME (owner 8 Dec 2026): orders now keep `pay` (PaymentMethod COD/Other) + `esSt` (EasyShipShipmentStatus) in the snapshot;
+  `refreshCodOrders()` (after fillMissingDeliveryDates, max 4 getOrders-by-id calls/run) fills older orders of 20 days and re-checks open Easy Ship
+  COD every 4 h. `writeDashSummary` writes `cod` {n, a, es:[n,a] Easy Ship = Amazon payout, ss:[n,a] self-ship = courier collects, unk not yet
+  checked, at} = COD orders of 30 days not delivered / returned / cancelled (self-ship state from proshipIndex on FULL runs, kept in
+  `<acct>_meta.codShp`). Band chip "COD to come" + per-account line. 0 extra Firebase reads/writes.

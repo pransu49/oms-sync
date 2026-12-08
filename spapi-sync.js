@@ -396,13 +396,18 @@ async function writeDashSummary() {
   // - 18% GST on ESTIMATED Amazon fees (real Finance fees already include it). Orders without a known cost are only counted (m).
   // Courier for self-ship = this account's average ProShip charge (proshipIndex, read on FULL runs only, kept in <acct>_meta.shipAvg).
   let shipAvg = (prevSnapMeta && prevSnapMeta.shipAvg) || null;
+  let codShp = (prevSnapMeta && prevSnapMeta.codShp) || {}, codShpNew = null;   // self-ship COD order -> ProShip state (full runs)
   if (SYNC_MODE === 'full') try {
     const d = await dbMain.collection('aikm_admin').doc('proshipIndex').get();
     const idx = d.exists ? JSON.parse(d.data().data || '{}') : {}, norm = (x) => String(x || '').toLowerCase().replace(/[^a-z]/g, '');
     const pres = [norm(ACCOUNT_LABEL).slice(0, 5), norm(process.env.ACCOUNT_NAME).slice(0, 5)].filter(Boolean), l = [];
     Object.values(idx).forEach((x) => { const ac = norm(x && x.ac); if (x && x.r > 0 && x.s !== 'cancelled' && pres.some((p) => ac.startsWith(p) || ac.includes(p))) l.push(+x.r); });
     if (l.length >= 5) shipAvg = { v: r2(l.reduce((a, b) => a + b, 0) / l.length), n: l.length, at: now };
-    await db.collection(SNAP_COL).doc(`${ACCOUNT_LABEL}_meta`).set({ shipAvg }, { merge: true });
+    codShpNew = {};
+    Object.values(SNAP.orders).forEach((o) => { if (o && o.account === ACCOUNT_LABEL && o.pay === 'COD' && !o.isEasyShip && idx[o.orderId]) codShpNew[o.orderId] = idx[o.orderId].s || 'ok'; });
+    Object.keys(codShp).forEach((k) => { if (!codShpNew[k] && /delivered|rto|cancel|lost/.test(codShp[k]) && SNAP.orders[`${ACCOUNT_LABEL}_${sidSafe(k)}`]) codShpNew[k] = codShp[k]; }); // dropped from the 15-day index
+    codShp = codShpNew;
+    await db.collection(SNAP_COL).doc(`${ACCOUNT_LABEL}_meta`).set({ shipAvg, codShp }, { merge: true });
   } catch (e) { console.warn('ProShip average not read:', e.message || e); }
   const inv = {}; Object.values(SNAP.inventory).forEach((i) => { if (i && i.account === ACCOUNT_LABEL && i.sku) inv[i.sku] = i; });
   try { await loadCostData(); } catch (e) { console.warn('Costs not loaded for the dashboard:', e.message || e); }
@@ -427,6 +432,20 @@ async function writeDashSummary() {
     x.net = x.rv - x.rf - x.cost - x.ref - x.close - x.oth - x.es - x.sf - x.cour - x.gst - RETURN_BUF;
     return x;
   }
+  // COD still to come: COD orders of the last 30 days not yet delivered / returned / cancelled.
+  // Easy Ship -> Amazon's EasyShipShipmentStatus (money comes through the Amazon payout); self-ship -> ProShip status (cash goes to the courier).
+  const cod = { n: 0, a: 0, es: [0, 0], ss: [0, 0], unk: 0 }, codFrom = now - 30 * 864e5, codPayFrom = now - 20 * 864e5;
+  for (const o of Object.values(SNAP.orders)) {
+    if (!o || o.account !== ACCOUNT_LABEL || o.isCanceled || o.fulfillmentChannel === 'AFN') continue;
+    const t = Date.parse(o.purchaseDate); if (isNaN(t) || t < codFrom) continue;
+    if (o.pay === undefined) { if (t >= codPayFrom) cod.unk++; continue; }
+    if (o.pay !== 'COD' || /^pending/i.test(o.status || '')) continue;
+    const amt = parseFloat(o.total) || 0;
+    if (o.isEasyShip) { if (ES_DONE.test(o.esSt || '')) continue; cod.es[0]++; cod.es[1] += amt; }
+    else { if (/delivered|rto|cancel|lost/.test(codShp[o.orderId] || '')) continue; cod.ss[0]++; cod.ss[1] += amt; }
+    cod.n++; cod.a += amt;
+  }
+  cod.a = Math.round(cod.a); cod.es[1] = Math.round(cod.es[1]); cod.ss[1] = Math.round(cod.ss[1]); cod.at = now;
   for (const o of Object.values(SNAP.orders)) {
     const t = Date.parse(o.purchaseDate); if (isNaN(t)) continue;
     const st = String(o.status || ''), g = o.isCanceled ? 'Cancelled' : grp(st);
@@ -463,10 +482,10 @@ async function writeDashSummary() {
   await db.collection(SNAP_COL).doc(`${ACCOUNT_LABEL}_dash`).set({
     account: ACCOUNT_LABEL, name: process.env.ACCOUNT_NAME || ACCOUNT_LABEL, at: now,
     ordersSyncedAt: ordersSyncedOk ? RUN_STARTED : ((prevSnapMeta && prevSnapMeta.ordersSyncedAt) || null),
-    days, names, open, shipAvg: shipAvg ? shipAvg.v : null,
+    days, names, open, cod, shipAvg: shipAvg ? shipAvg.v : null,
     ...(bal ? { bal } : { bal: (prevDashBal || null) }),
   });
-  console.log(`Dashboard summary written (~${Math.round(JSON.stringify({ days, names }).length / 1024)} KB): ${Object.keys(days).length} days, ${used.size} products, open ${JSON.stringify(open)}`);
+  console.log(`Dashboard summary written (~${Math.round(JSON.stringify({ days, names }).length / 1024)} KB): ${Object.keys(days).length} days, ${used.size} products, open ${JSON.stringify(open)}, COD to come ${JSON.stringify(cod)}`);
 }
 
 async function loadProductTypeCache() {
@@ -702,6 +721,8 @@ async function syncOrders() {
       purchaseDate: order.PurchaseDate,
       fulfillmentChannel: order.FulfillmentChannel,
       isEasyShip: !!order.EasyShipShipmentStatus,
+      pay: order.PaymentMethod || null,             // 'COD' / 'Other' (prepaid) - dashboard "COD still to come" (owner 8 Dec 2026)
+      esSt: order.EasyShipShipmentStatus || null,   // Easy Ship delivery status (Delivered / ReturnedToSeller ...)
       shipServiceLevel: order.ShipServiceLevel || null,
       earliestShipDate: order.EarliestShipDate || null,
       latestShipDate: order.LatestShipDate || null,
@@ -709,7 +730,7 @@ async function syncOrders() {
       latestDeliveryDate: order.LatestDeliveryDate || null, // Amazon's "deliver by" date
       items, amazonFees,
     };
-    const same = existing && ['status', 'total', 'isEasyShip', 'latestShipDate', 'latestDeliveryDate', 'amazonFees'].every((k) => String(existing[k] ?? '') === String(orderData[k] ?? ''))
+    const same = existing && ['status', 'total', 'isEasyShip', 'pay', 'esSt', 'latestShipDate', 'latestDeliveryDate', 'amazonFees'].every((k) => String(existing[k] ?? '') === String(orderData[k] ?? ''))
       && (existing.items || []).length === items.length;
     if (same) { unchanged++; continue; }
     batch.set(ref, { ...orderData, updatedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
@@ -723,6 +744,7 @@ async function syncOrders() {
   console.log(`Orders synced: ${written} saved, ${unchanged} unchanged`);
   if (financeFailCount > 0) console.log(`Finances API still blocked (${financeFailCount}/${orders.length} orders)`);
   await fillMissingDeliveryDates().catch((e) => console.warn('Deliver-by refresh skipped:', e.message || e));
+  await refreshCodOrders().catch((e) => console.warn('COD refresh skipped:', e.message || e));
   return orders;
 }
 
@@ -792,6 +814,38 @@ async function syncOrderFees() {
 // Amazon often adds the "deliver by" date a little after the order arrives, without changing
 // LastUpdateDate — so the normal "changed since" read never sees it. Re-ask Amazon for those
 // orders directly, 50 order IDs per call (a few calls per run, unshipped & newest first).
+// ── COD still to come (owner 8 Dec 2026, dashboard Amazon balance band) ──
+// Payment method + Easy Ship delivery status per order (snapshot only, 0 Firebase). Fills orders of the last 20 days that were saved
+// before `pay` existed (newest first), and re-checks open Easy Ship COD orders every 4 h. Max 4 getOrders calls (50 ids each) per run.
+const ES_DONE = /^(Delivered|RejectedByBuyer|Undeliverable|ReturningToSeller|ReturnedToSeller|Lost|Damaged|LabelCanceled)$/i;
+async function refreshCodOrders() {
+  const now = Date.now(), from = now - 20 * 864e5;
+  const due = Object.values(SNAP.orders).filter((o) => {
+    if (o.account !== ACCOUNT_LABEL || o.isCanceled || !o.orderId || o.fulfillmentChannel === 'AFN') return false;
+    const t = Date.parse(o.purchaseDate); if (isNaN(t) || t < from) return false;
+    if (o.pay === undefined) return !o.payCheckedAt || now - o.payCheckedAt > 864e5;
+    return o.pay === 'COD' && o.isEasyShip && !ES_DONE.test(o.esSt || '') && now - (o.payCheckedAt || 0) > 4 * 3600e3;
+  }).sort((a, b) => String(b.purchaseDate).localeCompare(String(a.purchaseDate)));
+  if (!due.length) return;
+  let checked = 0, cod = 0;
+  for (let i = 0; i < due.length && i / 50 < 4; i += 50) {
+    const ids = due.slice(i, i + 50).map((o) => o.orderId);
+    const res = await spClient.callAPI({ operation: 'getOrders', endpoint: 'orders', query: { MarketplaceIds: [MARKETPLACE_ID], AmazonOrderIds: ids } });
+    const byId = {}; (res.Orders || res.payload?.Orders || []).forEach((o) => { byId[o.AmazonOrderId] = o; });
+    for (const id of ids) {
+      const a = byId[id], patch = { payCheckedAt: now };
+      if (a) {
+        patch.pay = a.PaymentMethod || null; patch.esSt = a.EasyShipShipmentStatus || null;
+        if (a.OrderStatus) { patch.status = a.OrderStatus; patch.isCanceled = a.OrderStatus === 'Canceled'; }
+        if (patch.pay === 'COD') cod++;
+      }
+      snapPatch('orders', `${ACCOUNT_LABEL}_${sidSafe(id)}`, patch); checked++;
+    }
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+  console.log(`COD refresh: ${checked} orders checked (${cod} COD), ${Math.max(0, due.length - checked)} left for next runs`);
+}
+
 async function fillMissingDeliveryDates() {
   const now = Date.now();
   const due = Object.values(SNAP.orders).filter((o) => {

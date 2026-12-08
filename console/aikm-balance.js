@@ -26,6 +26,7 @@
   var I = {
     bank: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l9-6 9 6"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 21h18"/></svg>',
     truck: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v14M6 11l6 6 6-6"/><path d="M4 21h16"/></svg>',
+    cod: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/></svg>',
     cal: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
     ok: '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>',
     ext: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>'
@@ -43,7 +44,7 @@
     "#abBand .ab-big{font:600 36px/1.1 Lexend,sans-serif;color:#fff;margin:8px 0 2px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}",
     "#abBand .ab-big.neg{color:#FFB4A8}",
     "#abBand .ab-s{font:12px Inter,sans-serif;color:rgba(244,238,221,.62)}",
-    "#abBand .ab-st{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}",
+    "#abBand .ab-st{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}",
     "#abBand .ab-c{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:11px;padding:8px 10px;min-width:0}",
     "#abBand .ab-c .h{display:flex;align-items:center;gap:6px;font:500 11px Inter,sans-serif;color:rgba(244,238,221,.6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
     "#abBand .ab-c .h svg{color:#E3C47A;flex:none}",
@@ -70,7 +71,7 @@
     "#abBand .ab-wait{font:13px Inter,sans-serif;color:rgba(244,238,221,.7);padding:22px 20px}",
     "#abBand .ab-fade{animation:abIn .5s ease both}@keyframes abIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}",
     "@media (max-width:1400px){#abBand .ab-in{grid-template-columns:1fr}#abBand .ab-g{grid-template-columns:repeat(5,minmax(160px,1fr));overflow-x:auto;padding-bottom:4px;scroll-snap-type:x mandatory}#abBand .ab-t{scroll-snap-align:start}}",
-    "@media (max-width:700px){#abBand{border-radius:14px}#abBand .ab-in{padding:14px;gap:14px}#abBand .ab-big{font-size:30px}#abBand .ab-st{grid-template-columns:1fr 1fr}#abBand .ab-st .ab-c:last-child{grid-column:1/-1}#abBand .ab-g{grid-template-columns:repeat(5,minmax(170px,1fr))}#abBand .ab-ft{padding:9px 14px}#abBand .ab-rh a span{display:none}}",
+    "@media (max-width:700px){#abBand{border-radius:14px}#abBand .ab-in{padding:14px;gap:14px}#abBand .ab-big{font-size:30px}#abBand .ab-st{grid-template-columns:1fr 1fr}#abBand .ab-g{grid-template-columns:repeat(5,minmax(170px,1fr))}#abBand .ab-ft{padding:9px 14px}#abBand .ab-rh a span{display:none}}",
     "@media (prefers-reduced-motion:reduce){#abBand:before,#abBand .ab-k i,#abBand .ab-fade{animation:none}}"
   ].join("");
   document.head.appendChild(css);
@@ -105,7 +106,7 @@
     var spd = []; try { spd = SPD || []; } catch (e) {}
     var by = {}; spd.forEach(function (d) { if (d && d.account) by[d.account] = d; });
     var accts = ORDER.filter(function (a) { return by[a]; }).concat(Object.keys(by).filter(function (a) { return ORDER.indexOf(a) < 0; }));
-    var key = accts.map(function (a) { var b = by[a].bal; return a + ":" + (b ? b.t + "/" + b.at + "/" + (b.v || 1) : "-"); }).join("|") + "|" + dkey(Date.now());
+    var key = accts.map(function (a) { var b = by[a].bal; return a + ":" + (b ? b.t + "/" + b.at + "/" + (b.v || 1) : "-") + "/" + (by[a].cod ? by[a].cod.a + "." + by[a].cod.at : "-"); }).join("|") + "|" + dkey(Date.now());
     if (key === lastKey) return; lastKey = key;
     var body = document.getElementById("abBody");
     var withBal = accts.filter(function (a) { return by[a].bal; });
@@ -121,7 +122,11 @@
       if (!x.v2) anyV1 = true;
       if (x.t > bestT) { bestT = x.t; best = a; }
     });
-    var stat = function (ic, h, v) { return '<div class="ab-c"><div class="h">' + ic + h + "</div><b>" + v + "</b></div>"; };
+    var stat = function (ic, h, v, tip) { return '<div class="ab-c"' + (tip ? ' title="' + esc(tip) + '"' : "") + '><div class="h">' + ic + h + "</div><b>" + v + "</b></div>"; };
+    // COD still to come (robot field `cod` in each <acct>_dash): COD orders of 30 days not delivered / returned yet
+    var C = { n: 0, a: 0, es: 0, ss: 0, unk: 0, have: 0 };
+    accts.forEach(function (a) { var c = by[a].cod; if (!c) return; C.have++; C.n += c.n || 0; C.a += c.a || 0; C.es += (c.es && c.es[1]) || 0; C.ss += (c.ss && c.ss[1]) || 0; C.unk += c.unk || 0; });
+    var codTip = "COD orders of the last 30 days not delivered yet (" + C.n + " orders).\nEasy Ship " + inr(C.es) + " - comes in the Amazon payout after delivery.\nSelf-ship " + inr(C.ss) + " - collected by the courier (ProShip)." + (C.unk ? "\nStill checking the payment type of " + C.unk + " older orders." : "");
     var tiles = accts.map(function (a) {
       var d = by[a], nm = NAMES[a] || d.name || a, x = V[a];
       if (!x) return '<div class="ab-t"><div class="ab-n">' + esc(nm) + '</div><div class="ab-v na">—</div><div class="ab-l">Arrives with the next sync</div></div>';
@@ -133,6 +138,7 @@
       var nx = x.v2 ? (x.next ? "Next <b>" + when(x.next) + "</b>" + (x.cad ? " · " + rhythm(x.cad).replace(" payout", "") : "") : "No open balance")
                     : "Next payout: after the next sync";
       var trTxt = x.tr > 0 ? "<br>On the way <b>" + inr(x.tr) + "</b>" : "";
+      var c = d.cod; if (c && c.n) trTxt += '<br><span title="Easy Ship ' + inr(c.es && c.es[1]) + " (Amazon payout) · Self-ship " + inr(c.ss && c.ss[1]) + ' (courier)">COD to come <b>' + inr(c.a) + "</b> · " + c.n + "</span>";
       return '<div class="ab-t' + (a === best && withBal.length > 1 && x.t > 0 ? " top" : "") + '" title="' + esc(nm) + " · updated " + ago(x.at) + '">' +
         '<div class="ab-n">' + esc(nm) + (x.n > 1 ? "<em>" + x.n + " payouts</em>" : "") + "</div>" +
         '<div class="ab-v' + (x.t < 0 ? " neg" : "") + '">' + inr(x.t) + "</div>" +
@@ -148,6 +154,7 @@
             stat(I.truck, "To bank", tr > 0 ? inr(tr) : anyV1 ? "—" : "₹0") +
             stat(I.cal, "Next payout", next ? when(next) : "—") +
             stat(I.bank, "Paid · 30 days", paid > 0 ? inr(paid) : anyV1 ? "—" : "₹0") +
+            stat(I.cod, "COD to come" + (C.n ? " · " + C.n : ""), C.have ? inr(C.a) + (C.unk ? "+" : "") : "—", C.have ? codTip : "Arrives with the next Amazon sync") +
           "</div>" +
         "</div>" +
         '<div class="ab-r"><div class="ab-rh"><span>By account</span><a href="https://sellercentral.amazon.in/payments/dashboard/index.html" target="_blank" rel="noopener">' + I.ext + "<span>Seller Central payments</span></a></div>" +
