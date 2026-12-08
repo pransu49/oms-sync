@@ -2092,15 +2092,19 @@
    from Seller Central carries an invisible direction mark (U+200E) that matched nothing. Every search box on the page is cleaned as you type
    or paste (hidden marks + spaces at the ends). 0 Firebase. Keep this block. ===== */
 (function () { try {
-  var BAD = /[​-‏‪-‮⁠-⁤﻿­]/g;
-  function clean(e) { var el = e.target; if (!el || el.tagName !== "INPUT" || (el.type && !/^(text|search)$/i.test(el.type))) return;
-    var v = el.value || "", c = v.replace(BAD, "").replace(/^\s+/, "");
+  /* every invisible "format" character (direction marks / isolates U+2066-2069, zero-width, BOM, soft hyphen ...) + odd spaces */
+  var BAD; try { BAD = new RegExp("[\\p{Cf}]", "gu"); } catch (x) { BAD = /[­؜᠎​-‏‪-‮⁠-⁯﻿]/g; }
+  var ODD = /[  -   　]/g;
+  function clean(e, paste) { var el = e.target; if (!el || el.tagName !== "INPUT" || (el.type && !/^(text|search)$/i.test(el.type))) return;
+    var v = el.value || "", c = v.replace(BAD, "").replace(ODD, " ").replace(/^\s+/, "");
+    if (paste || /^[A-Z0-9-]{8,}\s+$/i.test(c)) c = c.replace(/\s+$/, "");
     if (c === v) return; var p = el.selectionStart; el.value = c;
     try { el.setSelectionRange(Math.max(0, p - (v.length - c.length)), Math.max(0, p - (v.length - c.length))); } catch (x) {}
     el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new KeyboardEvent("keyup", { bubbles: true }));
   }
   document.addEventListener("input", clean, true);
-  document.addEventListener("paste", function (e) { setTimeout(function () { clean(e); }, 0); }, true);
+  document.addEventListener("paste", function (e) { setTimeout(function () { clean(e, true); }, 0); }, true);
+  document.addEventListener("change", function (e) { clean(e, true); }, true);
 } catch (e) {} })();
 
 /* ===== Premium Inventory table (owner 5 Dec 2026, "properly aligned and managed like big brands"): design layer only, 0 Firebase.
