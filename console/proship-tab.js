@@ -951,6 +951,26 @@
         '<span class="hj-act">' + (ok ? '<button type="button" data-hj="shipped">View shipped</button>' : "") + (bad ? '<button type="button" data-hj="failed" class="bad">View failed</button>' : "") + "</span>";
       b.querySelectorAll("[data-hj]").forEach(function (x) { x.onclick = function () { view = x.dataset.hj; selDate = "all"; renderDates(); }; });
     }
+    /* Firestore REST save of a ship job (fallback when the live connection is stuck). Staff token from aikm-auth.js. */
+    function fsVal(v) {
+      if (v === null || v === undefined) return { nullValue: null };
+      if (v instanceof Date) return { timestampValue: v.toISOString() };
+      if (typeof v === "boolean") return { booleanValue: v };
+      if (typeof v === "number") return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
+      if (typeof v === "string") return { stringValue: v };
+      if (Array.isArray(v)) return { arrayValue: { values: v.map(fsVal) } };
+      var f = {}; Object.keys(v).forEach(function (k) { f[k] = fsVal(v[k]); }); return { mapValue: { fields: f } };
+    }
+    function restSaveJob(id, job) {
+      if (typeof window.aikmIdToken !== "function") return Promise.reject(new Error("no sign-in helper"));
+      var pid = typeof window.aikmProject === "function" ? window.aikmProject("aikm--order-file") : "aikm--order-file";
+      return window.aikmIdToken("aikm--order-file").then(function (tok) {
+        if (!tok) throw new Error("not signed in");
+        var body = { fields: fsVal(Object.assign({}, job, { createdAt: new Date() })).mapValue.fields };
+        return fetch("https://firestore.googleapis.com/v1/projects/" + pid + "/databases/(default)/documents/proshipJobs/" + encodeURIComponent(id),
+          { method: "PATCH", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      }).then(function (r) { if (!r.ok) return r.text().then(function (t) { throw new Error("REST save " + r.status + ": " + t.slice(0, 120)); }); return true; });
+    }
     function ship() {
       if (busy) return;
       var d = db();
@@ -969,15 +989,27 @@
       busy = true; jobRes = {}; render();
       show("psStatus", "<b>" + rows.length + " orders</b> \u2014 starting on the server\u2026", "run");
       var ref = d.collection("proshipJobs").doc();
-      // a console tab left open for long can lose its Firebase connection: then the save waits for ever and the
-      // button stays on "Shipping\u2026" (owner 13 Nov 2026). Wake the connection after 15 s, give up after 60 s.
-      var saved = false, nudge = setTimeout(function () { if (!saved) { show("psStatus", "<b>" + rows.length + " orders</b> \u2014 reconnecting to the server\u2026", "run"); try { d.enableNetwork(); } catch (e) {} } }, 15000);
-      var giveUp = new Promise(function (_, rej) { setTimeout(function () { if (!saved) rej(new Error("No connection to the server. Press Ctrl + Shift + R to reload the page, then click Ship again \u2014 nothing was shipped.")); }, 60000); });
-      Promise.race([ref.set({ status: "queued", step: "Waiting for the server\u2026", ids: ids, phones: phones, count: rows.length, sla: selDate,
+      var job = { status: "queued", step: "Waiting for the server\u2026", ids: ids, phones: phones, count: rows.length, sla: selDate,
         box: { l: num(settings.l) || DEF.l, b: num(settings.b) || DEF.b, h: num(settings.h) || DEF.h },
-        pickup: { name: settings.name, phone: phone10(settings.phone), email: settings.email, address: settings.address, city: settings.city, state: settings.state, pin: String(settings.pin).trim(), gstin: settings.gstin || "" },
-        createdAt: firebase.firestore.FieldValue.serverTimestamp() }), giveUp])
-        .then(function () { saved = true; clearTimeout(nudge); try { localStorage.setItem(LAST, ref.id); } catch (e) {} watch(ref.id); return dispatch({ mode: "ship", job_id: ref.id }); })
+        pickup: { name: settings.name, phone: phone10(settings.phone), email: settings.email, address: settings.address, city: settings.city, state: settings.state, pin: String(settings.pin).trim(), gstin: settings.gstin || "" } };
+      // a console tab left open for long can lose its Firebase connection: then the save waits for ever (owner 13 Nov 2026;
+      // again 8 Dec 2026 - 623 orders, "No connection to the server"). After 8 s the SAME job is also saved over plain HTTPS
+      // (Firestore REST + the staff sign-in token), which does not use the stuck live connection. Same id + same data = no double job.
+      var saved = false, nudge = setTimeout(function () {
+        if (saved) return;
+        show("psStatus", "<b>" + rows.length + " orders</b> \u2014 reconnecting to the server\u2026", "run");
+        try { d.enableNetwork(); } catch (e) {}
+      }, 15000);
+      var viaRest = new Promise(function (ok, no) { setTimeout(function () { if (saved) return; restSaveJob(ref.id, job).then(ok, no); }, 8000); });
+      var giveUp = new Promise(function (_, rej) { setTimeout(function () { if (!saved) rej(new Error("No connection to the server. Press Ctrl + Shift + R to reload the page, then click Ship again \u2014 nothing was shipped.")); }, 60000); });
+      var viaSdk = ref.set(Object.assign({}, job, { createdAt: firebase.firestore.FieldValue.serverTimestamp() }));
+      Promise.race([viaSdk, viaRest.catch(function () { return viaSdk; }), giveUp])
+        .then(function (v) {
+          saved = true; clearTimeout(nudge); try { localStorage.setItem(LAST, ref.id); } catch (e) {} watch(ref.id);
+          return dispatch({ mode: "ship", job_id: ref.id }).then(function () {
+            if (v === true) show("psStatus", "<b>" + rows.length + " orders</b> \u2014 started on the server (saved through the backup line). This page's live connection is stuck, so progress may not move here: press <b>Ctrl + Shift + R</b> in 2 minutes to see it.", "run");
+          });
+        })
         .catch(function (e) {
           clearTimeout(nudge);
           busy = false; show("psStatus", "Could not start: " + esc(e.message || e), "bad"); render();
