@@ -424,7 +424,7 @@ async function main() {
 
 // ---- AIKM dashboard: Meesho / Snapdeal / Flipkart / Shopify sales per day (owner 8 Dec 2026) ----
 // ONE small doc aikm_admin/channelDash in this (OMS) project, read once per dashboard open (instead of ~43 order chunks).
-// days: { 'YYYY-MM-DD': { c: { <channel>: { o orders, r revenue, u units, x cancelled, l low-profit } }, s: { status group: orders }, p: { product: [units, revenue] } } }
+// days: { 'YYYY-MM-DD': { c: { <channel>: { o orders, r revenue, u units, x cancelled, l low-profit, s: { status group: orders } } }, p: { <marketplace>: { product: [units, revenue] } } } }
 // The live export (15 days) replaces its own days; older days are kept (max 92). First run seeds older days from omsArchive (shipped orders only).
 // Amazon channels are left out (the dashboard takes Amazon from SP-API). No buyer details are stored.
 // Firebase: 1 read + 1 write per sync run, the write only when something changed (~144 reads + <=144 writes/day, OMS project).
@@ -435,25 +435,26 @@ function stGroup(s) {
   if (/^(new|ready to ship|packed|pending)$/i.test(s.trim())) return 'To ship'; if (/ship|transit|dispatch|pickup|out for/i.test(s)) return 'Shipped / in transit'; return 'Other';
 }
 const numv = (v) => { const n = parseFloat(String(v == null ? '' : v).replace(/[,₹\s]/g, '')); return isFinite(n) ? n : 0; };
+const mkOf = (ch) => { const m = String(ch || '').split(/\s+-\s+/).pop().trim(); return /meesho/i.test(m) ? 'Meesho' : /snapdeal/i.test(m) ? 'Snapdeal' : /flipkart/i.test(m) ? 'Flipkart' : /shopify|dal ?bhaat/i.test(m) ? 'Shopify' : (m || 'Other'); };
 function dayStats(rows, totalOf) {
   const days = {}, seen = {};
   for (const o of rows) {
     if (isAmz(o.channel)) continue;
     const k = toIso(o.orderDate); if (!k) continue;
     const ch = String(o.channel || 'Other').trim() || 'Other';
-    const d = days[k] = days[k] || { c: {}, s: {}, p: {} }, c = d.c[ch] = d.c[ch] || { o: 0, r: 0, u: 0, x: 0, l: 0 };
+    const d = days[k] = days[k] || { c: {}, p: {} }, c = d.c[ch] = d.c[ch] || { o: 0, r: 0, u: 0, x: 0, l: 0, s: {} };
     const id = ch + '|' + (o.channelOrderId || o.invoiceNumber || o.awb || o.channelSubOrderId), first = !seen[id]; seen[id] = 1;
     const g = stGroup(o.status);
-    if (first) d.s[g] = (d.s[g] || 0) + 1;
+    if (first) c.s[g] = (c.s[g] || 0) + 1;
     if (g === 'Cancelled') { if (first) c.x++; continue; }
     const q = numv(o.qty) || 1, t = totalOf(o, q);
     if (first) { c.o++; if (o.profit !== undefined && o.profit !== '' && numv(o.profit) < 20) c.l++; }
     c.r += t; c.u += q;
-    const n = String(o.productName || o.sku || '—').slice(0, 70), pp = d.p[n] = d.p[n] || [0, 0]; pp[0] += q; pp[1] += t;
+    const mk = mkOf(ch), pm = d.p[mk] = d.p[mk] || {}, n = String(o.productName || o.sku || '—').slice(0, 60), pp = pm[n] = pm[n] || [0, 0]; pp[0] += q; pp[1] += t;
   }
   Object.values(days).forEach((d) => {
     Object.values(d.c).forEach((c) => { c.r = Math.round(c.r); });
-    d.p = Object.fromEntries(Object.entries(d.p).sort((a, b) => b[1][0] - a[1][0]).slice(0, 25).map(([n, v]) => [n, [v[0], Math.round(v[1])]]));
+    Object.keys(d.p).forEach((mk) => { d.p[mk] = Object.fromEntries(Object.entries(d.p[mk]).sort((a, b) => b[1][0] - a[1][0]).slice(0, 12).map(([n, v]) => [n, [v[0], Math.round(v[1])]])); });
   });
   return days;
 }
