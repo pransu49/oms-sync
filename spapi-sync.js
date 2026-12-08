@@ -60,7 +60,9 @@ const ACT_KEYS = ['sku', 'asin', 'barcode', 'name', 'title', 'source', 'oldPrice
       if (data.verified === true || data.verified === 'live') st = 'live';
       else if (data.verified === 'not-live') st = 'not_live';
       if (!st) return;
-      const all = Object.assign({}, ACT_SEEN.get(ref.path) || {}, data), det = {};
+      const prev = ACT_SEEN.get(ref.path);   // same status + same reason as before = nothing new (e.g. "needs cost" re-saved every run)
+      if (prev && data.verified === undefined && prev.status === data.status && String(prev.error || '') === String(data.error || '')) return;
+      const all = Object.assign({}, prev || {}, data), det = {};
       ACT_KEYS.forEach((k) => { const v = all[k]; if (v == null || v === '') return; det[k] = k === 'requestedAt' ? ms(v) : (typeof v === 'string' ? v.slice(0, 80) : v); });
       const err = data.error && typeof data.error === 'string' ? data.error.slice(0, 240) : '';
       ACT_LOG.push([Date.now(), type, ref.id, st, err, det]);
