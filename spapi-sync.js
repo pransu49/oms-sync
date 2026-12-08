@@ -191,7 +191,20 @@ async function writeSnapshot() {
   // Orders sit in a fixed slot per purchase DAY (day number mod 90) so a new order only changes its own day's chunk. `rev` = unique id of this run.
   const run = 's', rev = Date.now().toString(36);
   const crypto = require('crypto');
-  const prevHashes = (prevSnapMeta && prevSnapMeta.run === run && prevSnapMeta.hashes) || {};
+  const prevHashes = JSON.parse(JSON.stringify((prevSnapMeta && prevSnapMeta.run === run && prevSnapMeta.hashes) || {}));
+  // Self-heal (owner 8 Dec 2026: 11 empty order-day chunks of Sasta Store had gone missing; the page showed NO data at all). Once a day
+  // check that every "unchanged" chunk really exists; a missing one is written again. ~95 reads per account per day.
+  let chunksCheckedAt = (prevSnapMeta && prevSnapMeta.chunksCheckedAt) || 0;
+  if (prevSnapMeta && prevSnapMeta.run === run && Date.now() - chunksCheckedAt > 864e5) {
+    try {
+      const refs = [], keys = [];
+      for (const kind of SNAP_KINDS) (prevHashes[kind] || []).forEach((h, i) => { refs.push(db.collection(SNAP_COL).doc(`${ACCOUNT_LABEL}_${sidSafe(kind)}_${run}_${i}`)); keys.push([kind, i]); });
+      const got = refs.length ? await db.getAll(...refs) : []; let miss = 0;
+      got.forEach((d, j) => { if (!d.exists) { const [k, i] = keys[j]; prevHashes[k][i] = null; miss++; } });
+      chunksCheckedAt = Date.now();
+      console.log(`Snapshot chunk check: ${refs.length} checked, ${miss} missing (rewritten now)`);
+    } catch (e) { console.log('Snapshot chunk check skipped:', e.message || e); }
+  }
   const chunks = {}, counts = {}, hashes = {}, writes = [];
   const byId = (a, b) => (String(a._id) < String(b._id) ? -1 : String(a._id) > String(b._id) ? 1 : 0);
   for (const kind of SNAP_KINDS) {
@@ -222,6 +235,7 @@ async function writeSnapshot() {
     mrpCheckedAt: mrpCheckedAt || (prevSnapMeta && prevSnapMeta.mrpCheckedAt) || null,
     feesPostedAt: feesPostedAt || (prevSnapMeta && prevSnapMeta.feesPostedAt) || null,
     shipAvg: (prevSnapMeta && prevSnapMeta.shipAvg) || null,
+    chunksCheckedAt,
   });
   // Remove chunks that are no longer used: the old per-run names (first run after this change) or indexes beyond the new count.
   if (prevSnapMeta && prevSnapMeta.run) {
@@ -231,7 +245,7 @@ async function writeSnapshot() {
       const from = prevSnapMeta.run === run ? chunks[kind] : 0;
       for (let i = from; i < was; i++) { batch.delete(db.collection(SNAP_COL).doc(`${ACCOUNT_LABEL}_${sidSafe(kind)}_${prevSnapMeta.run}_${i}`)); n++; }
     }
-    if (n) { await new Promise((r) => setTimeout(r, prevSnapMeta.run === run ? 0 : 15000)); await batch.commit(); }
+    if (n) { await new Promise((r) => setTimeout(r, 20000)   /* owner 8 Dec 2026: a page reading the old list of chunks must still find them (was 0 s -> 'chunk changed', empty page) */); await batch.commit(); }
   }
   try {
     const fs = require('fs'); fs.mkdirSync('.cache', { recursive: true });

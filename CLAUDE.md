@@ -511,3 +511,7 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   the page ~22-29 s because `proshipFreight()` in `order-fees.js` re-averaged all ~6,500 proshipIndex AWBs for EACH order without its own AWB.
   Now worked out once per index load + account (`avgFor`/`avgVal`): redraw 364 ms. Never loop over a whole index inside a per-order/per-row function.
   (The 24 Nov "SPEED" block + auto-more interval change were rolled back - they did not help.)
+- **Snapshot load fix** (owner 8 Dec 2026, Sasta Store page showed 0 everywhere): 11 empty order-day chunks (`<acct>_orders_s_<i>`) were missing,
+  the page's fetchSpapiData threw "chunk changed" and dropped ALL data. Block "Snapshot load fix" in `amazon-name-search.js` (keep it) replaces
+  fetchSpapiData: missing chunk = skipped, real errors retry 3x. `writeSnapshot()` checks once a day that every unchanged chunk exists
+  (`meta.chunksCheckedAt`, ~95 reads/account/day) and rewrites missing ones; surplus chunks are deleted 20 s after the meta switch (was 0 s).

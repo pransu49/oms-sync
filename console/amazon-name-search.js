@@ -2133,6 +2133,46 @@
   (function loop() { check(); setTimeout(loop, Date.now() - t0 < 180000 ? 2000 : 10000); })();
 } catch (e) {} })();
 
+
+/* ===== DO NOT REMOVE — Snapshot load fix (owner 8 Dec 2026, "still not searchable": Sasta Store showed 0 everywhere / "Nothing here yet").
+   Cause: 11 empty order-day pieces of the saved Amazon data were missing ("snapshot read Error: chunk changed"); the page then threw away
+   ALL data. This replaces the page's fetchSpapiData: a missing piece is skipped (it held no orders), real read errors retry 3x, 3 s apart.
+   Same reads as before. The robot also re-creates missing pieces once a day (spapi-sync.js writeSnapshot). ===== */
+(function () { try {
+  if (window.__aikmSnapFix) return; window.__aikmSnapFix = 1;
+  (function wrap(n) {
+    if (typeof window.fetchSpapiData !== "function" || typeof fbDbSpapi === "undefined") { if (n < 300) setTimeout(function () { wrap(n + 1); }, 100); return; }
+    window.fetchSpapiData = async function (acct) {
+      var SNAP = "spapiSnapshots", failed = false, out = { orders: [], inventory: [], pricing: [], syncedAt: null, missing: false, ts: Date.now() }, gone = 0;
+      for (var attempt = 0; attempt < 4; attempt++) {
+        try {
+          out.orders = []; out.inventory = []; out.pricing = []; gone = 0;
+          var meta = await fbDbSpapi.collection(SNAP).doc(acct + "_meta").get();
+          if (!meta.exists || !meta.data().run) { out.missing = true; return out; }
+          var m = meta.data(), jobs = [];
+          ["orders", "inventory", "pricing"].forEach(function (kind) {
+            for (var i = 0; i < ((m.chunks || {})[kind] || 0); i++) jobs.push(fbDbSpapi.collection(SNAP).doc(acct + "_" + kind + "_" + m.run + "_" + i).get().then(function (d) {
+              if (!d.exists) { gone++; return; }
+              var it = d.data().items || []; for (var j = 0; j < it.length; j++) out[d.data().kind || kind].push(it[j]);
+            }));
+          });
+          await Promise.all(jobs);
+          if (gone) console.warn("snapshot: " + gone + " missing piece(s) skipped for " + acct);
+          out.syncedAt = m.syncedAt || null; failed = false; break;
+        } catch (e) { console.warn("snapshot read", e); failed = true; out.orders = []; out.inventory = []; out.pricing = []; await new Promise(function (r) { setTimeout(r, 3000); }); }
+      }
+      var cutoff = new Date(Date.now() - 24 * SPAPI_ORDERS_WINDOW_DAYS * 60 * 60 * 1e3).toISOString();
+      out.orders = out.orders.filter(function (o) { return o.purchaseDate && o.purchaseDate >= cutoff; });
+      if (failed) { try { spToast("⚠ Amazon data could not load — press Refresh", true); } catch (e) {} setTimeout(function () { try { delete spapiSessionCache[acct]; } catch (e) {} }, 0); }
+      return out;
+    };
+    // the page may already have loaded EMPTY with the old code -> load again once
+    setTimeout(function () { try {
+      if (!(spapiInventoryRaw || []).length && !(spapiOrdersRaw || []).length && typeof startSpapiSync === "function") { delete spapiSessionCache[spapiCurrentAccount]; startSpapiSync(true); }
+    } catch (e) {} }, 1500);
+  })(0);
+} catch (e) {} })();
+
 /* ===== Premium Inventory table (owner 5 Dec 2026, "properly aligned and managed like big brands"): design layer only, 0 Firebase.
    Fixed column widths, top-aligned cells, joined input+button controls (Price / MAX / MRP / Manual), uniform pills, aligned GST & HSN grid.
    Scoped to #spapiInventoryTable_cards. Keep this block (before the ULTRA skin, which stays last). ===== */
