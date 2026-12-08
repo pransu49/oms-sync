@@ -330,6 +330,32 @@ async function checkPiiAccess() {
   await ref.set(out);
   console.log(`PII check (buyer address access): ${out.ok ? 'YES - full address available' : 'NO'}${out.error ? ' - ' + out.error : ''}`);
 }
+// ── Amazon balance (owner 8 Dec 2026, "fetch available balance from Seller Central", shown on the AIKM dashboard) ──
+// Finance API listFinancialEventGroups (1 call per run, 0 Firebase): OPEN groups = money Amazon holds now (Seller Central "Total balance");
+// last CLOSED group with a transfer = last payout. The reserve Amazon keeps back is NOT in any API, so "available" can't be exact.
+// Saved as `bal` in spapiSnapshots/<acct>_dash (the doc the dashboard already reads): {t total, cur, start, next, last:{a,d,st}, at}.
+async function fetchBalance() {
+  try {
+    if (apiGuard.isBlocked('finances', 'listFinancialEventGroups')) return null;
+    const res = await spClient.callAPI({ operation: 'listFinancialEventGroups', endpoint: 'finances',
+      query: { FinancialEventGroupStartedAfter: new Date(Date.now() - 45 * 864e5).toISOString(), MaxResultsPerPage: 100 } });
+    const p = res.payload || res, list = p.FinancialEventGroupList || [];
+    const amt = (m) => Number(m && (m.CurrencyAmount != null ? m.CurrencyAmount : m.Amount)) || 0;
+    const open = list.filter((g) => /open/i.test(g.ProcessingStatus || ''));
+    const closed = list.filter((g) => /closed/i.test(g.ProcessingStatus || '') && (g.FundTransferDate || g.FinancialEventGroupEnd))
+      .sort((a, b) => Date.parse(b.FundTransferDate || b.FinancialEventGroupEnd) - Date.parse(a.FundTransferDate || a.FinancialEventGroupEnd));
+    const total = open.reduce((s, g) => s + amt(g.OriginalTotal), 0);
+    const start = open.map((g) => Date.parse(g.FinancialEventGroupStart)).filter(Number.isFinite).sort((a, b) => a - b)[0] || null;
+    const L = closed[0];
+    const bal = { t: Math.round(total * 100) / 100, cur: ((open[0] || L || {}).OriginalTotal || {}).CurrencyCode || 'INR', n: open.length,
+      start, next: start ? start + 7 * 864e5 : null, at: Date.now(),
+      last: L ? { a: Math.round(amt(L.ConvertedTotal || L.OriginalTotal) * 100) / 100, d: Date.parse(L.FundTransferDate || L.FinancialEventGroupEnd) || null,
+        st: L.FundTransferStatus || '' } : null };
+    console.log(`Amazon balance: ₹${bal.t} in ${open.length} open group(s)` + (L ? ` · last payout ₹${bal.last.a} on ${new Date(bal.last.d).toISOString().slice(0, 10)} (${bal.last.st})` : ''));
+    return bal;
+  } catch (e) { console.log('Amazon balance not read:', e.message || e); return null; }
+}
+
 async function writeDashSummary() {
   const IST = 5.5 * 3600e3, now = Date.now(), dk = (ms) => new Date(ms + IST).toISOString().slice(0, 10);
   const from = dk(now - 91 * 864e5), days = {}, names = {}, open = { toShip: 0, late: 0, pending: 0 };
@@ -401,10 +427,14 @@ async function writeDashSummary() {
   });
   const used = new Set(); Object.values(days).forEach((d) => Object.keys(d.p).forEach((k) => used.add(k)));
   Object.keys(names).forEach((k) => { if (!used.has(k)) delete names[k]; });
+  const bal = await fetchBalance();
+  let prevDashBal = null;
+  if (!bal) { try { const pd = await db.collection(SNAP_COL).doc(`${ACCOUNT_LABEL}_dash`).get(); prevDashBal = pd.exists ? pd.get('bal') || null : null; } catch (e) {} }
   await db.collection(SNAP_COL).doc(`${ACCOUNT_LABEL}_dash`).set({
     account: ACCOUNT_LABEL, name: process.env.ACCOUNT_NAME || ACCOUNT_LABEL, at: now,
     ordersSyncedAt: ordersSyncedOk ? RUN_STARTED : ((prevSnapMeta && prevSnapMeta.ordersSyncedAt) || null),
     days, names, open, shipAvg: shipAvg ? shipAvg.v : null,
+    ...(bal ? { bal } : { bal: (prevDashBal || null) }),
   });
   console.log(`Dashboard summary written (~${Math.round(JSON.stringify({ days, names }).length / 1024)} KB): ${Object.keys(days).length} days, ${used.size} products, open ${JSON.stringify(open)}`);
 }

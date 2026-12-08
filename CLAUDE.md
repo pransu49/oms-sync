@@ -534,3 +534,8 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   (robot's own `robot_*` price moves excluded) and `flushActLog()` (end of run()) saves ONE doc `spapiSnapshots/<acct>_actLog` {j: JSON
   [[t,type,id,status,error,detail]]} (7 days, max 800). Page adds the still-`pending` docs of each list. Firebase: robot +1 read +1 write per run only
   when something happened (≤ ~500 + 500/day SP-API project); page ~10 reads + 1 per waiting request per open (cached 2 min).
+- **Amazon balance on the AIKM dashboard** (owner 8 Dec 2026, "fetch available balance from Seller Central, visible on /pages/aikm"): `fetchBalance()` in
+  `spapi-sync.js` (every run, 1 Finance API call `listFinancialEventGroups`, 45 days) -> field `bal` {t total of OPEN groups' OriginalTotal, cur, n, start,
+  next = start + 7 d, last:{a,d,st} newest closed group, at} in `spapiSnapshots/<acct>_dash` (if the call fails the previous `bal` is kept: +1 read only then).
+  Card "Amazon balance" (`console/aikm-balance.js`) above "Refunds pending" on `/pages/aikm`, from the dashboard's own SPD (0 extra reads). Loaded by ONE
+  script line before </body> in `page.aikm.liquid` (owner pastes). Seller Central "available balance" = total - reserve; the reserve is NOT in any API.
