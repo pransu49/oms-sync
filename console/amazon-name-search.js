@@ -1353,8 +1353,10 @@
     document.addEventListener("keydown", function (e) { if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || "")) { e.preventDefault(); inp.focus(); } });
     return true;
   }
+  var pend = null;   // text typed while the table is still loading -> sent once its search box appears (owner 8 Dec 2026)
   function push(v) {
-    var t = target(); if (!t) return;
+    var t = target(); if (!t) { pend = v; return; }
+    pend = null;
     t.value = v;
     t.dispatchEvent(new Event("input", { bubbles: true }));
     t.dispatchEvent(new KeyboardEvent("keyup", { bubbles: true, key: "a" }));
@@ -1363,8 +1365,9 @@
   function sync() {   // when the tab / view changes: show that tab's search text + placeholder
     if (!build()) return;
     var t = target();
-    if (!t) { box.style.visibility = "hidden"; last = null; return; }
-    box.style.visibility = "";
+    box.style.visibility = "";   // never hide the search box (owner 8 Dec 2026 "search option removed")
+    if (!t) { last = null; return; }
+    if (pend !== null) { var pv = pend; push(pv); last = t; return; }
     var ph = t.getAttribute("placeholder") || "Search…"; if (inp.placeholder !== ph) inp.placeholder = ph;
     if (t !== last && Date.now() - typing > 800) { inp.value = t.value || ""; clr.hidden = !inp.value; }
     last = t;
