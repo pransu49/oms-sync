@@ -36,6 +36,51 @@ const FB_OPS = { spapi: { r: 0, w: 0, d: 0 }, main: { r: 0, w: 0, d: 0 } }, FB_C
   });
 })();
 
+// ── Robot status log (owner 8 Dec 2026, "show what was sent to the robot and what the robot updated - exact status") ──
+// Every status the robot writes on a request (price / MRP / GST-HSN / stock / max qty / delete / Add ASIN / new listing) is noted here
+// and saved at the end of the run in ONE doc per account: spapiSnapshots/<acct>_actLog {j: JSON [[t, type, id, status, error, detail], ...]}
+// (last 7 days, max 800). Shown by the "Robot status" button on the Amazon page. Firebase: +1 read + 1 write per run, ONLY when something happened.
+const ACT_LOG = [], ACT_SEEN = new Map();
+const ACT_TYPES = { spapiPriceUpdates: 'price', spapiMrpUpdates: 'mrp', spapiHsnUpdates: 'gst', spapiStockUpdates: 'stock', spapiMaxQtyUpdates: 'maxqty',
+  spapiListingDeletions: 'delete', spapiAddAsin: 'addasin', spapiNewListingRequests: 'newlisting' };
+const ACT_KEYS = ['sku', 'asin', 'barcode', 'name', 'title', 'source', 'oldPrice', 'newPrice', 'livePrice', 'wantPrice', 'mrp', 'newMrp', 'oldMrp', 'seenMrp',
+  'taxCode', 'hsnCode', 'hsn', 'gst', 'qty', 'maxQty', 'newSku', 'requestedAt'];
+(function actTrack() {
+  try {
+    const F = admin.firestore, DR = F.DocumentReference.prototype, Q = F.Query.prototype, WB = F.WriteBatch.prototype;
+    const typeOf = (ref) => { try { const parts = String(ref.path || '').split('/'); return parts.length === 2 ? ACT_TYPES[parts[0]] : null; } catch (e) { return null; } };
+    const ms = (v) => (v && v.toMillis ? v.toMillis() : typeof v === 'number' ? v : v instanceof Date ? v.getTime() : null);
+    const remember = (d) => { try { if (d && d.exists && typeOf(d.ref)) ACT_SEEN.set(d.ref.path, d.data()); } catch (e) {} };
+    const oQ = Q.get; Q.get = function (...a) { return oQ.apply(this, a).then((snap) => { try { (snap.docs || []).forEach(remember); } catch (e) {} return snap; }); };
+    const oD = DR.get; DR.get = function (...a) { return oD.apply(this, a).then((d) => { remember(d); return d; }); };
+    const note = (ref, data) => {
+      const type = typeOf(ref); if (!type || !data || typeof data !== 'object') return;
+      if (type === 'price' && /^robot_/.test(ref.id)) return;   // the robot's own price moves are in "Robot changes"
+      let st = typeof data.status === 'string' ? data.status : null;
+      if (data.verified === true || data.verified === 'live') st = 'live';
+      else if (data.verified === 'not-live') st = 'not_live';
+      if (!st) return;
+      const all = Object.assign({}, ACT_SEEN.get(ref.path) || {}, data), det = {};
+      ACT_KEYS.forEach((k) => { const v = all[k]; if (v == null || v === '') return; det[k] = k === 'requestedAt' ? ms(v) : (typeof v === 'string' ? v.slice(0, 80) : v); });
+      const err = data.error && typeof data.error === 'string' ? data.error.slice(0, 240) : '';
+      ACT_LOG.push([Date.now(), type, ref.id, st, err, det]);
+      ACT_SEEN.set(ref.path, all);
+    };
+    ['set', 'update'].forEach((m) => { const o = DR[m]; DR[m] = function (...a) { try { note(this, a[0]); } catch (e) {} return o.apply(this, a); }; });
+    ['set', 'update'].forEach((m) => { const o = WB[m]; WB[m] = function (...a) { try { note(a[0], a[1]); } catch (e) {} return o.apply(this, a); }; });
+  } catch (e) { console.log('Robot status log off:', e.message || e); }
+})();
+async function flushActLog() {
+  if (!ACT_LOG.length) return;
+  try {
+    const ref = db.collection('spapiSnapshots').doc(`${ACCOUNT_LABEL}_actLog`), cur = await ref.get();
+    let old = []; try { old = JSON.parse((cur.exists && cur.get('j')) || '[]'); } catch (e) { old = []; }
+    const cut = Date.now() - 7 * 864e5, all = old.concat(ACT_LOG).filter((x) => x[0] >= cut).slice(-800);
+    await ref.set({ j: JSON.stringify(all), at: Date.now(), account: ACCOUNT_LABEL });
+    console.log(`Robot status log: ${ACT_LOG.length} new step(s) saved (${all.length} kept).`);
+  } catch (e) { console.log('Robot status log not saved:', e.message || e); }
+}
+
 // ── Quota saver (owner 12 Nov 2026: "ensure all syncs work under free limits") ──
 // The page and every robot read the SNAPSHOT (spapiSnapshots), not the old per-item collections spapiInventory /
 // spapiOrders / spapiCompetitivePricing. Writing one record per SKU there was pure cost (a bulk price change on Sasta
@@ -3262,7 +3307,7 @@ async function publishListingIndex() {
 
 async function run() {
   await apiGuard.load();
-  try { await runSync(); } finally { await apiGuard.save(); }
+  try { await runSync(); } finally { await apiGuard.save(); await flushActLog(); }
 }
 
 async function runSync() {

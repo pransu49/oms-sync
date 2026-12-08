@@ -521,3 +521,11 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
 - **Pushed price wins over a lagging report** (owner 8 Dec 2026, Savlon pushed at 117 - verified live - page kept 118): Amazon's listings report
   can carry the OLD price for hours and the inventory parse overwrote the pushed price. Now the parse keeps our own price for 12 h
   (`manualHold_<acct>` map + `RECENT_PUSH` of this run). +1 read per sync run (~500/day SP-API project).
+- **Robot status** (owner 8 Dec 2026, "show what was sent to the robot and what the robot updated - exact status"): header button "Robot status"
+  (`console/robot-status.js`, loader block `aikmRobotStatusJs` in `amazon-name-search.js` — keep it). Pop-up per account: every price / MRP / GST-HSN /
+  stock / max qty / delete / Add ASIN / new-listing request with its step: Waiting for robot -> Sent to Amazon · checking -> Live / Done, or Failed +
+  Amazon's reason / Needs your action; KPI chips, type chips, search, history line ("Waiting 2:10 → Sent 2:16 → Live 2:31"); red badge = failed (7 days).
+  Robot side: `actTrack()` in `spapi-sync.js` (prototype wrap like the usage meter) notes every status / verified write on those 8 collections
+  (robot's own `robot_*` price moves excluded) and `flushActLog()` (end of run()) saves ONE doc `spapiSnapshots/<acct>_actLog` {j: JSON
+  [[t,type,id,status,error,detail]]} (7 days, max 800). Page adds the still-`pending` docs of each list. Firebase: robot +1 read +1 write per run only
+  when something happened (≤ ~500 + 500/day SP-API project); page ~10 reads + 1 per waiting request per open (cached 2 min).
