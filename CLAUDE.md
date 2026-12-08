@@ -266,6 +266,11 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   Orders without a mapped cost are NOT in profit (only counted in m). Firebase: +1 main read + 1 SP-API write per full run (~60 + 60/day, 5 accounts). The dashboard (`/pages/aikm`, Shopify template `page.aikm.liquid`) reads only these
   4 docs for Amazon (4 reads per open); non-Amazon channels still come from OMS until it is off. Keep the doc small (top 40 products/day).
 
+- **Dashboard: Meesho / Snapdeal / other channels** (owner 8 Dec 2026): `saveChannelDash()` in `sync.js` (every OMS sync, after pushToFirestore) writes ONE doc
+  OMS `aikm_admin/channelDash` {days: JSON string {YYYY-MM-DD:{c:{<OMS channel>:{o,r,u,x cancelled,l profit<20}}, s:{status group:n}, p:{product:[u,r]}}}, open:{<channel>:{ship,late,can,ret}}, hash, seeded}.
+  Non-Amazon channels only; live 15-day export replaces its days, older days kept (92 max); first run seeded from omsArchive. Written only when the hash changes.
+  The dashboard (`page.aikm.liquid`) reads this ONE doc instead of the ~43 OMS order chunks (OMS dates are dd-mm-yyyy - Date.parse misread them).
+  Firebase: ~144 reads + <=144 writes/day OMS project; dashboard 1 read per open.
 - **ProShip (Prozo) courier for Amazon self-ship** (owner 13 Nov 2026): robot `proship.js`, workflow `proship.yml` (on command only, modes
   check / ship / sync / cancel; secrets `PROSHIP_USERNAME` + `PROSHIP_PASSWORD` = an API user from ProShip -> Settings -> Manage Users).
   Console panel `console/proship-tab.js` — since 14 Nov 2026 (owner: "aggregator dashboard like Shiprocket, ProShip INSIDE Amazon Self-Ship")

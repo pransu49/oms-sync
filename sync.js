@@ -416,9 +416,82 @@ async function main() {
     return;
   }
   await pushToFirestore(orders);
+  await saveChannelDash(orders).catch((e) => console.log('Channel dashboard summary skipped:', e.message || e));
   await saveReadyToConfirm(orders);
   slaCheck(orders);
   console.log('Done.');
+}
+
+// ---- AIKM dashboard: Meesho / Snapdeal / Flipkart / Shopify sales per day (owner 8 Dec 2026) ----
+// ONE small doc aikm_admin/channelDash in this (OMS) project, read once per dashboard open (instead of ~43 order chunks).
+// days: { 'YYYY-MM-DD': { c: { <channel>: { o orders, r revenue, u units, x cancelled, l low-profit } }, s: { status group: orders }, p: { product: [units, revenue] } } }
+// The live export (15 days) replaces its own days; older days are kept (max 92). First run seeds older days from omsArchive (shipped orders only).
+// Amazon channels are left out (the dashboard takes Amazon from SP-API). No buyer details are stored.
+// Firebase: 1 read + 1 write per sync run, the write only when something changed (~144 reads + <=144 writes/day, OMS project).
+const isAmz = (ch) => /amazon/i.test(String(ch || ''));
+function stGroup(s) {
+  s = String(s || '');
+  if (/cancel/i.test(s)) return 'Cancelled'; if (/rto|return/i.test(s)) return 'Returns / RTO'; if (/deliver/i.test(s)) return 'Delivered';
+  if (/^(new|ready to ship|packed|pending)$/i.test(s.trim())) return 'To ship'; if (/ship|transit|dispatch|pickup|out for/i.test(s)) return 'Shipped / in transit'; return 'Other';
+}
+const numv = (v) => { const n = parseFloat(String(v == null ? '' : v).replace(/[,₹\s]/g, '')); return isFinite(n) ? n : 0; };
+function dayStats(rows, totalOf) {
+  const days = {}, seen = {};
+  for (const o of rows) {
+    if (isAmz(o.channel)) continue;
+    const k = toIso(o.orderDate); if (!k) continue;
+    const ch = String(o.channel || 'Other').trim() || 'Other';
+    const d = days[k] = days[k] || { c: {}, s: {}, p: {} }, c = d.c[ch] = d.c[ch] || { o: 0, r: 0, u: 0, x: 0, l: 0 };
+    const id = ch + '|' + (o.channelOrderId || o.invoiceNumber || o.awb || o.channelSubOrderId), first = !seen[id]; seen[id] = 1;
+    const g = stGroup(o.status);
+    if (first) d.s[g] = (d.s[g] || 0) + 1;
+    if (g === 'Cancelled') { if (first) c.x++; continue; }
+    const q = numv(o.qty) || 1, t = totalOf(o, q);
+    if (first) { c.o++; if (o.profit !== undefined && o.profit !== '' && numv(o.profit) < 20) c.l++; }
+    c.r += t; c.u += q;
+    const n = String(o.productName || o.sku || '—').slice(0, 70), pp = d.p[n] = d.p[n] || [0, 0]; pp[0] += q; pp[1] += t;
+  }
+  Object.values(days).forEach((d) => {
+    Object.values(d.c).forEach((c) => { c.r = Math.round(c.r); });
+    d.p = Object.fromEntries(Object.entries(d.p).sort((a, b) => b[1][0] - a[1][0]).slice(0, 25).map(([n, v]) => [n, [v[0], Math.round(v[1])]]));
+  });
+  return days;
+}
+async function saveChannelDash(orders) {
+  const db = admin.firestore(), ref = db.collection('aikm_admin').doc('channelDash');
+  const prev = (await ref.get()).data() || {};
+  let old = {};
+  try { old = JSON.parse(prev.days || '{}'); } catch (e) {}
+  if (!prev.seeded) {   // once: older days from the 60-day archive (shipped orders only; revenue = price x qty + shipping x qty)
+    try {
+      const arc = [];
+      (await db.collection('aikm_admin').doc('omsArchive').collection('chunks').get()).forEach((d) => (d.data().orders || []).forEach((o) => arc.push(o)));
+      old = Object.assign(dayStats(arc, (o, q) => (numv(o.price) + numv(o.shippingCharge)) * q), old);
+      console.log(`Channel dashboard: seeded ${Object.keys(old).length} day(s) from the archive (${arc.length} lines).`);
+    } catch (e) { console.log('Archive seed skipped:', e.message || e); }
+  }
+  const live = dayStats(orders, (o, q) => numv(o.total) || (numv(o.price) + numv(o.shippingCharge)) * q);
+  const lk = Object.keys(live).sort(), from = lk[0] || '9999';
+  const cut = new Date(Date.now() + 5.5 * 3600e3 - 92 * 864e5).toISOString().slice(0, 10);
+  const days = {};
+  Object.keys(old).forEach((k) => { if (k < from && k >= cut) days[k] = old[k]; });
+  Object.assign(days, live);
+  // open work right now (Needs attention): to ship, past SLA, cancel requested, returns started - per channel
+  const open = {}, ids = {}, today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10), wk = new Date(Date.now() + 5.5 * 3600e3 - 6 * 864e5).toISOString().slice(0, 10);
+  for (const o of orders) {
+    if (isAmz(o.channel)) continue;
+    const ch = String(o.channel || 'Other').trim() || 'Other', id = ch + '|' + (o.channelOrderId || o.awb), st = String(o.status || '').trim();
+    if (ids[id]) continue; ids[id] = 1;
+    const x = open[ch] = open[ch] || { ship: 0, late: 0, can: 0, ret: 0 };
+    if (/^(new|ready to ship|packed|pending)$/i.test(st)) { x.ship++; const sl = toIso(o.slaDate); if (sl && sl < today) x.late++; }
+    if (st === 'Cancel Init' && toIso(o.orderDate) >= wk) x.can++;
+    if (st === 'Return Init') x.ret++;
+  }
+  const body = JSON.stringify({ days, open });
+  const hash = crypto.createHash('md5').update(body).digest('hex');
+  if (hash === prev.hash && prev.seeded) { console.log('Channel dashboard: unchanged.'); return; }
+  await ref.set({ days: JSON.stringify(days), open, hash, seeded: true, at: admin.firestore.FieldValue.serverTimestamp() });
+  console.log(`Channel dashboard saved: ${Object.keys(days).length} day(s), ~${Math.round(body.length / 1024)} KB.`);
 }
 
 // OMS Guru exports at most ~15 days at a time, so the archive asks for 14-day windows and joins them.
