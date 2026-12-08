@@ -62,7 +62,7 @@
         var L = b.last;
         return '<div class="ab-t"><div class="ab-n">' + esc(nm) + "<small>" + ago(b.at) + "</small></div>" +
           '<div class="ab-v' + (b.t < 0 ? " neg" : "") + '">' + inr(b.t) + "</div>" +
-          '<div class="ab-l">Next payout ~<b>' + day(b.next) + "</b>" + (b.start ? " · since " + day(b.start) : "") + "<br>" +
+          '<div class="ab-l">' + (b.next ? "Next payout ~<b>" + day(b.next) + "</b>" + (b.start ? " · since " + day(b.start) : "") : "No open balance") + "<br>" +
           (L ? "Last payout <b>" + inr(L.a) + "</b> on " + day(L.d) + (L.st && !/succe/i.test(L.st) ? " (" + esc(L.st.toLowerCase()) + ")" : "") : "No payout in 45 days") + "</div></div>";
       }).join("") + "</div>" +
       '<div class="ab-note">This is Amazon\'s <b>total balance</b> (same as Seller Central). Your <b>available balance</b> = this minus the reserve Amazon holds for returns and claims — Amazon does not share the reserve through its API. A minus amount means fees / refunds are more than sales so far in this cycle.</div>';
