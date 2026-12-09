@@ -1163,16 +1163,17 @@
       ref.set({ sla: sla, acct: selAcct, onlyNew: false, status: "queued", step: "Waiting for the server\u2026", createdAt: firebase.firestore.FieldValue.serverTimestamp() })
         .then(function () {
           if (lblUnsub) lblUnsub();
-          lblUnsub = ref.onSnapshot(function (doc) {
+          lblUnsub = ref.onSnapshot(function snap(doc) {
             if (!doc.exists) return;
             var j = doc.data(), st = j.status || "queued", head = "<b>Labels SLA " + esc(j.sla || sla) + "</b> \u2014 ";
+            if (fsWait(j, function () { snap(doc); })) { show("psLblStatus", head + "preparing the PDF\u2026", "run"); return; }
             if (st === "queued" || st === "running") { show("psLblStatus", head + esc(j.step || "Starting\u2026"), "run"); return; }
             lblBusy = false;
             if (st === "failed") { show("psLblStatus", head + "could not make the labels. " + esc(j.step || ""), "bad"); return; }
             if (j.url) {
-              show("psLblStatus", head + "<b>" + j.count + ' labels ready</b> <a class="ps-dl" href="' + esc(j.url) + '" rel="noopener"><i class="ti ti-download"></i> Download PDF</a>' +
+              show("psLblStatus", head + "<b>" + j.count + ' labels ready</b> <a class="ps-dl" href="' + esc(j.url) + '" rel="noopener"' + dlA(j) + '><i class="ti ti-download"></i> Download PDF</a>' +
                 (j.noLabel && j.noLabel.length ? '<div class="nb-muted nb-small" style="margin-top:6px;">' + j.noLabel.length + " label(s) not returned: " + esc(j.noLabel.slice(0, 5).join(", ")) + "</div>" : ""), "ok");
-              if (fresh) { fresh = false; var x = document.createElement("a"); x.href = j.url; x.rel = "noopener"; document.body.appendChild(x); x.click(); setTimeout(function () { x.remove(); }, 500); }
+              if (fresh) { fresh = false; var x = document.createElement("a"); x.href = j.url; x.rel = "noopener"; if (j.fname) x.download = j.fname; document.body.appendChild(x); x.click(); setTimeout(function () { x.remove(); }, 500); }
             } else show("psLblStatus", head + esc(j.step || "No labels."), "");
           }, function () { lblBusy = false; });
           return window.aikmGhDispatch("nimbus-labels.yml", { job_id: ref.id });
@@ -1180,6 +1181,27 @@
         .catch(function (e) { lblBusy = false; show("psLblStatus", "Could not start: " + esc(e.message || e), "bad"); });
     }
 
+    /* Label PDF kept in Firestore (owner 9 Dec 2026: Cloud Storage refused - Google billing account suspended). The robot gives url
+       "fs:<job>" + pieces labelFiles/<job>_<i> {b bytes, i, n, name}; joined here into one PDF (download link with the real file name). */
+    var fsDone = {};
+    function dlA(j) { return j.fname ? ' download="' + esc(j.fname) + '"' : ""; }
+    function fsWait(j, again) {
+      if (!j.url || !/^fs:/.test(j.url)) return false;
+      var k = j.url, c = fsDone[k];
+      if (c && c.u) { j.url = c.u; j.fname = c.name; return false; }
+      if (c === "err") { j.url = ""; j.step = "The PDF was made but could not be downloaded \u2014 reload the page and press Label / Download again."; return false; }
+      if (!c) {
+        fsDone[k] = "wait";
+        db().collection("labelFiles").where("job", "==", k.slice(3)).get().then(function (q) {
+          var ps = q.docs.map(function (x) { return x.data(); }).sort(function (a, b) { return a.i - b.i; });
+          if (!ps.length || ps.length !== ps[0].n) throw new Error("pieces missing");
+          var blob = new Blob(ps.map(function (x) { return x.b.toUint8Array(); }), { type: "application/pdf" });
+          fsDone[k] = { u: URL.createObjectURL(blob), name: ps[0].name || "Labels.pdf" };
+          again();
+        }).catch(function (e) { console.warn("label pieces:", e); fsDone[k] = "err"; again(); });
+      }
+      return true;
+    }
     function runLabelJob(job, title, rowBtn) {
       var d = db();
       if (!d) { alert("Still connecting \u2014 try again in a few seconds."); return; }
@@ -1202,19 +1224,20 @@
       ref.set(Object.assign({ onlyNew: false, status: "queued", step: "Waiting for the server\u2026", createdAt: firebase.firestore.FieldValue.serverTimestamp() }, job))
         .then(function () {
           if (lblUnsub) lblUnsub();
-          lblUnsub = ref.onSnapshot(function (doc) {
+          lblUnsub = ref.onSnapshot(function snap(doc) {
             if (!doc.exists) return;
             var j = doc.data(), st = j.status || "queued";
+            if (fsWait(j, function () { snap(doc); })) { stepTxt = "Preparing the PDF\u2026"; return; }
             if (st === "queued" || st === "running") { stepTxt = j.step || "Starting\u2026"; show("psLblStatus", head + esc(stepTxt), "run"); return; }
             done();
             if (st === "failed") { show("psLblStatus", head + "could not make the labels. " + esc(j.step || ""), "bad"); finish('<span>\u26a0 ' + esc(title) + " failed after " + secs() + " s</span>"); return; }
-            if (j.url) finish('<span>\u2713 ' + esc(title) + " ready in <b>" + secs() + ' s</b> \u00b7 <a href="' + esc(j.url) + '" rel="noopener">Download again</a></span>');
+            if (j.url) finish('<span>\u2713 ' + esc(title) + " ready in <b>" + secs() + ' s</b> \u00b7 <a href="' + esc(j.url) + '" rel="noopener"' + dlA(j) + '>Download again</a></span>');
             else finish("<span>" + esc(j.step || "No labels.") + "</span>");
             if (j.url) {
-              show("psLblStatus", head + "<b>" + j.count + ' label' + (j.count > 1 ? "s" : "") + ' ready</b> <a class="ps-dl" href="' + esc(j.url) + '" rel="noopener"><i class="ti ti-download"></i> Download PDF</a>' +
+              show("psLblStatus", head + "<b>" + j.count + ' label' + (j.count > 1 ? "s" : "") + ' ready</b> <a class="ps-dl" href="' + esc(j.url) + '" rel="noopener"' + dlA(j) + '><i class="ti ti-download"></i> Download PDF</a>' +
                 (j.noLabel && j.noLabel.length ? '<div class="nb-muted nb-small" style="margin-top:6px;">' + j.noLabel.length + " label(s) not returned by ProShip: " + esc(j.noLabel.slice(0, 5).join(", ")) + "</div>" : "") +
                 (j.missingCount ? '<div class="nb-muted nb-small" style="margin-top:6px;">' + j.missingCount + " order(s) have no ProShip shipment: " + esc((j.missing || []).slice(0, 5).join(", ")) + "</div>" : ""), "ok");
-              if (fresh) { fresh = false; var x = document.createElement("a"); x.href = j.url; x.rel = "noopener"; document.body.appendChild(x); x.click(); setTimeout(function () { x.remove(); }, 500); }
+              if (fresh) { fresh = false; var x = document.createElement("a"); x.href = j.url; x.rel = "noopener"; if (j.fname) x.download = j.fname; document.body.appendChild(x); x.click(); setTimeout(function () { x.remove(); }, 500); }
             } else show("psLblStatus", head + esc(j.step || "No labels."), "");
           }, function () { done(); });
           return window.aikmGhDispatch("nimbus-labels.yml", { job_id: ref.id });

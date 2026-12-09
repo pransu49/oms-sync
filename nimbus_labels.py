@@ -107,6 +107,32 @@ def dd_text(ymd_s):
 
 
 # ---------------------------------------------------------------- 2. shipments from NimbusPost
+
+# Label PDF storage (owner 9 Dec 2026: 269 labels failed - Cloud Storage answered 403 "The billing account for the owning project is disabled
+# in state delinquent"). First the bucket (signed 24 h link); if that fails, the PDF is kept in main Firestore `labelFiles/<job>_<i>` as
+# ~900 KB byte pieces (staff-only rules, deleted after 2 days) and the job gets url "fs:<job>" - console/proship-tab.js joins the pieces.
+def save_label_file(job_id, data, fname):
+    try:
+        blob = storage.bucket(BUCKET, app=main_app).blob(f'labels/{job_id}.pdf')
+        blob.upload_from_string(data, content_type='application/pdf')
+        return blob.generate_signed_url(version='v4', expiration=dt.timedelta(hours=24), method='GET',
+                                        response_disposition=f'attachment; filename="{fname}"')
+    except Exception as e:
+        print('Cloud Storage upload failed - saving the PDF in Firestore instead:', str(e)[:200])
+    try:  # old pieces (> 2 days) go first - buyer names/addresses are on labels
+        cut = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=2)
+        for d in db.collection('labelFiles').where('at', '<', cut).limit(200).stream():
+            d.reference.delete()
+    except Exception as e:
+        print('labelFiles clean-up skipped:', e)
+    size = 900_000
+    parts = [data[i:i + size] for i in range(0, len(data), size)] or [b'']
+    for i, part in enumerate(parts):
+        db.collection('labelFiles').document(f'{job_id}_{i}').set({'b': part, 'i': i, 'n': len(parts), 'name': fname, 'job': job_id,
+                                                                   'at': firestore.SERVER_TIMESTAMP})
+    print(f'PDF saved in Firestore: {len(parts)} piece(s), {round(len(data) / 1024)} KB')
+    return f'fs:{job_id}'
+
 def nb_get(url):
     for i in range(5):
         r = requests.get(url, headers=NBH, timeout=60)
@@ -479,15 +505,10 @@ def main():
         stamp(out[-1], orders[k]['items'], i + 1, len(final), dd_text(dds.get(k)))
     data = out.tobytes(garbage=3, deflate=True)
 
-    name = f'labels/{job_ref.id}.pdf'
-    bucket = storage.bucket(BUCKET, app=main_app)
-    blob = bucket.blob(name)
-    blob.upload_from_string(data, content_type='application/pdf')
     stamp_ist = dt.datetime.now(IST).strftime('%d-%m-%Y %H%M')
     fname = (f'Label {final[0]} ({stamp_ist}).pdf' if len(final) == 1 else f'Self-Ship Labels {len(final)} orders ({stamp_ist}).pdf') if pick_ids \
         else f"{'Self-Ship' if ps_count else 'NimbusPost'} Labels SLA {sla} ({stamp_ist}).pdf"
-    url = blob.generate_signed_url(version='v4', expiration=dt.timedelta(hours=24), method='GET',
-                                   response_disposition=f'attachment; filename="{fname}"')
+    url = save_label_file(job_ref.id, data, fname)
     now = int(time.time() * 1000)
     keep = {k: v for k, v in printed.items() if now - int(v) < 20 * 864e5}
     for k in final:

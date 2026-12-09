@@ -324,6 +324,10 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   now tries the start 3x; a saved job it could not start stays "queued" (no longer marked failed / deleted) and `tools/ship-pickup.js`
   (job `pickup` in proship.yml, every OMS-triggered ProShip run ~10 min) starts the OLDEST job still queued 2+ min after saving (max 12 h old,
   once per 30 min per job, only when no ProShip dispatch run is queued/running). 5 reads/run (~720/day main project).
+  LABEL PDF FALLBACK (owner 9 Dec 2026: 269 labels failed - Cloud Storage bucket `aikm-shipping-labels` answered 403 "billing account ...
+  disabled in state delinquent"): nimbus_labels.py `save_label_file()` tries the bucket first; on failure the PDF goes to main Firestore
+  `labelFiles/<job>_<i>` {b bytes ~900 KB, i, n, name, job, at} (pieces > 2 days old deleted at the next fallback save) and the job url = "fs:<job>";
+  proship-tab.js `fsWait()` joins the pieces into a Blob download with the real file name. ~5-8 writes + reads per big label job.
   SHIPPED LEAVE "To ship" at once (liveShip -> Shipped tab). Tab "Failed" (shown only when >0) = orders the LAST ship job could not ship,
   reason in Status, can be re-shipped from there. Follows the NEWEST proshipJobs doc of the last 12 h on every computer (1 read per load, owner 19 Nov 2026), else this browser's own last job. #hubJobBar = "Last ship job · time · Sent N · Shipped N · Failed N" (+ progress while running).
   Shipped KPIs by ProShip status bucket (bucketOf, owner 15 Nov 2026): Pickup pending = ORDER_PLACED/PICKUP_PENDING/OUT_FOR_PICKUP/AWB_REGISTERED/...,
