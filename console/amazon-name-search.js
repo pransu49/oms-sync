@@ -2145,6 +2145,19 @@
     .catch(function () { if (!done) { done = true; clearTimeout(t); add("main"); } });
 } catch (e) {} })();
 
+/* ===== Mapping search: wait for a short pause in typing (owner 9 Dec 2026 "mapping slow"). Measured: every key in the mapping
+   window's search re-matched ~6,700 LOTS items (~200 ms per key, typing felt stuck). Now the search runs once, 180 ms after the last key. ===== */
+(function () { try {
+  if (window.__aikmMapDebounce) return; window.__aikmMapDebounce = 1;
+  var tm = null;
+  document.addEventListener("input", function (e) {
+    var t = e.target; if (!t || t.id !== "spapiMatchModalInput" || e.__aikmLate) return;
+    e.stopImmediatePropagation();
+    clearTimeout(tm);
+    tm = setTimeout(function () { var ev = new Event("input", { bubbles: true }); ev.__aikmLate = true; t.dispatchEvent(ev); }, 180);
+  }, true);
+} catch (e) {} })();
+
 /* ===== DO NOT REMOVE — FAST SNAPSHOT LOADER (owner 9 Dec 2026, "tool slow / lagging"). Measured on Sasta Store: the saved Amazon data is
    ~19 MB in ~96 pieces; the page read them through the Firebase library, which shares ONE browser copy between all open tool tabs
    ("Failed to obtain primary lease") and writes every piece into it -> 1-3 MIN of "Loading…" (one piece took 8 s). Now:

@@ -568,3 +568,14 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   "New price" box (red below safe min), "Push new prices" -> SP-API `spapiPriceUpdates/<acct>_<sku %2F>` (source dash-stopped) and
   "Relist at new price" -> SP-API `spapiAddAsin/<acct>_<ASIN>` (wantPrice, source dash-relist; robot makes a NEW SKU and deletes the old).
   Written by Firestore REST `documents:commit` with the staff token, confirm box first, rows below the safe price are never sent. 1 write per product.
+- **Speed fixes** (owner 9 Dec 2026, "tool lagging / slow - robot adding, mapping"). Measured first:
+  PAGE: Sasta Store's snapshot = ~19 MB in ~96 pieces; the Firebase library (multi-tab persistence shared by ALL open tool tabs, "Failed to obtain
+  primary lease") took 1-3 MIN to load it (one piece 8 s). Block "FAST SNAPSHOT LOADER" in `amazon-name-search.js` (keep it) = `window.aikmFastSnap(acct)`:
+  Firestore REST batchGet (25 pieces per call, staff token) + browser Cache Storage `aikm-snap` keyed by meta.hashes -> first load ~3 s, repeat ~0.3 s,
+  only changed pieces downloaded. Used by the page's fetchSpapiData; the stub `theme-snippets/amazon-fast-load.html` (owner pastes above </body> in
+  page.amazon.liquid) makes the FIRST load use it too. Mapping search: block "Mapping search: wait for a short pause" debounces #spapiMatchModalInput
+  (was ~200 ms per key re-matching 6,700 LOTS items).
+  ROBOT: Sasta full runs took up to 35 min (competitor prices ~20 min, GST/HSN re-read of ~300 SKUs ~7 min because central-inventory STOCK changes marked
+  them "changed"). Now GST/HSN is re-read only for new / renamed / re-ASINed / re-categorised listings or missing GST/HSN, and written only when it differs;
+  tool requests (`applyUserRequests()`: price, max qty, stock, MRP, GST/HSN, Add ASIN, new listing, delete) also run every ~3 min DURING the competitor-price
+  step (`maybeUserRequests()`) and once after it, so a request sent during a full run no longer waits for the next run. ~+2,000 reads/day max SP-API project.
