@@ -616,16 +616,15 @@
     }
     function freightAvg() { freightMedian(""); return frAll; }
     function isSelfShipPending(o) {
-      if (!/amazon/i.test(o.channel || "") || String(o.awb || "").trim()) return false;
       var st = String(o.status || "").trim();
+      /* cancel requests (owner 9 Dec 2026): Self-Ship AND Easy Ship ones (most have an Amazon ATS label already), until Amazon shows Canceled */
+      if (/amazon/i.test(o.channel || "") && /^cancel init$/i.test(st)) { var cc = (shipCheck || {})[nid(o.channelOrderId)]; return !(cc && cc.v === "cancelled"); }
+      if (!/amazon/i.test(o.channel || "") || String(o.awb || "").trim()) return false;
       /* owner 19 Nov 2026 ("this is an Easy Ship order, why in Self-Ship"): OMS has no Easy Ship flag - Amazon's own order data
          (shipCheck, from the SP-API snapshot) decides: Easy Ship / cancelled on Amazon / real AWB elsewhere -> not Self-Ship */
       var scv0 = (shipCheck || {})[nid(o.channelOrderId)]; if (scv0 && (scv0.v === "cancelled" || scv0.v === "easyship" || scv0.v === "shipped_real")) return false;
       /* owner 19 Nov 2026: "New" orders WITHOUT a buyer phone are shown too (phone box on the row; the robot uses a phone
          saved from the owner's file, else our pickup number) - before they were hidden */
-      /* owner 9 Dec 2026 ("buyer cancellation requests are not shown - we have to cancel those on Amazon"): OMS status
-         "Cancel Init" = the buyer asked Amazon to cancel. Listed in their own "Cancel requests" tab, never shippable. */
-      if (/^cancel init$/i.test(st)) return true;
       if (/^(new|ready to ship|pending|confirmed)$/i.test(st)) return true;
       /* owner 18 Nov 2026 ("these orders are not reflecting"): OMS shows "Shipped" but there is NO tracking number in OMS and
          no ProShip shipment - nobody really shipped them. Show them (SLA up to 7 days back), not ticked, with a warning. */
@@ -685,9 +684,12 @@
       }
       if (/^cancel init$/i.test(String(o.status || "").trim())) {
         r.cancelReq = true; r.state = "bad"; r.omsShipped = false; r.sel = false; r.loss = false;
-        var shc = liveShip(id);
-        r.note = shc ? "Buyer asked to cancel \u2014 ALREADY BOOKED (AWB " + shc.a + "): cancel the shipment if not picked up, then cancel on Amazon"
-          : "Buyer asked to cancel \u2014 do NOT ship. Cancel it on Amazon (reason: Buyer cancelled)";
+        var shc = liveShip(id), cc = (shipCheck || {})[id] || {}, omsAwb = String(o.awb || "").trim(), shippedAmz = /shipped|delivered/i.test(cc.amz || "");
+        r.cancelEs = !!cc.es || /^ats$/i.test(String(o.courier || "").trim());
+        r.note = (r.cancelEs ? "Easy Ship \u00b7 " : "Self-ship \u00b7 ") + (shippedAmz ? "Amazon already shows " + cc.amz + " \u2014 too late to cancel; refuse / return the parcel"
+          : shc ? "booked on ProShip (AWB " + shc.a + "): cancel that shipment, then cancel on Amazon"
+          : r.cancelEs && omsAwb ? "label made (AWB " + omsAwb + "), not picked up yet \u2014 cancel on Amazon now, keep the parcel"
+          : "do NOT ship \u2014 cancel on Amazon (reason: Buyer cancelled)") + (cc.amz && !shippedAmz ? " \u00b7 Amazon: " + cc.amz : "");
       }
       return r;
     }

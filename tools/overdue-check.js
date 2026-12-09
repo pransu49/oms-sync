@@ -16,11 +16,13 @@ async function json(db, col, id) {
   const days = +(process.env.DAYS || 10), from = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
   const want = {};
   (await require('../oms-chunks').cachedChunks(oms.collection('aikm_admin').doc('omsOrders').collection('chunks'))).forEach((d) => (d.get('orders') || []).forEach((o) => {
-    if (!/amazon/i.test(o.channel || '') || String(o.awb || '').trim()) return;
-    const st = String(o.status || '').trim(), isNew = /^(new|ready to ship|pending|confirmed|cancel init)$/i.test(st);   // cancel init = buyer asked to cancel (owner 9 Dec 2026): Amazon 'cancelled' hides it
+    const st = String(o.status || '').trim(), ci = /^cancel init$/i.test(st);
+    // cancel init = buyer asked to cancel (owner 9 Dec 2026) - checked even WITH an AWB (most are Easy Ship / ATS labels already made)
+    if (!/amazon/i.test(o.channel || '') || (String(o.awb || '').trim() && !ci)) return;
+    const isNew = ci || /^(new|ready to ship|pending|confirmed)$/i.test(st);
     if (!isNew && !/^shipped$/i.test(st)) return;
     const s = ymd(o.slaDate); if (!isNew && (!s || s < from)) return;
-    const k = nid(o.channelOrderId); if (k && !want[k]) want[k] = { ch: o.channel, sla: s, isNew, item: String(o.productName || '').slice(0, 40), unk: /^unknown$/i.test(String(o.buyerAddress1 || '').trim()) };
+    const k = nid(o.channelOrderId); if (k && !want[k]) want[k] = { ch: o.channel, sla: s, isNew, ci, item: String(o.productName || '').slice(0, 40), unk: /^unknown$/i.test(String(o.buyerAddress1 || '').trim()) };
   }));
   const ids = Object.keys(want);
   console.log('OMS Amazon orders checked (Shipped without AWB since', from, '+ all New):', ids.length, '· New:', ids.filter((k) => want[k].isNew).length);
@@ -37,15 +39,16 @@ async function json(db, col, id) {
     const a = amz[k], p = px[k] || px['#' + k], n = nb[k] || nb['#' + k], z = zp[k] || zp['#' + k];
     const liveAwb = [p, n, z].find((x) => x && x.a && x.s !== 'cancelled');
     let v;
-    if (a && /cancel/i.test(a.st || '')) v = 'cancelled';
+    if (want[k].ci) v = a && /cancel/i.test(a.st || '') ? 'cancelled' : 'cancelreq';
+    else if (a && /cancel/i.test(a.st || '')) v = 'cancelled';
     else if (liveAwb) v = 'shipped_real';
     else if (a && a.es) v = 'easyship';
     else if (a && /unshipped|pending/i.test(a.st || '')) v = 'unshipped';
     else if (a && /shipped|delivered/i.test(a.st || '')) v = 'amazon_shipped_no_awb';
     else v = 'unknown_on_amazon';
     // OMS "New" orders: only the ones Self-Ship must NOT show are kept (Easy Ship / cancelled / real AWB) - keeps the doc small
-    if (want[k].isNew && !['easyship', 'cancelled', 'shipped_real'].includes(v)) return;
-    out[k] = { v, acct: a ? a.acct : '', amz: a ? a.st : '', sla: want[k].sla, conf: conf[k] ? 1 : 0, unk: want[k].unk ? 1 : 0 };
+    if (want[k].isNew && !want[k].ci && !['easyship', 'cancelled', 'shipped_real'].includes(v)) return;
+    out[k] = { v, acct: a ? a.acct : '', amz: a ? a.st : '', es: a && a.es ? 1 : 0, ci: want[k].ci ? 1 : 0, sla: want[k].sla, conf: conf[k] ? 1 : 0, unk: want[k].unk ? 1 : 0 };
     (groups[v] = groups[v] || []).push(k);
   });
   Object.keys(groups).forEach((g) => {
