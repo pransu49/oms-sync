@@ -47,11 +47,20 @@
     "#ssCard .ss-ck{width:28px;padding-right:0}#ssCard tr.on td{background:#FBF6E9}",
     "#ssCard .ss-np input{width:78px;border:1px solid var(--line,#E9E5DB);border-radius:7px;padding:4px 6px;font:600 12.5px Inter,sans-serif;text-align:right}#ssCard .ss-np input.low{border-color:#F04438;background:#FEF3F2;color:#B42318}",
     "#ssToast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:#0F1E35;color:#fff;font:600 13px Inter,sans-serif;padding:10px 16px;border-radius:10px;opacity:0;transition:.25s;z-index:9999;max-width:80vw}#ssToast.on{opacity:1;transform:translate(-50%,0)}#ssToast.bad{background:#B42318}",
+    /* COMPACT + scroll (owner 9 Dec 2026) */
+    "#ssCard .ss-w{max-height:560px;overflow:auto;border-top:1px solid var(--line,#E9E5DB)}#ssCard thead th{position:sticky;top:0;background:#fff;z-index:2;padding:6px 8px}",
+    "#ssCard td{padding:6px 8px}#ssCard table{font-size:12px}#ssCard .ss-n{font-size:12px;max-width:300px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}",
+    "#ssCard .ss-m{font-size:11px;margin-top:1px}#ssCard .ss-s{font-size:11px;margin-top:1px}#ssCard .ss-p{font-size:10.5px;padding:1px 7px}",
+    "#ssCard .ss-cl{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}",
+    "#ssCard .ss-row2{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:3px}#ssCard .ss-row2 .ss-fix{margin:0;padding:1px 6px;font-size:11px}#ssCard .ss-row2 .ss-act{margin:0;gap:8px}#ssCard .ss-act a{font-size:11px}",
+    "#ssCard .ss-np input{width:68px;padding:3px 5px;font-size:12px}#ssCard .ss-np .ss-s{white-space:nowrap}",
+    "#ssCard .ss-f{padding:0 18px 6px;gap:5px}#ssCard .ss-f button{padding:3px 9px;font-size:11.5px}#ssCard .ss-f .ss-sep{width:1px;height:18px;background:var(--line,#E9E5DB);margin:0 3px}",
+    "#ssCard .ss-bar{padding:0 18px 8px}#ssCard .ss-bar button{padding:4px 9px;font-size:11.5px}#ssCard .ch{padding-bottom:6px}",
     "#ssCard .ss-e{padding:18px;color:#8A909C;font:13px Inter,sans-serif}"
   ].join("");
   document.head.appendChild(css);
 
-  var F = "all", ALL = false, lastKey = "", SEL = {}, NP = {}, SHOWN = [];
+  var F = "all", RF = "all", ALL = true, lastKey = "", SEL = {}, NP = {}, SHOWN = [];
   /* ===== Bulk actions (owner 9 Dec 2026: "copy all ASINs in bulk and increase price or relist if not selling") =====
      Price -> SP-API spapiPriceUpdates/<acct>_<sku %2F> (same queue as the Amazon page Push button, the sync sends 150 per run).
      Relist -> SP-API spapiAddAsin/<acct>_<ASIN> with wantPrice (robot lists a NEW SKU at that price and deletes the old one; profit rule still applies).
@@ -91,7 +100,8 @@
       '<div id="ssB"></div>';
     ref.parentNode.insertBefore(c, ref.nextSibling);
     c.addEventListener("click", function (e) {
-      var b = e.target.closest("[data-f]"); if (b) { F = b.getAttribute("data-f"); ALL = false; lastKey = ""; paint(); return; }
+      var rb = e.target.closest("[data-rf]"); if (rb) { RF = rb.getAttribute("data-rf"); lastKey = ""; paint(); return; }
+      var b = e.target.closest("[data-f]"); if (b) { F = b.getAttribute("data-f"); lastKey = ""; paint(); return; }
       if (e.target.closest(".ss-more")) { ALL = true; lastKey = ""; paint(); return; }
       var id = (e.target.closest("button") || {}).id;
       if (id === "ssCopy") { var L = picked().length ? picked() : SHOWN, txt = L.map(function (x) { return x.r[0]; }).join("\n");
@@ -137,7 +147,7 @@
     var spd = []; try { spd = SPD || []; } catch (e) {}
     var rows = [], seen = 0, accts = [];
     spd.forEach(function (d) { if (!d || !d.account) return; if (d.stop) { seen++; if (d.stop.length) accts.push(d.account); d.stop.forEach(function (r) { rows.push({ a: d.account, r: r }); }); } });
-    var key = rows.length + "|" + spd.map(function (d) { return d && d.at; }).join(",") + "|" + F + "|" + ALL;
+    var key = rows.length + "|" + spd.map(function (d) { return d && d.at; }).join(",") + "|" + F + "|" + RF + "|" + ALL;
     if (key === lastKey) return; lastKey = key;
     var body = document.getElementById("ssB");
     if (!seen) { body.innerHTML = '<div class="ss-e">This list arrives with the next Amazon sync of each account (about 15 min).</div>'; return; }
@@ -146,7 +156,13 @@
     if (F !== "all" && !cnt[F]) F = "all";
     document.getElementById("ssF").innerHTML = rows.length ? '<button data-f="all" class="' + (F === "all" ? "on" : "") + '">All · ' + rows.length + "</button>" +
       accts.map(function (a) { return '<button data-f="' + a + '" class="' + (F === a ? "on" : "") + '">' + esc(NAMES[a] || a) + " · " + cnt[a] + "</button>"; }).join("") : "";
-    var list = rows.filter(function (x) { return F === "all" || x.a === F; }).sort(function (x, y) { return y.r[3] - x.r[3]; });
+    var RN = { lost: "Buy Box lost", notsell: "Not selling", blocked: "Amazon blocked", ours: "Other account has it", held: "Held · no sales", "": "Other" };
+    var inAcct = rows.filter(function (x) { return F === "all" || x.a === F; }), rc = {};
+    inAcct.forEach(function (x) { var k = x.r[7] || ""; rc[k] = (rc[k] || 0) + 1; });
+    if (RF !== "all" && !rc[RF]) RF = "all";
+    document.getElementById("ssF").innerHTML += inAcct.length ? '<span class="ss-sep"></span>' + '<button data-rf="all" class="' + (RF === "all" ? "on" : "") + '">All reasons</button>' +
+      ["lost", "notsell", "held", "blocked", "ours", ""].filter(function (k) { return rc[k]; }).map(function (k) { return '<button data-rf="' + k + '" class="' + (RF === k ? "on" : "") + '">' + RN[k] + " · " + rc[k] + "</button>"; }).join("") : "";
+    var list = inAcct.filter(function (x) { return RF === "all" || (x.r[7] || "") === RF; }).sort(function (x, y) { return y.r[3] - x.r[3]; });
     var lostRev = list.reduce(function (s, x) { return s + (+x.r[3] || 0); }, 0);
     document.getElementById("ssN").textContent = rows.length ? rows.length : "";
     document.getElementById("ssSub").textContent = list.length ? inr(lostRev) + " sales in the 30 days before" : "";
@@ -160,13 +176,13 @@
         var act = '<div class="ss-act"><a href="/pages/amazon?tab=pricing&q=' + encodeURIComponent(r[0]) + "#" + encodeURIComponent(x.a) + '" target="_blank" rel="noopener">Open in tool</a><a href="https://www.amazon.in/gp/offer-listing/' + esc(r[0]) + '" target="_blank" rel="noopener">See all offers</a></div>';
         var k = keyOf(x), np = newP(x), low = r[13] && np && np < r[13];
         var npCell = '<td class="r ss-np"><input type="number" step="1" min="1" data-k="' + esc(k) + '" value="' + esc(np) + '"' + (low ? ' class="low"' : "") + '>' +
-          '<div class="ss-s">' + (r[13] ? "safe min ₹" + r[13] : "cost not mapped") + (r[14] != null ? " · profit now ₹" + r[14] : "") + "</div></td>";
+          '<div class="ss-s">' + (r.length < 13 ? "updating at next sync" : r[13] ? "safe min ₹" + r[13] : r[12] ? "cost not mapped" : "no in-stock SKU") + (r[14] != null ? " · profit now ₹" + r[14] : "") + "</div></td>";
         return "<tr" + (SEL[k] ? ' class="on"' : "") + '><td class="ss-ck"><input type="checkbox" data-k="' + esc(k) + '"' + (SEL[k] ? " checked" : "") + "></td><td><div class=\"ss-n\">" + esc(r[1]) + '</div><div class="ss-m"><span class="ss-ac">' + esc(NAMES[x.a] || x.a) + '</span><a href="https://www.amazon.in/dp/' + esc(r[0]) + '" target="_blank" rel="noopener">' + esc(r[0]) + "</a></div></td>" +
           '<td class="r"><b>' + r[2] + " units</b><div class=\"ss-s\">" + inr(r[3]) + "</div></td>" +
           "<td>" + daysAgo(r[4]) + "</td>" +
           '<td class="r">' + r[5] + "</td>" +
           '<td class="r">' + (r[6] ? inr(r[6]) : "—") + "</td>" + npCell +
-          '<td class="ss-why"><span class="ss-p ' + R[1] + '">' + esc(why) + "</span>" + (sub ? '<div class="ss-s">' + sub + "</div>" : "") + fix + act + "</td></tr>";
+          '<td class="ss-why"><span class="ss-p ' + R[1] + '">' + esc(why) + "</span>" + (sub ? '<div class="ss-s ss-cl" title="' + sub.replace(/"/g, "&quot;") + '">' + sub + "</div>" : "") + '<div class="ss-row2">' + fix + act + "</div></td></tr>";
       }).join("") + "</tbody></table></div>" +
       (!ALL && list.length > 10 ? '<button class="ss-more">Show all ' + list.length + "</button>" : "");
     var all = document.getElementById("ssAll"); if (all) all.checked = show.length > 0 && show.every(function (x) { return SEL[keyOf(x)]; });
