@@ -386,6 +386,39 @@ async function fetchBalance() {
   } catch (e) { console.log('Amazon balance not read:', e.message || e); return null; }
 }
 
+// DEFERRED money (owner 9 Dec 2026, Seller Central "Total balance" Rs 11,17,433 for Sasta = exactly the sum of DEFERRED transactions):
+// Amazon India holds every order's money until Delivery Date + 7 days (DD7, B2B), then releases it into the open settlement group.
+// Seller Central total balance = deferred + open groups. Finances 2024-06-19 listTransactions(status DEFERRED), max 30 pages,
+// refreshed at most once per 55 min (kept in <acct>_meta.defBal; +1 meta write per hour). Release schedule by IST maturity day.
+async function fetchDeferred() {
+  const prev = (prevSnapMeta && prevSnapMeta.defBal) || null, now = Date.now();
+  if (prev && now - (prev.at || 0) < 55 * 6e4) return prev;
+  try {
+    if (apiGuard.isBlocked('finances', 'listTransactions')) return prev;
+    let nt = null, pages = 0, t = 0, n = 0, rf = 0, b2b = 0; const byDay = {};
+    do {
+      const q = nt ? { nextToken: nt } : { postedAfter: new Date(now - 90 * 864e5).toISOString(), marketplaceId: MARKETPLACE_ID, transactionStatus: 'DEFERRED' };
+      const res = await spClient.callAPI({ operation: 'listTransactions', endpoint: 'finances', query: q, options: { version: '2024-06-19' } });
+      const p = res.payload || res;
+      (p.transactions || []).forEach((x) => {
+        const a = Number(x.totalAmount && x.totalAmount.currencyAmount) || 0; n++; t += a; if (a < 0) rf += a;
+        const dc = (x.contexts || []).find((c) => c.maturityDate || c.deferralReason) || {};
+        if (/b2b/i.test(dc.deferralReason || '')) b2b += a;
+        const m = Date.parse(dc.maturityDate || ''); const d = Number.isFinite(m) ? new Date(m + 5.5 * 3600e3).toISOString().slice(0, 10) : 'x';
+        byDay[d] = (byDay[d] || 0) + a;
+      });
+      nt = p.nextToken || null; pages++;
+      if (nt) await new Promise((r) => setTimeout(r, 2100));
+    } while (nt && pages < 30);
+    const r2 = (v) => Math.round(v * 100) / 100;
+    const rel = Object.keys(byDay).sort().map((d) => [d, r2(byDay[d])]);
+    const def = { t: r2(t), n, rf: r2(rf), b2b: r2(b2b), rel, part: !!nt, at: now };
+    await db.collection(SNAP_COL).doc(`${ACCOUNT_LABEL}_meta`).set({ defBal: def }, { merge: true }).catch(() => {});
+    console.log(`Deferred by Amazon (DD+7): ₹${def.t} in ${n} transactions${def.part ? ' (partial)' : ''} · next release ${rel[0] ? rel[0][0] + ' ₹' + rel[0][1] : '-'}`);
+    return def;
+  } catch (e) { console.log('Deferred money not read:', e.message || e); return prev; }
+}
+
 async function writeDashSummary() {
   const IST = 5.5 * 3600e3, now = Date.now(), dk = (ms) => new Date(ms + IST).toISOString().slice(0, 10);
   const from = dk(now - 91 * 864e5), days = {}, names = {}, open = { toShip: 0, late: 0, pending: 0 };
@@ -505,6 +538,8 @@ async function writeDashSummary() {
   const bal = await fetchBalance();
   let prevDashBal = null;
   if (!bal) { try { const pd = await db.collection(SNAP_COL).doc(`${ACCOUNT_LABEL}_dash`).get(); prevDashBal = pd.exists ? pd.get('bal') || null : null; } catch (e) {} }
+  const def = await fetchDeferred();
+  const B = bal || prevDashBal; if (B && def) { B.def = def; B.total = Math.round(((Number(B.t) || 0) + (Number(def.t) || 0)) * 100) / 100; }
   await db.collection(SNAP_COL).doc(`${ACCOUNT_LABEL}_dash`).set({
     account: ACCOUNT_LABEL, name: process.env.ACCOUNT_NAME || ACCOUNT_LABEL, at: now,
     ordersSyncedAt: ordersSyncedOk ? RUN_STARTED : ((prevSnapMeta && prevSnapMeta.ordersSyncedAt) || null),

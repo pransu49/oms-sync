@@ -19,6 +19,7 @@
     if (k === dkey(n)) return "Today"; if (k === dkey(n + 864e5)) return "Tomorrow"; if (k === dkey(n - 864e5)) return "Yesterday";
     return day(t);
   };
+  var isoDay = function (t) { return new Date(+t + 330 * 6e4).toISOString().slice(0, 10); };
   var ago = function (t) { if (!t) return ""; var m = Math.round((Date.now() - t) / 6e4); return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago"; };
   var rhythm = function (c) { c = +c || 0; return !c ? "" : c <= 1.5 ? "Daily payout" : c <= 8 ? "Weekly payout" : "Every " + Math.round(c) + " days"; };
   var NAMES = { praso: "Praso", sastastore: "Sasta Store", vishal: "Vishal E-Commerce", munda: "Ecommerce Munda", aikm: "AIKM Pharma" };
@@ -50,6 +51,16 @@
     "#abBand .ab-c .h svg{color:#E3C47A;flex:none}",
     "#abBand .ab-c b{display:block;font:600 15px Lexend,sans-serif;color:#fff;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}",
     "#abBand .ab-r{min-width:0;display:flex;flex-direction:column}",
+    "#abBand .ab-split{margin-top:12px}#abBand .ab-sb{height:7px;border-radius:6px;background:#3DD68C;overflow:hidden}#abBand .ab-sb i{display:block;height:100%;background:linear-gradient(90deg,#C9A24B,#E3C47A);border-radius:6px 0 0 6px;transition:width .8s ease}",
+    "#abBand .ab-sl{display:flex;justify-content:space-between;gap:10px;margin-top:6px;font:11.5px Inter,sans-serif;color:rgba(244,238,221,.65)}#abBand .ab-sl b{color:#fff;font-weight:600}#abBand .ab-sl em{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px;vertical-align:0}#abBand .ab-sl em.h{background:#E3C47A}#abBand .ab-sl em.r{background:#3DD68C}",
+    "#abBand .ab-rel{margin-top:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:11px;padding:9px 10px 6px}",
+    "#abBand .ab-rel-h{display:flex;justify-content:space-between;font:500 11px Inter,sans-serif;color:rgba(244,238,221,.6)}#abBand .ab-rel-h b{color:#E3C47A;font-weight:600}",
+    "#abBand .ab-bars{display:flex;align-items:flex-end;gap:3px;height:54px;margin-top:8px}",
+    "#abBand .ab-bar{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;cursor:default}",
+    "#abBand .ab-bar i{display:block;width:100%;max-width:16px;background:rgba(227,196,122,.55);border-radius:4px 4px 0 0;transition:background .15s}",
+    "#abBand .ab-bar.now i,#abBand .ab-bar:hover i{background:#E3C47A}",
+    "#abBand .ab-bar s{text-decoration:none;font:9.5px Inter,sans-serif;color:rgba(244,238,221,.45);margin-top:3px}",
+    "#abBand .ab-rel-f{font:10.5px Inter,sans-serif;color:rgba(244,238,221,.45);text-align:right;margin-top:2px}",
     "#abBand .ab-rh{display:flex;align-items:center;gap:10px;margin-bottom:10px}",
     "#abBand .ab-rh span{font:600 12px Inter,sans-serif;color:rgba(244,238,221,.75)}",
     "#abBand .ab-rh a{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font:600 12px Inter,sans-serif;color:#E3C47A;text-decoration:none;padding:6px 10px;border-radius:9px;border:1px solid rgba(227,196,122,.35)}",
@@ -97,7 +108,8 @@
     var next = 0, cad = 0;
     s.forEach(function (x) { if (x.next && (!next || x.next < next)) { next = x.next; cad = x.cad; } });
     if (!v2) next = 0;
-    return { t: +b.t || 0, v2: v2, next: next, cad: cad, tr: +b.tr || 0, paid30: +b.paid30 || 0, last: b.last, at: b.at || 0, n: s.length };
+    var df = b.def || null, held = df ? +df.t || 0 : 0;
+    return { t: (+b.t || 0) + held, ready: +b.t || 0, held: held, def: df, v2: v2, next: next, cad: cad, tr: +b.tr || 0, paid30: +b.paid30 || 0, last: b.last, at: b.at || 0, n: s.length };
   }
 
   var lastKey = "", PAINTED = false;
@@ -106,7 +118,7 @@
     var spd = []; try { spd = SPD || []; } catch (e) {}
     var by = {}; spd.forEach(function (d) { if (d && d.account) by[d.account] = d; });
     var accts = ORDER.filter(function (a) { return by[a]; }).concat(Object.keys(by).filter(function (a) { return ORDER.indexOf(a) < 0; }));
-    var key = accts.map(function (a) { var b = by[a].bal; return a + ":" + (b ? b.t + "/" + b.at + "/" + (b.v || 1) : "-") + "/" + (by[a].cod ? by[a].cod.a + "." + by[a].cod.at : "-"); }).join("|") + "|" + dkey(Date.now());
+    var key = accts.map(function (a) { var b = by[a].bal; return a + ":" + (b ? b.t + "/" + b.at + "/" + (b.v || 1) + "/" + (b.def ? b.def.at : 0) : "-") + "/" + (by[a].cod ? by[a].cod.a + "." + by[a].cod.at : "-"); }).join("|") + "|" + dkey(Date.now());
     if (key === lastKey) return; lastKey = key;
     var body = document.getElementById("abBody");
     var withBal = accts.filter(function (a) { return by[a].bal; });
@@ -115,13 +127,22 @@
       return;
     }
     var V = {}, total = 0, tr = 0, paid = 0, newest = 0, next = 0, anyV1 = false, best = "", bestT = -1e15;
+    var held = 0, ready = 0, haveDef = 0, REL = {}, today = isoDay(Date.now()), d7 = isoDay(Date.now() + 6 * 864e5), rel7 = 0, relT = 0;
     withBal.forEach(function (a) {
       var x = V[a] = view(by[a].bal);
+      held += x.held; ready += x.ready;
+      if (x.def) { haveDef++; (x.def.rel || []).forEach(function (r) { var d = r[0] < today ? today : r[0]; REL[d] = (REL[d] || 0) + (+r[1] || 0); if (d <= d7) rel7 += +r[1] || 0; if (d === today) relT += +r[1] || 0; }); }
       total += x.t; tr += x.tr; paid += x.paid30; newest = Math.max(newest, x.at);
       if (x.next && (!next || x.next < next)) next = x.next;
       if (!x.v2) anyV1 = true;
       if (x.t > bestT) { bestT = x.t; best = a; }
     });
+    // release schedule: next 14 days (all accounts) - money Amazon frees from the DD+7 hold into the next payout
+    var days14 = [], mx = 1; for (var i = 0; i < 14; i++) { var dd = isoDay(Date.now() + i * 864e5), v = Math.max(0, REL[dd] || 0); days14.push([dd, v]); if (v > mx) mx = v; }
+    var later = 0; Object.keys(REL).forEach(function (d) { if (d > days14[13][0]) later += REL[d]; });
+    var relChart = haveDef ? '<div class="ab-rel"><div class="ab-rel-h"><span>Release from Amazon hold · next 14 days</span><b>' + inr(rel7) + ' in 7 days</b></div><div class="ab-bars">' +
+      days14.map(function (x, i) { var dt = new Date(x[0] + "T12:00:00+05:30"); return '<div class="ab-bar' + (i === 0 ? " now" : "") + '" title="' + (i === 0 ? "Today" : i === 1 ? "Tomorrow" : dt.getDate() + " " + MON[dt.getMonth()]) + ": " + inr(x[1]) + '"><i style="height:' + Math.max(3, Math.round(x[1] / mx * 100)) + '%"></i><s>' + (i === 0 ? "Today" : dt.getDate()) + "</s></div>"; }).join("") +
+      '</div>' + (later > 0 ? '<div class="ab-rel-f">+ ' + inr(later) + " after that</div>" : "") + "</div>" : "";
     var stat = function (ic, h, v, tip) { return '<div class="ab-c"' + (tip ? ' title="' + esc(tip) + '"' : "") + '><div class="h">' + ic + h + "</div><b>" + v + "</b></div>"; };
     // COD still to come (robot field `cod` in each <acct>_dash): COD orders of 30 days not delivered / returned yet
     var C = { n: 0, a: 0, es: 0, ss: 0, unk: 0, have: 0 };
@@ -137,6 +158,8 @@
       }
       var nx = x.v2 ? (x.next ? "Next <b>" + when(x.next) + "</b>" + (x.cad ? " · " + rhythm(x.cad).replace(" payout", "") : "") : "No open balance")
                     : "Next payout: after the next sync";
+      var heldTxt = x.def ? 'Held <b>' + inr(x.held) + "</b>" + (function () { var r0 = (x.def.rel || []).filter(function (r) { return r[0] <= today; }).reduce(function (s, r) { return s + (+r[1] || 0); }, 0); return r0 > 0 ? " · " + inr(r0) + " today" : ""; })() + "<br>Ready <b>" + inr(x.ready) + "</b> · " : "";
+      nx = heldTxt + nx;
       var trTxt = x.tr > 0 ? "<br>On the way <b>" + inr(x.tr) + "</b>" : "";
       var c = d.cod; if (c && c.n) trTxt += '<br><span title="Easy Ship ' + inr(c.es && c.es[1]) + " (Amazon payout) · Self-ship " + inr(c.ss && c.ss[1]) + ' (courier)">COD to come <b>' + inr(c.a) + "</b> · " + c.n + "</span>";
       return '<div class="ab-t' + (a === best && withBal.length > 1 && x.t > 0 ? " top" : "") + '" title="' + esc(nm) + " · updated " + ago(x.at) + '">' +
@@ -149,18 +172,20 @@
         "<div>" +
           '<div class="ab-k"><i></i>Amazon balance · live</div>' +
           '<div class="ab-big' + (total < 0 ? " neg" : "") + '">' + inr(total) + "</div>" +
-          '<div class="ab-s">With Amazon now · ' + withBal.length + " of " + accts.length + " accounts · updated " + ago(newest) + "</div>" +
+          '<div class="ab-s">Total balance · same as Seller Central · ' + withBal.length + " of " + accts.length + " accounts · updated " + ago(newest) + "</div>" +
+          (haveDef ? '<div class="ab-split" title="Amazon India holds each order\'s money until delivery date + 7 days (DD+7), then moves it to the next payout."><div class="ab-sb"><i style="width:' + Math.max(2, Math.min(100, Math.round(held / Math.max(1, held + Math.max(0, ready)) * 100))) + '%"></i></div>' +
+            '<div class="ab-sl"><span><em class="h"></em>Held till delivery + 7 days <b>' + inr(held) + '</b></span><span><em class="r"></em>Ready for payout <b>' + inr(ready) + "</b></span></div></div>" : "") +
           '<div class="ab-st">' +
-            stat(I.truck, "To bank", tr > 0 ? inr(tr) : anyV1 ? "—" : "₹0") +
-            stat(I.cal, "Next payout", next ? when(next) : "—") +
+            stat(I.truck, "To bank", tr > 0 ? inr(tr) : anyV1 ? "—" : "₹0", "Payouts Amazon has sent that have not reached your bank yet") +
+            (haveDef ? stat(I.cal, "Released today", inr(relT), "Moves from Amazon's hold into the next payout today. Next 7 days: " + inr(rel7)) : stat(I.cal, "Next payout", next ? when(next) : "—")) +
             stat(I.bank, "Paid · 30 days", paid > 0 ? inr(paid) : anyV1 ? "—" : "₹0") +
             stat(I.cod, "COD to come" + (C.n ? " · " + C.n : ""), C.have ? inr(C.a) + (C.unk ? "+" : "") : "—", C.have ? codTip : "Arrives with the next Amazon sync") +
-          "</div>" +
+          "</div>" + relChart +
         "</div>" +
         '<div class="ab-r"><div class="ab-rh"><span>By account</span><a href="https://sellercentral.amazon.in/payments/dashboard/index.html" target="_blank" rel="noopener">' + I.ext + "<span>Seller Central payments</span></a></div>" +
           '<div class="ab-g">' + tiles + "</div></div>" +
       "</div>" +
-      '<div class="ab-ft">Same as Seller Central <b>total balance</b>. Available to withdraw = total − reserve (Amazon holds a reserve for returns/claims; it is not shared through the API).</div>';
+      '<div class="ab-ft"><b>Total balance</b> = money Amazon holds till delivery + 7 days (DD+7) + money ready for the next payout. Only the ready part is paid out; Amazon\'s reserve is not shared through the API.</div>';
     PAINTED = true;
   }
   setInterval(paint, 2000); paint();

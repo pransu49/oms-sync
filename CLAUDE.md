@@ -546,7 +546,13 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   `refreshCodOrders()` (after fillMissingDeliveryDates, max 4 getOrders-by-id calls/run) fills older orders of 20 days and re-checks open Easy Ship
   COD every 4 h. `writeDashSummary` writes `cod` {n, a, es:[n,a] Easy Ship = Amazon payout, ss:[n,a] self-ship = courier collects, unk not yet
   checked, at} = COD orders of 30 days not delivered / returned / cancelled (self-ship state from proshipIndex on FULL runs, kept in
-  `<acct>_meta.codShp`). Band chip "COD to come" + per-account line. 0 extra Firebase reads/writes.- **Sales stopped card** (owner 8 Dec 2026, "products with no sale in 7 days that sold well earlier, exclude out of stock"): `writeDashSummary()`
+  `<acct>_meta.codShp`). Band chip "COD to come" + per-account line. 0 extra Firebase reads/writes.
+  TOTAL BALANCE = DEFERRED + OPEN (owner 9 Dec 2026, Seller Central Sasta "Total balance Rs 11,17,433" vs tool Rs 0): Amazon India holds each
+  order's money until delivery date + 7 days (DD7 / B2B) as DEFERRED transactions; Sasta's DEFERRED sum was exactly 11,17,433.09.
+  `fetchDeferred()` (Finances 2024-06-19 listTransactions status DEFERRED, max 30 pages, refreshed at most every 55 min, kept in
+  `<acct>_meta.defBal`, +1 meta write/hour/account) -> `bal.def` {t, n, rf refunds, b2b, rel [[IST maturity day, amount]], part, at} and
+  `bal.total` = t + def.t. Band: big number = total balance, gold/green split "Held till delivery + 7 days" vs "Ready for payout",
+  "Released today" chip, 14-day release bar chart. spapi-check `balancecheck` also prints TXSUM DEFERRED / DEFERRED_RELEASED.- **Sales stopped card** (owner 8 Dec 2026, "products with no sale in 7 days that sold well earlier, exclude out of stock"): `writeDashSummary()`
   writes `stop` in `spapiSnapshots/<acct>_dash` = top 30 [asin, title, units days 8-37, revenue, last sale day, Amazon stock, our price, buy box
   state held/lost/ours/notsell/blocked, buy box price]; rule 0 units in 7 days, >= 5 units in the 30 days before, stock > 0. Shown by
   `console/aikm-stopped.js` (card under the Needs attention / Top products row of /pages/aikm, account chips, top 10 + Show all, sorted by lost
