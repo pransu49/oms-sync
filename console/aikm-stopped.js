@@ -60,6 +60,21 @@
     "#ssCard .ss-pb{font:12px/1.45 Inter,sans-serif;color:#1F2937;margin-top:3px}#ssCard .ss-g{color:#8A909C}",
     "#ssCard .ss-todo{font:12px/1.45 Inter,sans-serif;color:#1F2937;padding:4px 8px;border-radius:7px;background:#F4F5F7}",
     "#ssCard .ss-todo.go{background:#ECF8F1;color:#14532D}#ssCard .ss-todo.warn{background:#FFF4DB;color:#7A4D00}#ssCard .ss-todo.ok{background:#F4F5F7;color:#6B7280}",
+    /* one-line premium header (owner 9 Dec 2026) */
+    "#ssCard .ss-one{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line,#E9E5DB);flex-wrap:nowrap;overflow-x:auto;white-space:nowrap}",
+    "#ssCard .ss-one h2{font:600 15px Lexend,sans-serif;color:#0F1E35;margin:0 4px 0 0;display:flex;align-items:center;cursor:help}",
+    "#ssCard .ss-one h2 em{font-style:normal;margin-left:7px;font:600 11px Inter,sans-serif;color:#B42318;background:#FEE4E2;border-radius:20px;padding:2px 8px}",
+    "#ssCard .ss-one select{appearance:none;-webkit-appearance:none;height:32px;border:1px solid #E3DCCB;border-radius:9px;padding:0 28px 0 10px;font:600 12px Inter,sans-serif;color:#0F1E35;cursor:pointer;background:#FBF8F1 url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238A6A1F' stroke-width='1.6'/%3E%3C/svg%3E\") no-repeat right 10px center}",
+    "#ssCard .ss-one select:hover{border-color:#C9A24B}",
+    "#ssCard .ss-one button{height:32px;border:1px solid #E3DCCB;background:#fff;border-radius:9px;padding:0 12px;font:600 12px Inter,sans-serif;color:#0F1E35;cursor:pointer}",
+    "#ssCard .ss-one button:hover:not(:disabled){border-color:#C9A24B}#ssCard .ss-one button:disabled{opacity:.4;cursor:default}",
+    "#ssCard .ss-one button.pri{background:#0F1E35;border-color:#0F1E35;color:#fff}#ssCard .ss-one button.rel{background:#C9A24B;border-color:#C9A24B;color:#fff}",
+    "#ssCard .ss-one .ss-sep{width:1px;height:22px;background:#E3DCCB;margin:0 2px}",
+    "#ssCard .ss-one .ss-all{display:flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:1px solid #E3DCCB;border-radius:9px;font:600 12px Inter,sans-serif;color:#0F1E35;margin:0}",
+    "#ssCard .ss-pc{display:inline-flex;align-items:center;height:32px;border:1px solid #E3DCCB;border-radius:9px;overflow:hidden;background:#fff}",
+    "#ssCard .ss-pc input{width:46px;border:0;height:100%;padding:0 4px 0 10px;font:600 12px Inter,sans-serif;text-align:right;outline:0}",
+    "#ssCard .ss-pc i{font:600 12px Inter,sans-serif;color:#8A909C;padding-right:6px;font-style:normal}#ssCard .ss-pc button{border:0;border-left:1px solid #E3DCCB;border-radius:0;height:100%}",
+    "#ssCard .ss-lost{margin-left:auto;font:12px Inter,sans-serif;color:#6B7280;padding-left:10px}#ssCard .ss-lost b{color:#B42318;font-weight:600}",
     "#ssCard .ss-e{padding:18px;color:#8A909C;font:13px Inter,sans-serif}"
   ].join("");
   document.head.appendChild(css);
@@ -89,19 +104,22 @@
   function toast(m, bad) { var t = document.getElementById("ssToast"); if (!t) { t = document.createElement("div"); t.id = "ssToast"; document.body.appendChild(t); }
     t.textContent = m; t.className = bad ? "bad on" : "on"; clearTimeout(t._h); t._h = setTimeout(function () { t.className = ""; }, 4200); }
   function picked() { return SHOWN.filter(function (x) { return SEL[keyOf(x)]; }); }
-  function bulkInfo() { var n = picked().length, b = document.getElementById("ssBulkN"); if (b) b.textContent = n ? n + " ticked" : "Tick products";
+  function bulkInfo() { var n = picked().length, b = document.getElementById("ssBulkN"); if (b) b.textContent = n ? n + " ticked" : "All";
     ["ssPush", "ssRelist", "ssPct"].forEach(function (id) { var e = document.getElementById(id); if (e) e.disabled = !n; }); }
   function host() {
     var c = document.getElementById("ssCard"); if (c) return c;
     var ref = document.querySelector("section.row.r2"); if (!ref) return null;
     c = document.createElement("section"); c.className = "card"; c.id = "ssCard";
-    c.innerHTML = '<div class="ch"><h2>Sales stopped<em id="ssN"></em></h2><span class="sub">No sale in 7 days · sold 5+ in the 30 days before · in stock</span><span class="r" id="ssSub"></span></div><div class="ss-f" id="ssF"></div>' +
-      '<div class="ss-bar"><label class="ss-all"><input type="checkbox" id="ssAll"> <span id="ssBulkN">Tick products</span></label>' +
-      '<button id="ssCopy" type="button">Copy ASINs</button><span class="ss-sep"></span>' +
-      '<span class="ss-lb">Change price</span><input id="ssPctV" type="number" value="5" step="1"><span class="ss-lb">%</span><button id="ssPct" type="button" disabled>Apply to ticked</button>' +
-      '<button id="ssSug" type="button">Use suggested</button><span class="ss-sep"></span>' +
-      '<button id="ssPush" class="pri" type="button" disabled>Push new prices</button><button id="ssRelist" class="rel" type="button" disabled>Relist at new price</button></div>' +
-      '<div id="ssB"></div>';
+    // ONE premium line (owner 9 Dec 2026): title · account + reason drop-downs · tick-all · copy · % change · push · relist · lost sales
+    c.innerHTML = '<div class="ss-one">' +
+      '<h2 title="No sale in the last 7 days · sold 5+ units in the 30 days before · still in stock">Sales stopped<em id="ssN"></em></h2>' +
+      '<select id="ssAcc" title="Account"></select><select id="ssRsn" title="Reason"></select>' +
+      '<span class="ss-sep"></span><label class="ss-all" title="Tick all shown"><input type="checkbox" id="ssAll"><span id="ssBulkN">0</span></label>' +
+      '<button id="ssCopy" type="button" title="Copy ticked ASINs (or all shown)">Copy ASINs</button>' +
+      '<span class="ss-pc" title="Change the New price of ticked rows by this %"><input id="ssPctV" type="number" value="5" step="1"><i>%</i><button id="ssPct" type="button" disabled>Apply</button></span>' +
+      '<button id="ssPush" class="pri" type="button" disabled>Push prices</button><button id="ssRelist" class="rel" type="button" disabled>Relist</button>' +
+      '<span class="ss-lost" id="ssSub"></span></div>' +
+      '<div class="ss-f" id="ssF" hidden></div><div id="ssB"></div>';
     ref.parentNode.insertBefore(c, ref.nextSibling);
     c.addEventListener("click", function (e) {
       var rb = e.target.closest("[data-rf]"); if (rb) { RF = rb.getAttribute("data-rf"); lastKey = ""; paint(); return; }
@@ -117,6 +135,8 @@
     });
     c.addEventListener("change", function (e) {
       var t = e.target;
+      if (t.id === "ssAcc") { F = t.value; lastKey = ""; paint(); return; }
+      if (t.id === "ssRsn") { RF = t.value; lastKey = ""; paint(); return; }
       if (t.id === "ssAll") { SHOWN.forEach(function (x) { SEL[keyOf(x)] = t.checked; }); lastKey = ""; paint(); return; }
       if (t.dataset.k && t.type === "checkbox") { SEL[t.dataset.k] = t.checked; bulkInfo(); return; }
       if (t.dataset.k && t.type === "number") { NP[t.dataset.k] = parseFloat(t.value) || ""; var x = SHOWN.filter(function (y) { return keyOf(y) === t.dataset.k; })[0]; if (x) t.classList.toggle("low", !!(x.r[13] && NP[t.dataset.k] && NP[t.dataset.k] < x.r[13])); }
@@ -146,7 +166,7 @@
         if (soldAt) { o.problem = "Price went up: " + inr(soldAt) + " → " + b(r[6]) + "."; o.todo = "Bring price back to about " + b(soldAt) + "."; o.dt = "go"; }
         else { o.problem = "We have the Buy Box but nobody is buying."; o.todo = "Check the listing shows in Amazon search."; }
         break;
-      case "notsell": o.tag = "Not selling"; o.problem = "Our listing is not active on Amazon."; o.todo = "<b>Relist</b> (tick it, then Relist at new price)."; o.dt = "go"; break;
+      case "notsell": o.tag = "Not selling"; o.problem = "Our listing is not active on Amazon."; o.todo = "<b>Relist</b> (tick it, then press Relist)."; o.dt = "go"; break;
       case "blocked": o.tag = "Amazon blocked"; o.problem = "Amazon has stopped this product for all sellers."; o.todo = "Raise a case in Seller Central."; o.dt = "warn"; break;
       case "ours": o.tag = "On our other account"; o.tone = "mid"; o.problem = "Our other account has the Buy Box – sales moved there."; o.todo = "No action needed."; o.dt = "ok"; break;
       default: o.tag = "Check"; o.tone = "mid"; o.problem = esc(t || "No data yet."); o.todo = "Open the listing and check.";
@@ -174,7 +194,7 @@
     try { await commit(docs); toast("✓ " + docs.length + (kind === "price" ? " price change" : " relist") + (docs.length > 1 ? "s" : "") + " queued - the robot sends them at the next sync (Robot status on the Amazon page shows each one)");
       docs.forEach(function (d) { SEL[d[2].account + "|" + d[2].asin] = false; }); lastKey = ""; paint(); }
     catch (e) { toast("⚠ Not sent: " + (e.message || e), true); }
-    finally { b.textContent = kind === "price" ? "Push new prices" : "Relist at new price"; bulkInfo(); }
+    finally { b.textContent = kind === "price" ? "Push prices" : "Relist"; bulkInfo(); }
   }
   function paint() {
     if (!host()) return;
@@ -188,18 +208,18 @@
     accts.sort(function (x, y) { return ORDER.indexOf(x) - ORDER.indexOf(y); });
     var cnt = {}; rows.forEach(function (x) { cnt[x.a] = (cnt[x.a] || 0) + 1; });
     if (F !== "all" && !cnt[F]) F = "all";
-    document.getElementById("ssF").innerHTML = rows.length ? '<button data-f="all" class="' + (F === "all" ? "on" : "") + '">All · ' + rows.length + "</button>" +
-      accts.map(function (a) { return '<button data-f="' + a + '" class="' + (F === a ? "on" : "") + '">' + esc(NAMES[a] || a) + " · " + cnt[a] + "</button>"; }).join("") : "";
+    document.getElementById("ssAcc").innerHTML = '<option value="all">All accounts · ' + rows.length + "</option>" +
+      accts.map(function (a) { return '<option value="' + a + '"' + (F === a ? " selected" : "") + ">" + esc(NAMES[a] || a) + " · " + cnt[a] + "</option>"; }).join("");
     var RN = { lost: "Buy Box lost", notsell: "Not selling", blocked: "Amazon blocked", ours: "Other account has it", held: "Held · no sales", "": "Other" };
     var inAcct = rows.filter(function (x) { return F === "all" || x.a === F; }), rc = {};
     inAcct.forEach(function (x) { var k = x.r[7] || ""; rc[k] = (rc[k] || 0) + 1; });
     if (RF !== "all" && !rc[RF]) RF = "all";
-    document.getElementById("ssF").innerHTML += inAcct.length ? '<span class="ss-sep"></span>' + '<button data-rf="all" class="' + (RF === "all" ? "on" : "") + '">All reasons</button>' +
-      ["lost", "notsell", "held", "blocked", "ours", ""].filter(function (k) { return rc[k]; }).map(function (k) { return '<button data-rf="' + k + '" class="' + (RF === k ? "on" : "") + '">' + RN[k] + " · " + rc[k] + "</button>"; }).join("") : "";
+    document.getElementById("ssRsn").innerHTML = '<option value="all">All problems · ' + inAcct.length + "</option>" +
+      ["lost", "notsell", "held", "blocked", "ours", ""].filter(function (k) { return rc[k]; }).map(function (k) { return '<option value="' + k + '"' + (RF === k ? " selected" : "") + ">" + RN[k] + " · " + rc[k] + "</option>"; }).join("");
     var list = inAcct.filter(function (x) { return RF === "all" || (x.r[7] || "") === RF; }).sort(function (x, y) { return y.r[3] - x.r[3]; });
     var lostRev = list.reduce(function (s, x) { return s + (+x.r[3] || 0); }, 0);
     document.getElementById("ssN").textContent = rows.length ? rows.length : "";
-    document.getElementById("ssSub").textContent = list.length ? inr(lostRev) + " sales in the 30 days before" : "";
+    document.getElementById("ssSub").innerHTML = list.length ? "<b>" + inr(lostRev) + "</b> sales lost / month" : "";
     if (!list.length) { body.innerHTML = '<div class="ss-e">Nothing here — every product that sold well is still selling. 👍</div>'; return; }
     var show = ALL ? list : list.slice(0, 10); SHOWN = show;
     body.innerHTML = '<div class="ss-w"><table><thead><tr><th class="ss-ck"></th><th>Product</th><th class="r">Sold before (30 d)</th><th>Last sale</th><th class="r">Stock</th><th class="r">Our price</th><th class="r">New price</th><th>Problem</th><th>What to do</th></tr></thead><tbody>' +
