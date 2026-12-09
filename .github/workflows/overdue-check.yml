@@ -2,12 +2,33 @@ name: Check OMS-shipped orders without AWB (read-only)
 on:
   schedule:
     - cron: '23 * * * *'   # every hour (owner 19 Nov 2026: Easy Ship orders must leave Self-Ship quickly): Amazon status for OMS-"Shipped"-without-AWB orders -> aikm_admin/shipCheck (console)
+  # GitHub's own timer skipped most hourly runs (owner 9 Dec 2026: an Easy Ship order placed 8:13 AM still showed in Self-Ship at 4 PM - last check
+  # ran 6:51 AM). MAIN trigger now = after 'Sync OMS Guru Orders' (cron-job.org, every 10 min); the gate lets one run through every 30 min
+  # (:10-:19 / :40-:49 UTC slots, off ProShip's :00/:30). ~150 reads per run (cached chunks) = ~7,000/day, mostly SP-API project.
+  workflow_run:
+    workflows: ['Sync OMS Guru Orders']
+    types: [completed]
   workflow_dispatch:
     inputs:
       write: { description: 'on = save verdicts for the console', required: false, default: 'off' }
       days: { description: 'SLA days back', required: false, default: '10' }
+concurrency:
+  group: overdue-check
+  cancel-in-progress: false
 jobs:
+  gate:
+    runs-on: ubuntu-latest
+    outputs:
+      go: ${{ steps.g.outputs.go }}
+    steps:
+      - id: g
+        shell: bash
+        run: |
+          m=$(date -u +%M); m=$((10#$m))
+          if [ "${{ github.event_name }}" != "workflow_run" ] || [ $(( (m + 20) % 30 )) -lt 10 ]; then echo "go=1" >> $GITHUB_OUTPUT; else echo "go=0" >> $GITHUB_OUTPUT; echo "skip: not a 30-min slot"; fi
   check:
+    needs: gate
+    if: ${{ needs.gate.outputs.go == '1' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -27,7 +48,7 @@ jobs:
 
       - run: node tools/overdue-check.js
         env:
-          WRITE: ${{ github.event_name == 'schedule' && 'on' || inputs.write }}
+          WRITE: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_run') && 'on' || inputs.write }}
           DAYS: ${{ inputs.days || '10' }}
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           FIREBASE_SERVICE_ACCOUNT_OMS: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_OMS }}
