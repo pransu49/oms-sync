@@ -43,6 +43,21 @@ permissions:
   actions: write   # to start "Push tracking to OMS Guru" after shipments are made
 
 jobs:
+  # backup starter (owner 9 Dec 2026): a console ship job saved but never started is started here (every OMS run, ~10 min)
+  pickup:
+    if: ${{ github.event_name == 'workflow_run' || github.event_name == 'schedule' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - run: npm install --no-save firebase-admin@12
+      - run: node tools/ship-pickup.js
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          GH_TOKEN: ${{ github.token }}
+
   # after an OMS run, refresh only in the :00-:09 and :30-:39 slots (= every 30 min)
   gate:
     runs-on: ubuntu-latest

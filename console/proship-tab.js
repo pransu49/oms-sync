@@ -1025,20 +1025,23 @@
         try { d.enableNetwork(); } catch (e) {}
       }, 15000);
       var viaRest = new Promise(function (ok, no) { setTimeout(function () { if (saved) return; restSaveJob(ref.id, job).then(ok, no); }, 8000); });
-      var giveUp = new Promise(function (_, rej) { setTimeout(function () { if (!saved) rej(new Error("No connection to the server. Press Ctrl + Shift + R to reload the page, then click Ship again \u2014 nothing was shipped.")); }, 60000); });
+      var giveUp = new Promise(function (_, rej) { setTimeout(function () { if (!saved) rej(new Error("No connection to the server. If the job reached the server anyway, the backup robot starts it within ~10 minutes. Reload (Ctrl + Shift + R) in 10 minutes and look at \u201cLast ship job\u201d before pressing Ship again.")); }, 60000); });
       var viaSdk = ref.set(Object.assign({}, job, { createdAt: firebase.firestore.FieldValue.serverTimestamp() }));
       Promise.race([viaSdk, viaRest.catch(function () { return viaSdk; }), giveUp])
         .then(function (v) {
           saved = true; clearTimeout(nudge); try { localStorage.setItem(LAST, ref.id); } catch (e) {} watch(ref.id);
-          return dispatch({ mode: "ship", job_id: ref.id }).then(function () {
+          // owner 9 Dec 2026: a 272-order job was saved but the start call never reached GitHub -> try 3 times
+          var tries = 0, go = function () { return dispatch({ mode: "ship", job_id: ref.id }).catch(function (e) { if (++tries >= 3) throw e; return new Promise(function (ok) { setTimeout(ok, 3000); }).then(go); }); };
+          return go().then(function () {
             if (v === true) show("psStatus", "<b>" + rows.length + " orders</b> \u2014 started on the server (saved through the backup line). This page's live connection is stuck, so progress may not move here: press <b>Ctrl + Shift + R</b> in 2 minutes to see it.", "run");
           });
         })
         .catch(function (e) {
           clearTimeout(nudge);
           busy = false; show("psStatus", "Could not start: " + esc(e.message || e), "bad"); render();
-          if (!saved) { ref.delete().catch(function () {}); return; } // a late save must not leave a job behind
-          ref.set({ status: "failed", step: "Could not start: " + String(e.message || e).slice(0, 200) }, { merge: true }).catch(function () {});
+          if (!saved) return;   // a late save is picked up by the backup robot (tools/ship-pickup.js) - see the message
+          // saved but the robot could not be started: keep it "queued" - the backup robot starts it within ~10 minutes
+          show("psStatus", "<b>" + rows.length + " orders saved</b>, but the robot could not be started from this page (" + esc(e.message || e) + "). The backup robot starts it automatically within ~10 minutes \u2014 <b>do not press Ship again</b>.", "run");
         });
     }
     function cancelShip(id, awb) {

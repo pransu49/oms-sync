@@ -320,6 +320,10 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   steps + "Copy N order IDs"; already-booked ones say so (cancel the AWB first). INCLUDES EASY SHIP cancel requests (first live check: all 148 were Easy Ship /
   ATS labels already made, OMS AWB set) - row says Easy Ship / Self-ship + what to do. overdue-check.js checks every "Cancel Init" Amazon order
   (with or without AWB) -> shipCheck {v:'cancelreq'|'cancelled', amz, es, ci}; Amazon 'Canceled' OR 'Shipped' hides the row (picked up = cannot be cancelled; the first check found all 148 OMS Cancel Init orders already Shipped on Amazon, 24 Nov-9 Dec). 0 extra Firebase reads.
+  SHIP START BACKUP (owner 9 Dec 2026: a 272-order job was SAVED at 17:22 IST but the console's GitHub start call never arrived): the console
+  now tries the start 3x; a saved job it could not start stays "queued" (no longer marked failed / deleted) and `tools/ship-pickup.js`
+  (job `pickup` in proship.yml, every OMS-triggered ProShip run ~10 min) starts the OLDEST job still queued 2+ min after saving (max 12 h old,
+  once per 30 min per job, only when no ProShip dispatch run is queued/running). 5 reads/run (~720/day main project).
   SHIPPED LEAVE "To ship" at once (liveShip -> Shipped tab). Tab "Failed" (shown only when >0) = orders the LAST ship job could not ship,
   reason in Status, can be re-shipped from there. Follows the NEWEST proshipJobs doc of the last 12 h on every computer (1 read per load, owner 19 Nov 2026), else this browser's own last job. #hubJobBar = "Last ship job · time · Sent N · Shipped N · Failed N" (+ progress while running).
   Shipped KPIs by ProShip status bucket (bucketOf, owner 15 Nov 2026): Pickup pending = ORDER_PLACED/PICKUP_PENDING/OUT_FOR_PICKUP/AWB_REGISTERED/...,
