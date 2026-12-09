@@ -2145,6 +2145,102 @@
     .catch(function () { if (!done) { done = true; clearTimeout(t); add("main"); } });
 } catch (e) {} })();
 
+/* ===== DO NOT REMOVE — FAST SNAPSHOT LOADER (owner 9 Dec 2026, "tool slow / lagging"). Measured on Sasta Store: the saved Amazon data is
+   ~19 MB in ~96 pieces; the page read them through the Firebase library, which shares ONE browser copy between all open tool tabs
+   ("Failed to obtain primary lease") and writes every piece into it -> 1-3 MIN of "Loading…" (one piece took 8 s). Now:
+   (1) pieces are read straight from Firestore's web address in batches (batchGet, staff sign-in token) - all 90 order pieces in ~2 s;
+   (2) each piece is kept in this browser's own store (Cache Storage "aikm-snap") under its fingerprint (meta.hashes) - on the next
+       visit only pieces that CHANGED are downloaded (usually a few), the rest open instantly. Fewer Firebase reads too.
+   window.aikmFastSnap(acct) is used by the page's fetchSpapiData (and by the small "AIKM FAST LOAD" stub in page.amazon.liquid,
+   so even the first load of the page uses it). Falls back to the old library read if the web read fails. ===== */
+(function () { try {
+  if (window.aikmFastSnap) return;
+  var PID = function () { try { return window.aikmProject ? window.aikmProject("noworry-b7d56") : "noworry-b7d56"; } catch (e) { return "noworry-b7d56"; } };
+  var BASE = function () { return "https://firestore.googleapis.com/v1/projects/" + PID() + "/databases/(default)/documents"; };
+  function val(v) {
+    if (!v || typeof v !== "object") return null;
+    if ("stringValue" in v) return v.stringValue;
+    if ("integerValue" in v) return Number(v.integerValue);
+    if ("doubleValue" in v) return Number(v.doubleValue);
+    if ("booleanValue" in v) return v.booleanValue;
+    if ("nullValue" in v) return null;
+    if ("timestampValue" in v) { var d = new Date(v.timestampValue); try { return firebase.firestore.Timestamp.fromDate(d); } catch (e) { return d.toISOString(); } }
+    if ("mapValue" in v) { var o = {}, f = v.mapValue.fields || {}; for (var k in f) o[k] = val(f[k]); return o; }
+    if ("arrayValue" in v) return (v.arrayValue.values || []).map(val);
+    if ("geoPointValue" in v) return v.geoPointValue;
+    if ("referenceValue" in v) return v.referenceValue;
+    if ("bytesValue" in v) return v.bytesValue;
+    return null;
+  }
+  function fields(doc) { var o = {}, f = (doc && doc.fields) || {}; for (var k in f) o[k] = val(f[k]); return o; }
+  async function token() {
+    var t = null; try { t = window.aikmIdToken ? await window.aikmIdToken(PID()) : null; } catch (e) {}
+    if (!t) throw new Error("not signed in");
+    return t;
+  }
+  var cacheP = null; function store() { if (!("caches" in window)) return Promise.resolve(null); return cacheP || (cacheP = caches.open("aikm-snap").catch(function () { return null; })); }
+  var ckey = function (acct, kind, i, h) { return "https://aikm.snap/" + acct + "/" + kind + "/" + i + "/" + h; };
+
+  window.aikmFastSnap = async function (acct) {
+    var t0 = Date.now(), SNAP = "spapiSnapshots", tok = await token(), H = { Authorization: "Bearer " + tok };
+    var mr = await fetch(BASE() + "/" + SNAP + "/" + acct + "_meta", { headers: H });
+    if (mr.status === 404) return { orders: [], inventory: [], pricing: [], syncedAt: null, missing: true, ts: Date.now() };
+    if (!mr.ok) throw new Error("meta " + mr.status);
+    var m = fields(await mr.json());
+    if (!m.run) return { orders: [], inventory: [], pricing: [], syncedAt: null, missing: true, ts: Date.now() };
+    var out = { orders: [], inventory: [], pricing: [], syncedAt: m.syncedAt || null, missing: false, ts: Date.now() };
+    var hashes = m.hashes || {}, chunks = m.chunks || {}, cs = await store(), need = [], fromCache = 0, KINDS = ["orders", "inventory", "pricing"];
+    var parts = {}; KINDS.forEach(function (k) { parts[k] = []; });
+    // 1) pieces this browser already has (same fingerprint)
+    var cacheJobs = [];
+    KINDS.forEach(function (kind) {
+      for (var i = 0; i < (chunks[kind] || 0); i++) (function (kind, i) {
+        var h = (hashes[kind] || [])[i];
+        if (!cs || !h) { need.push([kind, i, h]); return; }
+        cacheJobs.push(cs.match(ckey(acct, kind, i, h)).then(function (r) { return r ? r.json() : null; }).then(function (items) {
+          if (items) { parts[kind][i] = items; fromCache++; } else need.push([kind, i, h]);
+        }).catch(function () { need.push([kind, i, h]); }));
+      })(kind, i);
+    });
+    await Promise.all(cacheJobs);
+    // 2) the rest from the server, 25 pieces per request, 4 requests at a time
+    var groups = []; for (var g = 0; g < need.length; g += 25) groups.push(need.slice(g, g + 25));
+    var pre = "projects/" + PID() + "/databases/(default)/documents/" + SNAP + "/";
+    async function getGroup(list) {
+      var byName = {}; list.forEach(function (x) { byName[pre + acct + "_" + x[0] + "_" + m.run + "_" + x[1]] = x; });
+      var r = await fetch(BASE() + ":batchGet", { method: "POST", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" },
+        body: JSON.stringify({ documents: Object.keys(byName), mask: { fieldPaths: ["items", "kind"] } }) });
+      if (!r.ok) throw new Error("batchGet " + r.status);
+      var arr = await r.json();
+      arr.forEach(function (e) {
+        var x = byName[e.found ? e.found.name : e.missing]; if (!x) return;
+        if (!e.found) return;   // missing piece = skipped (it held nothing the page needs)
+        var d = fields(e.found), items = d.items || [];
+        parts[x[0]][x[1]] = items;
+        if (cs && x[2]) {
+          cs.put(ckey(acct, x[0], x[1], x[2]), new Response(JSON.stringify(items), { headers: { "Content-Type": "application/json" } })).catch(function () {});
+        }
+      });
+    }
+    for (var q = 0; q < groups.length; q += 4) await Promise.all(groups.slice(q, q + 4).map(getGroup));
+    KINDS.forEach(function (k) { parts[k].forEach(function (items) { if (items) for (var j = 0; j < items.length; j++) out[k].push(items[j]); }); });
+    var cut = new Date(Date.now() - 24 * (typeof SPAPI_ORDERS_WINDOW_DAYS !== "undefined" ? SPAPI_ORDERS_WINDOW_DAYS : 90) * 36e5).toISOString();
+    out.orders = out.orders.filter(function (o) { return o.purchaseDate && o.purchaseDate >= cut; });
+    console.log("fast load " + acct + ": " + fromCache + " piece(s) from this browser, " + need.length + " downloaded, " + (Date.now() - t0) + " ms");
+    // tidy: drop this account's pieces with an old fingerprint (keeps the browser store small)
+    if (cs) setTimeout(function () {
+      cs.keys().then(function (keys) {
+        keys.forEach(function (rq) {
+          var p = rq.url.split("/"); if (p[3] !== acct) return;
+          var kind = p[4], i = +p[5], h = p[6];
+          if ((hashes[kind] || [])[i] !== h || i >= (chunks[kind] || 0)) cs.delete(rq);
+        });
+      }).catch(function () {});
+    }, 5000);
+    return out;
+  };
+} catch (e) {} })();
+
 /* ===== DO NOT REMOVE — Snapshot load fix (owner 8 Dec 2026, "still not searchable": Sasta Store showed 0 everywhere / "Nothing here yet").
    Cause: 11 empty order-day pieces of the saved Amazon data were missing ("snapshot read Error: chunk changed"); the page then threw away
    ALL data. This replaces the page's fetchSpapiData: a missing piece is skipped (it held no orders), real read errors retry 3x, 3 s apart.
@@ -2154,20 +2250,35 @@
   (function wrap(n) {
     if (typeof window.fetchSpapiData !== "function" || typeof fbDbSpapi === "undefined") { if (n < 300) setTimeout(function () { wrap(n + 1); }, 100); return; }
     window.fetchSpapiData = async function (acct) {
+      if (window.aikmFastSnap) { try { return await window.aikmFastSnap(acct); } catch (e) { console.warn("fast load failed - using the old way:", e && e.message || e); } }
       var SNAP = "spapiSnapshots", failed = false, out = { orders: [], inventory: [], pricing: [], syncedAt: null, missing: false, ts: Date.now() }, gone = 0;
       for (var attempt = 0; attempt < 4; attempt++) {
         try {
           out.orders = []; out.inventory = []; out.pricing = []; gone = 0;
           var meta = await fbDbSpapi.collection(SNAP).doc(acct + "_meta").get();
           if (!meta.exists || !meta.data().run) { out.missing = true; return out; }
-          var m = meta.data(), jobs = [];
-          ["orders", "inventory", "pricing"].forEach(function (kind) {
-            for (var i = 0; i < ((m.chunks || {})[kind] || 0); i++) jobs.push(fbDbSpapi.collection(SNAP).doc(acct + "_" + kind + "_" + m.run + "_" + i).get().then(function (d) {
+          var m = meta.data(), jobs = [], H = m.hashes || {}, HK = "aikm_snaph_" + acct, seen = {}, fromCache = 0, fromNet = 0;
+          try { seen = JSON.parse(localStorage.getItem(HK) || "{}"); } catch (e) { seen = {}; }
+          // SPEED (owner 9 Dec 2026 "tool slow"): Sasta Store's saved data is ~19 MB in ~96 pieces and EVERY page open downloaded all of it
+          // (1-2.5 min of "Loading…"). A piece whose fingerprint (meta.hashes) is the same as last time is now read from this browser's own
+          // saved copy (free, instant); only pieces that changed since the last visit come from the server (usually a handful).
+          var one = function (kind, i) {
+            var ref = fbDbSpapi.collection(SNAP).doc(acct + "_" + kind + "_" + m.run + "_" + i), h = (H[kind] || [])[i], key = kind + i;
+            var take = function (d) {
               if (!d.exists) { gone++; return; }
               var it = d.data().items || []; for (var j = 0; j < it.length; j++) out[d.data().kind || kind].push(it[j]);
-            }));
+              if (h) seen[key] = h;
+            };
+            var net = function () { fromNet++; return ref.get({ source: "server" }).then(take); };
+            if (h && seen[key] === h) return ref.get({ source: "cache" }).then(function (d) { if (!d.exists) throw 0; fromCache++; take(d); }).catch(net);
+            return net();
+          };
+          ["orders", "inventory", "pricing"].forEach(function (kind) {
+            for (var i = 0; i < ((m.chunks || {})[kind] || 0); i++) jobs.push(one(kind, i));
           });
           await Promise.all(jobs);
+          try { localStorage.setItem(HK, JSON.stringify(seen)); } catch (e) {}
+          console.log("snapshot " + acct + ": " + fromCache + " piece(s) from this browser's copy, " + fromNet + " downloaded");
           if (gone) console.warn("snapshot: " + gone + " missing piece(s) skipped for " + acct);
           out.syncedAt = m.syncedAt || null; failed = false; break;
         } catch (e) { console.warn("snapshot read", e); failed = true; out.orders = []; out.inventory = []; out.pricing = []; await new Promise(function (r) { setTimeout(r, 3000); }); }

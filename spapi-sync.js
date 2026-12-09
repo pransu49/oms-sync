@@ -1109,7 +1109,11 @@ async function syncInventory() {
       || old.mrp !== newData.mrp || old.name !== newData.name
       || old.asin !== newData.asin || old.category !== newData.category;
     const hsnMissing = !old || (old.hsnCode == null && old.taxCode == null);
-    if (SYNC_MODE === 'full' ? (changed || hsnMissing) : (!old || old.name !== newData.name || old.asin !== newData.asin)) changedSkus.add(sku);
+    // Owner 9 Dec 2026 ("tool slow - robot adding"): GST/HSN does not change when stock or price moves. Before, every full run re-read
+    // GST/HSN from Amazon for ~300 SKUs whose STOCK changed (central inventory pushes) = ~7 min + 300 writes per full run. Now only new
+    // listings, renamed / re-ASINed / re-categorised listings and ones without GST/HSN are re-read.
+    const listingChanged = !old || old.name !== newData.name || old.asin !== newData.asin || old.category !== newData.category;
+    if (SYNC_MODE === 'full' ? (listingChanged || hsnMissing) : listingChanged) changedSkus.add(sku);
 
     if (changed) {
       batch.set(db.collection('spapiInventory').doc(docId),
@@ -1214,6 +1218,38 @@ async function fetchHsnTaxData(sellerId, skuList) {
 // looks BUYABLE, so the sales rules kept relisting them every 2-3 days for nothing. Such ASINs are marked 'no_buyable' and never relisted.
 const NO_BUYABLE = new Set();
 const isNoBuyable = (p) => !!p && (p.status === 'NoBuyableOffers' || (!(p.Offers || []).length && p.Summary && Number(p.Summary.TotalOfferCount) === 0));
+// ── Requests sent from the tool (price, stock, max qty, MRP, GST/HSN, Add ASIN, new listing, delete) ──
+// Owner 9 Dec 2026 ("robot adding is slow"): a full run spends ~15-20 min on competitor prices. Requests sent during that time used
+// to wait for the NEXT run (up to ~50 min). Now the same request steps also run every ~3 min DURING the competitor-price step and once
+// more after it, so a request is picked up within a few minutes. ~9 small queries each time (1 read each when nothing is waiting).
+let USER_REQ_SELLER = null, USER_REQ_LAST = 0, USER_REQ_BUSY = false;
+async function applyUserRequests(sellerId, first) {
+  if (!sellerId || USER_REQ_BUSY) return;
+  USER_REQ_BUSY = true; USER_REQ_SELLER = sellerId; USER_REQ_LAST = Date.now();
+  try {
+      console.log('Step 0b: applying any pending price updates...');
+      await applyPendingPriceUpdates(sellerId).catch((e) => console.warn('Skipped applyPendingPriceUpdates (sync continues):', e.message || e));
+      if (first) await verifyPricePushes(sellerId).catch((e) => console.warn('Skipped verifyPricePushes (sync continues):', e.message || e));
+      await applyPendingMaxQty(sellerId).catch((e) => console.warn('Skipped applyPendingMaxQty (sync continues):', e.message || e));
+      await applyPendingStockUpdates(sellerId).catch((e) => console.warn('Skipped applyPendingStockUpdates (sync continues):', e.message || e));
+      console.log('Step 0c: applying any pending MRP updates...');
+      await applyPendingMrpUpdates(sellerId).catch((e) => console.warn('Skipped applyPendingMrpUpdates (sync continues):', e.message || e));
+      console.log('Step 0d: applying any pending HSN/tax code updates...');
+      await applyPendingHsnUpdates(sellerId).catch((e) => console.warn('Skipped applyPendingHsnUpdates (sync continues):', e.message || e));
+      console.log('Step 0e: applying any pending new-listing requests...');
+      await applyAddAsinRequests(sellerId).catch((e) => console.warn('Skipped Add ASIN (sync continues):', e.message || e));
+      await applyPendingNewListings(sellerId).catch((e) => console.warn('Skipped applyPendingNewListings (sync continues):', e.message || e));
+      console.log('Step 0f: applying any pending listing deletions...');
+      await applyPendingListingDeletions(sellerId).catch((e) => console.warn('Skipped applyPendingListingDeletions (sync continues):', e.message || e));
+  } finally { USER_REQ_BUSY = false; }
+}
+async function maybeUserRequests() {
+  if (USER_REQ_SELLER && Date.now() - USER_REQ_LAST > 3 * 60e3) {
+    console.log('… checking for new requests from the tool (during a long step)');
+    await applyUserRequests(USER_REQ_SELLER, false);
+  }
+}
+
 async function prefetchOffersBatch(asinList) {
   const out = new Map();
   let ok = 0, fail = 0;
@@ -1237,7 +1273,8 @@ async function prefetchOffersBatch(asinList) {
       if (fail === 1) console.warn('getItemOffersBatch failed - those ASINs fall back to one-by-one:', e.message || e);
       if (fail >= 3 && ok === 0) { console.warn('Batch competitor pricing not available - using one-by-one for all.'); break; }
     }
-    await new Promise((r) => setTimeout(r, 10500));
+    const t0 = Date.now(); await maybeUserRequests().catch(() => {});
+    const left = 10500 - (Date.now() - t0); if (left > 0) await new Promise((r) => setTimeout(r, left));
   }
   console.log(`Competitor prices via batch: ${out.size} of ${asinList.length} ASINs`);
   return out;
@@ -3568,20 +3605,7 @@ async function runSync() {
 
   const sellerId = process.env.SPAPI_SELLER_ID;
   if (sellerId) {
-    console.log('Step 0b: applying any pending price updates...');
-    await applyPendingPriceUpdates(sellerId).catch((e) => console.warn('Skipped applyPendingPriceUpdates (sync continues):', e.message || e));
-    await verifyPricePushes(sellerId).catch((e) => console.warn('Skipped verifyPricePushes (sync continues):', e.message || e));
-    await applyPendingMaxQty(sellerId).catch((e) => console.warn('Skipped applyPendingMaxQty (sync continues):', e.message || e));
-    await applyPendingStockUpdates(sellerId).catch((e) => console.warn('Skipped applyPendingStockUpdates (sync continues):', e.message || e));
-    console.log('Step 0c: applying any pending MRP updates...');
-    await applyPendingMrpUpdates(sellerId).catch((e) => console.warn('Skipped applyPendingMrpUpdates (sync continues):', e.message || e));
-    console.log('Step 0d: applying any pending HSN/tax code updates...');
-    await applyPendingHsnUpdates(sellerId).catch((e) => console.warn('Skipped applyPendingHsnUpdates (sync continues):', e.message || e));
-    console.log('Step 0e: applying any pending new-listing requests...');
-    await applyAddAsinRequests(sellerId).catch((e) => console.warn('Skipped Add ASIN (sync continues):', e.message || e));
-    await applyPendingNewListings(sellerId).catch((e) => console.warn('Skipped applyPendingNewListings (sync continues):', e.message || e));
-    console.log('Step 0f: applying any pending listing deletions...');
-    await applyPendingListingDeletions(sellerId).catch((e) => console.warn('Skipped applyPendingListingDeletions (sync continues):', e.message || e));
+    await applyUserRequests(sellerId, true);
   } else {
     console.log('Step 0b-0f: SPAPI_SELLER_ID not set - skipping all listing write-backs this run.');
   }
@@ -3651,11 +3675,13 @@ async function runSync() {
         const pushed = pushedTaxSkus.get(sku);
         const hsnCode = pushed && pushed.hsnCode ? pushed.hsnCode : data.hsnCode;
         const taxCode = pushed && pushed.taxCode ? pushed.taxCode : data.taxCode;
-        hsnBatch.update(db.collection('spapiInventory').doc(`${ACCOUNT_LABEL}_${sidSafe(sku)}`), { hsnCode, taxCode });
+        const cur = SNAP.inventory[`${ACCOUNT_LABEL}_${sidSafe(sku)}`] || {};
+        if (cur.hsnCode === hsnCode && cur.taxCode === taxCode) continue;   // nothing new - no write
+        if (LEGACY_MIRROR) hsnBatch.set(db.collection('spapiInventory').doc(`${ACCOUNT_LABEL}_${sidSafe(sku)}`), { hsnCode, taxCode }, { merge: true });
         snapPatch('inventory', `${ACCOUNT_LABEL}_${sidSafe(sku)}`, { hsnCode, taxCode });
         hsnWrites++;
       }
-      if (hsnWrites > 0) await hsnBatch.commit();
+      if (hsnWrites > 0 && LEGACY_MIRROR) await hsnBatch.commit();
       let live = 0, notLive = 0;
       for (const sku of verifySkus) {
         const docId = `${ACCOUNT_LABEL}_${sidSafe(sku)}`, it = SNAP.inventory[docId], l = it && it.lastTaxPush;
@@ -3679,6 +3705,7 @@ async function runSync() {
   if (SYNC_MODE === 'full') {
     console.log('Step 3: syncing competitive pricing...');
     await syncCompetitivePricing(asinsFromInventory);
+    await maybeUserRequests().catch(() => {});
   } else console.log('Step 3: quick sync - competitor prices skipped (done in the full sync).');
 
   console.log('Step 3a: out-of-stock rule (LOTS stock below 10 -> Amazon 0; OMS Guru owns all other stock)...');
