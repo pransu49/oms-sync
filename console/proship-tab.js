@@ -207,6 +207,9 @@
       "html#aikm body #subtab-selfship :is(button,.sn-btn,.pe-btn){height:32px;min-height:32px !important;border-radius:9px !important;}" +
       "@media (max-width:1300px){html#aikm body #aikmShipHub .hub-search input{width:210px !important;}html#aikm body #aikmShipHub .hub-tools select{width:140px !important;}}" +
       "html#aikm body #aikmShipHub .hub-lbl{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:#0F1E35;padding:5px 10px;border-radius:8px;border:1px solid var(--x-line);background:#fff;white-space:nowrap;}" +
+      "html#aikm body #aikmShipHub .ps-cr-bar{grid-column:1/-1;width:100%;flex-basis:100%;padding:10px 14px;border-radius:12px;background:#FEE4E2;color:#7A271A;font-size:12.5px;line-height:1.5;margin-bottom:8px;}" +
+      "html#aikm body #aikmShipHub .ps-cr-btn{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:8px;border:1px solid #B42318;background:#fff;color:#B42318;font:600 11.5px Inter,Arial,sans-serif;cursor:pointer;text-decoration:none;margin-left:6px;}" +
+      "html#aikm body #aikmShipHub .ps-cr-btn:hover{background:#B42318;color:#fff;}" +
       "html#aikm body #aikmShipHub .hub-lbl:hover{background:#0F1E35;color:#fff;border-color:#0F1E35;}html#aikm body #aikmShipHub .hub-lbl[disabled]{opacity:.6;pointer-events:none;}" +
       "html#aikm body #aikmShipHub .hub-map{all:unset;cursor:pointer;font-size:11px;font-weight:600;color:var(--x-muted);margin-left:6px;padding:1px 7px;border-radius:6px;border:1px solid var(--x-line);white-space:nowrap;}" +
       "html#aikm body #aikmShipHub .hub-map.need{color:#1A1405;background:#D4AF37;border-color:#D4AF37;}" +
@@ -505,17 +508,17 @@
     /* ---------- pending self-ship pool (same rules as the NimbusPost / Zippy files) ---------- */
     var pool = [], lastRows = [], selDate = "all", selAcct = "", selQ = "", busy = false, jobRes = {};
     var view = "toship", shipRows = [], pSort = 0; // pSort: 0 = default, 1 = profit low->high, -1 = high->low
-    var VIEWS = [["toship", "To ship"], ["hold", "On hold"], ["failed", "Failed"], ["fake", "Fake ship"], ["shipped", "Shipped"], ["delivered", "Delivered"], ["rto", "RTO / Cancelled"]];
+    var VIEWS = [["toship", "To ship"], ["hold", "On hold"], ["cancelreq", "Cancel requests"], ["failed", "Failed"], ["fake", "Fake ship"], ["shipped", "Shipped"], ["delivered", "Delivered"], ["rto", "RTO / Cancelled"]];
     /* loss rule (same amount as the red Loss bar): flagged orders ship only when profit is above it */
     window.addEventListener("aikm-loss-limit", function () { if (typeof buildPool === "function") setTimeout(buildPool, 0); });
     function lossLimit() { try { var v = localStorage.getItem("aikm_loss_above"); return v === null ? "40" : v; } catch (e) { return "40"; } }
     function profitOk(r) { var l = lossLimit(); return l !== "" && (r.lossVal != null ? r.lossVal : r.profit) > +l; }
     function isHold(r) { return r.state !== "ok" || (r.loss && !profitOk(r)); }
-    function poolView() { return view === "toship" || view === "hold" || view === "failed" || view === "fake"; }
+    function poolView() { return view === "toship" || view === "hold" || view === "failed" || view === "fake" || view === "cancelreq"; }
     /* owner 14 Nov 2026: shipped orders leave To ship at once (they are in Shipped); orders the last ship job could NOT ship
        are in their own "Failed" tab with ProShip's reason, so "200 to ship -> 180 shipped, 20 failed" is clear. */
     function failedOf(r) { return !liveShip(r.id) && jobRes[r.id] && jobRes[r.id].e ? jobRes[r.id].e : ""; }
-    function poolKind(r) { if (liveShip(r.id)) return ""; if (failedOf(r)) return "failed"; if (r.fake) return "fake"; return isHold(r) ? "hold" : "toship"; }
+    function poolKind(r) { if (r.cancelReq) return "cancelreq"; if (liveShip(r.id)) return ""; if (failedOf(r)) return "failed"; if (r.fake) return "fake"; return isHold(r) ? "hold" : "toship"; }
     /* shipped side: every ProShip AWB of the last days (one small doc), buyer + items from OMS */
     function stageOf(v) {
       var st = String(v.st || "").toUpperCase();
@@ -620,6 +623,9 @@
       var scv0 = (shipCheck || {})[nid(o.channelOrderId)]; if (scv0 && (scv0.v === "cancelled" || scv0.v === "easyship" || scv0.v === "shipped_real")) return false;
       /* owner 19 Nov 2026: "New" orders WITHOUT a buyer phone are shown too (phone box on the row; the robot uses a phone
          saved from the owner's file, else our pickup number) - before they were hidden */
+      /* owner 9 Dec 2026 ("buyer cancellation requests are not shown - we have to cancel those on Amazon"): OMS status
+         "Cancel Init" = the buyer asked Amazon to cancel. Listed in their own "Cancel requests" tab, never shippable. */
+      if (/^cancel init$/i.test(st)) return true;
       if (/^(new|ready to ship|pending|confirmed)$/i.test(st)) return true;
       /* owner 18 Nov 2026 ("these orders are not reflecting"): OMS shows "Shipped" but there is NO tracking number in OMS and
          no ProShip shipment - nobody really shipped them. Show them (SLA up to 7 days back), not ticked, with a warning. */
@@ -677,6 +683,12 @@
           : sc && sc.v === "unshipped" ? "Amazon still Unshipped (OMS is wrong) \u2014 ship it now" : "OMS says Shipped, but no AWB \u2014 check, then tick to ship";
         if (r.state === "ok") { r.state = "check"; r.note = why + (r.noPhone ? ". No buyer phone in OMS: type it below (empty = our pickup number)" : ""); }
       }
+      if (/^cancel init$/i.test(String(o.status || "").trim())) {
+        r.cancelReq = true; r.state = "bad"; r.omsShipped = false; r.sel = false; r.loss = false;
+        var shc = liveShip(id);
+        r.note = shc ? "Buyer asked to cancel \u2014 ALREADY BOOKED (AWB " + shc.a + "): cancel the shipment if not picked up, then cancel on Amazon"
+          : "Buyer asked to cancel \u2014 do NOT ship. Cancel it on Amazon (reason: Buyer cancelled)";
+      }
       return r;
     }
     /* buyer details saved from the owner's OMS file (aikm_admin/proshipPhones, owner 19 Nov 2026): OMS shows "Unknown" once an
@@ -728,11 +740,11 @@
     function acctOf(r) { return r.acct || account(r.o.channel); }
     function renderTabs() {
       buildShipRows();
-      var n = { toship: 0, hold: 0, failed: 0, fake: 0, shipped: 0, delivered: 0, rto: 0 };
+      var n = { toship: 0, hold: 0, cancelreq: 0, failed: 0, fake: 0, shipped: 0, delivered: 0, rto: 0 };
       pool.forEach(function (r) { if (selAcct && acctOf(r) !== selAcct) return; var k = poolKind(r); if (k) n[k]++; });
       shipRows.forEach(function (r) { if (selAcct && acctOf(r) !== selAcct) return; n[r.stage]++; });
       $("hubTabs").innerHTML = VIEWS.map(function (v) {
-        return '<button type="button" data-v="' + v[0] + '" class="' + (v[0] === view ? "on " : "") + (v[0] === "hold" || v[0] === "failed" || v[0] === "fake" ? "hold" : "") + '"' + ((v[0] === "failed" || v[0] === "fake") && !n[v[0]] ? ' style="display:none"' : "") + '>' + v[1] + " <span>" + n[v[0]] + "</span></button>";
+        return '<button type="button" data-v="' + v[0] + '" class="' + (v[0] === view ? "on " : "") + (v[0] === "hold" || v[0] === "failed" || v[0] === "fake" || v[0] === "cancelreq" ? "hold" : "") + '"' + ((v[0] === "failed" || v[0] === "fake" || v[0] === "cancelreq") && !n[v[0]] ? ' style="display:none"' : "") + '>' + v[1] + " <span>" + n[v[0]] + "</span></button>";
       }).join("");
       document.querySelectorAll("#hubTabs button").forEach(function (b) { b.addEventListener("click", function () { if (view !== b.dataset.v) { view = b.dataset.v; selDate = "all"; renderDates(); } }); });
     }
@@ -838,12 +850,18 @@
       if (!list && a.by) tip += " \u00b7 " + Object.keys(a.by).map(function (k) { return k + " \u20b9" + a.by[k].v.toFixed(1) + " (" + a.by[k].n + ")"; }).join(" \u00b7 ");
       return kpi("Avg shipping cost \u00b7 ProShip", "\u20b9" + a.v.toFixed(1), "", tip);
     }
+    function crCopy(t, btn) {
+      var ok = function () { var o = btn.textContent; btn.textContent = "\u2713 Copied"; setTimeout(function () { btn.textContent = o; }, 1500); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, function () { prompt("Copy:", t); }); else prompt("Copy:", t);
+    }
     function render() {
       var sel = 0, bad = 0, done = 0, loss = 0, minus = 0;
       var selP = 0; lastRows.forEach(function (r) { if (r.sel) { sel++; selP += r.profit || 0; } if (r.state !== "ok") bad++; if (r.ship) done++; if (r.loss) loss++; if (r.lossVal < 0) minus++; });
       $("psKpis").innerHTML =
-        kpi(view === "hold" ? "On hold" : view === "fake" ? "Fake-shipped (Amazon Shipped, no AWB)" : "Orders to ship", lastRows.length, "") + kpi("Selected to ship", sel, "nb-ok") + kpi("Expected profit (selected)", rs(Math.round(selP)), selP < 0 ? "nb-bad" : "nb-ok") +
+        kpi(view === "hold" ? "On hold" : view === "fake" ? "Fake-shipped (Amazon Shipped, no AWB)" : view === "cancelreq" ? "Buyer asked to cancel" : "Orders to ship", lastRows.length, view === "cancelreq" ? "nb-bad" : "") + kpi("Selected to ship", sel, "nb-ok") + kpi("Expected profit (selected)", rs(Math.round(selP)), selP < 0 ? "nb-bad" : "nb-ok") +
         kpi(lossLimit() === "" ? "Loss / low profit" : "OMS profit below \u20b9" + lossLimit(), loss, loss ? "nb-bad" : "", minus + " of them are a real loss in OMS (profit in minus)") + kpi("Need a fix", bad, bad ? "nb-bad" : "") + avgShipKpi();
+      if (view === "cancelreq" && lastRows.length) $("psKpis").insertAdjacentHTML("afterbegin", '<div class="ps-cr-bar"><b>Cancel these on Amazon</b> \u2014 Seller Central \u2192 Orders \u2192 open the order \u2192 <b>Cancel order</b> \u2192 reason <b>Buyer cancelled</b>. Sign in to the right account first (account name is under each order ID). They disappear here once Amazon shows them cancelled (within ~40 min).' +
+        ' <button type="button" id="psCrCopy" class="ps-cr-btn">\u29c9 Copy ' + lastRows.length + " order IDs</button></div>");
       var body = $("psBody");
       body.innerHTML = lastRows.length ? lastRows.map(function (r, i) {
         var o = r.o, ok = r.state === "ok", sh = r.ship, f = inFile[r.id], err = jobRes[r.id] && jobRes[r.id].e;
@@ -875,6 +893,8 @@
             (r.src === "tool" ? '<div class="hub-oms" title="Courier cost used: ' + esc(r.freightSrc) + '">ship ' + rs(r.freight) + " \u00b7 " + (r.freightSrc === "ProShip charge" ? "ProShip" : r.freightSrc === "ProShip average" ? "ProShip avg" : "est.") + "</div>" : "") + "</td>" +
           '<td class="r"><input type="number" step="0.01" min="0.01" class="nb-w" data-i="' + i + '" value="' + r.weight + '"' + (sh ? " disabled" : "") + "></td>" +
           '<td><span class="nb-tag ' + tag + '">' + esc(note) + "</span>" + under +
+            (r.cancelReq ? '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"><a class="ps-cr-btn" target="_blank" rel="noopener" href="https://sellercentral.amazon.in/orders-v3/order/' + encodeURIComponent(r.id) + '">Cancel on Amazon \u2197</a>' +
+              '<button type="button" class="ps-cr-btn" data-cp="' + esc(r.id) + '">\u29c9 Copy ID</button></div>' : "") +
             (r.noPhone && !sh ? '<div style="margin-top:6px"><input type="tel" class="nb-ph" data-i="' + i + '" maxlength="14" placeholder="Buyer phone (Seller Central)" value="' + esc(r.phone || "") + '" style="width:170px;height:30px;border:1px solid var(--x-line);border-radius:8px;padding:0 8px;font-size:12px"></div>' : "") + "</td></tr>";
       }).join("") : '<tr><td colspan="8" class="nb-muted" style="text-align:center;padding:22px !important;">' + (pool.length ? "No orders here." : "No self-ship orders waiting right now.") + "</td></tr>";
       body.querySelectorAll(".nb-w").forEach(function (inp) {
@@ -891,6 +911,8 @@
       body.querySelectorAll(".nb-ph").forEach(function (inp) {
         inp.addEventListener("change", function () { var r = lastRows[+inp.dataset.i]; r.phone = inp.value.trim(); if (r.phone) { r.sel = true; r.touched = true; render(); } });
       });
+      var crc = $("psCrCopy"); if (crc) crc.onclick = function () { crCopy(lastRows.map(function (r) { return r.id; }).join("\n"), crc); };
+      body.querySelectorAll(".ps-cr-btn[data-cp]").forEach(function (b) { b.onclick = function () { crCopy(b.dataset.cp, b); }; });
       body.querySelectorAll(".ps-x").forEach(function (b) { b.addEventListener("click", function () { cancelShip(b.dataset.id, b.dataset.awb); }); });
       lastRows.forEach(function (r) { if (r.ship) lblInfo[r.id] = { acct: acctOf(r), items: (r.items || []).map(function (x) { return [x.name, x.qty]; }) }; });
       body.querySelectorAll(".hub-lbl").forEach(function (b) { b.addEventListener("click", function () { labelsFor([b.dataset.id], b); }); });

@@ -314,6 +314,11 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   SHIP SAVE BACKUP (owner 8 Dec 2026, 623 orders: "Could not start: No connection to the server"): a long-open console tab's live Firestore
   connection can hang. ship() now also saves the SAME job doc (same id) through Firestore REST + the staff token (`restSaveJob`, `fsVal`)
   after 8 s; whichever save finishes first starts the robot. A fresh page saves a 1,090-order job in ~0.7 s (tested 8 Dec 2026).
+  CANCEL REQUESTS (owner 9 Dec 2026, "buyer cancellation not shown - we have to cancel those on Amazon"): OMS status "Cancel Init" Amazon
+  orders (were dropped from every Self-Ship tab) now form the red tab "Cancel requests" (view `cancelreq`, shown only when > 0, never
+  shippable: r.cancelReq, state bad): per row "Cancel on Amazon" (sellercentral.amazon.in/orders-v3/order/<id>) + Copy ID, bar with the
+  steps + "Copy N order IDs"; already-booked ones say so (cancel the AWB first). overdue-check.js also checks "Cancel Init" orders, so
+  ones Amazon already cancelled disappear (shipCheck v cancelled). 0 extra Firebase reads.
   SHIPPED LEAVE "To ship" at once (liveShip -> Shipped tab). Tab "Failed" (shown only when >0) = orders the LAST ship job could not ship,
   reason in Status, can be re-shipped from there. Follows the NEWEST proshipJobs doc of the last 12 h on every computer (1 read per load, owner 19 Nov 2026), else this browser's own last job. #hubJobBar = "Last ship job · time · Sent N · Shipped N · Failed N" (+ progress while running).
   Shipped KPIs by ProShip status bucket (bucketOf, owner 15 Nov 2026): Pickup pending = ORDER_PLACED/PICKUP_PENDING/OUT_FOR_PICKUP/AWB_REGISTERED/...,

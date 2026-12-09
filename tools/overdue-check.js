@@ -17,7 +17,7 @@ async function json(db, col, id) {
   const want = {};
   (await require('../oms-chunks').cachedChunks(oms.collection('aikm_admin').doc('omsOrders').collection('chunks'))).forEach((d) => (d.get('orders') || []).forEach((o) => {
     if (!/amazon/i.test(o.channel || '') || String(o.awb || '').trim()) return;
-    const st = String(o.status || '').trim(), isNew = /^(new|ready to ship|pending|confirmed)$/i.test(st);
+    const st = String(o.status || '').trim(), isNew = /^(new|ready to ship|pending|confirmed|cancel init)$/i.test(st);   // cancel init = buyer asked to cancel (owner 9 Dec 2026): Amazon 'cancelled' hides it
     if (!isNew && !/^shipped$/i.test(st)) return;
     const s = ymd(o.slaDate); if (!isNew && (!s || s < from)) return;
     const k = nid(o.channelOrderId); if (k && !want[k]) want[k] = { ch: o.channel, sla: s, isNew, item: String(o.productName || '').slice(0, 40), unk: /^unknown$/i.test(String(o.buyerAddress1 || '').trim()) };
