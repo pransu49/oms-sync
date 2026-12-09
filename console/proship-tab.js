@@ -210,6 +210,7 @@
       "html#aikm body #aikmShipHub .ps-cr-bar{grid-column:1/-1;width:100%;flex-basis:100%;padding:10px 14px;border-radius:12px;background:#FEE4E2;color:#7A271A;font-size:12.5px;line-height:1.5;margin-bottom:8px;}" +
       "html#aikm body #aikmShipHub .ps-cr-btn{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:8px;border:1px solid #B42318;background:#fff;color:#B42318;font:600 11.5px Inter,Arial,sans-serif;cursor:pointer;text-decoration:none;margin-left:6px;}" +
       "html#aikm body #aikmShipHub .ps-cr-btn:hover{background:#B42318;color:#fff;}" +
+      "html#aikm body #aikmShipHub .ps-cx-go{background:#B42318;color:#fff;}html#aikm body #aikmShipHub .ps-cx-go:hover{background:#912018;}html#aikm body #aikmShipHub .ps-cr-btn:disabled{opacity:.6;cursor:default;}" +
       "html#aikm body #aikmShipHub .hub-lbl:hover{background:#0F1E35;color:#fff;border-color:#0F1E35;}html#aikm body #aikmShipHub .hub-lbl[disabled]{opacity:.6;pointer-events:none;}" +
       "html#aikm body #aikmShipHub .hub-map{all:unset;cursor:pointer;font-size:11px;font-weight:600;color:var(--x-muted);margin-left:6px;padding:1px 7px;border-radius:6px;border:1px solid var(--x-line);white-space:nowrap;}" +
       "html#aikm body #aikmShipHub .hub-map.need{color:#1A1405;background:#D4AF37;border-color:#D4AF37;}" +
@@ -618,6 +619,7 @@
     function isSelfShipPending(o) {
       var st = String(o.status || "").trim();
       /* cancel requests (owner 9 Dec 2026): Self-Ship AND Easy Ship ones (most have an Amazon ATS label already), until Amazon shows Canceled */
+      if (cxRes[nid(o.channelOrderId)] && cxRes[nid(o.channelOrderId)].st === "done" && !cxRes[nid(o.channelOrderId)].dry) return false; /* cancelled by our robot */
       if (/amazon/i.test(o.channel || "") && /^cancel init$/i.test(st)) { if (!shipCheckAt) return false; /* wait for Amazon's status, else old shipped ones flash up */ var cc = (shipCheck || {})[nid(o.channelOrderId)]; return !(cc && (cc.v === "cancelled" || /shipped|delivered/i.test(cc.amz || ""))); }  /* Amazon Shipped = picked up, cannot be cancelled any more (9 Dec 2026: 148 old Easy Ship ones) */
       if (!/amazon/i.test(o.channel || "") || String(o.awb || "").trim()) return false;
       /* owner 19 Nov 2026 ("this is an Easy Ship order, why in Self-Ship"): OMS has no Easy Ship flag - Amazon's own order data
@@ -682,24 +684,47 @@
           : sc && sc.v === "unshipped" ? "Amazon still Unshipped (OMS is wrong) \u2014 ship it now" : "OMS says Shipped, but no AWB \u2014 check, then tick to ship";
         if (r.state === "ok") { r.state = "check"; r.note = why + (r.noPhone ? ". No buyer phone in OMS: type it below (empty = our pickup number)" : ""); }
       }
-      if (/^cancel init$/i.test(String(o.status || "").trim())) {
+      if (/^cancel init$/i.test(String(o.status || "").trim()) || ((shipCheck || {})[id] || {}).v === "cancelreq") {
         r.cancelReq = true; r.state = "bad"; r.omsShipped = false; r.sel = false; r.loss = false;
         var shc = liveShip(id), cc = (shipCheck || {})[id] || {}, omsAwb = String(o.awb || "").trim(), shippedAmz = /shipped|delivered/i.test(cc.amz || "");
         r.cancelEs = !!cc.es || /^ats$/i.test(String(o.courier || "").trim());
         r.note = (r.cancelEs ? "Easy Ship \u00b7 " : "Self-ship \u00b7 ") + (shippedAmz ? "Amazon already shows " + cc.amz + " \u2014 too late to cancel; refuse / return the parcel"
           : shc ? "booked on ProShip (AWB " + shc.a + "): cancel that shipment, then cancel on Amazon"
           : r.cancelEs && omsAwb ? "label made (AWB " + omsAwb + "), not picked up yet \u2014 cancel on Amazon now, keep the parcel"
-          : "do NOT ship \u2014 cancel on Amazon (reason: Buyer cancelled)") + (cc.amz && !shippedAmz ? " \u00b7 Amazon: " + cc.amz : "");
+          : "do NOT ship \u2014 cancel on Amazon (reason: Buyer cancelled)") + (cc.amz && !shippedAmz ? " \u00b7 Amazon: " + cc.amz : "") + (cc.bcr ? " \u00b7 Buyer: " + cc.bcr : "");
+        r.cxOk = !shippedAmz && !shc; /* robot may cancel it (it re-checks Amazon first) */
       }
       return r;
     }
     /* buyer details saved from the owner's OMS file (aikm_admin/proshipPhones, owner 19 Nov 2026): OMS shows "Unknown" once an
        order is marked Shipped. 1 read per console load; shown on the row so the owner sees the real address before shipping. */
-    var savedBuyers = null, shipCheck = {}, shipCheckAt = 0;
+    var savedBuyers = null, shipCheck = {}, shipCheckAt = 0, cxRes = {}, cxLive = null, cxHooked = false;
+    /* Amazon cancel robot results (tools/amazon-cancel.js, owner 9 Dec 2026): main aikm_admin/amazonCancel. 1 listener, changes only when the robot runs. */
+    function hookCx() {
+      var d = db(); if (!d || cxHooked) return; cxHooked = true;
+      d.collection("aikm_admin").doc("amazonCancel").onSnapshot(function (x) {
+        var v = (x.exists && x.data()) || {}; cxRes = v.r || {}; cxLive = v.live || null;
+        if (shipCheckAt) buildPool();
+      }, function () { cxHooked = false; });
+    }
+    function cxStart(ids, dry, btn) {
+      var rows = lastRows.filter(function (r) { return ids.indexOf(r.id) >= 0 && r.cxOk; });
+      if (!rows.length) { alert("None of these can be cancelled by the robot (already shipped on Amazon or booked on ProShip)."); return; }
+      if (rows.length > 100) rows = rows.slice(0, 100);
+      if (!dry && !confirm("Cancel " + rows.length + " order(s) on Amazon?\n\nReason sent: Buyer cancelled.\nThis CANNOT be undone.\n\n" + rows.slice(0, 12).map(function (r) { return r.id + "  (" + account(r.o.channel) + ")"; }).join("\n") + (rows.length > 12 ? "\n\u2026and " + (rows.length - 12) + " more" : ""))) return;
+      if (typeof window.aikmGhDispatch !== "function") { alert("Please reload the console (Ctrl + Shift + R) and try again."); return; }
+      var old = btn.textContent; btn.disabled = true; btn.textContent = "Starting\u2026";
+      var who = ""; try { who = (window.firebase && firebase.auth && firebase.auth().currentUser && firebase.auth().currentUser.email) || ""; } catch (e) {}
+      window.aikmGhDispatch("amazon-cancel.yml", { orders: rows.map(function (r) { return r.id + ":" + account(r.o.channel); }).join(","), dry: dry ? "true" : "false", requested_by: who || "console" })
+        .then(function () { btn.textContent = dry ? "\u2713 Checking \u2014 result here in ~2 min" : "\u2713 Sent to robot \u2014 result here in 2\u201310 min"; })
+        .catch(function (e) { alert(e.message || e); btn.textContent = old; })
+        .then(function () { setTimeout(function () { btn.disabled = false; btn.textContent = old; }, 120000); });
+    }
     function loadSavedBuyers() {
       var d = db(); if (!d || savedBuyers) return; savedBuyers = {};
       d.collection("aikm_admin").doc("proshipPhones").get().then(function (x) { savedBuyers = (x.exists && x.get("p")) || {}; buildPool(); }).catch(function () {});
       /* Amazon's own status for OMS-"Shipped"-without-AWB orders (robot overdue-check.js, every 2 h): aikm_admin/shipCheck. 1 read per load. */
+      hookCx();
       d.collection("aikm_admin").doc("shipCheck").get().then(function (x) { shipCheck = (x.exists && x.get("v")) || {}; shipCheckAt = Date.now(); buildPool(); }).catch(function () {});
     }
     function withSaved(o) {
@@ -863,7 +888,10 @@
         kpi(view === "hold" ? "On hold" : view === "fake" ? "Fake-shipped (Amazon Shipped, no AWB)" : view === "cancelreq" ? "Buyer asked to cancel" : "Orders to ship", lastRows.length, view === "cancelreq" ? "nb-bad" : "") + kpi("Selected to ship", sel, "nb-ok") + kpi("Expected profit (selected)", rs(Math.round(selP)), selP < 0 ? "nb-bad" : "nb-ok") +
         kpi(lossLimit() === "" ? "Loss / low profit" : "OMS profit below \u20b9" + lossLimit(), loss, loss ? "nb-bad" : "", minus + " of them are a real loss in OMS (profit in minus)") + kpi("Need a fix", bad, bad ? "nb-bad" : "") + avgShipKpi();
       if (view === "cancelreq" && lastRows.length) $("psKpis").insertAdjacentHTML("afterbegin", '<div class="ps-cr-bar"><b>Cancel these on Amazon</b> \u2014 Seller Central \u2192 Orders \u2192 open the order \u2192 <b>Cancel order</b> \u2192 reason <b>Buyer cancelled</b>. Sign in to the right account first (account name is under each order ID). They disappear here once Amazon shows them cancelled (within ~40 min).' +
-        ' <button type="button" id="psCrCopy" class="ps-cr-btn">\u29c9 Copy ' + lastRows.length + " order IDs</button></div>");
+        ' <button type="button" id="psCrCopy" class="ps-cr-btn">\u29c9 Copy ' + lastRows.length + " order IDs</button>" +
+        (function () { var n = lastRows.filter(function (r) { return r.cxOk; }).length; return n ? ' <button type="button" id="psCxAll" class="ps-cr-btn ps-cx-go">\u2716 Robot: cancel ' + Math.min(n, 100) + " on Amazon</button>" +
+          ' <button type="button" id="psCxDry" class="ps-cr-btn" title="Robot reads each order on Amazon and says if it can be cancelled - sends nothing">Check only</button>' : ""; })() +
+        (cxLive ? '<div class="nb-small" style="margin-top:6px">Robot: ' + esc(cxLive.step || "") + " \u00b7 " + when(cxLive.at) + "</div>" : "") + "</div>");
       var body = $("psBody");
       body.innerHTML = lastRows.length ? lastRows.map(function (r, i) {
         var o = r.o, ok = r.state === "ok", sh = r.ship, f = inFile[r.id], err = jobRes[r.id] && jobRes[r.id].e;
@@ -895,6 +923,8 @@
             (r.src === "tool" ? '<div class="hub-oms" title="Courier cost used: ' + esc(r.freightSrc) + '">ship ' + rs(r.freight) + " \u00b7 " + (r.freightSrc === "ProShip charge" ? "ProShip" : r.freightSrc === "ProShip average" ? "ProShip avg" : "est.") + "</div>" : "") + "</td>" +
           '<td class="r"><input type="number" step="0.01" min="0.01" class="nb-w" data-i="' + i + '" value="' + r.weight + '"' + (sh ? " disabled" : "") + "></td>" +
           '<td><span class="nb-tag ' + tag + '">' + esc(note) + "</span>" + under +
+            (r.cancelReq && cxRes[r.id] ? '<div class="nb-small" style="margin-top:6px;max-width:260px;white-space:normal;color:' + (cxRes[r.id].st === "error" ? "var(--x-red)" : cxRes[r.id].st === "skipped" ? "#B54708" : "#067647") + '">Robot' + (cxRes[r.id].dry ? " check" : "") + ": " + esc(cxRes[r.id].msg) + "</div>" : "") +
+            (r.cancelReq && r.cxOk ? '<div style="margin-top:6px"><button type="button" class="ps-cr-btn ps-cx-go" data-cx="' + esc(r.id) + '">\u2716 Cancel by robot</button></div>' : "") +
             (r.cancelReq ? '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"><a class="ps-cr-btn" target="_blank" rel="noopener" href="https://sellercentral.amazon.in/orders-v3/order/' + encodeURIComponent(r.id) + '">Cancel on Amazon \u2197</a>' +
               '<button type="button" class="ps-cr-btn" data-cp="' + esc(r.id) + '">\u29c9 Copy ID</button></div>' : "") +
             (r.noPhone && !sh ? '<div style="margin-top:6px"><input type="tel" class="nb-ph" data-i="' + i + '" maxlength="14" placeholder="Buyer phone (Seller Central)" value="' + esc(r.phone || "") + '" style="width:170px;height:30px;border:1px solid var(--x-line);border-radius:8px;padding:0 8px;font-size:12px"></div>' : "") + "</td></tr>";
@@ -915,6 +945,9 @@
       });
       var crc = $("psCrCopy"); if (crc) crc.onclick = function () { crCopy(lastRows.map(function (r) { return r.id; }).join("\n"), crc); };
       body.querySelectorAll(".ps-cr-btn[data-cp]").forEach(function (b) { b.onclick = function () { crCopy(b.dataset.cp, b); }; });
+      body.querySelectorAll(".ps-cx-go[data-cx]").forEach(function (b) { b.onclick = function () { cxStart([b.dataset.cx], false, b); }; });
+      var cxa = $("psCxAll"); if (cxa) cxa.onclick = function () { cxStart(lastRows.map(function (r) { return r.id; }), false, cxa); };
+      var cxd = $("psCxDry"); if (cxd) cxd.onclick = function () { cxStart(lastRows.map(function (r) { return r.id; }), true, cxd); };
       body.querySelectorAll(".ps-x").forEach(function (b) { b.addEventListener("click", function () { cancelShip(b.dataset.id, b.dataset.awb); }); });
       lastRows.forEach(function (r) { if (r.ship) lblInfo[r.id] = { acct: acctOf(r), items: (r.items || []).map(function (x) { return [x.name, x.qty]; }) }; });
       body.querySelectorAll(".hub-lbl").forEach(function (b) { b.addEventListener("click", function () { labelsFor([b.dataset.id], b); }); });

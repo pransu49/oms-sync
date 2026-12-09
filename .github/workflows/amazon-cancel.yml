@@ -1,0 +1,54 @@
+name: Amazon cancel robot (on command only)
+
+# Never scheduled. Started only by "Cancel on Amazon (robot)" in Self-Ship -> Cancel requests (after a confirm box).
+# Cancels buyer-requested cancellations on Amazon (reason Buyer cancelled). dry=true = check only, sends nothing.
+on:
+  workflow_dispatch:
+    inputs:
+      orders:
+        description: 'orderId:account, comma separated (sent by the console)'
+        default: ''
+      dry:
+        description: 'true = check only (sends nothing to Amazon)'
+        default: 'false'
+      requested_by:
+        description: 'who clicked'
+        default: 'console'
+
+concurrency:
+  group: amazon-cancel
+  cancel-in-progress: false
+
+jobs:
+  cancel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm install --no-save amazon-sp-api firebase-admin@12
+      - shell: bash
+        run: node tools/amazon-cancel.js 2>&1 | tee run.log
+        env:
+          SPAPI_CLIENT_ID: ${{ secrets.SPAPI_CLIENT_ID }}
+          SPAPI_CLIENT_SECRET: ${{ secrets.SPAPI_CLIENT_SECRET }}
+          SPAPI_REFRESH_TOKEN_PRASO: ${{ secrets.SPAPI_REFRESH_TOKEN_PRASO || secrets.SPAPI_REFRESH_TOKEN }}
+          SPAPI_REFRESH_TOKEN_SASTASTORE: ${{ secrets.SPAPI_REFRESH_TOKEN_SASTASTORE }}
+          SPAPI_REFRESH_TOKEN_VISHAL: ${{ secrets.SPAPI_REFRESH_TOKEN_VISHAL }}
+          SPAPI_REFRESH_TOKEN_MUNDA: ${{ secrets.SPAPI_REFRESH_TOKEN_MUNDA }}
+          SPAPI_REFRESH_TOKEN_AIKM: ${{ secrets.SPAPI_REFRESH_TOKEN_AIKM }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}   # main project: proshipIndex + aikm_admin/amazonCancel
+          ORDERS: ${{ inputs.orders }}
+          DRY: ${{ inputs.dry }}
+          REQUESTED_BY: ${{ inputs.requested_by }}
+      - name: Report health to console
+        if: always()
+        shell: bash
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          JOB_STATUS: ${{ job.status }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: node report-health.js amazoncancel "Amazon cancel robot" run.log || true

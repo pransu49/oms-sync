@@ -30,11 +30,13 @@ async function json(db, col, id) {
   const amz = {};
   for (const a of ACCTS) {
     const m = await sp.collection('spapiSnapshots').doc(a + '_meta').get(); if (!m.exists) continue;
-    (await require('../snap-cache').readSnapKind(sp, a, 'orders', m.data())).forEach((o) => { if (o && want[o.orderId]) amz[o.orderId] = { acct: a, st: o.status, es: !!o.isEasyShip, fc: o.fulfillmentChannel }; });
+    (await require('../snap-cache').readSnapKind(sp, a, 'orders', m.data())).forEach((o) => { if (o && want[o.orderId]) amz[o.orderId] = { acct: a, st: o.status, es: !!o.isEasyShip, fc: o.fulfillmentChannel, bcr: o.bcr || '' }; });
   }
   const [px, nb, zp] = await Promise.all([json(main, 'aikm_admin', 'proshipIndex'), json(main, 'nimbusIndex', 'byOrder'), json(main, 'aikm_admin', 'zippyIndex')]);
   const conf = ((await main.collection('aikm_admin').doc('amazonConfirm').get()).data() || {}).ids || {};
   const out = {}, groups = {};
+  // Buyer cancel request seen straight on Amazon (spapi-sync `bcr`, owner 9 Dec 2026) - shown before OMS says "Cancel Init"
+  ids.forEach((k) => { const a = amz[k]; if (a && a.bcr && want[k].isNew && /unshipped|partially/i.test(a.st || '')) want[k].ci = true; });
   ids.forEach((k) => {
     const a = amz[k], p = px[k] || px['#' + k], n = nb[k] || nb['#' + k], z = zp[k] || zp['#' + k];
     const liveAwb = [p, n, z].find((x) => x && x.a && x.s !== 'cancelled');
@@ -48,13 +50,13 @@ async function json(db, col, id) {
     else v = 'unknown_on_amazon';
     // OMS "New" orders: only the ones Self-Ship must NOT show are kept (Easy Ship / cancelled / real AWB) - keeps the doc small
     if (want[k].isNew && !want[k].ci && !['easyship', 'cancelled', 'shipped_real'].includes(v)) return;
-    out[k] = { v, acct: a ? a.acct : '', amz: a ? a.st : '', es: a && a.es ? 1 : 0, ci: want[k].ci ? 1 : 0, sla: want[k].sla, conf: conf[k] ? 1 : 0, unk: want[k].unk ? 1 : 0 };
+    out[k] = { v, acct: a ? a.acct : '', amz: a ? a.st : '', es: a && a.es ? 1 : 0, ci: want[k].ci ? 1 : 0, bcr: a && a.bcr ? a.bcr : undefined, sla: want[k].sla, conf: conf[k] ? 1 : 0, unk: want[k].unk ? 1 : 0 };
     (groups[v] = groups[v] || []).push(k);
   });
   Object.keys(groups).forEach((g) => {
     console.log(`\n=== ${g}: ${groups[g].length}`);
     groups[g].forEach((k) => console.log('  ', k, out[k].acct, 'amazon=' + out[k].amz, 'sla=' + out[k].sla, out[k].conf ? 'confirmedByOurRobot' : '', out[k].unk ? 'addr=Unknown' : '', want[k].item));
   });
-  if (process.env.WRITE === 'on') { await main.collection('aikm_admin').doc('shipCheck').set({ at: Date.now(), v: out }); console.log('\nsaved aikm_admin/shipCheck'); }
+  if (process.env.WRITE === 'on') { await main.collection('aikm_admin').doc('shipCheck').set({ at: Date.now(), v: JSON.parse(JSON.stringify(out)) }); console.log('\nsaved aikm_admin/shipCheck'); }
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -320,6 +320,14 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   steps + "Copy N order IDs"; already-booked ones say so (cancel the AWB first). INCLUDES EASY SHIP cancel requests (first live check: all 148 were Easy Ship /
   ATS labels already made, OMS AWB set) - row says Easy Ship / Self-ship + what to do. overdue-check.js checks every "Cancel Init" Amazon order
   (with or without AWB) -> shipCheck {v:'cancelreq'|'cancelled', amz, es, ci}; Amazon 'Canceled' OR 'Shipped' hides the row (picked up = cannot be cancelled; the first check found all 148 OMS Cancel Init orders already Shipped on Amazon, 24 Nov-9 Dec). 0 extra Firebase reads.
+  ROBOT CANCEL (owner 9 Dec 2026, "Go ahead"): `tools/amazon-cancel.js` + workflow `amazon-cancel.yml` (on command only, inputs orders "id:account,..", dry, requested_by)
+  cancels buyer-requested cancellations on Amazon with feed POST_FLAT_FILE_ORDER_ACKNOWLEDGEMENT_DATA (order-id / cancellation-reason-code BuyerCanceled /
+  amazon-order-item-code), after re-reading each order (only Unshipped/PartiallyShipped, never with a live ProShip AWB, max 100). Results -> main
+  `aikm_admin/amazonCancel` {live, r:{id:{st done|sent|ok|skipped|error, msg, a, at, feed, dry}}} (30 days). Console Cancel requests tab: per row
+  "Cancel by robot" + bar "Robot: cancel N on Amazon" (confirm box) + "Check only" (dry); robot-cancelled rows leave the tab. DETECTION straight from
+  Amazon: spapi-sync re-reads getOrderItems for Unshipped MFN orders whose LastUpdateDate changed (`lu`) and saves `bcr` (BuyerCancelReason) on the
+  order (snapshot only); overdue-check.js turns an OMS New order with `bcr` into v 'cancelreq' (+ bcr) so it shows before OMS says Cancel Init.
+  Firebase: robot 2 reads + ~4 writes per run; console 1 listener (1 read per load + 1 per robot write); sync/overdue-check 0 extra.
   SHIP START BACKUP (owner 9 Dec 2026: a 272-order job was SAVED at 17:22 IST but the console's GitHub start call never arrived): the console
   now tries the start 3x; a saved job it could not start stays "queued" (no longer marked failed / deleted) and `tools/ship-pickup.js`
   (job `pickup` in proship.yml, every OMS-triggered ProShip run ~10 min) starts the OLDEST job still queued 2+ min after saving (max 12 h old,

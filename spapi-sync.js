@@ -772,12 +772,20 @@ async function syncOrders() {
     // During the backfill, skip old orders we never tracked (and are not recently updated).
     if (deliveryBackfillRun && !existing && order.LastUpdateDate && (lastOk ? new Date(order.LastUpdateDate).getTime() < lastOk - 10 * 60 * 1000 : new Date(order.PurchaseDate).getTime() < RUN_STARTED - 864e5)) continue;
     let items = existing && Array.isArray(existing.items) && existing.items.length ? existing.items : [];
+    // Buyer cancel request (owner 9 Dec 2026): Amazon flags it on the order ITEMS (IsBuyerRequestedCancel) and bumps
+    // LastUpdateDate. Items are cached, so an Unshipped self-ship order that changed is asked again (Amazon API only, 0 Firebase).
+    let bcr = existing ? existing.bcr || null : null;
+    const recheckCancel = existing && items.length && order.OrderStatus === 'Unshipped' && order.FulfillmentChannel === 'MFN'
+      && order.LastUpdateDate && order.LastUpdateDate !== existing.lu;
+    if (recheckCancel) items = [];
     if (!items.length) try {
       const itemsRes = await spClient.callAPI({
         operation: 'getOrderItems',
         endpoint: 'orders',
         path: { orderId: order.AmazonOrderId },
       });
+      const bc = (itemsRes.OrderItems || []).find((li) => li.BuyerRequestedCancel && String(li.BuyerRequestedCancel.IsBuyerRequestedCancel) === 'true');
+      bcr = bc ? String(bc.BuyerRequestedCancel.BuyerCancelReason || 'Buyer asked to cancel').slice(0, 80) : null;
       items = (itemsRes.OrderItems || []).map((li) => {
         const price = parseFloat(li.ItemPrice?.Amount) || 0;
         const tax = parseFloat(li.ItemTax?.Amount) || 0;
@@ -793,8 +801,9 @@ async function syncOrders() {
       });
     } catch (e) {
       console.warn(`getOrderItems failed for ${order.AmazonOrderId}:`, e.message || e);
+      if (recheckCancel) items = existing.items; // keep the cached items
     }
-    if (!(existing && existing.items && existing.items.length)) await new Promise((r) => setTimeout(r, 600));
+    if (!(existing && existing.items && existing.items.length) || recheckCancel) await new Promise((r) => setTimeout(r, 600));
 
     let amazonFees = existing && existing.amazonFees != null ? existing.amazonFees : null;
     // Finance API paused by the guard (no permission yet) -> do not even try, no waiting.
@@ -837,8 +846,10 @@ async function syncOrders() {
       earliestDeliveryDate: order.EarliestDeliveryDate || null,
       latestDeliveryDate: order.LatestDeliveryDate || null, // Amazon's "deliver by" date
       items, amazonFees,
+      lu: order.LastUpdateDate || null,   // Amazon's last change - a new value on an Unshipped order = re-check the cancel flag
+      bcr: order.OrderStatus === 'Unshipped' || order.OrderStatus === 'PartiallyShipped' ? bcr : null, // buyer's cancel reason
     };
-    const same = existing && ['status', 'total', 'isEasyShip', 'pay', 'esSt', 'latestShipDate', 'latestDeliveryDate', 'amazonFees'].every((k) => String(existing[k] ?? '') === String(orderData[k] ?? ''))
+    const same = existing && ['status', 'total', 'isEasyShip', 'pay', 'esSt', 'latestShipDate', 'latestDeliveryDate', 'amazonFees', 'lu', 'bcr'].every((k) => String(existing[k] ?? '') === String(orderData[k] ?? ''))
       && (existing.items || []).length === items.length;
     if (same) { unchanged++; continue; }
     batch.set(ref, { ...orderData, updatedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
