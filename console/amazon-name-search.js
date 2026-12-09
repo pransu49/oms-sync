@@ -67,6 +67,14 @@
       ".aa-yp input{all:unset;width:64px;font:600 13px 'Inter',sans-serif;color:var(--ink)}.aa-yp input::placeholder{color:#AAA;font-weight:500}",
       ".aa-yp:focus-within{border-color:var(--gold);box-shadow:0 0 0 3px rgba(201,162,75,.15)}.aa-yp.bad{border-color:var(--red,#B4382F);color:var(--red,#B4382F)}",
       ".aa-msg{padding:28px 20px;text-align:center;color:var(--muted);font:13px 'Inter',sans-serif}",
+      ".aa-sts{margin-top:6px;display:flex;flex-direction:column;gap:4px}",
+      ".aa-st{display:flex;flex-wrap:wrap;gap:5px;align-items:center}",
+      ".aa-sa{font:600 10.5px ui-monospace,Menlo,monospace;color:var(--muted);margin-right:2px}",
+      ".aa-sc{display:inline-flex;align-items:center;gap:6px;font:500 11px 'Inter',sans-serif;padding:2px 8px;border-radius:6px;border:1px solid transparent;white-space:nowrap}",
+      ".aa-rn .aa-sc b{display:inline;font:700 11px 'Inter',sans-serif;margin:0;color:inherit;overflow:visible}.aa-sc i{font-style:normal;display:inline-flex;gap:5px;padding-left:6px;border-left:1px solid rgba(0,0,0,.12)}",
+      ".aa-sc u{text-decoration:none;color:#9A9A92}.aa-sc u.y{color:inherit;font-weight:700}",
+      ".aa-sc.h{background:#E3F4EA;color:#137A47}.aa-sc.l{background:#FEE4E2;color:#B42318}.aa-sc.o{background:#E7F0FB;color:#1F4E8C}",
+      ".aa-sc.n{background:#FFF4DF;color:#8A5A00}.aa-sc.b{background:#F2E8F7;color:#6B2C91}.aa-sc.s{background:#F1F0EC;color:#6B6B63}",
       ".aa-help{all:unset;cursor:pointer;font:600 12px 'Inter',sans-serif;color:var(--navy);padding:10px 22px;display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line-2)}",
       ".aa-help:hover{background:#FAF8F3}",
       "@media(max-width:860px){.aa-ri{flex-wrap:wrap}.aa-pr{min-width:0;text-align:left;flex:1;padding-left:34px}.aa-srch{flex-wrap:wrap}.aa-sbox{flex-basis:100%}.aa-bulk{flex:1;justify-content:center}.aa-keys,.aa-sbox .aa-kbd{display:none}}"
@@ -212,6 +220,7 @@
         try { var ld = G.load(); ld && await ld(); } catch (e) {}
         if (!lv.products) { rl.innerHTML = '<div class="aa-msg">Could not load the LOTS catalogue — check internet.</div>'; return; }
       }
+      stLoad();
       var qt = q.split(/\s+/).filter(Boolean), L = listed(), ix = index(lv.products), found = [];
       for (var n = 0; n < ix.length; n++) { var t = ix[n].t, ok = true; for (var w = 0; w < qt.length; w++) if (t.indexOf(qt[w]) < 0) { ok = false; break; } if (ok) found.push(ix[n]); }
       // Sort only what is shown: listable first, names starting with the search first, then A-Z (plain compare - fast)
@@ -228,6 +237,40 @@
       renderRows();
       drawBar();
       setHi(q === lastQ && hi >= 0 ? hi : 0, false); lastQ = q;
+    }
+    /* ---- Status on Amazon per account (owner 9 Dec 2026: "show buy box held / lost / not selling / other seller account + sales of the last
+       7, 14, 21, 30 days - helps relisting"). Data: listingIndex/<acct> field `ax` {ASIN:[bb,u7,u14,u21,u30,stock,price]} written by every
+       SP-API sync. 5 reads per Add ASIN use (cached 10 min). The product's ASIN = the LOTS item's own ASIN, else the saved mappings. ---- */
+    var stIdx = null, stAt = 0, stBusy = false, revFor = null, rev = {};
+    var ST_ACC = function () { var l = ["praso", "sastastore", "vishal", "munda", "aikm"]; try { (SPAPI_ACCOUNTS || []).forEach(function (a) { a && a.label && l.indexOf(a.label) < 0 && l.push(a.label); }); } catch (e) {} return l; };
+    var ST_NM = { praso: "Praso", sastastore: "Sasta", vishal: "Vishal", munda: "Munda", aikm: "AIKM" };
+    var ST_BB = { H: ["Buy Box held", "h"], L: ["Buy Box lost", "l"], O: ["Our other account has it", "o"], N: ["Not selling", "n"], B: ["Amazon blocked", "b"], S: ["Out of stock", "s"], "": ["Status unknown", "s"] };
+    function stLoad() {
+      if (stBusy || (stIdx && Date.now() - stAt < 6e5) || typeof fbDb === "undefined" || !fbDb) return;
+      stBusy = true;
+      Promise.all(ST_ACC().map(function (a) { return fbDb.collection("listingIndex").doc(a).get().then(function (d) { var ax = {}; try { ax = JSON.parse((d.exists && d.data().ax) || "{}") || {}; } catch (e) {} return [a, ax]; }).catch(function () { return [a, {}]; }); }))
+        .then(function (res) { var ix = {}; res.forEach(function (r) { Object.keys(r[1]).forEach(function (asin) { (ix[asin] = ix[asin] || []).push([r[0]].concat(r[1][asin])); }); });
+          stIdx = ix; stAt = Date.now(); stBusy = false; if (rowEls.length) { var keep = hi; renderRows(); setHi(keep, false); } })
+        .catch(function () { stBusy = false; });
+    }
+    function asinsOf(p) {
+      var out = [], m = null; try { m = STORE.asinLotsMap; } catch (e) {}
+      if (m && revFor !== m) { revFor = m; rev = {}; Object.keys(m).forEach(function (asin) { var r = m[asin] || {}, parts = r.parts && r.parts.length ? r.parts : (r.code ? [{ code: r.code, qty: 1 }] : []);
+        if (parts.length === 1 && parts[0].code) (rev[parts[0].code] = rev[parts[0].code] || []).push([asin.toUpperCase(), +parts[0].qty || 1]); }); }
+      if (p.asin) out.push([String(p.asin).toUpperCase(), 1]);
+      (rev[p.code] || []).forEach(function (x) { if (!out.some(function (y) { return y[0] === x[0]; })) out.push(x); });
+      return out.slice(0, 3);
+    }
+    function statusHtml(p) {
+      if (!stIdx) return "";
+      var list = asinsOf(p); if (!list.length) return "";
+      var rows = list.map(function (x) { var l = stIdx[x[0]];
+        var head = '<span class="aa-sa">' + esc(x[0]) + (x[1] > 1 ? " · Pack of " + x[1] : "") + "</span>";
+        if (!l || !l.length) return '<div class="aa-st">' + head + '<span class="aa-sc s">Not listed on our accounts</span></div>';
+        return '<div class="aa-st">' + head + l.map(function (v) { var b = ST_BB[v[1]] || ST_BB[""], u = v.slice(2, 6);
+          return '<span class="aa-sc ' + b[1] + '" title="' + esc(ST_NM[v[0]] || v[0]) + " · " + b[0] + " · stock " + (v[6] || 0) + (v[7] ? " · our price ₹" + v[7] : "") + '"><b>' + esc(ST_NM[v[0]] || v[0]) + "</b> " + b[0] +
+            '<i>' + u.map(function (n, k) { return '<u class="' + (n ? "y" : "") + '">' + [7, 14, 21, 30][k] + "d " + n + "</u>"; }).join("") + "</i></span>"; }).join("") + "</div>"; });
+      return '<div class="aa-sts">' + rows.join("") + "</div>";
     }
     // Draw rows in chunks of 30: the first chunk at once, more when you scroll / arrow near the end (keeps typing smooth)
     var CHUNK = 30;
@@ -247,7 +290,7 @@
         var prc = '<div class="aa-pr" data-pr="' + i + '">' + priceHtml(h, sel) + "</div>";
         var yp = sel ? ypHtml(i, sel) : "";
         return '<div class="aa-ri' + (h.ok ? "" : " off") + (pick.has(h.k) ? " on" : "") + '" data-i="' + i + '"><span class="aa-ck">' + CHECK + "</span>" + img +
-          '<div class="aa-rn"><b>' + esc(h.p.name) + '</b><div class="aa-meta">' + meta + "</div></div>" + tag + prc + yp + "</div>";
+          '<div class="aa-rn"><b>' + esc(h.p.name) + '</b><div class="aa-meta">' + meta + "</div>" + statusHtml(h.p) + "</div>" + tag + prc + yp + "</div>";
       }).join(""));
       rowEls = Array.prototype.slice.call(rl.children);
       return true;

@@ -579,3 +579,9 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   them "changed"). Now GST/HSN is re-read only for new / renamed / re-ASINed / re-categorised listings or missing GST/HSN, and written only when it differs;
   tool requests (`applyUserRequests()`: price, max qty, stock, MRP, GST/HSN, Add ASIN, new listing, delete) also run every ~3 min DURING the competitor-price
   step (`maybeUserRequests()`) and once after it, so a request sent during a full run no longer waits for the next run. ~+2,000 reads/day max SP-API project.
+- **Add ASIN search: Amazon status per account** (owner 9 Dec 2026, "show buy box held / lost / not selling / other seller account + last 7, 14, 21,
+  30 days sale - helps relisting"): `publishListingIndex()` writes ONE string field `ax` in main `listingIndex/<acct>` = JSON {ASIN:[bb, u7, u14, u21, u30,
+  stock, price]} (bb H held / L lost / O our other account holds it / N not selling / B Amazon blocked / S out of stock; units from the order snapshot,
+  cancelled + pending left out). Add ASIN name-search rows (`statusHtml()` in `amazon-name-search.js`) show per ASIN (LOTS item's own ASIN + saved
+  single-product mappings, incl. Pack of N) one coloured chip per account with the 7/14/21/30-day units; "Not listed on our accounts" when none.
+  Firebase: 0 extra robot reads/writes (same listingIndex write), page 5 reads per Add ASIN use (cached 10 min).

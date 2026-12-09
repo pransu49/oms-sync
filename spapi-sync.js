@@ -3562,12 +3562,33 @@ async function publishListingIndex() {
     if (!o || o.account !== ACCOUNT_LABEL || !o.orderId || !/unshipped|partially|pending/i.test(o.status || '')) return;
     orders[o.orderId] = (o.items || []).map((it) => ({ s: it.sku || '', a: it.asin || '', t: String(it.title || '').slice(0, 70) })); // Firestore allows no nested arrays
   });
+  // owner 9 Dec 2026 (Add ASIN search, "show buy box held / lost / not selling / our other account + sales 7/14/21/30 days, helps relisting"):
+  // ONE string field `ax` = JSON {ASIN:[bb, u7, u14, u21, u30, stock, price]}. bb: H held, L lost, O our other account holds it,
+  // N not selling (in stock, no offer), B blocked by Amazon, S out of stock, '' unknown. Units = shipped/unshipped orders, cancelled left out.
+  const ax = {}, nowD = Date.now(), sold = {};
+  myOrders().forEach((o) => {
+    if (!o || o.isCanceled || /cancel/i.test(o.status || '')) return;
+    const age = (nowD - Date.parse(o.purchaseDate || '')) / 864e5; if (!(age >= 0) || age > 30) return;
+    (o.items || []).forEach((it) => { if (!it || !it.asin) return; const u = sold[it.asin] || (sold[it.asin] = [0, 0, 0, 0]), q = Number(it.qty || it.quantity || 1) || 1;
+      if (age <= 7) u[0] += q; if (age <= 14) u[1] += q; if (age <= 21) u[2] += q; u[3] += q; });
+  });
+  Object.values(SNAP.inventory).forEach((i) => {
+    if (!i || i.account !== ACCOUNT_LABEL || !i.asin) return;
+    const a = i.asin, cur = ax[a] || (ax[a] = ['', 0, 0, 0, 0, 0, null]);
+    cur[5] += Number(i.quantity) || 0; if (Number(i.quantity) > 0 && i.price) cur[6] = i.price; else if (cur[6] == null && i.price) cur[6] = i.price;
+  });
+  Object.keys(ax).forEach((a) => {
+    const p = SNAP.pricing[`${ACCOUNT_LABEL}_${sidSafe(a)}`] || {}, bw = p.buyBoxWinnerSellerId, u = sold[a] || [0, 0, 0, 0];
+    ax[a][0] = !(ax[a][5] > 0) ? 'S' : p.buyBoxStatus === 'held' ? 'H' : p.buyBoxStatus === 'lost' ? (bw && OUR_SELLER_IDS.has(bw) ? 'O' : 'L')
+      : p.buyBoxStatus === 'no_buyable' ? 'B' : p.buyBoxStatus === 'no_offer' ? 'N' : '';
+    ax[a][1] = u[0]; ax[a][2] = u[1]; ax[a][3] = u[2]; ax[a][4] = u[3];
+  });
   const ref = dbMain.collection('listingIndex').doc(ACCOUNT_LABEL);
   const prev = await ref.get();
-  const nxs = JSON.stringify(nx);
-  const same = prev.exists && JSON.stringify(prev.data().skus || {}) === JSON.stringify(skus) && JSON.stringify(prev.data().orders || {}) === JSON.stringify(orders) && prev.data().nx === nxs;
+  const nxs = JSON.stringify(nx), axs = JSON.stringify(ax);
+  const same = prev.exists && JSON.stringify(prev.data().skus || {}) === JSON.stringify(skus) && JSON.stringify(prev.data().orders || {}) === JSON.stringify(orders) && prev.data().nx === nxs && prev.data().ax === axs;
   if (same) { console.log(`Listing index unchanged (${Object.keys(skus).length} SKUs).`); return; }
-  await ref.set({ account: ACCOUNT_LABEL, skus, orders, nx: nxs, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
+  await ref.set({ account: ACCOUNT_LABEL, skus, orders, nx: nxs, ax: axs, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
   console.log(`Listing index published: ${Object.keys(skus).length} SKUs, ${Object.keys(orders).length} open orders.`);
 }
 
