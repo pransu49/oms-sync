@@ -19,6 +19,7 @@
     if (k === dkey(n)) return "Today"; if (k === dkey(n + 864e5)) return "Tomorrow"; if (k === dkey(n - 864e5)) return "Yesterday";
     return day(t);
   };
+  var shortInr = function (n) { n = Math.round(+n || 0); return n >= 1e5 ? "₹" + (n / 1e5).toFixed(n >= 1e6 ? 0 : 1) + "L" : n >= 1e3 ? "₹" + Math.round(n / 1e3) + "K" : "₹" + n; };
   var isoDay = function (t) { return new Date(+t + 330 * 6e4).toISOString().slice(0, 10); };
   var ago = function (t) { if (!t) return ""; var m = Math.round((Date.now() - t) / 6e4); return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago"; };
   var rhythm = function (c) { c = +c || 0; return !c ? "" : c <= 1.5 ? "Daily payout" : c <= 8 ? "Weekly payout" : "Every " + Math.round(c) + " days"; };
@@ -93,7 +94,7 @@
     "#abBand .ab-g{gap:8px;align-items:start;flex:none}#abBand .ab-t{padding:8px 10px;border-radius:10px}#abBand .ab-v{font-size:18px;margin:2px 0 3px}#abBand .ab-l{font-size:11px;line-height:1.55}#abBand .ab-n{font-size:11px}",
     "#abBand .ab-up{margin-top:8px;padding:7px 10px;border-radius:10px;background:linear-gradient(90deg,rgba(227,196,122,.18),rgba(227,196,122,.06));border:1px solid rgba(227,196,122,.35);display:grid;grid-template-columns:1fr auto;align-items:center;row-gap:2px}",
     "#abBand .ab-up span{font:600 10.5px Inter,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:#E3C47A}#abBand .ab-up b{font:600 18px Lexend,sans-serif;color:#fff;font-variant-numeric:tabular-nums}#abBand .ab-up em{grid-column:1/-1;font:normal 10.5px Inter,sans-serif;color:rgba(244,238,221,.65)}",
-    "#abBand .ab-ft{display:none}#abBand .ab-r .ab-rel{margin-top:8px}#abBand .ab-r .ab-bars{height:30px}#abBand .ab-r .ab-bar i{max-width:34px}#abBand .ab-sl span{white-space:nowrap}",
+    "#abBand .ab-ft{display:none}#abBand .ab-r .ab-rel{margin-top:8px}#abBand .ab-r .ab-bars{height:50px}#abBand .ab-bar u{text-decoration:none;font:600 10px Inter,sans-serif;color:rgba(244,238,221,.85);margin-bottom:2px;white-space:nowrap;font-variant-numeric:tabular-nums}#abBand .ab-bar.now u{color:#E3C47A}#abBand .ab-r .ab-bar i{max-width:34px}#abBand .ab-sl span{white-space:nowrap}",
     "@media (prefers-reduced-motion:reduce){#abBand:before,#abBand .ab-k i,#abBand .ab-fade{animation:none}}"
   ].join("");
   document.head.appendChild(css);
@@ -152,7 +153,7 @@
     var days14 = [], mx = 1; for (var i = 0; i < 14; i++) { var dd = isoDay(Date.now() + i * 864e5), v = Math.max(0, REL[dd] || 0); days14.push([dd, v]); if (v > mx) mx = v; }
     var later = 0; Object.keys(REL).forEach(function (d) { if (d > days14[13][0]) later += REL[d]; });
     var relChart = haveDef && (rel7 > 0 || later > 0) ? '<div class="ab-rel"><div class="ab-rel-h"><span>Released from Amazon hold · next 14 days</span><b>' + inr(rel7) + ' in 7 days</b></div><div class="ab-bars">' +
-      days14.map(function (x, i) { var dt = new Date(x[0] + "T12:00:00+05:30"); return '<div class="ab-bar' + (i === 0 ? " now" : "") + '" title="' + (i === 0 ? "Today" : i === 1 ? "Tomorrow" : dt.getDate() + " " + MON[dt.getMonth()]) + ": " + inr(x[1]) + '"><i style="height:' + Math.max(3, Math.round(x[1] / mx * 100)) + '%"></i><s>' + (i === 0 ? "Today" : dt.getDate()) + "</s></div>"; }).join("") +
+      days14.map(function (x, i) { var dt = new Date(x[0] + "T12:00:00+05:30"); return '<div class="ab-bar' + (i === 0 ? " now" : "") + '" title="' + (i === 0 ? "Today" : i === 1 ? "Tomorrow" : dt.getDate() + " " + MON[dt.getMonth()]) + ": " + inr(x[1]) + '"><u>' + (x[1] > 0 ? shortInr(x[1]) : "") + '</u><i style="height:' + Math.max(3, Math.round(x[1] / mx * 62)) + '%"></i><s>' + (i === 0 ? "Today" : dt.getDate()) + "</s></div>"; }).join("") +
       '</div>' + (later > 0 ? '<div class="ab-rel-f">+ ' + inr(later) + " after that</div>" : "") + "</div>" : "";
     var stat = function (ic, h, v, tip) { return '<div class="ab-c"' + (tip ? ' title="' + esc(tip) + '"' : "") + '><div class="h">' + ic + h + "</div><b>" + v + "</b></div>"; };
     // COD still to come (robot field `cod` in each <acct>_dash): COD orders of 30 days not delivered / returned yet
