@@ -3733,6 +3733,28 @@ async function balanceCheck() {
     tok = p.NextToken || null;
   } while (tok && n < 500);
   console.log('BALGROUPS', n);
+  // Deferred money (owner 9 Dec 2026: Seller Central total balance Rs 11.17 lakh vs open groups ~0) - Finances 2024-06-19 listTransactions.
+  for (const status of ['DEFERRED', 'DEFERRED_RELEASED']) {
+    let nt = null, pages = 0, cnt = 0, sum = 0; const byType = {}, byReason = {}, byMat = {};
+    try {
+      do {
+        const q = nt ? { nextToken: nt } : { postedAfter: new Date(Date.now() - 90 * 864e5).toISOString(), marketplaceId: MARKETPLACE_ID, transactionStatus: status };
+        const res = await spClient.callAPI({ operation: 'listTransactions', endpoint: 'finances', path: {}, query: q, options: { version: '2024-06-19' } });
+        const p = res.payload || res;
+        (p.transactions || []).forEach((t) => {
+          cnt++; const a = Number(t.totalAmount && t.totalAmount.currencyAmount) || 0; sum += a;
+          byType[t.transactionType] = Math.round(((byType[t.transactionType] || 0) + a) * 100) / 100;
+          const dc = (t.contexts || []).find((c) => c.deferralReason || c.maturityDate) || {};
+          const r = dc.deferralReason || '-'; byReason[r] = Math.round(((byReason[r] || 0) + a) * 100) / 100;
+          const m = String(dc.maturityDate || '').slice(0, 10) || '-'; byMat[m] = Math.round(((byMat[m] || 0) + a) * 100) / 100;
+          if (cnt <= 2) console.log('TXSAMPLE', status, JSON.stringify({ type: t.transactionType, status: t.transactionStatus, posted: t.postedDate, amt: t.totalAmount, desc: t.description, ctx: (t.contexts || []).map((c) => ({ k: c.contextType, r: c.deferralReason, m: c.maturityDate })) }));
+        });
+        nt = p.nextToken || null; pages++;
+        await new Promise((r) => setTimeout(r, 2100));
+      } while (nt && pages < 60);
+      console.log('TXSUM', status, JSON.stringify({ cnt, sum: Math.round(sum * 100) / 100, pages, more: !!nt, byType, byReason, byMat }));
+    } catch (e) { console.log('TXSUM', status, 'error', e.message || e); }
+  }
 }
 if (/^balancecheck$/i.test(process.env.SYNC_MODE || '')) { balanceCheck().then(() => process.exit(0)).catch((e) => { console.error('check failed:', e.message || e); process.exit(1); }); }
 else if (/^offerscheck:/i.test(process.env.SYNC_MODE || '')) { offersCheck(process.env.SYNC_MODE.slice(12)).then(() => process.exit(0)).catch((e) => { console.error('check failed:', e.message || e); process.exit(1); }); }
