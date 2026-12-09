@@ -319,7 +319,7 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   shippable: r.cancelReq, state bad): per row "Cancel on Amazon" (sellercentral.amazon.in/orders-v3/order/<id>) + Copy ID, bar with the
   steps + "Copy N order IDs"; already-booked ones say so (cancel the AWB first). INCLUDES EASY SHIP cancel requests (first live check: all 148 were Easy Ship /
   ATS labels already made, OMS AWB set) - row says Easy Ship / Self-ship + what to do. overdue-check.js checks every "Cancel Init" Amazon order
-  (with or without AWB) -> shipCheck {v:'cancelreq'|'cancelled', amz, es, ci}; Amazon 'Canceled' hides the row. 0 extra Firebase reads.
+  (with or without AWB) -> shipCheck {v:'cancelreq'|'cancelled', amz, es, ci}; Amazon 'Canceled' OR 'Shipped' hides the row (picked up = cannot be cancelled; the first check found all 148 OMS Cancel Init orders already Shipped on Amazon, 24 Nov-9 Dec). 0 extra Firebase reads.
   SHIPPED LEAVE "To ship" at once (liveShip -> Shipped tab). Tab "Failed" (shown only when >0) = orders the LAST ship job could not ship,
   reason in Status, can be re-shipped from there. Follows the NEWEST proshipJobs doc of the last 12 h on every computer (1 read per load, owner 19 Nov 2026), else this browser's own last job. #hubJobBar = "Last ship job · time · Sent N · Shipped N · Failed N" (+ progress while running).
   Shipped KPIs by ProShip status bucket (bucketOf, owner 15 Nov 2026): Pickup pending = ORDER_PLACED/PICKUP_PENDING/OUT_FOR_PICKUP/AWB_REGISTERED/...,

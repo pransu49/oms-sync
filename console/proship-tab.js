@@ -618,7 +618,7 @@
     function isSelfShipPending(o) {
       var st = String(o.status || "").trim();
       /* cancel requests (owner 9 Dec 2026): Self-Ship AND Easy Ship ones (most have an Amazon ATS label already), until Amazon shows Canceled */
-      if (/amazon/i.test(o.channel || "") && /^cancel init$/i.test(st)) { var cc = (shipCheck || {})[nid(o.channelOrderId)]; return !(cc && cc.v === "cancelled"); }
+      if (/amazon/i.test(o.channel || "") && /^cancel init$/i.test(st)) { var cc = (shipCheck || {})[nid(o.channelOrderId)]; return !(cc && (cc.v === "cancelled" || /shipped|delivered/i.test(cc.amz || ""))); }  /* Amazon Shipped = picked up, cannot be cancelled any more (9 Dec 2026: 148 old Easy Ship ones) */
       if (!/amazon/i.test(o.channel || "") || String(o.awb || "").trim()) return false;
       /* owner 19 Nov 2026 ("this is an Easy Ship order, why in Self-Ship"): OMS has no Easy Ship flag - Amazon's own order data
          (shipCheck, from the SP-API snapshot) decides: Easy Ship / cancelled on Amazon / real AWB elsewhere -> not Self-Ship */
