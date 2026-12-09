@@ -91,6 +91,8 @@
     "#abBand .ab-rel{margin-top:8px;padding:6px 8px 4px}#abBand .ab-bars{height:34px;margin-top:5px}#abBand .ab-bar s{font-size:8.5px;margin-top:2px}",
     "#abBand .ab-rh{margin-bottom:6px}#abBand .ab-rh a{padding:4px 8px;font-size:11px}",
     "#abBand .ab-g{gap:8px;align-items:start;flex:none}#abBand .ab-t{padding:8px 10px;border-radius:10px}#abBand .ab-v{font-size:18px;margin:2px 0 3px}#abBand .ab-l{font-size:11px;line-height:1.55}#abBand .ab-n{font-size:11px}",
+    "#abBand .ab-up{margin-top:8px;padding:7px 10px;border-radius:10px;background:linear-gradient(90deg,rgba(227,196,122,.18),rgba(227,196,122,.06));border:1px solid rgba(227,196,122,.35);display:grid;grid-template-columns:1fr auto;align-items:center;row-gap:2px}",
+    "#abBand .ab-up span{font:600 10.5px Inter,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:#E3C47A}#abBand .ab-up b{font:600 18px Lexend,sans-serif;color:#fff;font-variant-numeric:tabular-nums}#abBand .ab-up em{grid-column:1/-1;font:normal 10.5px Inter,sans-serif;color:rgba(244,238,221,.65)}",
     "#abBand .ab-ft{display:none}#abBand .ab-r .ab-rel{margin-top:8px}#abBand .ab-r .ab-bars{height:30px}#abBand .ab-r .ab-bar i{max-width:34px}#abBand .ab-sl span{white-space:nowrap}",
     "@media (prefers-reduced-motion:reduce){#abBand:before,#abBand .ab-k i,#abBand .ab-fade{animation:none}}"
   ].join("");
@@ -182,6 +184,12 @@
           '<div class="ab-k" title="Total balance = money Amazon holds till delivery + 7 days (DD+7) + money ready for the next payout. Only the ready part is paid out; Amazon\'s reserve is not shared through the API."><i></i>Amazon balance · live</div>' +
           '<div class="ab-big' + (total < 0 ? " neg" : "") + '">' + inr(total) + "</div>" +
           '<div class="ab-s">Total balance (= Seller Central) · updated ' + ago(newest) + "</div>" +
+          (function () {   // owner 9 Dec 2026: "total upcoming payment from all accounts" = on the way to bank + ready + held by Amazon
+            var up = tr + ready + held, nxt = Math.max(0, ready) + Math.max(0, relT);
+            return '<div class="ab-up" title="Everything Amazon still has to pay into your bank, all accounts.\nOn the way to bank: ' + inr(tr) + "\nNext payout (ready + released today): " + inr(nxt) + (haveDef ? "\nLater (held till delivery + 7 days): " + inr(Math.max(0, held - relT)) : "") + '">' +
+              '<span>Upcoming payments</span><b>' + inr(up) + "</b>" +
+              '<em>On the way ' + inr(tr) + " · Next payout " + inr(nxt) + (haveDef ? " · Later " + inr(Math.max(0, held - relT)) : "") + "</em></div>";
+          })() +
           (haveDef ? '<div class="ab-split" title="Amazon India holds each order\'s money until delivery date + 7 days (DD+7), then moves it to the next payout."><div class="ab-sb"><i style="width:' + Math.max(2, Math.min(100, Math.round(held / Math.max(1, held + Math.max(0, ready)) * 100))) + '%"></i></div>' +
             '<div class="ab-sl"><span><em class="h"></em>Held till delivery + 7 d <b>' + inr(held) + '</b></span><span><em class="r"></em>Ready <b>' + inr(ready) + "</b></span></div></div>" : "") +
           '<div class="ab-st">' +
