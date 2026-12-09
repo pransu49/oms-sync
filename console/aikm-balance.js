@@ -83,6 +83,15 @@
     "#abBand .ab-fade{animation:abIn .5s ease both}@keyframes abIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}",
     "@media (max-width:1400px){#abBand .ab-in{grid-template-columns:1fr}#abBand .ab-g{grid-template-columns:repeat(5,minmax(160px,1fr));overflow-x:auto;padding-bottom:4px;scroll-snap-type:x mandatory}#abBand .ab-t{scroll-snap-align:start}}",
     "@media (max-width:700px){#abBand{border-radius:14px}#abBand .ab-in{padding:14px;gap:14px}#abBand .ab-big{font-size:30px}#abBand .ab-st{grid-template-columns:1fr 1fr}#abBand .ab-g{grid-template-columns:repeat(5,minmax(170px,1fr))}#abBand .ab-ft{padding:9px 14px}#abBand .ab-rh a span{display:none}}",
+    /* COMPACT (owner 9 Dec 2026 "reduce this screen size and remove blank spaces") */
+    "#abBand{margin:0 0 12px;border-radius:14px}#abBand .ab-in{grid-template-columns:minmax(280px,330px) 1fr;gap:16px;padding:12px 14px}",
+    "#abBand .ab-big{font-size:28px;margin:4px 0 0}#abBand .ab-s{font-size:11px}",
+    "#abBand .ab-split{margin-top:8px}#abBand .ab-sb{height:5px}#abBand .ab-sl{font-size:10.5px;margin-top:4px}",
+    "#abBand .ab-st{gap:6px;margin-top:8px}#abBand .ab-c{padding:5px 8px;border-radius:9px}#abBand .ab-c .h{font-size:10.5px}#abBand .ab-c b{font-size:13.5px;margin-top:1px}",
+    "#abBand .ab-rel{margin-top:8px;padding:6px 8px 4px}#abBand .ab-bars{height:34px;margin-top:5px}#abBand .ab-bar s{font-size:8.5px;margin-top:2px}",
+    "#abBand .ab-rh{margin-bottom:6px}#abBand .ab-rh a{padding:4px 8px;font-size:11px}",
+    "#abBand .ab-g{gap:8px;align-items:start;flex:none}#abBand .ab-t{padding:8px 10px;border-radius:10px}#abBand .ab-v{font-size:18px;margin:2px 0 3px}#abBand .ab-l{font-size:11px;line-height:1.55}#abBand .ab-n{font-size:11px}",
+    "#abBand .ab-ft{display:none}#abBand .ab-r .ab-rel{margin-top:8px}#abBand .ab-r .ab-bars{height:30px}#abBand .ab-r .ab-bar i{max-width:34px}#abBand .ab-sl span{white-space:nowrap}",
     "@media (prefers-reduced-motion:reduce){#abBand:before,#abBand .ab-k i,#abBand .ab-fade{animation:none}}"
   ].join("");
   document.head.appendChild(css);
@@ -140,7 +149,7 @@
     // release schedule: next 14 days (all accounts) - money Amazon frees from the DD+7 hold into the next payout
     var days14 = [], mx = 1; for (var i = 0; i < 14; i++) { var dd = isoDay(Date.now() + i * 864e5), v = Math.max(0, REL[dd] || 0); days14.push([dd, v]); if (v > mx) mx = v; }
     var later = 0; Object.keys(REL).forEach(function (d) { if (d > days14[13][0]) later += REL[d]; });
-    var relChart = haveDef ? '<div class="ab-rel"><div class="ab-rel-h"><span>Release from Amazon hold · next 14 days</span><b>' + inr(rel7) + ' in 7 days</b></div><div class="ab-bars">' +
+    var relChart = haveDef && (rel7 > 0 || later > 0) ? '<div class="ab-rel"><div class="ab-rel-h"><span>Released from Amazon hold · next 14 days</span><b>' + inr(rel7) + ' in 7 days</b></div><div class="ab-bars">' +
       days14.map(function (x, i) { var dt = new Date(x[0] + "T12:00:00+05:30"); return '<div class="ab-bar' + (i === 0 ? " now" : "") + '" title="' + (i === 0 ? "Today" : i === 1 ? "Tomorrow" : dt.getDate() + " " + MON[dt.getMonth()]) + ": " + inr(x[1]) + '"><i style="height:' + Math.max(3, Math.round(x[1] / mx * 100)) + '%"></i><s>' + (i === 0 ? "Today" : dt.getDate()) + "</s></div>"; }).join("") +
       '</div>' + (later > 0 ? '<div class="ab-rel-f">+ ' + inr(later) + " after that</div>" : "") + "</div>" : "";
     var stat = function (ic, h, v, tip) { return '<div class="ab-c"' + (tip ? ' title="' + esc(tip) + '"' : "") + '><div class="h">' + ic + h + "</div><b>" + v + "</b></div>"; };
@@ -170,20 +179,20 @@
     body.innerHTML =
       '<div class="ab-in' + (PAINTED ? "" : " ab-fade") + '">' +
         "<div>" +
-          '<div class="ab-k"><i></i>Amazon balance · live</div>' +
+          '<div class="ab-k" title="Total balance = money Amazon holds till delivery + 7 days (DD+7) + money ready for the next payout. Only the ready part is paid out; Amazon\'s reserve is not shared through the API."><i></i>Amazon balance · live</div>' +
           '<div class="ab-big' + (total < 0 ? " neg" : "") + '">' + inr(total) + "</div>" +
-          '<div class="ab-s">Total balance · same as Seller Central · ' + withBal.length + " of " + accts.length + " accounts · updated " + ago(newest) + "</div>" +
+          '<div class="ab-s">Total balance (= Seller Central) · updated ' + ago(newest) + "</div>" +
           (haveDef ? '<div class="ab-split" title="Amazon India holds each order\'s money until delivery date + 7 days (DD+7), then moves it to the next payout."><div class="ab-sb"><i style="width:' + Math.max(2, Math.min(100, Math.round(held / Math.max(1, held + Math.max(0, ready)) * 100))) + '%"></i></div>' +
-            '<div class="ab-sl"><span><em class="h"></em>Held till delivery + 7 days <b>' + inr(held) + '</b></span><span><em class="r"></em>Ready for payout <b>' + inr(ready) + "</b></span></div></div>" : "") +
+            '<div class="ab-sl"><span><em class="h"></em>Held till delivery + 7 d <b>' + inr(held) + '</b></span><span><em class="r"></em>Ready <b>' + inr(ready) + "</b></span></div></div>" : "") +
           '<div class="ab-st">' +
             stat(I.truck, "To bank", tr > 0 ? inr(tr) : anyV1 ? "—" : "₹0", "Payouts Amazon has sent that have not reached your bank yet") +
             (haveDef ? stat(I.cal, "Released today", inr(relT), "Moves from Amazon's hold into the next payout today. Next 7 days: " + inr(rel7)) : stat(I.cal, "Next payout", next ? when(next) : "—")) +
             stat(I.bank, "Paid · 30 days", paid > 0 ? inr(paid) : anyV1 ? "—" : "₹0") +
             stat(I.cod, "COD to come" + (C.n ? " · " + C.n : ""), C.have ? inr(C.a) + (C.unk ? "+" : "") : "—", C.have ? codTip : "Arrives with the next Amazon sync") +
-          "</div>" + relChart +
+          "</div>" +
         "</div>" +
         '<div class="ab-r"><div class="ab-rh"><span>By account</span><a href="https://sellercentral.amazon.in/payments/dashboard/index.html" target="_blank" rel="noopener">' + I.ext + "<span>Seller Central payments</span></a></div>" +
-          '<div class="ab-g">' + tiles + "</div></div>" +
+          '<div class="ab-g">' + tiles + "</div>" + relChart + "</div>" +
       "</div>" +
       '<div class="ab-ft"><b>Total balance</b> = money Amazon holds till delivery + 7 days (DD+7) + money ready for the next payout. Only the ready part is paid out; Amazon\'s reserve is not shared through the API.</div>';
     PAINTED = true;
