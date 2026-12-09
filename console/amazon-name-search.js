@@ -1375,6 +1375,7 @@
   var q = false;
   (function wait(i) {
     if (!build()) { if (i < 120) setTimeout(function () { wait(i + 1); }, 250); return; }
+    try { var uq = new URLSearchParams(location.search).get("q"); if (uq) { inp.value = uq; clr.hidden = false; typing = Date.now(); push(uq); } } catch (e) {}   // ?q=ASIN opens the tab already searched (owner 9 Dec 2026, dashboard "Open in tool")
     new MutationObserver(function () { if (q) return; q = true; setTimeout(function () { q = false; sync(); }, 60); })
       .observe(document.querySelector(".ap-main") || document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style"] });
     sync();

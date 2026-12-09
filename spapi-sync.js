@@ -419,6 +419,32 @@ async function fetchDeferred() {
   } catch (e) { console.log('Deferred money not read:', e.message || e); return prev; }
 }
 
+// Why a product that sold well stopped selling (owner 9 Dec 2026): [reason text, fix text, suggested price or null].
+// Uses today's offers on the ASIN (landed price = price + shipping, FBA / Prime, delivery time) and the price it used to sell at.
+function stopReason(p, bb, myPrice, soldAt) {
+  const offs = Array.isArray(p.offers) ? p.offers : [], mine = offs.find((o) => o.isMine), win = offs.find((o) => o.isBuyBoxWinner);
+  const L = (o) => (Number(o.price) || 0) + (Number(o.shipping) || 0), r0 = (n) => Math.round(n);
+  const raised = soldAt && myPrice && myPrice > soldAt * 1.05 ? `Price raised: it sold at ~₹${r0(soldAt)}, now ₹${r0(myPrice)}.` : '';
+  const days = (h) => (h ? Math.max(1, Math.round(h / 24)) : null);
+  if (bb === 'blocked') return ['Amazon blocked it - no seller has a buyable offer (gated, merged or suppressed by Amazon).', 'Check the listing in Seller Central or raise a case with Seller Support.', null];
+  if (bb === 'ours') return ['Our other account has the Buy Box - the sales moved there.', 'Nothing lost. Delete this duplicate if you want one listing.', null];
+  if (bb === 'notsell') return [mine ? 'Our offer is not live.' : 'Our offer is not live on Amazon (inactive, suppressed or price alert).', 'Seller Central → Inventory → fix the listing, or relist it.', null];
+  if (bb === 'lost' && mine && win) {
+    const ml = L(mine), wl = L(win);
+    if (ml > wl + 0.5) {
+      const sug = Math.floor(wl - (Number(mine.shipping) || 0) - 1);
+      return [`Our price + shipping ₹${r0(ml)} is higher than the Buy Box ₹${r0(wl)}${mine.shipping ? ` (we charge ₹${r0(mine.shipping)} shipping)` : ''}. ${raised}`.trim(),
+        sug > 0 ? `Lower our price to ₹${sug} - check profit first.` : 'Lower our shipping charge.', sug > 0 ? sug : null];
+    }
+    if ((win.fba || win.prime) && !(mine.fba || mine.prime)) return [`Buy Box went to a ${win.fba ? 'Fulfilled by Amazon' : 'Prime'} seller at ₹${r0(wl)} - Amazon prefers faster Prime delivery even when we are cheaper.`, 'Go below their price by 3-5% or send stock to FBA / Easy Ship Prime.', null];
+    if (win.shipH && mine.shipH && mine.shipH > win.shipH + 12) return [`Slower delivery: ours up to ${days(mine.shipH)} days, Buy Box seller ${days(win.shipH)} days.`, 'Reduce handling time in Seller Central (shipping settings).', null];
+    return [`Amazon picked another seller at ₹${r0(wl)} although we are not dearer${win.fb ? ` (their rating ${win.fb}%)` : ''} - usually seller rating, stock or delivery promise.`, 'Check account health + order defect rate; lower price by ₹1-2 to test.', null];
+  }
+  if (bb === 'lost') return [`Buy Box lost${p.buyBoxWinnerPrice ? ` - Buy Box at ₹${r0(p.buyBoxWinnerPrice)}` : ''}. ${raised}`.trim(), 'Open the product on Amazon and compare offers.', null];
+  if (bb === 'held') return [raised || 'We hold the Buy Box but nobody buys - listing may be hidden in search (suppressed / low traffic) or demand dropped.', raised ? 'Bring the price back near the old selling price.' : 'Check the listing is searchable on Amazon; consider ads.', null];
+  return [raised || 'No Buy Box data yet.', 'Check the listing in Seller Central.', null];
+}
+
 async function writeDashSummary() {
   const IST = 5.5 * 3600e3, now = Date.now(), dk = (ms) => new Date(ms + IST).toISOString().slice(0, 10);
   const from = dk(now - 91 * 864e5), days = {}, names = {}, open = { toShip: 0, late: 0, pending: 0 };
@@ -531,7 +557,8 @@ async function writeDashSummary() {
       const p = SNAP.pricing[`${ACCOUNT_LABEL}_${sidSafe(a)}`] || {}, bw = p.buyBoxWinnerSellerId;
       const bb = p.buyBoxStatus === 'held' ? 'held' : p.buyBoxStatus === 'lost' ? (bw && OUR_SELLER_IDS.has(bw) ? 'ours' : 'lost')
         : p.buyBoxStatus === 'no_buyable' ? 'blocked' : p.buyBoxStatus === 'no_offer' ? 'notsell' : '';
-      stop.push([a, String(ttl[a] || nm[a] || a).slice(0, 70), up[a], Math.round(rp[a]), dk(last[a]), stock[a], price[a] || p.myPrice || null, bb, p.buyBoxWinnerPrice || null]);
+      const why = stopReason(p, bb, price[a] || p.myPrice || null, up[a] ? rp[a] / up[a] : null);
+      stop.push([a, String(ttl[a] || nm[a] || a).slice(0, 70), up[a], Math.round(rp[a]), dk(last[a]), stock[a], price[a] || p.myPrice || null, bb, p.buyBoxWinnerPrice || null, why[0], why[1], why[2]]);
     });
     stop.sort((x, y) => y[2] - x[2]); stop.splice(30);
   } catch (e) { console.warn('Sales-stopped list skipped:', e.message || e); }
@@ -1236,6 +1263,10 @@ async function syncCompetitivePricing(asinList) {
         landedPrice: parseFloat(o.LandedPrice?.Amount) || null,
         isBuyBoxWinner: !!o.IsBuyBoxWinner,
         isFeatured: !!o.IsFeaturedMerchant,
+        // Buy Box reasons (owner 9 Dec 2026, dashboard "Sales stopped" - why no Buy Box / not selling)
+        fba: !!o.IsFulfilledByAmazon, prime: !!(o.PrimeInformation && o.PrimeInformation.IsPrime),
+        shipH: Number(o.ShippingTime && o.ShippingTime.maximumHours) || null,
+        fb: Number(o.SellerFeedbackRating && o.SellerFeedbackRating.SellerPositiveFeedbackRating) || null,
         isMine: mySellerId ? (o.SellerId === mySellerId) : false,
         condition: o.SubCondition || 'New',
       })).sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity));
@@ -1267,7 +1298,8 @@ async function syncCompetitivePricing(asinList) {
     const old = existingByAsin[docId];
     const changed = !old || old.lowestCompetitorPrice !== lowest || old.rawOffers !== offers.length
       || old.buyBoxStatus !== buyBoxStatus || old.myPrice !== myPrice
-      || old.iHoldBuyBox !== iHoldBuyBox || old.isDuplicate !== isDuplicate;
+      || old.iHoldBuyBox !== iHoldBuyBox || old.isDuplicate !== isDuplicate
+      || (Array.isArray(old.offers) && old.offers.length && old.offers[0].fba === undefined);   // one-time refill with the new offer fields
 
     if (changed) {
       const pricingData = {

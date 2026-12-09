@@ -34,6 +34,9 @@
     "#ssCard .ss-p{display:inline-block;font:600 11px Inter,sans-serif;border-radius:20px;padding:3px 9px;white-space:nowrap}",
     "#ssCard .ss-p.bad{background:#FEE4E2;color:#B42318}#ssCard .ss-p.mid{background:#FFF4DB;color:#9A6700}",
     "#ssCard .ss-s{font-size:11.5px;color:#6B7280;margin-top:3px}",
+    "#ssCard td.ss-why{min-width:300px;max-width:420px}#ssCard .ss-why .ss-s{color:#374151;line-height:1.45}",
+    "#ssCard .ss-fix{font-size:11.5px;color:#18794E;background:#ECF8F1;border-radius:6px;padding:3px 7px;margin-top:5px;line-height:1.4}#ssCard .ss-fix b{font-weight:600}",
+    "#ssCard .ss-act{display:flex;gap:10px;margin-top:5px}#ssCard .ss-act a{font:600 11.5px Inter,sans-serif;color:#8A6A1F;text-decoration:none}#ssCard .ss-act a:hover{text-decoration:underline}",
     "#ssCard .ss-more{display:block;margin:10px auto 14px;border:1px solid var(--line,#E9E5DB);background:#fff;border-radius:9px;padding:6px 14px;font:600 12px Inter,sans-serif;color:#4B5468;cursor:pointer}",
     "#ssCard .ss-e{padding:18px;color:#8A909C;font:13px Inter,sans-serif}"
   ].join("");
@@ -72,16 +75,18 @@
     document.getElementById("ssSub").textContent = list.length ? inr(lostRev) + " sales in the 30 days before" : "";
     if (!list.length) { body.innerHTML = '<div class="ss-e">Nothing here — every product that sold well is still selling. 👍</div>'; return; }
     var show = ALL ? list : list.slice(0, 10);
-    body.innerHTML = '<div class="ss-w"><table><thead><tr><th>Product</th><th class="r">Sold before (30 d)</th><th>Last sale</th><th class="r">Stock</th><th class="r">Our price</th><th>Likely reason</th></tr></thead><tbody>' +
+    body.innerHTML = '<div class="ss-w"><table><thead><tr><th>Product</th><th class="r">Sold before (30 d)</th><th>Last sale</th><th class="r">Stock</th><th class="r">Our price</th><th>Why it stopped · what to do</th></tr></thead><tbody>' +
       show.map(function (x) {
         var r = x.r, R = REASON[r[7] || ""] || REASON[""], why = R[0];
-        var sub = r[7] === "lost" && r[8] ? "Buy Box at " + inr(r[8]) + (r[6] ? " · ours " + inr(r[6]) : "") : "";
+        var sub = r[9] ? esc(r[9]) : (r[7] === "lost" && r[8] ? "Buy Box at " + inr(r[8]) + (r[6] ? " · ours " + inr(r[6]) : "") : "");
+        var fix = r[10] ? '<div class="ss-fix"><b>Fix:</b> ' + esc(r[10]) + "</div>" : "";
+        var act = '<div class="ss-act"><a href="/pages/amazon?tab=pricing&q=' + encodeURIComponent(r[0]) + "#" + encodeURIComponent(x.a) + '" target="_blank" rel="noopener">Open in tool</a><a href="https://www.amazon.in/gp/offer-listing/' + esc(r[0]) + '" target="_blank" rel="noopener">See all offers</a></div>';
         return "<tr><td><div class=\"ss-n\">" + esc(r[1]) + '</div><div class="ss-m"><span class="ss-ac">' + esc(NAMES[x.a] || x.a) + '</span><a href="https://www.amazon.in/dp/' + esc(r[0]) + '" target="_blank" rel="noopener">' + esc(r[0]) + "</a></div></td>" +
           '<td class="r"><b>' + r[2] + " units</b><div class=\"ss-s\">" + inr(r[3]) + "</div></td>" +
           "<td>" + daysAgo(r[4]) + "</td>" +
           '<td class="r">' + r[5] + "</td>" +
           '<td class="r">' + (r[6] ? inr(r[6]) : "—") + "</td>" +
-          '<td><span class="ss-p ' + R[1] + '">' + esc(why) + "</span>" + (sub ? '<div class="ss-s">' + sub + "</div>" : "") + "</td></tr>";
+          '<td class="ss-why"><span class="ss-p ' + R[1] + '">' + esc(why) + "</span>" + (sub ? '<div class="ss-s">' + sub + "</div>" : "") + fix + act + "</td></tr>";
       }).join("") + "</tbody></table></div>" +
       (!ALL && list.length > 10 ? '<button class="ss-more">Show all ' + list.length + "</button>" : "");
   }

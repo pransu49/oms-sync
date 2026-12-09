@@ -557,3 +557,8 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   state held/lost/ours/notsell/blocked, buy box price]; rule 0 units in 7 days, >= 5 units in the 30 days before, stock > 0. Shown by
   `console/aikm-stopped.js` (card under the Needs attention / Top products row of /pages/aikm, account chips, top 10 + Show all, sorted by lost
   revenue), loaded by the block at the END of `console/aikm-balance.js` - keep it. 0 extra Firebase reads/writes.
+  WHY + FIX (owner 9 Dec 2026, "reason for not having Buy Box or not selling"): stop rows [9] reason, [10] fix, [11] suggested price from
+  `stopReason()` in spapi-sync.js (landed price vs Buy Box, FBA/Prime winner, delivery hours, price raised vs the price it sold at, blocked /
+  not live / our other account). Offers in the pricing snapshot now also keep fba, prime, shipH, fb (one-time refill of all pricing records,
+  snapshot only). Card shows reason + green "Fix" line + "Open in tool" (/pages/amazon?tab=pricing&q=ASIN#acct - the Top search block reads
+  `?q=`) + "See all offers" (amazon.in offer listing).
