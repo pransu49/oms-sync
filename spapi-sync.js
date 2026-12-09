@@ -561,6 +561,26 @@ async function writeDashSummary() {
       stop.push([a, String(ttl[a] || nm[a] || a).slice(0, 70), up[a], Math.round(rp[a]), dk(last[a]), stock[a], price[a] || p.myPrice || null, bb, p.buyBoxWinnerPrice || null, why[0], why[1], why[2]]);
     });
     stop.sort((x, y) => y[2] - x[2]); stop.splice(30);
+    // owner 9 Dec 2026 (bulk price / relist from the dashboard): [12] SKU (in-stock one, most stock), [13] lowest safe price (Rs 15 / 10% rule),
+    // [14] profit now, [15] profit at the suggested price - same maths as the price robot. Costs only for these <=30 rows.
+    try { await loadCostData(); } catch (e) {}
+    for (const r of stop) {
+      const inv = Object.values(SNAP.inventory).filter((i) => i && i.account === ACCOUNT_LABEL && i.asin === r[0] && Number(i.quantity) > 0)
+        .sort((x, y) => (Number(y.quantity) || 0) - (Number(x.quantity) || 0))[0];
+      r[12] = inv ? inv.sku : null; r[13] = null; r[14] = null; r[15] = null;
+      if (!inv || !(inv.price > 0)) continue;
+      try {
+        const kc = await knownCost(inv); if (!kc) continue;
+        const lim = Math.floor(Math.max(Number(inv.mrp) || 0, inv.price * 1.5));
+        for (let pz = 1; pz <= lim; pz++) if (profitOk(inv, kc.cost, pz)) { r[13] = pz; break; }
+        r[14] = Math.round(orderProfit(inv, kc.cost, inv.price));
+        if (r[11]) r[15] = Math.round(orderProfit(inv, kc.cost, r[11]));
+        r[16] = Math.round(kc.cost * 100) / 100;
+        if (r[11] && r[13] && r[11] < r[13]) {   // matching the Buy Box would be a loss - never suggest it
+          r[10] = `Matching the Buy Box needs ₹${r[11]}, but our lowest safe price is ₹${r[13]} - not profitable. Leave it, or relist to test.`; r[11] = null; r[15] = null;
+        }
+      } catch (e) {}
+    }
   } catch (e) { console.warn('Sales-stopped list skipped:', e.message || e); }
   const bal = await fetchBalance();
   let prevDashBal = null;

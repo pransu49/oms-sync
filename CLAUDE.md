@@ -562,3 +562,9 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   not live / our other account). Offers in the pricing snapshot now also keep fba, prime, shipH, fb (one-time refill of all pricing records,
   snapshot only). Card shows reason + green "Fix" line + "Open in tool" (/pages/amazon?tab=pricing&q=ASIN#acct - the Top search block reads
   `?q=`) + "See all offers" (amazon.in offer listing).
+  BULK ACTIONS (owner 9 Dec 2026, "copy all ASINs in bulk and increase price or relist if not selling"): stop rows also carry [12] SKU (in stock,
+  most units), [13] lowest safe price (profitOk), [14] profit now, [15] profit at suggested, [16] cost; a suggestion below the safe price is
+  dropped. Card: tick boxes + select all, "Copy ASINs" (ticked or all shown), "Change price N % -> Apply to ticked", "Use suggested", per-row
+  "New price" box (red below safe min), "Push new prices" -> SP-API `spapiPriceUpdates/<acct>_<sku %2F>` (source dash-stopped) and
+  "Relist at new price" -> SP-API `spapiAddAsin/<acct>_<ASIN>` (wantPrice, source dash-relist; robot makes a NEW SKU and deletes the old).
+  Written by Firestore REST `documents:commit` with the staff token, confirm box first, rows below the safe price are never sent. 1 write per product.
