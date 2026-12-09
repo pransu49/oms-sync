@@ -56,6 +56,10 @@
     "#ssCard .ss-np input{width:68px;padding:3px 5px;font-size:12px}#ssCard .ss-np .ss-s{white-space:nowrap}",
     "#ssCard .ss-f{padding:0 18px 6px;gap:5px}#ssCard .ss-f button{padding:3px 9px;font-size:11.5px}#ssCard .ss-f .ss-sep{width:1px;height:18px;background:var(--line,#E9E5DB);margin:0 3px}",
     "#ssCard .ss-bar{padding:0 18px 8px}#ssCard .ss-bar button{padding:4px 9px;font-size:11.5px}#ssCard .ch{padding-bottom:6px}",
+    "#ssCard td.ss-why{min-width:230px;max-width:330px}#ssCard td.ss-do{min-width:200px;max-width:280px}",
+    "#ssCard .ss-pb{font:12px/1.45 Inter,sans-serif;color:#1F2937;margin-top:3px}#ssCard .ss-g{color:#8A909C}",
+    "#ssCard .ss-todo{font:12px/1.45 Inter,sans-serif;color:#1F2937;padding:4px 8px;border-radius:7px;background:#F4F5F7}",
+    "#ssCard .ss-todo.go{background:#ECF8F1;color:#14532D}#ssCard .ss-todo.warn{background:#FFF4DB;color:#7A4D00}#ssCard .ss-todo.ok{background:#F4F5F7;color:#6B7280}",
     "#ssCard .ss-e{padding:18px;color:#8A909C;font:13px Inter,sans-serif}"
   ].join("");
   document.head.appendChild(css);
@@ -119,6 +123,36 @@
     });
     return c;
   }
+  // Short, plain words for the team: one line "Problem", one line "What to do" (numbers taken from the robot's reason).
+  function plain(x) {
+    var r = x.r, t = String(r[9] || ""), n = function (re) { var m = t.match(re); return m ? +m[1] : null; };
+    var ourL = n(/shipping ₹(\d+) is higher/), bbL = n(/Buy Box ₹(\d+)/) || +r[8] || null, ship = n(/charge ₹(\d+) shipping/);
+    var soldAt = n(/sold at ~₹(\d+)/), needs = n(/needs ₹(\d+)/), safe = n(/safe price is ₹(\d+)/) || r[13] || null, sug = r[11];
+    var b = function (v) { return "<b>" + inr(v) + "</b>"; }, o = { tone: "bad", dt: "", tag: "", problem: "", todo: "" };
+    switch (r[7]) {
+      case "lost":
+        o.tag = "Buy Box lost";
+        if (/Fulfilled by Amazon|Prime/.test(t)) { o.problem = "A Prime / FBA seller has the Buy Box" + (bbL ? " at " + b(bbL) : "") + "."; o.todo = "Try a price 3–5% lower" + (safe ? " (not below " + b(safe) + ")" : "") + "."; }
+        else if (/Slower delivery/.test(t)) { o.problem = "Our delivery time is slower than the Buy Box seller."; o.todo = "Reduce handling time in Seller Central."; }
+        else if (ourL && bbL) {
+          o.problem = "Our price " + b(ourL) + (ship ? " <span class='ss-g'>(incl. " + inr(ship) + " delivery)</span>" : "") + " vs Buy Box " + b(bbL) + ".";
+          if (sug) { o.todo = "Set price " + b(sug) + "."; o.dt = "go"; }
+          else if (needs || /not profitable/.test(String(r[10] || ""))) { o.todo = "Can't match – loss below " + b(safe || needs) + ". <b>Leave it</b> or <b>Relist</b>."; o.dt = "warn"; }
+          else o.todo = "Lower the price a little.";
+        } else { o.problem = "Another seller has the Buy Box" + (bbL ? " at " + b(bbL) : "") + "."; o.todo = "Check offers, lower price if profitable."; }
+        if (soldAt && r[6] && r[6] > soldAt * 1.05) o.problem += " <span class='ss-g'>Sold well at " + inr(soldAt) + ".</span>";
+        break;
+      case "held": o.tag = "Buy Box ours, no orders"; o.tone = "mid";
+        if (soldAt) { o.problem = "Price went up: " + inr(soldAt) + " → " + b(r[6]) + "."; o.todo = "Bring price back to about " + b(soldAt) + "."; o.dt = "go"; }
+        else { o.problem = "We have the Buy Box but nobody is buying."; o.todo = "Check the listing shows in Amazon search."; }
+        break;
+      case "notsell": o.tag = "Not selling"; o.problem = "Our listing is not active on Amazon."; o.todo = "<b>Relist</b> (tick it, then Relist at new price)."; o.dt = "go"; break;
+      case "blocked": o.tag = "Amazon blocked"; o.problem = "Amazon has stopped this product for all sellers."; o.todo = "Raise a case in Seller Central."; o.dt = "warn"; break;
+      case "ours": o.tag = "On our other account"; o.tone = "mid"; o.problem = "Our other account has the Buy Box – sales moved there."; o.todo = "No action needed."; o.dt = "ok"; break;
+      default: o.tag = "Check"; o.tone = "mid"; o.problem = esc(t || "No data yet."); o.todo = "Open the listing and check.";
+    }
+    return o;
+  }
   async function act(kind) {
     var L = picked(); if (!L.length) return;
     var bad = [], docs = [];
@@ -168,21 +202,20 @@
     document.getElementById("ssSub").textContent = list.length ? inr(lostRev) + " sales in the 30 days before" : "";
     if (!list.length) { body.innerHTML = '<div class="ss-e">Nothing here — every product that sold well is still selling. 👍</div>'; return; }
     var show = ALL ? list : list.slice(0, 10); SHOWN = show;
-    body.innerHTML = '<div class="ss-w"><table><thead><tr><th class="ss-ck"></th><th>Product</th><th class="r">Sold before (30 d)</th><th>Last sale</th><th class="r">Stock</th><th class="r">Our price</th><th class="r">New price</th><th>Why it stopped · what to do</th></tr></thead><tbody>' +
+    body.innerHTML = '<div class="ss-w"><table><thead><tr><th class="ss-ck"></th><th>Product</th><th class="r">Sold before (30 d)</th><th>Last sale</th><th class="r">Stock</th><th class="r">Our price</th><th class="r">New price</th><th>Problem</th><th>What to do</th></tr></thead><tbody>' +
       show.map(function (x) {
         var r = x.r, R = REASON[r[7] || ""] || REASON[""], why = R[0];
-        var sub = r[9] ? esc(r[9]) : (r[7] === "lost" && r[8] ? "Buy Box at " + inr(r[8]) + (r[6] ? " · ours " + inr(r[6]) : "") : "");
-        var fix = r[10] ? '<div class="ss-fix"><b>Fix:</b> ' + esc(r[10]) + "</div>" : "";
-        var act = '<div class="ss-act"><a href="/pages/amazon?tab=pricing&q=' + encodeURIComponent(r[0]) + "#" + encodeURIComponent(x.a) + '" target="_blank" rel="noopener">Open in tool</a><a href="https://www.amazon.in/gp/offer-listing/' + esc(r[0]) + '" target="_blank" rel="noopener">See all offers</a></div>';
+        var P = plain(x);   // plain-language problem + action (owner 9 Dec 2026 "so my employee can understand")
         var k = keyOf(x), np = newP(x), low = r[13] && np && np < r[13];
         var npCell = '<td class="r ss-np"><input type="number" step="1" min="1" data-k="' + esc(k) + '" value="' + esc(np) + '"' + (low ? ' class="low"' : "") + '>' +
           '<div class="ss-s">' + (r.length < 13 ? "updating at next sync" : r[13] ? "safe min ₹" + r[13] : r[12] ? "cost not mapped" : "no in-stock SKU") + (r[14] != null ? " · profit now ₹" + r[14] : "") + "</div></td>";
-        return "<tr" + (SEL[k] ? ' class="on"' : "") + '><td class="ss-ck"><input type="checkbox" data-k="' + esc(k) + '"' + (SEL[k] ? " checked" : "") + "></td><td><div class=\"ss-n\">" + esc(r[1]) + '</div><div class="ss-m"><span class="ss-ac">' + esc(NAMES[x.a] || x.a) + '</span><a href="https://www.amazon.in/dp/' + esc(r[0]) + '" target="_blank" rel="noopener">' + esc(r[0]) + "</a></div></td>" +
+        return "<tr" + (SEL[k] ? ' class="on"' : "") + '><td class="ss-ck"><input type="checkbox" data-k="' + esc(k) + '"' + (SEL[k] ? " checked" : "") + "></td><td><div class=\"ss-n\">" + esc(r[1]) + '</div><div class="ss-m"><span class="ss-ac">' + esc(NAMES[x.a] || x.a) + '</span><a href="https://www.amazon.in/dp/' + esc(r[0]) + '" target="_blank" rel="noopener">' + esc(r[0]) + '</a> · <a href="/pages/amazon?tab=pricing&q=' + encodeURIComponent(r[0]) + "#" + encodeURIComponent(x.a) + '" target="_blank" rel="noopener">Open</a></div></td>' +
           '<td class="r"><b>' + r[2] + " units</b><div class=\"ss-s\">" + inr(r[3]) + "</div></td>" +
           "<td>" + daysAgo(r[4]) + "</td>" +
           '<td class="r">' + r[5] + "</td>" +
           '<td class="r">' + (r[6] ? inr(r[6]) : "—") + "</td>" + npCell +
-          '<td class="ss-why"><span class="ss-p ' + R[1] + '">' + esc(why) + "</span>" + (sub ? '<div class="ss-s ss-cl" title="' + sub.replace(/"/g, "&quot;") + '">' + sub + "</div>" : "") + '<div class="ss-row2">' + fix + act + "</div></td></tr>";
+          '<td class="ss-why"><span class="ss-p ' + P.tone + '">' + esc(P.tag) + '</span><div class="ss-pb">' + P.problem + "</div></td>" +
+          '<td class="ss-do"><div class="ss-todo ' + P.dt + '">' + P.todo + "</div></td></tr>";
       }).join("") + "</tbody></table></div>" +
       (!ALL && list.length > 10 ? '<button class="ss-more">Show all ' + list.length + "</button>" : "");
     var all = document.getElementById("ssAll"); if (all) all.checked = show.length > 0 && show.every(function (x) { return SEL[keyOf(x)]; });
