@@ -95,6 +95,18 @@
     "#abBand .ab-up{margin-top:8px;padding:7px 10px;border-radius:10px;background:linear-gradient(90deg,rgba(227,196,122,.18),rgba(227,196,122,.06));border:1px solid rgba(227,196,122,.35);display:grid;grid-template-columns:1fr auto;align-items:center;row-gap:2px}",
     "#abBand .ab-up span{font:600 10.5px Inter,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:#E3C47A}#abBand .ab-up b{font:600 18px Lexend,sans-serif;color:#fff;font-variant-numeric:tabular-nums}#abBand .ab-up em{grid-column:1/-1;font:normal 10.5px Inter,sans-serif;color:rgba(244,238,221,.65)}",
     "#abBand .ab-ft{display:none}#abBand .ab-r .ab-rel{margin-top:8px}#abBand .ab-r .ab-bars{height:50px}#abBand .ab-bar u{text-decoration:none;font:600 10px Inter,sans-serif;color:rgba(244,238,221,.85);margin-bottom:2px;white-space:nowrap;font-variant-numeric:tabular-nums}#abBand .ab-bar.now u{color:#E3C47A}#abBand .ab-r .ab-bar i{max-width:34px}#abBand .ab-sl span{white-space:nowrap}",
+    /* READABILITY (owner 9 Dec 2026 "data readable clear") */
+    "#abBand .ab-s,#abBand .ab-sl,#abBand .ab-up em{color:rgba(244,238,221,.82)}#abBand .ab-c .h{font-size:11.5px;color:rgba(244,238,221,.78)}#abBand .ab-c b{font-size:15px}",
+    "#abBand .ab-n{font-size:12px;color:#374151}#abBand .ab-v{font-size:20px}#abBand .ab-l{font-size:12px;line-height:1.6;color:#4B5563}#abBand .ab-rel-h{font-size:11.5px;color:rgba(244,238,221,.8)}#abBand .ab-bar s{font-size:9.5px;color:rgba(244,238,221,.65)}",
+    /* MOBILE (owner 9 Dec 2026): one column, account cards swipe sideways, release chart scrolls sideways */
+    "@media (max-width:760px){",
+    "#abBand{border-radius:14px;margin:0 0 12px}#abBand .ab-in{grid-template-columns:1fr;gap:12px;padding:12px}",
+    "#abBand .ab-big{font-size:30px}#abBand .ab-up b{font-size:17px}#abBand .ab-sl{flex-wrap:wrap}",
+    "#abBand .ab-st{grid-template-columns:1fr 1fr}#abBand .ab-rh a span{display:none}",
+    "#abBand .ab-g{display:grid;grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:78%;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;-webkit-overflow-scrolling:touch}",
+    "#abBand .ab-t{scroll-snap-align:start}",
+    "#abBand .ab-rel{overflow-x:auto}#abBand .ab-r .ab-bars{min-width:560px;height:56px}",
+    "}",
     "@media (prefers-reduced-motion:reduce){#abBand:before,#abBand .ab-k i,#abBand .ab-fade{animation:none}}"
   ].join("");
   document.head.appendChild(css);

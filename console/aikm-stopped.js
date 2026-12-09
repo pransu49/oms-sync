@@ -75,6 +75,23 @@
     "#ssCard .ss-pc input{width:46px;border:0;height:100%;padding:0 4px 0 10px;font:600 12px Inter,sans-serif;text-align:right;outline:0}",
     "#ssCard .ss-pc i{font:600 12px Inter,sans-serif;color:#8A909C;padding-right:6px;font-style:normal}#ssCard .ss-pc button{border:0;border-left:1px solid #E3DCCB;border-radius:0;height:100%}",
     "#ssCard .ss-lost{margin-left:auto;font:12px Inter,sans-serif;color:#6B7280;padding-left:10px}#ssCard .ss-lost b{color:#B42318;font-weight:600}",
+    /* readability (owner 9 Dec 2026 "data readable clear") */
+    "#ssCard table{font-size:12.5px}#ssCard .ss-n{font-size:12.5px}#ssCard .ss-m,#ssCard .ss-s{font-size:11.5px}#ssCard .ss-pb,#ssCard .ss-todo{font-size:12.5px}",
+    /* MOBILE (owner 9 Dec 2026 "complete tool mobile friendly"): header wraps, each product = one card */
+    "@media (max-width:760px){",
+    "#ssCard .ss-one{flex-wrap:wrap;white-space:normal;gap:6px;padding:10px}#ssCard .ss-one h2{width:100%;font-size:15px}",
+    "#ssCard .ss-one select{flex:1 1 45%;min-width:0;height:36px}#ssCard .ss-one .ss-sep{display:none}",
+    "#ssCard .ss-one button,#ssCard .ss-one .ss-all,#ssCard .ss-pc{height:36px}#ssCard .ss-one button.pri,#ssCard .ss-one button.rel{flex:1 1 30%}",
+    "#ssCard .ss-lost{width:100%;margin:2px 0 0;padding:0}",
+    "#ssCard .ss-w{max-height:none;overflow:visible;border:0}#ssCard table{min-width:0;display:block}#ssCard thead{display:none}#ssCard tbody{display:block;padding:8px}",
+    "#ssCard tr{display:grid;grid-template-columns:24px 1fr 1fr;gap:4px 10px;border:1px solid #ECE7DA;border-radius:12px;padding:10px;margin-bottom:10px;background:#fff}",
+    "#ssCard tr.on{border-color:#C9A24B}#ssCard tr.on td{background:none}#ssCard td{border:0;padding:0;display:block;max-width:none!important;min-width:0!important}",
+    "#ssCard td.ss-ck{grid-row:1;grid-column:1}#ssCard td:nth-child(2){grid-row:1;grid-column:2/4}#ssCard .ss-n{max-width:none;-webkit-line-clamp:3}",
+    "#ssCard td[data-l]{text-align:left;font-size:12.5px}#ssCard td[data-l]:before{content:attr(data-l);display:block;font:600 10.5px Inter,sans-serif;color:#8A909C;text-transform:uppercase;letter-spacing:.04em}",
+    "#ssCard td.ss-sold{grid-column:2}#ssCard td.ss-last{grid-column:3}#ssCard td.ss-stk{grid-column:2}#ssCard td.ss-our{grid-column:3}",
+    "#ssCard td.ss-np{grid-column:2/4}#ssCard .ss-np input{width:110px;height:36px;font-size:14px}",
+    "#ssCard td.ss-why,#ssCard td.ss-do{grid-column:1/4}#ssCard .ss-todo{font-size:13px}",
+    "}",
     "#ssCard .ss-e{padding:18px;color:#8A909C;font:13px Inter,sans-serif}"
   ].join("");
   document.head.appendChild(css);
@@ -227,13 +244,13 @@
         var r = x.r, R = REASON[r[7] || ""] || REASON[""], why = R[0];
         var P = plain(x);   // plain-language problem + action (owner 9 Dec 2026 "so my employee can understand")
         var k = keyOf(x), np = newP(x), low = r[13] && np && np < r[13];
-        var npCell = '<td class="r ss-np"><input type="number" step="1" min="1" data-k="' + esc(k) + '" value="' + esc(np) + '"' + (low ? ' class="low"' : "") + '>' +
+        var npCell = '<td class="r ss-np" data-l="New price"><input type="number" step="1" min="1" data-k="' + esc(k) + '" value="' + esc(np) + '"' + (low ? ' class="low"' : "") + '>' +
           '<div class="ss-s">' + (r.length < 13 ? "updating at next sync" : r[13] ? "safe min ₹" + r[13] : r[12] ? "cost not mapped" : "no in-stock SKU") + (r[14] != null ? " · profit now ₹" + r[14] : "") + "</div></td>";
         return "<tr" + (SEL[k] ? ' class="on"' : "") + '><td class="ss-ck"><input type="checkbox" data-k="' + esc(k) + '"' + (SEL[k] ? " checked" : "") + "></td><td><div class=\"ss-n\">" + esc(r[1]) + '</div><div class="ss-m"><span class="ss-ac">' + esc(NAMES[x.a] || x.a) + '</span><a href="https://www.amazon.in/dp/' + esc(r[0]) + '" target="_blank" rel="noopener">' + esc(r[0]) + '</a> · <a href="/pages/amazon?tab=pricing&q=' + encodeURIComponent(r[0]) + "#" + encodeURIComponent(x.a) + '" target="_blank" rel="noopener">Open</a></div></td>' +
-          '<td class="r"><b>' + r[2] + " units</b><div class=\"ss-s\">" + inr(r[3]) + "</div></td>" +
-          "<td>" + daysAgo(r[4]) + "</td>" +
-          '<td class="r">' + r[5] + "</td>" +
-          '<td class="r">' + (r[6] ? inr(r[6]) : "—") + "</td>" + npCell +
+          '<td class="r ss-sold" data-l="Sold before"><b>' + r[2] + " units</b><div class=\"ss-s\">" + inr(r[3]) + "</div></td>" +
+          '<td class="ss-last" data-l="Last sale">' + daysAgo(r[4]) + "</td>" +
+          '<td class="r ss-stk" data-l="Stock">' + r[5] + "</td>" +
+          '<td class="r ss-our" data-l="Our price">' + (r[6] ? inr(r[6]) : "—") + "</td>" + npCell +
           '<td class="ss-why"><span class="ss-p ' + P.tone + '">' + esc(P.tag) + '</span><div class="ss-pb">' + P.problem + "</div></td>" +
           '<td class="ss-do"><div class="ss-todo ' + P.dt + '">' + P.todo + "</div></td></tr>";
       }).join("") + "</tbody></table></div>" +
