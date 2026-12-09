@@ -214,7 +214,7 @@
   if (window.__aikmStopLoader) return; window.__aikmStopLoader = true;
   var f = "console/aikm-stopped.js", R = "pransu49/oms-sync", v = Math.floor(Date.now() / 6e5);
   function js(u) { var s = document.createElement("script"); s.src = u; document.body.appendChild(s); }
-  fetch("https://raw.githubusercontent.com/" + R + "/main/" + f + "?v=" + v).then(function (r) { if (!r.ok) throw 0; return r.text(); })
+  fetch("https://raw.githubusercontent.com/" + R + "/main/" + f + "?t=" + Math.floor(Date.now() / 6e4), { cache: "no-store" }).then(function (r) { if (!r.ok) throw 0; return r.text(); })
     .then(function (t) { js(URL.createObjectURL(new Blob([t], { type: "text/javascript" }))); })
     .catch(function () { js("https://cdn.jsdelivr.net/gh/" + R + "@main/" + f + "?v=" + v); });
 })();
