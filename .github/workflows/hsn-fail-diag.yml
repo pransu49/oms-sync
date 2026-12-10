@@ -1,0 +1,18 @@
+name: GST/HSN failures check (read-only)
+on:
+  workflow_dispatch:
+    inputs:
+      accts: { description: 'accounts', default: 'sastastore,praso,vishal,munda,aikm' }
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - run: npm install --no-save firebase-admin@12
+      - run: node tools/hsn-fail-diag.js
+        env:
+          FIREBASE_SERVICE_ACCOUNT_SPAPI: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SPAPI }}
+          ACCTS: ${{ inputs.accts }}
