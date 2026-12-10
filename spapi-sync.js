@@ -2610,6 +2610,15 @@ async function applyPendingHsnUpdates(sellerId) {
   const pendingSnap0 = await dbMain.collection('spapiHsnUpdates')
     .where('account', '==', ACCOUNT_LABEL).where('status', 'in', failRetryDue() ? ['pending', 'failed'] : ['pending']).get();
   // also retry, once, requests that only failed because the product type was missing (fixed 20 Oct 2026)
+  // Old failed requests whose SKU is no longer a listing (relisted / deleted) can never be applied -> closed as 'stale' once
+  // (owner 10 Dec 2026: Sasta had ~1,475 of these and every full sync re-read them). Uses the listings saved by the last run.
+  if (Object.keys(SNAP.inventory || {}).length > 50) {   // last run's listings (Step 0 runs before this run's report)
+    const gone = pendingSnap0.docs.filter((d) => d.data().status === 'failed' && !SNAP.inventory[`${ACCOUNT_LABEL}_${sidSafe(d.data().sku || '')}`]);
+    for (let i = 0; i < gone.length; i += 400) {
+      const b = dbMain.batch(); gone.slice(i, i + 400).forEach((d) => b.update(d.ref, { status: 'stale', staleAt: Date.now() })); await b.commit();
+    }
+    if (gone.length) console.log(`GST/HSN: ${gone.length} old failed request(s) for SKUs no longer listed closed as stale.`);
+  }
   const hsnDocs = pendingSnap0.docs.filter((d) => d.data().status === 'pending' || (/No known product type/.test(d.data().error || '') && !d.data().retriedType));
   const pendingSnap = { empty: !hsnDocs.length, size: hsnDocs.length, docs: hsnDocs };
   if (pendingSnap.empty) { console.log('No pending GST/HSN updates.'); return; }

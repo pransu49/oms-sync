@@ -211,6 +211,8 @@
   `failed` spapiMrpUpdates / spapiHsnUpdates to retry a few; Sasta had ~1,475 failed GST/HSN docs = ~1,500 reads per full run (~18,000/day).
   Now `failRetryDue()`: failed ones are included only on the FIRST applyUserRequests of a full run, max once per 24 h (`<acct>_meta.failRetryAt`).
   Never query a status that keeps growing (failed / applied) on every run.
+  On that daily retry, failed GST/HSN requests whose SKU is no longer a listing are closed as status `stale` (check 10 Dec 2026: all
+  live Sasta listings had 0 failed pushes - the 1,475 were old relisted/deleted SKUs). Read-only check: `hsn-fail-diag.yml` (SP-API snapshot, ~5 reads).
 - **Usage meter**: every robot prints `FBMETER ...` (from `fb-meter.js`, first line of each script) and the sync prints
   `FIREBASE OPS` + `FIREBASE OPS BY COLLECTION` — use these to estimate before shipping. `usage-diag.yml` (manual) prints hourly
   Firestore ops per project from Cloud Monitoring.
