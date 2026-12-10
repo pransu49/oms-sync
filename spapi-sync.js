@@ -1243,7 +1243,7 @@ const isNoBuyable = (p) => !!p && (p.status === 'NoBuyableOffers' || (!(p.Offers
 // to wait for the NEXT run (up to ~50 min). Now the same request steps also run every ~3 min DURING the competitor-price step and once
 // more after it, so a request is picked up within a few minutes. ~9 small queries each time (1 read each when nothing is waiting).
 let USER_REQ_SELLER = null, USER_REQ_LAST = 0, USER_REQ_BUSY = false;
-async function applyUserRequests(sellerId, first) {
+async function applyUserRequests(sellerId, first, light) {
   if (!sellerId || USER_REQ_BUSY) return;
   USER_REQ_BUSY = true; USER_REQ_SELLER = sellerId; USER_REQ_LAST = Date.now(); USER_REQ_FIRST = !!first;
   const retryFailed = failRetryDue();
@@ -1253,6 +1253,10 @@ async function applyUserRequests(sellerId, first) {
       if (first) await verifyPricePushes(sellerId).catch((e) => console.warn('Skipped verifyPricePushes (sync continues):', e.message || e));
       await applyPendingMaxQty(sellerId).catch((e) => console.warn('Skipped applyPendingMaxQty (sync continues):', e.message || e));
       await applyPendingStockUpdates(sellerId).catch((e) => console.warn('Skipped applyPendingStockUpdates (sync continues):', e.message || e));
+      // light = the every-3-min check during a long step: only what the owner just pressed in the tool
+      // (price / max qty / stock). The bulk robot queues below are re-read once per run, not every 3 min
+      // (owner 10 Dec 2026: re-reading them mid-run cost ~780 main reads in ONE Sasta run).
+      if (!light) {
       console.log('Step 0c: applying any pending MRP updates...');
       await applyPendingMrpUpdates(sellerId).catch((e) => console.warn('Skipped applyPendingMrpUpdates (sync continues):', e.message || e));
       console.log('Step 0d: applying any pending HSN/tax code updates...');
@@ -1263,12 +1267,13 @@ async function applyUserRequests(sellerId, first) {
       console.log('Step 0f: applying any pending listing deletions...');
       await applyPendingListingDeletions(sellerId).catch((e) => console.warn('Skipped applyPendingListingDeletions (sync continues):', e.message || e));
       if (retryFailed) failRetryAt = Date.now();
+      }
   } finally { USER_REQ_BUSY = false; USER_REQ_FIRST = false; }
 }
 async function maybeUserRequests() {
   if (USER_REQ_SELLER && Date.now() - USER_REQ_LAST > 3 * 60e3) {
     console.log('… checking for new requests from the tool (during a long step)');
-    await applyUserRequests(USER_REQ_SELLER, false);
+    await applyUserRequests(USER_REQ_SELLER, false, true);
   }
 }
 
