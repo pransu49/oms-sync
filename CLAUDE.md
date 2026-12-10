@@ -223,6 +223,21 @@
   `FIREBASE OPS` + `FIREBASE OPS BY COLLECTION` — use these to estimate before shipping. `usage-diag.yml` (manual) prints hourly
   Firestore ops per project from Cloud Monitoring.
 
+- **Payments & Claims** (owner 11 Dec 2026, "payment reconciliation - days to payment, payment not received, raise SAFE-T claim"): robot
+  `pay-recon.js`, called from `spapi-sync.js` right after writeDashSummary (FULL runs only, once per IST day after 5 AM; while older settlement
+  reports wait it runs on every full run; env `PAY_RECON=off` stops it, `PAY_RECON=now` forces a run). Reads Amazon's own SETTLEMENT reports
+  (GET_V2_SETTLEMENT_REPORT_DATA_FLAT_FILE_V2, never requested by us, max 12 downloads per run - getReportDocument limit) + order refunds
+  (`fees.ev` "R" events) + proshipIndex courier status, and gives each self-ship / Easy Ship order of 60 days ONE status: paid / due / late
+  (PAY_LATE_DAYS 14 after delivery, no money) / short (extra deduction) / claim (refund given or lost, item not back - RETURN_WAIT_DAYS 14;
+  RTO not back after 21 d; `cb` = claim start) / won (SAFE-T reimbursement row) / back / cod. Saved as JSON in SP-API
+  `spapiSnapshots/<acct>_pay_<run>_<i>` (900 KB pieces; also holds the settlement memory `set`, 100 days) + `<acct>_payMeta` {run, n, day,
+  backlog, done report ids, stats}. Telegram (cat refunds) once a day: claims with <= 5 days left + late payments (sync steps now get the
+  Telegram secrets). Firebase: per account per day ~4 reads + ~4 writes + ~3 deletes (SP-API) + 1 main read (proshipIndex).
+  Page: tab "₹ Payments & Claims" on the Amazon page (`console/pay-claims.js`, loader block `aikmPayClaimsJs` in `amazon-name-search.js`
+  before the Premium Inventory block - keep it; `?tab=paycl` opens it). Staff actions ONLY in main `aikm_admin/payClaims`
+  {c:{orderId:{st filed|rejected|won|back|skip|dmg, id claim ID, who assigned, case raised-at, by, at, cb}}, win SAFE-T window days (default 30,
+  US cut it 60 -> 30 on 16 Feb 2026; India rule not confirmed)}. Page reads 1 + (1 + pieces) per account (cached 10 min), 1 write per action.
+
 ## Firebase free quota — check BEFORE deploying any new tool or robot (owner rule, 27 Oct 2026)
 Every Firebase project must stay inside the free daily quota: **50,000 reads · 20,000 writes · 20,000 deletes**.
 Current daily use is on the console's Firebase usage card (aikm_admin/firebaseUsage). Keep each project **under ~35,000 reads/day**.

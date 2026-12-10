@@ -1,0 +1,216 @@
+// pay-recon.js — Payments & Claims (owner 11 Dec 2026: "order payment reconciliation — days to payment, payment not
+// received, raise SAFE-T claim"). Called from spapi-sync.js on FULL runs (after the dashboard summary), so the orders
+// are already in memory (SNAP) — 0 extra snapshot reads.
+//
+// What it does, per account:
+//  1. Downloads Amazon's SETTLEMENT reports (Amazon makes them by itself for every payout — we never request them).
+//     Each one lists, per order, the money Amazon paid and the bank deposit date. Max 12 new reports per run
+//     (Amazon's download limit is ~1 per minute after a burst of 15), newest first; older ones follow next runs.
+//  2. Puts every self-ship / Easy Ship order of the last 60 days into ONE status:
+//       paid    money in the bank (days = deposit date - delivery date)
+//       due     waiting, still inside the normal cycle (delivery + 7 days hold + payout)
+//       late    PAY_LATE_DAYS+ days after delivery, no money, no refund  -> Seller Support case
+//       short   paid, but Amazon took an extra deduction on the order      -> dispute
+//       claim   refund given / parcel lost and the item did not come back  -> SAFE-T claim (deadline from `cb`)
+//       won     SAFE-T reimbursement found in a settlement
+//       back    refund given, item came back (RTO delivered / returned)     -> nothing to do (staff may mark damaged)
+//       cod     self-ship COD: money comes from the courier, not Amazon
+//  3. Saves it as JSON in spapiSnapshots/<acct>_pay_<run>_<i> (900 KB pieces) + spapiSnapshots/<acct>_payMeta.
+//     The page (console/pay-claims.js) reads meta + pieces; staff actions (filed, rejected, item back, assigned)
+//     live in main Firebase aikm_admin/payClaims, never here.
+//
+// Runs once per IST day (first full run after 5 AM IST); while old settlement reports are still waiting it runs on
+// every full run until caught up. Firebase per run: reads 1 meta + previous pieces (~2-4) + 1 (proshipIndex, main);
+// writes ~3-5; deletes the previous pieces. ~5 accounts x 1 run/day = ~40 reads + ~30 writes/day.
+// Telegram (cat 'refunds'): claims with <= 5 days left + late payments, once a day per account.
+
+const IST = 5.5 * 3600e3, DAY = 864e5;
+const WINDOW_DAYS = Number(process.env.SAFE_T_DAYS || 30);        // SAFE-T filing window (owner can change it on the page too)
+const PAY_LATE_DAYS = Number(process.env.PAY_LATE_DAYS || 14);    // delivery + 7 days hold + up to 7 days payout cycle
+const RETURN_WAIT_DAYS = 14;                                      // refund given, no item back after this -> claim
+const ORDER_DAYS = 60, KEEP_SET_DAYS = 100, MAX_REPORTS = 12, PIECE = 900000;
+const SETTLE_TYPE = 'GET_V2_SETTLEMENT_REPORT_DATA_FLAT_FILE_V2';
+
+const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+const num = (x) => { const v = parseFloat(String(x == null ? '' : x).replace(/,/g, '')); return isNaN(v) ? 0 : v; };
+
+// Settlement dates come as "2026-11-15 05:30:00 UTC", "15.11.2026 05:30:00 UTC" or ISO.
+function parseDate(s) {
+  s = String(s || '').trim(); if (!s) return null;
+  let m = s.match(/^(\d{2})\.(\d{2})\.(\d{4})(?:[ T](\d{2}):(\d{2}):(\d{2}))?/);
+  if (m) return Date.UTC(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0));
+  m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}):(\d{2}))?/);
+  if (m && !/[+-]\d{2}:?\d{2}$|Z$/.test(s)) return Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0));
+  const t = Date.parse(s); return Number.isFinite(t) ? t : null;
+}
+
+async function downloadReport(spClient, reportDocumentId) {
+  const doc = await spClient.callAPI({ operation: 'getReportDocument', endpoint: 'reports', path: { reportDocumentId } });
+  if (Buffer.isBuffer(doc)) return doc.toString('utf-8');
+  if (typeof doc === 'string') return doc;
+  if (!doc || !doc.url) throw new Error('report document has no url');
+  const zlib = require('zlib'), https = require('https');
+  const raw = await new Promise((ok, bad) => {
+    https.get(doc.url, (res) => { const c = []; res.on('data', (x) => c.push(x)); res.on('end', () => ok(Buffer.concat(c))); res.on('error', bad); }).on('error', bad);
+  });
+  return (doc.compressionAlgorithm || '').toUpperCase() === 'GZIP' ? zlib.gunzipSync(raw).toString('utf-8') : raw.toString('utf-8');
+}
+
+// One settlement file -> per order {amt, ref, x extra, xd reasons, st SAFE-T reimbursement, dep, sid, pd posted}
+function parseSettlement(text, set) {
+  const lines = String(text || '').split(/\r?\n/).filter((l) => l.trim());
+  if (lines.length < 2) return { sid: null, dep: null, n: 0 };
+  const H = lines[0].split('\t').map((h) => h.trim().toLowerCase());
+  const col = (name) => H.indexOf(name);
+  const C = { sid: col('settlement-id'), dep: col('deposit-date'), end: col('settlement-end-date'), type: col('transaction-type'), oid: col('order-id'),
+    at: col('amount-type'), ad: col('amount-description'), amt: col('amount'), pd: col('posted-date'), pdt: col('posted-date-time') };
+  let sid = null, dep = null, n = 0;
+  for (let i = 1; i < lines.length; i++) {
+    const f = lines[i].split('\t'), g = (k) => (C[k] >= 0 ? String(f[C[k]] || '').trim() : '');
+    if (!sid && g('sid')) sid = g('sid');
+    if (!dep && g('dep')) dep = parseDate(g('dep'));
+    const oid = g('oid'); if (!oid || !/^\d{3}-\d{7}-\d{7}$/.test(oid)) continue;
+    const type = g('type'), at = g('at'), ad = g('ad'), a = num(g('amt')), pd = parseDate(g('pdt') || g('pd'));
+    const o = set[oid] || (set[oid] = { amt: 0, ref: 0, x: 0, xd: [], st: 0, dep: null, sid: null, pd: null });
+    if (/safe-?t/i.test(ad) || /safe-?t/i.test(type)) o.st = r2(o.st + a);
+    else if (/refund/i.test(type)) o.ref = r2(o.ref + a);
+    else if (/^order$/i.test(type)) o.amt = r2(o.amt + a);
+    else { o.x = r2(o.x + a); const why = (ad || at || type).slice(0, 60); if (why && a < 0 && !o.xd.includes(why) && o.xd.length < 4) o.xd.push(why); }
+    if (/^order$/i.test(type) || /safe-?t/i.test(ad)) { o.sid = sid; o.dep = dep; }
+    if (pd && (!o.pd || pd > o.pd)) o.pd = pd;
+    n++;
+  }
+  // deposit date sits on the first (summary) row only: give it to every order of this file
+  Object.values(set).forEach((o) => { if (o.sid === sid && !o.dep) o.dep = dep; });
+  return { sid, dep, n };
+}
+
+async function readPieces(db, col, acct, meta) {
+  if (!meta || !meta.run || !meta.n) return null;
+  const docs = await Promise.all(Array.from({ length: meta.n }, (_, i) => db.collection(col).doc(`${acct}_pay_${meta.run}_${i}`).get()));
+  if (docs.some((d) => !d.exists)) return null;
+  try { return JSON.parse(docs.map((d) => d.data().d || '').join('')); } catch (e) { return null; }
+}
+
+async function runPaymentRecon(ctx) {
+  const { spClient, db, dbMain, SNAP, ACCOUNT_LABEL: acct, SNAP_COL: col, SYNC_MODE, apiGuard } = ctx;
+  if (SYNC_MODE !== 'full' || String(process.env.PAY_RECON || 'on') === 'off') return;
+  const now = Date.now(), ist = new Date(now + IST), day = ist.toISOString().slice(0, 10), hr = ist.getUTCHours();
+  const metaRef = db.collection(col).doc(`${acct}_payMeta`);
+  const m0 = await metaRef.get(), meta = m0.exists ? m0.data() : {};
+  const force = String(process.env.PAY_RECON || '') === 'now';    // manual run from the workflow
+  if (!force && meta.day === day && !meta.backlog) return;        // done today, nothing waiting
+  if (!force && meta.day !== day && hr < 5 && !meta.backlog) return;   // daily run after 5 AM IST
+  if (apiGuard && apiGuard.isBlocked && apiGuard.isBlocked('reports', 'getReports')) { console.log('Payments: Reports API paused by the guard - skipped.'); return; }
+  console.log('Payments & Claims: reconciling settlements...');
+
+  const prev = (await readPieces(db, col, acct, meta)) || {};
+  const set = prev.set || {};                                      // orderId -> compact settlement data [amt, ref, x, xd, st, dep, sid, pd]
+  Object.keys(set).forEach((k) => { const a = set[k]; set[k] = { amt: a[0], ref: a[1], x: a[2], xd: a[3] || [], st: a[4], dep: a[5], sid: a[6], pd: a[7] }; });
+  const done = new Set(meta.done || []);
+
+  // 1. settlement reports of the last 90 days
+  let reports = [], tok = null, pages = 0;
+  try {
+    do {
+      const q = tok ? { nextToken: tok } : { reportTypes: [SETTLE_TYPE], createdSince: new Date(now - 90 * DAY).toISOString(), pageSize: 100 };
+      const res = await spClient.callAPI({ operation: 'getReports', endpoint: 'reports', query: q });
+      const p = res.payload || res; (p.reports || []).forEach((r) => reports.push(r)); tok = p.nextToken || null; pages++;
+      if (tok) await new Promise((r) => setTimeout(r, 2500));
+    } while (tok && pages < 5);
+  } catch (e) { console.log('Payments: settlement list not read:', e.message || e); }
+  const todo = reports.filter((r) => r.processingStatus === 'DONE' && r.reportDocumentId && !done.has(r.reportId))
+    .sort((a, b) => String(b.createdTime).localeCompare(String(a.createdTime)));
+  let got = 0, rows = 0;
+  for (const r of todo.slice(0, MAX_REPORTS)) {
+    try {
+      const txt = await downloadReport(spClient, r.reportDocumentId);
+      const res = parseSettlement(txt, set); rows += res.n; got++; done.add(r.reportId);
+    } catch (e) {
+      console.log(`Payments: settlement ${r.reportId} not read: ${e.message || e}`);
+      if (/quota|throttl|429/i.test(String(e.message || e))) break;
+    }
+  }
+  const backlog = Math.max(0, todo.length - got);
+  console.log(`Payments: ${reports.length} settlement reports on Amazon, ${got} new read (${rows} order lines), ${backlog} waiting for next runs.`);
+
+  // 2. ProShip status per order (one read, main project)
+  let idx = {};
+  try { const d = await dbMain.collection('aikm_admin').doc('proshipIndex').get(); idx = d.exists ? JSON.parse(d.data().data || '{}') : {}; }
+  catch (e) { console.log('Payments: ProShip index not read:', e.message || e); }
+
+  // 3. one status per order
+  const from = now - ORDER_DAYS * DAY, out = [], cnt = {};
+  Object.values(SNAP.orders || {}).forEach((o) => {
+    if (!o || o.account !== acct || !o.orderId || o.isCanceled || o.fulfillmentChannel === 'AFN') return;
+    const p = Date.parse(o.purchaseDate); if (!Number.isFinite(p) || p < from) return;
+    if (!/shipped|delivered/i.test(o.status || '') || /unshipped|partially/i.test(o.status || '')) return;
+    const id = o.orderId, s = set[id], ps = idx[id] && idx[id].s !== 'cancelled' ? idx[id] : null, es = !!o.isEasyShip;
+    const items = o.items || [], it = items[0] || {};
+    // refund: settlement first, else Finance events saved on the order (fees.ev keys "R<posted date>")
+    let rf = s && s.ref ? s.ref : 0, rd = null;
+    Object.entries((o.fees && o.fees.ev) || {}).forEach(([k, e]) => { if (k[0] === 'R') { const t = Date.parse(k.slice(1)); if (Number.isFinite(t) && (!rd || t > rd)) rd = t; if (!rf && e && e[6]) rf = e[6]; } });
+    if (!rd && s && s.ref && s.pd) rd = s.pd;
+    // delivery date: ProShip delivered stamp, else Amazon's deliver-by date once it has passed
+    let dv = null;
+    if (ps && ps.s === 'delivered') dv = ps.u || ps.t || null;
+    else if (es && /^delivered$/i.test(o.esSt || '')) dv = Date.parse(o.latestDeliveryDate) || null;
+    else if (!ps || ps.s === 'ok') { const ld = Date.parse(o.latestDeliveryDate); if (Number.isFinite(ld) && ld < now) dv = ld; }
+    const base = dv || p, daysSince = Math.floor((now - base) / DAY);
+    const row = { o: id, p, e: es ? 1 : 0, v: r2(o.total), n: String(it.title || '').slice(0, 70), a: it.asin || '', q: items.reduce((x, y) => x + (+y.qty || 1), 0) || 1,
+      dv, cr: ps ? ps.c || '' : (es ? 'Amazon Easy Ship' : ''), aw: ps ? ps.a || '' : '', ss: ps ? ps.s : (es ? (o.esSt || '') : '') };
+    if (s) { row.am = r2(s.amt); row.dep = s.dep || null; if (s.x) { row.x = s.x; row.xd = s.xd; } }
+    if (rf) { row.rf = r2(Math.abs(rf)); row.rd = rd; }
+    let k;
+    const itemBack = (ps && ps.s === 'rto_delivered') || (es && /returnedtoseller/i.test(o.esSt || ''));
+    const lost = (ps && ps.s === 'lost') || (es && /^(lost|damaged)$/i.test(o.esSt || ''));
+    if (s && s.st > 0) { k = 'won'; row.am = r2(s.st); row.dep = s.dep || row.dep; }
+    else if (lost) { k = 'claim'; row.cw = 'Lost / damaged by courier'; row.cb = (ps && ps.u) || rd || base; }
+    else if (rf) {
+      const since = rd ? Math.floor((now - rd) / DAY) : daysSince;
+      if (itemBack) k = 'back';
+      else if (ps && ps.s === 'rto') { if (since >= RETURN_WAIT_DAYS + 7) { k = 'claim'; row.cw = 'Refund given · RTO parcel not back'; row.cb = rd || base; } else k = 'back'; }
+      else if (since >= RETURN_WAIT_DAYS) { k = 'claim'; row.cw = 'Refund given · item not returned'; row.cb = rd || base; }
+      else k = 'back';
+      if (k === 'back' && !itemBack) row.bw = 'Return on the way';      // shown as "Waiting for return"
+    }
+    else if (o.pay === 'COD' && !es) k = 'cod';
+    else if (s && s.amt > 0 && s.dep && s.dep <= now) k = s.x < -5 ? 'short' : 'paid';
+    else if (s && s.amt > 0) k = 'due';                                   // released, deposit date still ahead
+    else k = daysSince >= PAY_LATE_DAYS && (dv || daysSince >= PAY_LATE_DAYS + 7) ? 'late' : 'due';
+    if (k === 'paid' || k === 'short') row.d = Math.max(0, Math.round((row.dep - base) / DAY));
+    else row.d = daysSince;
+    row.k = k; cnt[k] = (cnt[k] || 0) + 1; out.push(row);
+  });
+
+  // 4. save: compact settlement memory (orders of the last ~100 days) + rows
+  const keepFrom = now - KEEP_SET_DAYS * DAY, setOut = {};
+  Object.entries(set).forEach(([k, a]) => { if ((a.pd || a.dep || now) >= keepFrom) setOut[k] = [a.amt, a.ref, a.x, a.xd && a.xd.length ? a.xd : 0, a.st, a.dep, a.sid, a.pd]; });
+  const json = JSON.stringify({ v: 1, rows: out, set: setOut }), run = now.toString(36), n = Math.ceil(json.length / PIECE) || 1;
+  for (let i = 0; i < n; i += 4) {
+    await Promise.all(Array.from({ length: Math.min(4, n - i) }, (_, j) => db.collection(col).doc(`${acct}_pay_${run}_${i + j}`).set({ d: json.slice((i + j) * PIECE, (i + j + 1) * PIECE) })));
+  }
+  const claims = out.filter((r) => r.k === 'claim'), urgent = claims.filter((r) => WINDOW_DAYS - Math.floor((now - r.cb) / DAY) <= 5 && WINDOW_DAYS - Math.floor((now - r.cb) / DAY) > 0);
+  const stats = { ...cnt, n: out.length, claimAmt: r2(claims.reduce((a, r) => a + (r.rf || r.v), 0)), urgent: urgent.length,
+    lateAmt: r2(out.filter((r) => r.k === 'late').reduce((a, r) => a + r.v, 0)) };
+  await metaRef.set({ v: 1, run, n, at: now, day, backlog, done: [...done].slice(-400), stats, window: WINDOW_DAYS, lateDays: PAY_LATE_DAYS });
+  if (meta.run && meta.run !== run) {
+    await Promise.all(Array.from({ length: meta.n || 0 }, (_, i) => db.collection(col).doc(`${acct}_pay_${meta.run}_${i}`).delete().catch(() => {})));
+  }
+  console.log(`Payments: ${out.length} orders · paid ${cnt.paid || 0} · waiting ${cnt.due || 0} · late ${cnt.late || 0} · less money ${cnt.short || 0} · claim ${cnt.claim || 0} (${urgent.length} urgent) · won ${cnt.won || 0} · saved in ${n} piece(s).`);
+
+  // 5. Telegram once a day
+  if (meta.day !== day && (urgent.length || cnt.late)) {
+    try {
+      const { notify } = require('./telegram'), nm = process.env.ACCOUNT_NAME || acct, rs = (v) => '₹' + Math.round(v).toLocaleString('en-IN');
+      const lines = [`<b>💰 Payments & Claims · ${nm}</b>`];
+      if (urgent.length) lines.push(`🛡 <b>${urgent.length} SAFE-T claim${urgent.length > 1 ? 's' : ''} expire within 5 days</b> (${rs(urgent.reduce((a, r) => a + (r.rf || r.v), 0))})`);
+      if (claims.length) lines.push(`Claims to raise: ${claims.length} · ${rs(stats.claimAmt)}`);
+      if (cnt.late) lines.push(`⏳ Late payments: ${cnt.late} orders · ${rs(stats.lateAmt)} — raise a Seller Support case`);
+      lines.push('Open: dalbhaat.in/pages/amazon?tab=paycl');
+      await notify(lines.join('\n'), { html: true, cat: 'refunds' });
+    } catch (e) { console.log('Payments: Telegram not sent:', e.message || e); }
+  }
+}
+
+module.exports = { runPaymentRecon, parseSettlement, parseDate };

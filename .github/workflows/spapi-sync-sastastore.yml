@@ -73,6 +73,9 @@ jobs:
           # Quick sync on the 15-minute schedules, full sync otherwise (incl. manual / code updates).
           SYNC_MODE: ${{ (github.event_name == 'workflow_dispatch' && inputs.mode) || (github.event_name == 'schedule' && github.event.schedule != '40 */2 * * *' && 'fast') || 'full' }}
           ACCOUNT_LABEL: sastastore
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}   # Payments & Claims daily alert (pay-recon.js)
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          ACCOUNT_NAME: Sasta Store
           # owner 13 Nov 2026: Sasta Store also sells LOTS-62 stock - a listing is not marked out of stock while LOTS-62 has 10+.
           LOTS62_STOCK: 'on'
         shell: bash

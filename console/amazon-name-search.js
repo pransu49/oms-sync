@@ -2356,6 +2356,18 @@
   })(0);
 } catch (e) {} })();
 
+/* ===== DO NOT REMOVE — loads the "₹ Payments & Claims" tab (console/pay-claims.js, owner 11 Dec 2026: days to payment, payment
+   not received, SAFE-T claims). Data from pay-recon.js (spapi-sync full runs). Keep this block when replacing amazon-name-search.js. ===== */
+(function () { try { if (document.getElementById("aikmPayClaimsJs")) return;
+  function add(ref) { if (document.getElementById("aikmPayClaimsJs")) return; var s = document.createElement("script"); s.id = "aikmPayClaimsJs"; s.defer = true;
+    var __u = "https://cdn.jsdelivr.net/gh/pransu49/oms-sync@" + ref + "/console/pay-claims.js" + (ref === "main" ? "?v=" + Math.floor(Date.now() / 6e5) : ""); if (ref === "main") { fetch("https://raw.githubusercontent.com/pransu49/oms-sync/main/console/pay-claims.js?t=" + Math.floor(Date.now() / 6e4)).then(function (r) { if (!r.ok) throw 0; return r.text(); }).then(function (t) { s.src = URL.createObjectURL(new Blob([t], { type: "text/javascript" })); }).catch(function () { s.src = __u; }); } else s.src = __u; s.onerror = function () { if (ref !== "main") { s.remove(); add("main"); } }; document.head.appendChild(s); }
+  var done = false, t = setTimeout(function () { if (!done) { done = true; add("main"); } }, 4000);
+  fetch("https://api.github.com/repos/pransu49/oms-sync/commits?path=console/pay-claims.js&per_page=1")
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (j) { if (done) return; done = true; clearTimeout(t); add(j && j[0] && j[0].sha ? j[0].sha : "main"); })
+    .catch(function () { if (!done) { done = true; clearTimeout(t); add("main"); } });
+} catch (e) {} })();
+
 /* ===== Premium Inventory table (owner 5 Dec 2026, "properly aligned and managed like big brands"): design layer only, 0 Firebase.
    Fixed column widths, top-aligned cells, joined input+button controls (Price / MAX / MRP / Manual), uniform pills, aligned GST & HSN grid.
    Scoped to #spapiInventoryTable_cards. Keep this block (before the ULTRA skin, which stays last). ===== */

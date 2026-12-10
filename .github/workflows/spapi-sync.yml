@@ -84,6 +84,9 @@ jobs:
           # Quick sync on the 15-minute schedules, full sync otherwise (incl. manual / code updates).
           SYNC_MODE: ${{ (github.event_name == 'workflow_dispatch' && inputs.mode) || (github.event_name == 'schedule' && github.event.schedule != '10 * * * *' && 'fast') || 'full' }}
           ACCOUNT_LABEL: praso
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}   # Payments & Claims daily alert (pay-recon.js)
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          ACCOUNT_NAME: Praso Enterprises
         shell: bash
         run: node spapi-sync.js 2>&1 | tee run.log
 

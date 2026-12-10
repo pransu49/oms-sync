@@ -3782,6 +3782,9 @@ async function runSync() {
   console.log('Step 3b: saving compact snapshot for the Amazon page...');
   await writeSnapshot();
   await writeDashSummary().catch((e) => console.warn('Dashboard summary skipped (sync continues):', e.message || e));
+  // Payments & Claims (owner 11 Dec 2026): settlement reports -> paid / late / SAFE-T claim per order. Full runs, once a day (pay-recon.js).
+  await require('./pay-recon').runPaymentRecon({ spClient, db, dbMain, SNAP, ACCOUNT_LABEL, SNAP_COL, SYNC_MODE, apiGuard })
+    .catch((e) => console.warn('Payments & Claims skipped (sync continues):', e.message || e));
   await checkPiiAccess().catch((e) => console.warn('PII check skipped:', e.message || e));
   await publishDeliverByIndex().catch((e) => console.warn('Deliver-by index skipped (sync continues):', e.message || e));
   await publishListingIndex().catch((e) => console.warn('Listing index skipped (sync continues):', e.message || e));
