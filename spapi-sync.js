@@ -157,6 +157,14 @@ const CHUNK_BYTES = 700 * 1024; // Firestore max is 1 MiB per document - stay we
 const SNAP_CACHE_FILE = '.cache/snapshot-copy.json';
 let prevSnapMeta = null;
 let mrpCheckedAt = null;
+// Old FAILED MRP / GST-HSN requests are re-read for a retry at most once a day (owner 10 Dec 2026: Sasta had ~1,475 failed
+// GST/HSN requests and every full sync re-read all of them = ~18,000 main-project reads a day -> "Quota exceeded").
+let failRetryAt = null, USER_REQ_FIRST = false;
+function failRetryDue() {
+  if (SYNC_MODE !== 'full' || !USER_REQ_FIRST) return false;
+  const last = failRetryAt || (prevSnapMeta && prevSnapMeta.failRetryAt) || 0;
+  return Date.now() - last > 24 * 3600e3;
+}
 let feesPostedAt = null;           // Finance API: fees read up to this time (kept in the snapshot meta doc)            // when verifyMrpPushes last ran (kept in the snapshot meta doc)
 
 function plain(data) {
@@ -280,6 +288,7 @@ async function writeSnapshot() {
     deliveryBackfilled: !!((prevSnapMeta && prevSnapMeta.deliveryBackfilled) || (deliveryBackfillRun && ordersSyncedOk)),
     fullSyncedAt: SYNC_MODE === 'full' ? Date.now() : ((prevSnapMeta && prevSnapMeta.fullSyncedAt) || null),
     mrpCheckedAt: mrpCheckedAt || (prevSnapMeta && prevSnapMeta.mrpCheckedAt) || null,
+    failRetryAt: failRetryAt || (prevSnapMeta && prevSnapMeta.failRetryAt) || null,
     feesPostedAt: feesPostedAt || (prevSnapMeta && prevSnapMeta.feesPostedAt) || null,
     shipAvg: (prevSnapMeta && prevSnapMeta.shipAvg) || null,
     chunksCheckedAt,
@@ -1236,7 +1245,8 @@ const isNoBuyable = (p) => !!p && (p.status === 'NoBuyableOffers' || (!(p.Offers
 let USER_REQ_SELLER = null, USER_REQ_LAST = 0, USER_REQ_BUSY = false;
 async function applyUserRequests(sellerId, first) {
   if (!sellerId || USER_REQ_BUSY) return;
-  USER_REQ_BUSY = true; USER_REQ_SELLER = sellerId; USER_REQ_LAST = Date.now();
+  USER_REQ_BUSY = true; USER_REQ_SELLER = sellerId; USER_REQ_LAST = Date.now(); USER_REQ_FIRST = !!first;
+  const retryFailed = failRetryDue();
   try {
       console.log('Step 0b: applying any pending price updates...');
       await applyPendingPriceUpdates(sellerId).catch((e) => console.warn('Skipped applyPendingPriceUpdates (sync continues):', e.message || e));
@@ -1252,7 +1262,8 @@ async function applyUserRequests(sellerId, first) {
       await applyPendingNewListings(sellerId).catch((e) => console.warn('Skipped applyPendingNewListings (sync continues):', e.message || e));
       console.log('Step 0f: applying any pending listing deletions...');
       await applyPendingListingDeletions(sellerId).catch((e) => console.warn('Skipped applyPendingListingDeletions (sync continues):', e.message || e));
-  } finally { USER_REQ_BUSY = false; }
+      if (retryFailed) failRetryAt = Date.now();
+  } finally { USER_REQ_BUSY = false; USER_REQ_FIRST = false; }
 }
 async function maybeUserRequests() {
   if (USER_REQ_SELLER && Date.now() - USER_REQ_LAST > 3 * 60e3) {
@@ -2495,7 +2506,7 @@ async function verifyPricePushes(sellerId) {
 
 async function applyPendingMrpUpdates(sellerId) {
   const pendingSnap = await dbMain.collection('spapiMrpUpdates')
-    .where('account', '==', ACCOUNT_LABEL).where('status', 'in', SYNC_MODE === 'full' ? ['pending', 'failed'] : ['pending']).get();
+    .where('account', '==', ACCOUNT_LABEL).where('status', 'in', failRetryDue() ? ['pending', 'failed'] : ['pending']).get();
   // (old failed requests are only re-checked on full syncs - saves ~20 reads on every quick sync)
   // Retry requests that only failed because of the old MRP field format (fixed 7 Oct 2026)
   const docs = pendingSnap.docs.filter((d) => d.data().status === 'pending'
@@ -2597,7 +2608,7 @@ async function applyPendingHsnUpdates(sellerId) {
   // Older requests only had "newHsn" - those are read as a tax code if they start with A_GEN,
   // otherwise as an HSN code (the old code wrongly sent HSN numbers into the tax-code field).
   const pendingSnap0 = await dbMain.collection('spapiHsnUpdates')
-    .where('account', '==', ACCOUNT_LABEL).where('status', 'in', SYNC_MODE === 'full' ? ['pending', 'failed'] : ['pending']).get();
+    .where('account', '==', ACCOUNT_LABEL).where('status', 'in', failRetryDue() ? ['pending', 'failed'] : ['pending']).get();
   // also retry, once, requests that only failed because the product type was missing (fixed 20 Oct 2026)
   const hsnDocs = pendingSnap0.docs.filter((d) => d.data().status === 'pending' || (/No known product type/.test(d.data().error || '') && !d.data().retriedType));
   const pendingSnap = { empty: !hsnDocs.length, size: hsnDocs.length, docs: hsnDocs };

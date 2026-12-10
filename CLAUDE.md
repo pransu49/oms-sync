@@ -207,6 +207,10 @@
   GST: current slabs only; HSN: Amazon's longer code starting with LOTS' counts as match. Same target max 2 nights (`tries` in `spapiSnapshots/<acct>_autoFix`).
   Max 250 + 250 per account per night; Telegram summary. Outside the window full runs only log a PREVIEW (0 writes). Env `NIGHTLY_FIX=off` stops it.
   Firebase: 1 read + 1 write per account per night + 1 write per queued fix.
+- **Failed request retry once a day** (owner 10 Dec 2026, main project "Quota exceeded" at 2:30 AM IST, billing off): full syncs re-read ALL
+  `failed` spapiMrpUpdates / spapiHsnUpdates to retry a few; Sasta had ~1,475 failed GST/HSN docs = ~1,500 reads per full run (~18,000/day).
+  Now `failRetryDue()`: failed ones are included only on the FIRST applyUserRequests of a full run, max once per 24 h (`<acct>_meta.failRetryAt`).
+  Never query a status that keeps growing (failed / applied) on every run.
 - **Usage meter**: every robot prints `FBMETER ...` (from `fb-meter.js`, first line of each script) and the sync prints
   `FIREBASE OPS` + `FIREBASE OPS BY COLLECTION` — use these to estimate before shipping. `usage-diag.yml` (manual) prints hourly
   Firestore ops per project from Cloud Monitoring.
