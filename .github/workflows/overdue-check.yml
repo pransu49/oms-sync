@@ -37,7 +37,7 @@ jobs:
         with: { node-version: '20' }
       - run: npm install --no-save firebase-admin@12
       - name: Restore saved copies of the big data
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         continue-on-error: true
         with:
           path: |
@@ -56,7 +56,7 @@ jobs:
 
       - name: Keep saved copies for the next run
         if: always() && (hashFiles('.cache/snap-chunks.json') != '' || hashFiles('.cache/oms-chunks.json') != '')
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         continue-on-error: true
         with:
           path: |
