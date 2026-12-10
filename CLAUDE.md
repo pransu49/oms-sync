@@ -213,6 +213,12 @@
   Never query a status that keeps growing (failed / applied) on every run.
   On that daily retry, failed GST/HSN requests whose SKU is no longer a listing are closed as status `stale` (check 10 Dec 2026: all
   live Sasta listings had 0 failed pushes - the 1,475 were old relisted/deleted SKUs). Read-only check: `hsn-fail-diag.yml` (SP-API snapshot, ~5 reads).
+- **Mid-run request check is LIGHT** (owner 10 Dec 2026, main project hit the 50,000-read day limit): the 9 Dec speed fix calls
+  `applyUserRequests()` every ~3 min during long steps (`maybeUserRequests`), and each call re-queried ALL 8 pending queues -
+  one Sasta fast run did `main:spapiMrpUpdates r=779`, another `main:spapiHsnUpdates r=97` (a 30-min run = ~10x the reads).
+  `applyUserRequests(sellerId, first, light)`: with `light` it applies ONLY price / max qty / stock (what the owner just pressed
+  in the tool). MRP, GST/HSN, Add ASIN, new listings and deletions are robot queues and run once per sync (start + end) as before.
+  Never add a queue read to the light path. Saves ~15,000-20,000 reads/day on the main project.
 - **Usage meter**: every robot prints `FBMETER ...` (from `fb-meter.js`, first line of each script) and the sync prints
   `FIREBASE OPS` + `FIREBASE OPS BY COLLECTION` — use these to estimate before shipping. `usage-diag.yml` (manual) prints hourly
   Firestore ops per project from Cloud Monitoring.
