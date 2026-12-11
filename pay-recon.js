@@ -107,7 +107,7 @@ async function runPaymentRecon(ctx) {
   const now = Date.now(), ist = new Date(now + IST), day = ist.toISOString().slice(0, 10), hr = ist.getUTCHours();
   const metaRef = db.collection(col).doc(`${acct}_payMeta`);
   const m0 = await metaRef.get(), meta = m0.exists ? m0.data() : {};
-  const force = String(process.env.PAY_RECON || '') === 'now';    // manual run from the workflow
+  const force = String(process.env.PAY_RECON || '') === 'now' || (m0.exists && meta.v !== 2);   // manual run, or once after the v2 upgrade (Easy Ship return fields)
   if (!force && meta.day === day && !meta.backlog) return;        // done today, nothing waiting
   if (!force && meta.day !== day && hr < 5 && !meta.backlog) return;   // daily run after 5 AM IST
   if (apiGuard && apiGuard.isBlocked && apiGuard.isBlocked('reports', 'getReports')) { console.log('Payments: Reports API paused by the guard - skipped.'); return; }
@@ -224,7 +224,7 @@ async function runPaymentRecon(ctx) {
   const claims = out.filter((r) => r.k === 'claim'), urgent = claims.filter((r) => WINDOW_DAYS - Math.floor((now - r.cb) / DAY) <= 5 && WINDOW_DAYS - Math.floor((now - r.cb) / DAY) > 0);
   const stats = { ...cnt, n: out.length, claimAmt: r2(claims.reduce((a, r) => a + (r.rf || r.v), 0)), urgent: urgent.length,
     lateAmt: r2(out.filter((r) => r.k === 'late').reduce((a, r) => a + r.v, 0)) };
-  await metaRef.set({ v: 1, run, n, at: now, day, backlog, done: [...done].slice(-400), stats, window: WINDOW_DAYS, lateDays: PAY_LATE_DAYS });
+  await metaRef.set({ v: 2, run, n, at: now, day, backlog, done: [...done].slice(-400), stats, window: WINDOW_DAYS, lateDays: PAY_LATE_DAYS });
   if (meta.run && meta.run !== run) {
     await Promise.all(Array.from({ length: meta.n || 0 }, (_, i) => db.collection(col).doc(`${acct}_pay_${meta.run}_${i}`).delete().catch(() => {})));
   }
