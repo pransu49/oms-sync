@@ -849,6 +849,8 @@ async function syncOrders() {
       isEasyShip: !!order.EasyShipShipmentStatus,
       pay: order.PaymentMethod || null,             // 'COD' / 'Other' (prepaid) - dashboard "COD still to come" (owner 8 Dec 2026)
       esSt: order.EasyShipShipmentStatus || null,   // Easy Ship delivery status (Delivered / ReturnedToSeller ...)
+      // when esSt took its current value (owner 11 Dec 2026, "Return not received" - SAFE-T window counts from "returned to seller")
+      esAt: !order.EasyShipShipmentStatus ? null : (existing && existing.esSt === order.EasyShipShipmentStatus && existing.esAt) ? existing.esAt : (order.LastUpdateDate || new Date().toISOString()),
       shipServiceLevel: order.ShipServiceLevel || null,
       earliestShipDate: order.EarliestShipDate || null,
       latestShipDate: order.LatestShipDate || null,
@@ -964,6 +966,8 @@ async function refreshCodOrders() {
       const a = byId[id], patch = { payCheckedAt: now };
       if (a) {
         patch.pay = a.PaymentMethod || null; patch.esSt = a.EasyShipShipmentStatus || null;
+        const cur = SNAP.orders[`${ACCOUNT_LABEL}_${sidSafe(id)}`] || {};
+        if (patch.esSt && patch.esSt !== cur.esSt) patch.esAt = a.LastUpdateDate || new Date(now).toISOString();
         if (a.OrderStatus) { patch.status = a.OrderStatus; patch.isCanceled = a.OrderStatus === 'Canceled'; }
         if (patch.pay === 'COD') cod++;
       }

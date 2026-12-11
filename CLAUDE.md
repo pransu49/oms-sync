@@ -238,6 +238,19 @@
   {c:{orderId:{st filed|rejected|won|back|skip|dmg, id claim ID, who assigned, case raised-at, by, at, cb}}, win SAFE-T window days (default 30,
   US cut it 60 -> 30 on 16 Feb 2026; India rule not confirmed)}. Page reads 1 + (1 + pieces) per account (cached 10 min), 1 write per action.
 
+- **Return not received · Easy Ship** (owner 11 Dec 2026, "Easy Ship orders marked RTO or refunded, return not received in our warehouse -
+  returns are accepted in OMS Guru"): view inside the Payments & Claims tab (switch at the top of #pcRoot; `?tab=paycl&view=rn` opens it),
+  `console/return-not-received.js`, loaded by the block at the END of `console/pay-claims.js` (`aikmRnrJs`) - keep it. pay-claims shares its data
+  through `window.aikmPayApi` (keep it). Robot: `pay-recon.js` adds to every Easy Ship row `et` (rto ReturnedToSeller / lost Lost-Damaged / way
+  ReturningToSeller-Undeliverable-RejectedByBuyer / ret refunded), `ea` (when Amazon marked it: order `esAt` = time esSt changed, saved by spapi-sync,
+  else Amazon LastUpdateDate; refund date for ret), `om` OMS status, `ok` accepted (OMS status /return(ed)? received|returned|return complete|rto
+  received|rto complete/ or RTO Check rtoReceived). OMS status comes from main `aikm_admin/omsReturnStatus` {s: JSON {orderId:[status, day]}} written by
+  `sync.js` saveReturnStatus() every OMS sync + the 60-day archive run (needs env FIREBASE_SERVICE_ACCOUNT_MAIN = main secret, added to sync-workflow.yml
+  + oms-archive.yml). Groups on the page: claim deadline close (<=3 days) / claim now / waiting (< rnWait days) / on the way back / claim raised /
+  missed; settings `rnWin` (default 15 - seller forum reports, not an official Amazon page) + `rnWait` (5) in main `aikm_admin/payClaims`; staff marks
+  = payClaims c.<order>.st filed / won / rejected / back (found). Telegram line in the daily Payments message. Firebase: main +~150 reads/day (sync.js
+  1 read per run) + writes only when an OMS return status changes; pay-recon +3 main reads per account per day; page +2 main reads per open (5 min cache).
+
 ## Firebase free quota — check BEFORE deploying any new tool or robot (owner rule, 27 Oct 2026)
 Every Firebase project must stay inside the free daily quota: **50,000 reads · 20,000 writes · 20,000 deletes**.
 Current daily use is on the console's Firebase usage card (aikm_admin/firebaseUsage). Keep each project **under ~35,000 reads/day**.

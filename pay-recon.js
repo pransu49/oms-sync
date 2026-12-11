@@ -30,7 +30,16 @@ const PAY_LATE_DAYS = Number(process.env.PAY_LATE_DAYS || 14);    // delivery + 
 const RETURN_WAIT_DAYS = 14;                                      // refund given, no item back after this -> claim
 const ORDER_DAYS = 60, KEEP_SET_DAYS = 100, MAX_REPORTS = 12, PIECE = 900000;
 const SETTLE_TYPE = 'GET_V2_SETTLEMENT_REPORT_DATA_FLAT_FILE_V2';
+// "Return not received · Easy Ship" (owner 11 Dec 2026): Amazon marked an Easy Ship order RTO / returned / lost / refunded,
+// but the return was NOT accepted in OMS Guru (where the warehouse accepts returns). Each Easy Ship row gets
+//   et  'rto' returned to seller · 'lost' lost/damaged · 'way' on the way back (returning / undeliverable / rejected) · 'ret' customer return refunded
+//   ea  when Amazon marked it (esAt = time esSt changed, else Amazon's LastUpdateDate; refund date for 'ret')
+//   om  OMS Guru status (main aikm_admin/omsReturnStatus, written by sync.js) · ok 1 = return accepted in OMS / received in RTO Check
+// The page (console/return-not-received.js) builds the list; settings rnWin / rnWait live in main aikm_admin/payClaims.
+const RN_WIN = 15, RN_WAIT = 5;                                    // defaults: SAFE-T window from "returned", wait before "claim now"
+const OMS_ACCEPTED = /return(ed)? received|returned|return complete|rto received|rto complete/i;
 
+const rs0 = (v) => '₹' + Math.round(Number(v) || 0).toLocaleString('en-IN');
 const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const num = (x) => { const v = parseFloat(String(x == null ? '' : x).replace(/,/g, '')); return isNaN(v) ? 0 : v; };
 
@@ -139,6 +148,14 @@ async function runPaymentRecon(ctx) {
   try { const d = await dbMain.collection('aikm_admin').doc('proshipIndex').get(); idx = d.exists ? JSON.parse(d.data().data || '{}') : {}; }
   catch (e) { console.log('Payments: ProShip index not read:', e.message || e); }
 
+  // 2b. OMS Guru return status + RTO Check receipts + page settings (3 reads, main project)
+  let omsRet = {}, rtoRec = {}, pcl = {};
+  try {
+    const [a, b, c] = await Promise.all(['omsReturnStatus', 'rtoReceived', 'payClaims'].map((k) => dbMain.collection('aikm_admin').doc(k).get()));
+    omsRet = a.exists ? JSON.parse(a.data().s || '{}') : {}; rtoRec = b.exists ? (b.data().m || {}) : {}; pcl = c.exists ? c.data() : {};
+  } catch (e) { console.log('Payments: OMS return status not read:', e.message || e); }
+  const rnWin = +pcl.rnWin || RN_WIN, rnWait = pcl.rnWait != null ? +pcl.rnWait : RN_WAIT;
+
   // 3. one status per order
   const from = now - ORDER_DAYS * DAY, out = [], cnt = {};
   Object.values(SNAP.orders || {}).forEach((o) => {
@@ -161,6 +178,20 @@ async function runPaymentRecon(ctx) {
       dv, cr: ps ? ps.c || '' : (es ? 'Amazon Easy Ship' : ''), aw: ps ? ps.a || '' : '', ss: ps ? ps.s : (es ? (o.esSt || '') : '') };
     if (s) { row.am = r2(s.amt); row.dep = s.dep || null; if (s.x) { row.x = s.x; row.xd = s.xd; } }
     if (rf) { row.rf = r2(Math.abs(rf)); row.rd = rd; }
+    if (es) {                                                            // Return not received · Easy Ship
+      const st = o.esSt || '', at = Date.parse(o.esAt || o.lu || '') || null;
+      let et = '';
+      if (/^ReturnedToSeller$/i.test(st)) et = 'rto';
+      else if (/^(Lost|Damaged)$/i.test(st)) et = 'lost';
+      else if (/^(ReturningToSeller|Undeliverable|RejectedByBuyer)$/i.test(st)) et = 'way';
+      else if (rf) et = 'ret';
+      if (et) {
+        row.et = et; row.ea = et === 'ret' ? (rd || at || base) : (at || rd || base);
+        const om = omsRet[id], rr = rtoRec[id] || {};
+        if (om) row.om = om[0];
+        if ((om && OMS_ACCEPTED.test(om[0])) || rr.r || (rr.oms && rr.oms.s === 'done')) row.ok = 1;
+      }
+    }
     let k;
     const itemBack = (ps && ps.s === 'rto_delivered') || (es && /returnedtoseller/i.test(o.esSt || ''));
     const lost = (ps && ps.s === 'lost') || (es && /^(lost|damaged)$/i.test(o.esSt || ''));
@@ -199,13 +230,21 @@ async function runPaymentRecon(ctx) {
   }
   console.log(`Payments: ${out.length} orders · paid ${cnt.paid || 0} · waiting ${cnt.due || 0} · late ${cnt.late || 0} · less money ${cnt.short || 0} · claim ${cnt.claim || 0} (${urgent.length} urgent) · won ${cnt.won || 0} · saved in ${n} piece(s).`);
 
+  // Return not received · Easy Ship (same rules as the page)
+  const rnDone = /^(back|skip|filed|rejected|won|dmgfiled)$/, rn = out.filter((r) => r.et && r.et !== 'way' && !r.ok && !rnDone.test(((pcl.c || {})[r.o] || {}).st || ''));
+  const rnLeft = (r) => rnWin - Math.floor((now - r.ea) / DAY), rnAge = (r) => Math.floor((now - r.ea) / DAY);
+  const rnOpen = rn.filter((r) => rnLeft(r) > 0), rnUrg = rnOpen.filter((r) => rnAge(r) >= rnWait && rnLeft(r) <= 3);
+  const rnAmt = r2(rnOpen.reduce((a, r) => a + (r.rf || r.v || 0), 0));
+  console.log(`Return not received (Easy Ship): ${rnOpen.length} open · ${rnUrg.length} with 3 days or less · ${rs0(rnAmt)} · ${out.filter((r) => r.et && r.ok).length} accepted in OMS.`);
+
   // 5. Telegram once a day
-  if (meta.day !== day && (urgent.length || cnt.late)) {
+  if (meta.day !== day && (urgent.length || cnt.late || rnOpen.length)) {
     try {
       const { notify } = require('./telegram'), nm = process.env.ACCOUNT_NAME || acct, rs = (v) => '₹' + Math.round(v).toLocaleString('en-IN');
       const lines = [`<b>💰 Payments & Claims · ${nm}</b>`];
       if (urgent.length) lines.push(`🛡 <b>${urgent.length} SAFE-T claim${urgent.length > 1 ? 's' : ''} expire within 5 days</b> (${rs(urgent.reduce((a, r) => a + (r.rf || r.v), 0))})`);
       if (claims.length) lines.push(`Claims to raise: ${claims.length} · ${rs(stats.claimAmt)}`);
+      if (rnOpen.length) lines.push(`📦 <b>Easy Ship returns not received: ${rnOpen.length}</b> · ${rs(rnAmt)}${rnUrg.length ? ` — <b>${rnUrg.length} with 3 days or less to claim</b>` : ''}`);
       if (cnt.late) lines.push(`⏳ Late payments: ${cnt.late} orders · ${rs(stats.lateAmt)} — raise a Seller Support case`);
       lines.push('Open: dalbhaat.in/pages/amazon?tab=paycl');
       await notify(lines.join('\n'), { html: true, cat: 'refunds' });

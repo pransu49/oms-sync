@@ -418,6 +418,7 @@ async function main() {
   await pushToFirestore(orders);
   await saveChannelDash(orders).catch((e) => console.log('Channel dashboard summary skipped:', e.message || e));
   await saveReadyToConfirm(orders);
+  await saveReturnStatus(orders).catch((e) => console.log('OMS return status skipped:', e.message || e));
   slaCheck(orders);
   console.log('Done.');
 }
@@ -531,7 +532,35 @@ async function archiveMain() {
     // Bulk Refund "Find orders" falls back to the archive for orders older than 15 days (owner 5 Dec 2026) -> it needs the amounts too
     price: o.price ?? '', shippingCharge: o.shippingCharge ?? '', taxRate: o.taxRate ?? '', orderType: o.orderType ?? '' }));
   await pushToFirestore(shipped, ARCHIVE_DOC);
+  await saveReturnStatus(all).catch((e) => console.log('OMS return status skipped:', e.message || e));
   console.log(`Archive saved: ${shipped.length} shipped order line(s) of ${all.length}. Done.`);
+}
+
+// ---- "Return not received · Easy Ship" (owner 11 Dec 2026): which Amazon returns OMS Guru has ACCEPTED ----
+// Returns are accepted in the warehouse in OMS Guru. ONE small doc in the MAIN project, aikm_admin/omsReturnStatus
+// { s: JSON {orderId: [OMS status, first day seen with it]} }, only Amazon orders whose OMS status mentions return / RTO.
+// pay-recon.js (Amazon robot) + console/return-not-received.js read it (1 read each). Needs env FIREBASE_SERVICE_ACCOUNT_MAIN
+// (skipped quietly without it). Firebase (main): 1 read per run (~150/day), 1 write only when something changed.
+let mainDbCache = null;
+function mainDb() {
+  if (mainDbCache) return mainDbCache;
+  const raw = process.env.FIREBASE_SERVICE_ACCOUNT_MAIN; if (!raw) return null;
+  const app = admin.apps.find((a) => a.name === 'mainProject') || admin.initializeApp({ credential: admin.credential.cert(JSON.parse(raw)) }, 'mainProject');
+  return (mainDbCache = app.firestore());
+}
+async function saveReturnStatus(orders) {
+  const db = mainDb(); if (!db) { console.log('OMS return status: FIREBASE_SERVICE_ACCOUNT_MAIN not set - skipped.'); return; }
+  const today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10), keepFrom = new Date(Date.now() - 120 * 864e5).toISOString().slice(0, 10);
+  const seen = {};                                                     // orderId -> status in THIS export (any status)
+  orders.forEach((o) => { if (/amazon/i.test(o.channel || '') && o.channelOrderId) { const st = String(o.status || '').trim(); if (!seen[o.channelOrderId] || /return|rto/i.test(st)) seen[o.channelOrderId] = st; } });
+  const ref = db.collection('aikm_admin').doc('omsReturnStatus');
+  const d = await ref.get(), old = d.exists ? JSON.parse(d.data().s || '{}') : {}, next = {};
+  Object.entries(old).forEach(([id, v]) => { if (!(id in seen) && v[1] >= keepFrom) next[id] = v; });   // not in this export: keep
+  Object.entries(seen).forEach(([id, st]) => { if (/return|rto/i.test(st)) next[id] = old[id] && old[id][0] === st ? old[id] : [st, today]; });
+  const body = JSON.stringify(next);
+  if (d.exists && d.data().s === body) { console.log(`OMS return status: ${Object.keys(next).length} Amazon returns, no change.`); return; }
+  await ref.set({ s: body, n: Object.keys(next).length, at: admin.firestore.FieldValue.serverTimestamp() });
+  console.log(`OMS return status saved: ${Object.keys(next).length} Amazon returns (${Math.round(body.length / 1024)} KB).`);
 }
 
 main().catch((e) => {

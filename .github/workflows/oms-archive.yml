@@ -33,6 +33,7 @@ jobs:
           OMS_EMAIL: ${{ secrets.OMS_EMAIL }}
           OMS_PASSWORD: ${{ secrets.OMS_PASSWORD }}
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_OMS }}
+          FIREBASE_SERVICE_ACCOUNT_MAIN: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}   # OMS return status for 'Return not received' (main project)
           OMS_DAYS_BACK: ${{ github.event.inputs.days || '60' }}
           OMS_ARCHIVE_DOC: omsArchive
         run: node sync.js

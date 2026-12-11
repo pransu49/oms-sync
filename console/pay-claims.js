@@ -99,7 +99,7 @@
   function loadClaims(force) {
     if (clLoaded && !force) return Promise.resolve(CL);
     var db = dbM(); if (!db) return Promise.resolve(CL);
-    return db.collection("aikm_admin").doc("payClaims").get().then(function (d) { var x = d.exists ? d.data() : {}; CL = { c: x.c || {}, win: +x.win || 30 }; clLoaded = true; return CL; }).catch(function () { return CL; });
+    return db.collection("aikm_admin").doc("payClaims").get().then(function (d) { var x = d.exists ? d.data() : {}; CL = { c: x.c || {}, win: +x.win || 30, rnWin: +x.rnWin || 15, rnWait: x.rnWait != null ? +x.rnWait : 5 }; clLoaded = true; return CL; }).catch(function () { return CL; });
   }
   function saveClaims(patch, msg) {
     var db = dbM(); if (!db) return toast("⚠ Not saved — page not ready", true);
@@ -108,6 +108,9 @@
       .then(function () { toast(msg || "✓ Saved"); }).catch(function (e) { toast("⚠ Not saved — " + (e.message || e), true); });
     build(); render();
   }
+  /* shared with console/return-not-received.js (Easy Ship returns not received) - same data, no extra reads */
+  window.aikmPayApi = { ACC: ACC, loadAcct: loadAcct, loadClaims: loadClaims, cl: function () { return CL; }, saveClaims: function (p, m) { saveClaims(p, m); },
+    setCl: function (k, v) { CL[k] = v; }, refresh: function () { if ($("pcRows")) { build(); render(); } } };
   function me() { try { var u = firebase.auth && firebase.auth().currentUser; return u && u.email ? u.email.split("@")[0] : ""; } catch (e) { return ""; } }
 
   /* robot status + staff actions -> final status */
@@ -442,3 +445,14 @@
   }
   (function wait(n) { if (typeof window.switchSpapiSubtabKpi === "function" && setup()) return; if (n < 120) setTimeout(function () { wait(n + 1); }, 500); })(0);
 })();
+
+/* ===== "Return not received · Easy Ship" view inside Payments & Claims (owner 11 Dec 2026) - keep this block ===== */
+(function () { try { if (document.getElementById("aikmRnrJs")) return;
+  function add(ref) { if (document.getElementById("aikmRnrJs")) return; var s = document.createElement("script"); s.id = "aikmRnrJs"; s.defer = true;
+    var __u = "https://cdn.jsdelivr.net/gh/pransu49/oms-sync@" + ref + "/console/return-not-received.js" + (ref === "main" ? "?v=" + Math.floor(Date.now() / 6e5) : ""); if (ref === "main") { fetch("https://raw.githubusercontent.com/pransu49/oms-sync/main/console/return-not-received.js?t=" + Math.floor(Date.now() / 6e4)).then(function (r) { if (!r.ok) throw 0; return r.text(); }).then(function (t) { s.src = URL.createObjectURL(new Blob([t], { type: "text/javascript" })); }).catch(function () { s.src = __u; }); } else s.src = __u; s.onerror = function () { if (ref !== "main") { s.remove(); add("main"); } }; document.head.appendChild(s); }
+  var done = false, t = setTimeout(function () { if (!done) { done = true; add("main"); } }, 4000);
+  fetch("https://api.github.com/repos/pransu49/oms-sync/commits?path=console/return-not-received.js&per_page=1")
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (j) { if (done) return; done = true; clearTimeout(t); add(j && j[0] && j[0].sha ? j[0].sha : "main"); })
+    .catch(function () { if (!done) { done = true; clearTimeout(t); add("main"); } });
+} catch (e) {} })();
