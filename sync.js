@@ -294,16 +294,28 @@ async function pushToFirestore(orders, docName = 'omsOrders') {
 
   // Download saver #2 (18 Nov 2026): chunks by ORDER DAY instead of by position. A new order used to shift every order after it into the
   // next chunk, so one new order rewrote ~all 22 chunks and every open Console tab / robot downloaded them all (~0.7 GB/day).
-  // Now an order always lives in its own day's chunk(s) (`d_<YYYYMMDD>_<part>`, 250 orders per part, sorted by order id), so a new order or a
-  // status change rewrites only that day's 1-3 small docs. Consumers just flatten all chunk docs, so naming/order does not matter to them.
+  // Now an order always lives in its own day's chunk(s), so a new order or a status change rewrites only small docs.
+  // Download saver #3 (13 Dec 2026, Google billed ~0.45 GB/day on this project): inside a day the orders were SORTED and cut into
+  // parts of 250 (~200 KB). A new order lands in the middle of that sort, so it shifted every later order into the next part and
+  // rewrote several 200 KB docs - which every open Console tab then downloaded again, every 10 minutes.
+  // Now each order goes into a FIXED bucket of its day (`d_<YYYYMMDD>_<bucket>`, bucket = hash of the order key % DAY_BUCKETS), so
+  // one changed order rewrites exactly ONE small doc (~50 KB) and nothing else moves. Consumers just flatten all chunk docs.
+  const DAY_BUCKETS = 12;
   const chunkList = [];
   if (docName === 'omsOrders') {
-    const byDay = {};
-    for (const o of orders) { const d = (toIso(o.orderDate) || '0000-00-00').replace(/-/g, ''); (byDay[d] = byDay[d] || []).push(o); }
     const key = (o) => `${o.channelOrderId || ''}|${o.channelSubOrderId || ''}|${o.sku || ''}|${o.invoiceNumber || ''}`;
+    const bucketOf = (o) => parseInt(crypto.createHash('md5').update(key(o)).digest('hex').slice(0, 6), 16) % DAY_BUCKETS;
+    const byDay = {};
+    for (const o of orders) {
+      const d = (toIso(o.orderDate) || '0000-00-00').replace(/-/g, '');
+      const b = bucketOf(o);
+      ((byDay[d] = byDay[d] || {})[b] = byDay[d][b] || []).push(o);
+    }
     for (const d of Object.keys(byDay).sort()) {
-      const list = byDay[d].sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
-      for (let i = 0, p = 0; i < list.length; i += 250, p++) chunkList.push({ id: `d_${d}_${p}`, chunk: list.slice(i, i + 250) });
+      for (let b = 0; b < DAY_BUCKETS; b++) {
+        const list = (byDay[d][b] || []).sort((a, b2) => (key(a) < key(b2) ? -1 : key(a) > key(b2) ? 1 : 0));
+        if (list.length) chunkList.push({ id: `d_${d}_${b}`, chunk: list });
+      }
     }
   } else {
     for (let i = 0; i < orders.length; i += CHUNK_SIZE) chunkList.push({ id: `chunk_${chunkList.length}`, chunk: orders.slice(i, i + CHUNK_SIZE) });
