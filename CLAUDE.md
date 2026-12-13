@@ -255,6 +255,11 @@
   qty: auto rows count as good; buyer-return CR- reasons still make claims; damaged RTO / damaged buyer returns without a CR- reason need the
   Return Logs file (upload stays optional, its rows win and are never overwritten). Page labels auto rows "auto (item condition not checked)".
   Firebase (main): +1 read per OMS sync run (~150/day), 1 write only when a new return appears.
+  FILE CLAIMS ONE BY ONE (owner 13 Dec 2026, asked if the robot can file SAFE-T itself: NO - no SP-API for SAFE-T, only Seller Central / Seller app;
+  a Seller Central bot is against Amazon's rules + OTP): `fileWizard()` in pay-claims.js = gold "File N claims one by one" button in the table header,
+  bulk-bar "File claims", row "File claim". One order at a time, accounts grouped (most urgent account first, banner "Log in to Seller Central as X"):
+  ① copies the order ID + opens sellercentral.amazon.in/safet-claims/ (fallback text: Orders -> Manage SAFE-T Claims), ② copies the claim text
+  (wording per reason, no "proof attached"), optional claim ID, ③ "Filed - next" (payClaims st filed, 1 write) / Skip / Not a claim (st skip). 0 reads.
 
 - **Return not received · Easy Ship** (owner 11 Dec 2026, "Easy Ship orders marked RTO or refunded, return not received in our warehouse -
   returns are accepted in OMS Guru"): view inside the Payments & Claims tab (switch at the top of #pcRoot; `?tab=paycl&view=rn` opens it),

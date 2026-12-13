@@ -81,6 +81,11 @@
     ".pc-dr .brk{background:#FBF9F4;border:1px solid #F0ECE2;border-radius:12px;padding:4px 14px}.pc-dr .brk div{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px dashed #E7E1D3}.pc-dr .brk div:last-child{border:0;font-weight:600}" +
     ".pc-dr .chk div{display:flex;gap:9px;padding:5px 0}.pc-dr .chk i{width:18px;height:18px;border-radius:50%;flex:none;display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;font-style:normal}.pc-dr .y{background:#E6F3EC;color:#1E7A4B}.pc-dr .no{background:#FCECEA;color:#B42318}" +
     ".pc-dr .ct{background:#0F1E35;color:#E9E4D6;border-radius:12px;padding:12px 14px;font-size:12px;line-height:1.55;white-space:pre-wrap}.pc-dr .df{padding:12px 22px;border-top:1px solid #F0ECE2;display:flex;gap:8px;flex-wrap:wrap}.pc-dr input.f{border:1px solid #E7E1D3;border-radius:9px;padding:8px 10px;font-size:12.5px;width:100%;outline:none}.pc-dr input.f:focus{border-color:#C9A24B}" +
+    ".pc-dr.pw{width:min(560px,100%)}.pw-bar{height:6px;border-radius:6px;background:#F0ECE2;margin-top:8px;overflow:hidden}.pw-bar i{display:block;height:100%;background:linear-gradient(90deg,#E3C47A,#C9A24B);transition:width .4s}" +
+    ".pw-acct{display:flex;gap:12px;align-items:center;background:#0F1E35;color:#fff;border-radius:12px;padding:12px 14px;margin-bottom:12px}.pw-acct i{width:30px;height:30px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;font:600 13px Lexend,sans-serif;font-style:normal;color:#fff}.pw-acct small{display:block;color:rgba(255,255,255,.65);font-size:11.5px}" +
+    ".pw-ord{border:1px solid #E7E1D3;border-radius:14px;padding:14px 16px;margin-bottom:12px;background:#FBF9F4}.pw-id{font:600 17px ui-monospace,Menlo,monospace;letter-spacing:.02em}.pw-nm{font-weight:500;margin-top:3px}.pw-meta{margin-top:8px;display:flex;gap:8px;align-items:center}.pw-why{margin-top:6px;font-size:12px;color:#4A5468}" +
+    ".pw-step{all:unset;cursor:pointer;display:flex;gap:12px;align-items:center;width:calc(100% - 28px);border:1.5px solid #E7E1D3;border-radius:12px;padding:12px 14px;margin-bottom:8px;background:#fff;transition:.15s}.pw-step:hover{border-color:#C9A24B;background:#F6EEDB}.pw-step span{width:30px;height:30px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;background:#0F1E35;color:#fff;font:600 14px Lexend,sans-serif}.pw-step b{display:block;font-size:13.5px}.pw-step small{color:#8B909B;font-size:11.5px}.pw-step.ok{border-color:#1E7A4B;background:#E6F3EC}.pw-step.ok span{background:#1E7A4B}" +
+    ".pw-lbl{display:block;font-size:12px;font-weight:600;color:#4A5468}.pw-lbl i{font-weight:400;color:#8B909B}.pw-lbl input{margin-top:5px}.pw-hint{font-size:11.5px;color:#8B909B;margin:10px 0 0}.pw-big{padding:10px 18px;font-size:13.5px}.pw-end{font-size:16px;padding:20px 0}" +
     ".pc-neg{color:#B42318;font-weight:600}.pc-pos{color:#1E7A4B;font-weight:600}" +
     "#pcToast{position:fixed;top:84px;left:50%;transform:translate(-50%,-20px);opacity:0;background:#0F1E35;color:#fff;padding:10px 16px;border-radius:10px;font:500 12.5px Inter,sans-serif;z-index:2000;transition:.25s;border-left:3px solid #C9A24B;pointer-events:none}#pcToast.on{opacity:1;transform:translate(-50%,0)}" +
     "@media(max-width:1300px){#pcRoot .pc-tiles{flex-wrap:wrap}#pcRoot .pc-g{flex:1 1 45%!important}}@media(max-width:1000px){#pcRoot .pc-money{grid-template-columns:repeat(2,1fr)}#pcRoot .pc-guide{grid-template-columns:1fr}#pcRoot .pc-step{border-left:0;border-top:1px solid var(--ln2)}}";
@@ -258,6 +263,7 @@
         var n = ks.reduce(function (a, k) { return a + c(k); }, 0);
         return '<div class="pc-g" style="--c:' + g[1] + ';flex:' + ks.length + '"><div class="gl" style="--c:' + g[1] + '">' + g[0] + "<em>" + n.toLocaleString("en-IN") + '</em></div><div class="gt" style="grid-template-columns:repeat(' + ks.length + ',1fr)">' + ks.map(tile).join("") + "</div></div>";
       }).join("");
+    var fa = $("pcFileAll"), nCl = S.list.filter(function (r) { return r.f.k === "claim"; }).length; if (fa) { fa.style.display = nCl ? "" : "none"; fa.textContent = "🛡 File " + nCl + " claim" + (nCl > 1 ? "s" : "") + " one by one"; }
     var cur = ST[S.tile]; $("pcTblT").textContent = cur ? cur.l : "All orders"; $("pcTblS").textContent = cur ? cur.sub : "last " + S.date + " days";
   }
   function drawChips() {
@@ -298,7 +304,7 @@
   }
   function todoCell(r) {
     var k = r.f.k, c = CL.c[r.o] || {}, t = {
-      claim: ['<button class="pc-btn pri" data-a="open">🛡 Prepare SAFE-T</button>', "File within " + r.f.left + " days"],
+      claim: ['<button class="pc-btn pri" data-a="open">🛡 File claim</button>', "File within " + r.f.left + " days"],
       late: ['<button class="pc-btn sec" data-a="case">✉ ' + (c.case ? "Case text again" : "Raise case") + "</button>", "Ask Seller Support"],
       short: ['<button class="pc-btn sec" data-a="case">✉ Dispute deduction</button>', "Copy case text"],
       filed: ['<button class="pc-btn sec" data-a="open">Update result</button>', c.st === "rejected" ? "Appeal if you have proof" : "Check in Seller Central"],
@@ -357,11 +363,17 @@
 
   /* ───── texts ───── */
   function claimText(r) {
-    return "Order ID: " + r.o + "\nReason: " + (r.f.cw || "") + "\n" +
-      (r.rf ? "A refund of " + rs(r.rf) + " was issued to the buyer on " + fmtD(r.rd) + ". " : "") +
-      (r.f.cw && /lost/i.test(r.f.cw) ? "The courier marked the parcel as lost / damaged." : "The item has not been returned to us.") +
-      (r.aw ? "\nCourier: " + (r.cr || "") + ", AWB " + r.aw + ". Tracking proof attached." : "") +
-      "\nPlease reimburse " + rs(r.rf || r.v) + " under SAFE-T.";
+    var w = r.f.cw || "", amt = rs(r.rf || r.v), L = (RET.log || {})[r.o], t;
+    if (/lost/i.test(w)) t = "The courier marked this parcel as lost / damaged in transit, so it never reached the buyer or came back to us.";
+    else if (/wrong/i.test(w)) t = "The buyer returned a different / wrong item instead of the product we sent.";
+    else if (/incomplete|missing/i.test(w)) t = "The buyer returned the product with parts or quantity missing.";
+    else if (/damaged/i.test(w)) t = "The item came back to us damaged / used and cannot be resold.";
+    else t = "The buyer was refunded but the item has not been returned to us.";
+    return "Order ID: " + r.o + "\n" + t +
+      (r.rf ? "\nRefund of " + rs(r.rf) + " was given to the buyer" + (r.rd ? " on " + fmtD(r.rd) : "") + "." : "") +
+      (L && L[0] ? "\nReturn received in our warehouse on " + L[0] + "." : "") +
+      (r.aw ? "\nCourier: " + (r.cr || "") + ", tracking " + r.aw + "." : "") +
+      "\nPlease reimburse " + amt + " under SAFE-T.";
   }
   function caseText(list) {
     var by = {}; list.forEach(function (r) { (by[r.acct] = by[r.acct] || []).push(r); });
@@ -432,27 +444,55 @@
   }
   function mk(id, p) { var o = {}; o[id] = p; return o; }
   function closeDrawer() { $("pcOv").classList.remove("on"); $("pcDr").classList.remove("on"); }
-  function bulkTexts(list) {
-    $("pcDr").innerHTML = '<div class="dh"><div><div class="k">Prepare SAFE-T · ' + list.length + ' orders</div><h3>Claim texts ready</h3><span style="font-size:12px;color:#4A5468">File each one in Seller Central, then press "Mark all filed".</span></div><button class="dx" data-d="close">×</button></div><div class="db">' +
-      list.map(function (r, i) { return '<div class="sec"><h4>' + (i + 1) + ". " + acctOf(r.acct)[1] + " · " + r.o + " · " + r.f.left + ' days left</h4><div class="ct">' + esc(claimText(r)) + '</div><div style="margin-top:6px;display:flex;gap:6px"><button class="pc-btn sec" data-i="' + i + '">📋 Copy</button><button class="pc-btn sec" data-sc="' + r.o + '">Open order ↗</button></div></div>'; }).join("") +
-      '</div><div class="df"><button class="pc-btn gold" data-d="all">📋 Copy all</button><button class="pc-btn pri" data-d="filed">✓ Mark all filed</button><button class="pc-btn sec" data-d="close">Close</button></div>';
-    $("pcOv").classList.add("on"); $("pcDr").classList.add("on");
+  /* ───── File claims one by one (owner 13 Dec 2026: "make it as simple as possible") ─────
+     Amazon has no API to file SAFE-T claims, so staff file them in Seller Central. This walks through them one at a time:
+     ① copy order ID + open SAFE-T page  ② copy claim text  ③ Filed → next. Grouped by account (log in once per account). */
+  var SAFET_URL = "https://sellercentral.amazon.in/safet-claims/";
+  function fileWizard(list) {
+    var mn = {}; list.forEach(function (r) { mn[r.acct] = Math.min(mn[r.acct] == null ? 999 : mn[r.acct], r.f.left); });   // most urgent account first
+    list = list.slice().sort(function (a, b) { return (mn[a.acct] - mn[b.acct]) || String(a.acct).localeCompare(String(b.acct)) || (a.f.left - b.f.left); });
+    var W = { i: 0, done: {}, n: { filed: 0, skip: 0, no: 0 } };
+    function step() {
+      if (W.i >= list.length) {
+        $("pcDr").innerHTML = '<div class="dh"><div><div class="k">File SAFE-T claims</div><h3>All done 🎉</h3></div><button class="dx" data-w="close">×</button></div><div class="db"><div class="pw-end"><b>' + W.n.filed + '</b> filed · <b>' + W.n.skip + '</b> skipped · <b>' + W.n.no + '</b> not a claim</div><p class="pw-hint">Filed claims move to <b>Claim filed</b>. When Amazon replies, open the order and press Claim won / Rejected.</p></div><div class="df"><button class="pc-btn pri" data-w="close">Close</button></div>';
+        return;
+      }
+      var r = list[W.i], a = acctOf(r.acct), prev = list[W.i - 1], newAcct = !prev || prev.acct !== r.acct, d = W.done[r.o] || {}, pct = Math.round(W.i / list.length * 100);
+      $("pcDr").innerHTML = '<div class="dh"><div style="flex:1"><div class="k">File SAFE-T claims · ' + (W.i + 1) + ' of ' + list.length + '</div><div class="pw-bar"><i style="width:' + pct + '%"></i></div></div><button class="dx" data-w="close" title="Stop (you can continue later)">×</button></div>' +
+        '<div class="db">' +
+        (newAcct ? '<div class="pw-acct"><span class="ac"><i style="background:' + a[2] + '">' + a[1][0] + '</i></span><div><b>Log in to Seller Central as ' + esc(a[1]) + '</b><small>' + list.filter(function (x) { return x.acct === r.acct; }).length + ' claim(s) for this account</small></div></div>' : '') +
+        '<div class="pw-ord"><div class="pw-id">' + r.o + '</div><div class="pw-nm">' + esc(r.n || "") + '</div><div class="pw-meta"><b class="pc-neg">' + rs(r.rf || r.v) + '</b> to claim · <span class="pc-cd ' + (r.f.left <= ALERT ? 'red' : 'amb') + '">' + r.f.left + ' days left</span></div><div class="pw-why">' + esc(r.f.cw || "") + '</div></div>' +
+        '<button class="pw-step' + (d.a ? ' ok' : '') + '" data-w="a"><span>' + (d.a ? '✓' : '1') + '</span><div><b>Copy order ID &amp; open SAFE-T page</b><small>In Seller Central: File new claim → paste the order ID (Ctrl+V)</small></div></button>' +
+        '<button class="pw-step' + (d.b ? ' ok' : '') + '" data-w="b"><span>' + (d.b ? '✓' : '2') + '</span><div><b>Copy claim text</b><small>Paste it in the claim description · no photos needed</small></div></button>' +
+        '<div class="ct" style="margin:8px 0 12px">' + esc(claimText(r)) + '</div>' +
+        '<label class="pw-lbl">Claim ID from Amazon <i>(optional)</i><input class="f" id="pwId" placeholder="e.g. 78530-23252-3350252"></label>' +
+        '<p class="pw-hint">SAFE-T page not opening? In Seller Central go to <b>Orders → Manage SAFE-T Claims</b>.</p></div>' +
+        '<div class="df"><button class="pc-btn gold pw-big" data-w="filed">③ Filed ✓ — next</button><button class="pc-btn sec" data-w="skip">Skip</button><button class="pc-btn sec" data-w="no">Not a claim</button></div>';
+      setTimeout(function () { var x = $("pwId"); x && x.addEventListener("keydown", function (e) { if (e.key === "Enter") $("pcDr").querySelector('[data-w="filed"]').click(); }); }, 0);
+    }
+    $("pcOv").classList.add("on"); $("pcDr").classList.add("on", "pw"); step();
     $("pcDr").onclick = function (e) {
-      var i = e.target.closest("[data-i]"), sc = e.target.closest("[data-sc]"), b = e.target.closest("[data-d]");
-      if (i) return copy(claimText(list[+i.dataset.i]), "✓ Claim text copied");
-      if (sc) return window.open("https://sellercentral.amazon.in/orders-v3/order/" + sc.dataset.sc, "_blank");
-      if (!b) return; if (b.dataset.d === "close") return closeDrawer();
-      if (b.dataset.d === "all") return copy(list.map(claimText).join("\n\n────────\n\n"), "✓ " + list.length + " claim texts copied");
-      if (b.dataset.d === "filed") { var p = {}, by = me(), now = Date.now(); list.forEach(function (r) { p[r.o] = { st: "filed", at: now, by: by }; }); closeDrawer(); clearSel(); saveClaims(p, "✓ " + list.length + " marked as filed"); }
+      var b = e.target.closest("[data-w]"); if (!b) return; var k = b.dataset.w, r = list[W.i];
+      if (k === "close") { $("pcDr").classList.remove("pw"); closeDrawer(); if (W.n.filed + W.n.no) { build(); render(); } return; }
+      var d = W.done[r.o] || (W.done[r.o] = {});
+      if (k === "a") { copy(r.o, "✓ Order ID copied — paste it in Seller Central"); window.open(SAFET_URL, "aikm_safet"); d.a = 1; return step(); }
+      if (k === "b") { copy(claimText(r), "✓ Claim text copied — paste it as the description"); d.b = 1; return step(); }
+      if (k === "filed" || k === "no") {
+        var id = (($("pwId") || {}).value || "").trim(), p = { st: k === "filed" ? "filed" : "skip", at: Date.now(), by: me() }; if (id) p.id = id;
+        var db = dbM(); CL.c[r.o] = Object.assign({}, CL.c[r.o] || {}, p); S.sel.delete(r.o);
+        db && db.collection("aikm_admin").doc("payClaims").set({ c: mk(r.o, p), savedAt: new Date().toISOString() }, { merge: true }).catch(function (er) { toast("⚠ Not saved — " + (er.message || er), true); });
+        W.n[k === "filed" ? "filed" : "no"]++;
+      } else W.n.skip++;
+      W.i++; step();
     };
   }
-
+  function bulkTexts(list) { return fileWizard(list); }
   /* ───── page ───── */
   function isOpen() { var p = $("spapiRpanel-" + ID); return !!(p && p.classList.contains("active")); }
   function shell() {
     var st = document.createElement("style"); st.id = "pcCss"; st.textContent = css; document.head.appendChild(st);
     ["pcBulk", "pcOv", "pcDr", "pcToast"].forEach(function (id) { if ($(id)) return; var d = document.createElement(id === "pcDr" ? "aside" : "div"); d.id = id; d.className = { pcBulk: "pc-bulk", pcOv: "pc-ov", pcDr: "pc-dr", pcToast: "" }[id]; document.body.appendChild(d); });
-    $("pcBulk").innerHTML = '<div class="n"><span id="pcBN">0</span> selected<small id="pcBAmt">₹0</small></div><div class="dv"></div><button class="b g" data-b="safet">🛡 Prepare SAFE-T</button><button class="b" data-b="filed">✓ Mark filed</button><button class="b" data-b="case">✉ Raise case</button><button class="b" data-b="assign">👤 Assign to</button><button class="b" data-b="xl">⬇ Excel</button><button class="x" data-b="clear" title="Clear selection">×</button>';
+    $("pcBulk").innerHTML = '<div class="n"><span id="pcBN">0</span> selected<small id="pcBAmt">₹0</small></div><div class="dv"></div><button class="b g" data-b="safet">🛡 File claims</button><button class="b" data-b="filed">✓ Mark filed</button><button class="b" data-b="case">✉ Raise case</button><button class="b" data-b="assign">👤 Assign to</button><button class="b" data-b="xl">⬇ Excel</button><button class="x" data-b="clear" title="Clear selection">×</button>';
     $("pcOv").onclick = closeDrawer; document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeDrawer(); });
     $("pcBulk").onclick = function (e) {
       var b = e.target.closest("[data-b]"); if (!b) return; var k = b.dataset.b, sel = selRows();
@@ -474,7 +514,7 @@
       '<section class="pc-money" id="pcMoney"></section>' +
       '<div class="pc-sh"><span>Orders by status</span><i></i></div>' +
       '<section class="pc-tiles" id="pcTiles"></section>' +
-      '<section class="pc-card"><div class="pc-th"><div><b id="pcTblT">Orders</b><span id="pcTblS"></span></div><span class="pc-cnt" id="pcCount"></span></div>' +
+      '<section class="pc-card"><div class="pc-th"><div><b id="pcTblT">Orders</b><span id="pcTblS"></span></div><span style="display:flex;gap:10px;align-items:center"><button class="pc-btn gold" id="pcFileAll" style="display:none">🛡 File claims one by one</button><span class="pc-cnt" id="pcCount"></span></span></div>' +
       '<div class="pc-fbar ap-tools"><label class="ap-search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="pcQ" placeholder="Search order ID, product, AWB…"></label>' +
       '<select class="pc-sel" id="pcShip"><option value="">All shipping</option><option value="S">Self-ship</option><option value="E">Easy Ship</option></select>' +
       '<select class="pc-sel" id="pcDate"><option value="60">Last 60 days</option><option value="30">Last 30 days</option><option value="7">Last 7 days</option></select>' +
@@ -503,6 +543,7 @@
     $("pcClear").onclick = function () { Object.assign(S, { tile: "all", q: "", ship: "", amt: 0, date: 60, who: "" }); ["pcQ", "pcShip", "pcWhoF"].forEach(function (i) { $(i).value = ""; }); $("pcAmt").value = "0"; $("pcDate").value = "60"; render(); };
     $("pcXl").onclick = function () { csv(S.list, "Payments_" + (S.acct === "all" ? "all" : acctOf(S.acct)[1].replace(/\s+/g, "_"))); };
     $("pcRef").onclick = function () { load(true); };
+    $("pcFileAll").onclick = function () { var l = S.list.filter(function (r) { return r.f.k === "claim"; }); if (l.length) fileWizard(l); };
     $("pcRetUp").onclick = function () { $("pcRetFile").value = ""; $("pcRetFile").click(); };
     $("pcRetFile").onchange = function (e) { var f = e.target.files && e.target.files[0]; if (f) uploadReturnLog(f); };
     var hk = "aikm_pc_help", hOn = function () { try { return localStorage.getItem(hk) === "1"; } catch (e) { return false; } };
@@ -523,6 +564,7 @@
       var a = e.target.closest("[data-a]"), r = S.rows.find(function (x) { return x.o === id; });
       if (a && a.dataset.a === "case" && r) { copy(caseText([r]), "✓ Case text copied"); return saveClaims(mk(id, { case: Date.now(), by: me() }), "✓ Case text copied · marked as raised"); }
       if (a && a.dataset.a === "dmg" && r && !confirm("Item came back damaged, used or wrong?\nIt moves to \"Claim money\" so you can raise a SAFE-T claim.")) return;
+      if (a && a.dataset.a === "open" && r && r.f.k === "claim") return fileWizard([r]);
       if (a && a.dataset.a === "dmg") return saveClaims(mk(id, { st: "dmg", at: Date.now(), cb: Date.now(), by: me() }), "✓ Added to claims");
       openDrawer(id);
     };
