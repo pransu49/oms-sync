@@ -108,7 +108,8 @@
     /* OMS Guru return status (sync.js -> omsReturnStatus) + RTO Check receipts (rtoReceived): an item accepted back there is never a claim
        (owner 13 Dec 2026: 408-1491716-3057130 "OMS shows return received, tool says raise claim"). 2 extra reads, cached with the claims doc. */
     A.doc("omsReturnStatus").get().then(function (d) { try { RET.oms = d.exists ? JSON.parse(d.data().s || "{}") : {}; } catch (e) { RET.oms = {}; } }).catch(function () {})
-      .then(function () { return A.doc("rtoReceived").get(); }).then(function (d) { RET.rto = (d && d.exists && d.data().m) || {}; RET.ok = 1; if (S.rows && S.rows.length) { build(); render(); } }).catch(function () {});
+      .then(function () { return A.doc("rtoReceived").get(); }).then(function (d) { RET.rto = (d && d.exists && d.data().m) || {}; })
+      .then(function () { return A.doc("omsReturnLog").get(); }).then(function (d) { try { RET.log = d && d.exists ? JSON.parse(d.data().s || "{}") : {}; RET.logMeta = d && d.exists ? d.data() : null; } catch (e) { RET.log = {}; } RET.ok = 1; if (S.rows && S.rows.length) { build(); render(); } }).catch(function () {});
     return A.doc("payClaims").get().then(function (d) { var x = d.exists ? d.data() : {}; CL = { c: x.c || {}, win: +x.win || 30, rnWin: +x.rnWin || 15, rnWait: x.rnWait != null ? +x.rnWait : 5 }; clLoaded = true; return CL; }).catch(function () { return CL; });
   }
   function saveClaims(patch, msg) {
@@ -125,8 +126,23 @@
 
   /* robot status + staff actions -> final status */
   /* item accepted back in OMS Guru / RTO Check / robot flag -> text, else "" */
-  var RET = { oms: {}, rto: {} }, ACCEPT = /(return|rto)\w*[\s_-]*(received|recieved|complete|completed|delivered|accepted|done)|^returned$|returned to (seller|warehouse|origin)/i;
+  var RET = { oms: {}, rto: {}, log: {} }, ACCEPT = /(return|rto)\w*[\s_-]*(received|recieved|complete|completed|delivered|accepted|done)|^returned$|returned to (seller|warehouse|origin)/i;
+  /* OMS Guru Return Log (owner 13 Dec 2026, uploaded on this tab -> main aikm_admin/omsReturnLog {s: JSON {orderId: [received YYYY-MM-DD,
+     good, bad, reason, channel return delivered YYYY-MM-DD, 1 = RTO]}}). RTO = reason UND-* or OMS status "Cancelled Return Received" without a CR- reason. Rule: received = item back. Claim only when Amazon is liable:
+     buyer return (not UND-*) with bad qty or CR-SWITCHEROO / MISSING_PARTS / DEFECTIVE / DAMAGED_BY_CARRIER, or an Easy Ship RTO with bad qty.
+     A self-ship RTO with bad qty is the courier's (ProShip) problem, not SAFE-T. */
+  var LIABLE = /^CR-(SWITCHEROO|MISSING_PARTS|DEFECTIVE|DAMAGED_BY_CARRIER)|wrong product|defective|incomplete|broken|damaged/i;
+  function logOf(r) {
+    var L = RET.log[r.o]; if (!L) return null;
+    var rto = L[5] === 1 || /^UND/i.test(L[3] || ""), bad = +L[2] || 0, why = "", claim = false, at = Date.parse(L[4] || L[0]) || Date.now();
+    if (!rto && (bad > 0 || LIABLE.test(L[3] || ""))) { claim = true; why = "Buyer returned " + (/SWITCHEROO|wrong/i.test(L[3]) ? "a wrong item" : /MISSING|incomplete/i.test(L[3]) ? "an incomplete item" : "a damaged item") + " (OMS: " + bad + " bad · " + (L[3] || "no reason") + ")"; }
+    else if (rto && bad > 0 && r.e) { claim = true; why = "Easy Ship RTO came back damaged (OMS: " + bad + " bad)"; }
+    var txt = "Return received in OMS Guru · " + L[0] + " · " + (+L[1] || 0) + " good" + (bad ? ", " + bad + " bad" : "") + (L[3] ? " · " + L[3] : "");
+    if (rto && bad > 0 && !r.e) txt += " — courier claim with ProShip, not SAFE-T";
+    return { claim: claim, why: why, at: at, txt: txt };
+  }
   function accepted(r) {
+    var lg = logOf(r); if (lg) return lg.txt;
     var om = RET.oms[r.o], rr = RET.rto[r.o] || {}, st = om ? om[0] : r.om || "";
     if (st && ACCEPT.test(st)) return "Return received in OMS Guru · " + st + (om && om[1] ? " (" + om[1] + ")" : "");
     if (rr.r) return "Received in RTO Check · " + rr.r + (rr.cond === "bad" ? " · damaged" : "");
@@ -134,10 +150,54 @@
     if (r.ok) return "Return received in OMS Guru";
     return "";
   }
+  function parseCsv(t) {
+    var out = [], row = [], f = "", q = false;
+    for (var i = 0; i < t.length; i++) {
+      var ch = t[i];
+      if (q) { if (ch === '"') { if (t[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += ch; }
+      else if (ch === '"') q = true; else if (ch === ",") { row.push(f); f = ""; }
+      else if (ch === "\n" || ch === "\r") { if (ch === "\r" && t[i + 1] === "\n") i++; row.push(f); f = ""; if (row.length > 1 || row[0]) out.push(row); row = []; }
+      else f += ch;
+    }
+    if (f || row.length) { row.push(f); out.push(row); }
+    return out;
+  }
+  function ymd(s) { var t = Date.parse(String(s || "").replace(/ (AM|PM)$/, " $1")); return isFinite(t) ? new Date(t + 5.5 * 3600e3).toISOString().slice(0, 10) : ""; }
+  function uploadReturnLog(file) {
+    var rd = new FileReader();
+    rd.onload = function () {
+      var rows = parseCsv(String(rd.result || "").replace(/^\ufeff/, "")), H = (rows.shift() || []).map(function (h) { return h.trim().toLowerCase(); }), ix = function (n) { return H.indexOf(n); };
+      var C = { ch: ix("channel name"), o: ix("order number"), g: ix("good qty"), b: ix("bad qty"), why: ix("return reason"), on: ix("received on"), dd: ix("channel return delivered date"), st: ix("order status") };
+      if (C.o < 0 || C.on < 0 || C.g < 0) return toast("⚠ This is not the OMS Guru Return Logs export (needs Order Number, Good Qty, Received On)", true);
+      var m = {}, n = 0, bad = 0, skip = 0;
+      rows.forEach(function (r) {
+        if (!/amazon/i.test(r[C.ch] || "") || /fba/i.test(r[C.ch] || "")) { skip++; return; }
+        var id = String(r[C.o] || "").replace(/^'/, "").trim(); if (!/^\d{3}-\d{7}-\d{7}$/.test(id)) { skip++; return; }
+        var on = ymd(r[C.on]); if (!on) { skip++; return; }
+        var prev = m[id], g = +r[C.g] || 0, b = +r[C.b] || 0;
+        if (prev) { prev[1] += g; prev[2] += b; return; }               // several lines of one order = one entry
+        var why = String(r[C.why] || "").trim().slice(0, 40), st = String(r[C.st] || "");
+        m[id] = [on, g, b, why, ymd(r[C.dd]), /^UND/i.test(why) || (/^cancelled/i.test(st) && !/^CR-/i.test(why)) ? 1 : 0]; n++;   // [5] 1 = RTO (never delivered)
+      });
+      Object.keys(m).forEach(function (k) { if (m[k][2] > 0) bad++; });
+      if (!n) return toast("⚠ No Amazon returns found in this file", true);
+      var keep = new Date(Date.now() - 150 * DAY).toISOString().slice(0, 10), all = Object.assign({}, RET.log || {}), days = Object.keys(m).map(function (k) { return m[k][0]; }).sort();
+      Object.keys(m).forEach(function (k) { all[k] = m[k]; });
+      Object.keys(all).forEach(function (k) { if (all[k][0] < keep) delete all[k]; });
+      var db = dbM(); if (!db) return toast("⚠ Page not ready", true);
+      var doc = { s: JSON.stringify(all), n: Object.keys(all).length, from: days[0], to: days[days.length - 1], at: Date.now(), by: me(), file: file.name };
+      db.collection("aikm_admin").doc("omsReturnLog").set(doc).then(function () {
+        RET.log = all; RET.logMeta = doc; build(); render();
+        toast("✓ OMS return log saved · " + n + " Amazon returns (" + days[0] + " to " + days[days.length - 1] + ") · " + bad + " with bad items · " + skip + " other lines skipped");
+      }).catch(function (e) { toast("⚠ Not saved — " + (e.message || e), true); });
+    };
+    rd.readAsText(file);
+  }
   function finalOf(r) {
-    var c = CL.c[r.o] || {}, k = r.k, x = { k: k, cw: r.cw, cb: r.cb, left: null }, acc = accepted(r);
+    var c = CL.c[r.o] || {}, k = r.k, x = { k: k, cw: r.cw, cb: r.cb, left: null }, acc = accepted(r), lg = logOf(r);
     if (acc) x.rcv = acc;
     if (acc && (k === "claim" || k === "late")) k = "back";
+    if (lg && lg.claim && k !== "won") { k = "claim"; x.cw = lg.why; x.cb = lg.at; }
     if (c.st === "won" || k === "won") x.k = "won";
     else if (c.st === "dmg" && (k === "back" || k === "paid" || k === "short")) { x.k = "claim"; x.cw = "Damaged / wrong item returned"; x.cb = c.cb || c.at || r.rd || Date.now(); }
     else if (k === "claim" && (c.st === "back" || c.st === "skip")) x.k = "back";
@@ -404,7 +464,7 @@
     };
     var panel = $("spapiRpanel-" + ID);
     panel.innerHTML = '<div id="pcRoot">' +
-      '<div class="pc-top" id="pcTop"><div class="pc-seg" id="pcAcct"></div><span class="pc-sync"><i></i><span id="pcSyncTxt">Loading…</span></span><button class="pc-gh2" id="pcHelp" title="How to use">? How to use</button><button class="pc-gh2" id="pcWin" title="SAFE-T filing window">⚙ SAFE-T window</button><button class="pc-gh2" id="pcRef">↻ Refresh</button></div>' +
+      '<div class="pc-top" id="pcTop"><div class="pc-seg" id="pcAcct"></div><span class="pc-sync"><i></i><span id="pcSyncTxt">Loading…</span></span><button class="pc-gh2" id="pcHelp" title="How to use">? How to use</button><button class="pc-gh2" id="pcWin" title="SAFE-T filing window">⚙ SAFE-T window</button><button class="pc-gh2" id="pcRetUp" title="Upload the Return Logs export from OMS Guru (Returns → Return Logs → Export)">⬆ OMS return log</button><input type="file" id="pcRetFile" accept=".csv,text/csv" hidden><button class="pc-gh2" id="pcRef">↻ Refresh</button></div>' +
       '<section class="pc-guide" id="pcGuide"><div class="pc-gh"><b>How to use</b><span>3 steps · every morning</span></div>' +
       '<div class="pc-step"><i>1</i><div><b>Open "Claim money" first</b><span>Red days = deadline close. Do these before anything else.</span></div></div>' +
       '<div class="pc-step"><i>2</i><div><b>Tick orders → Prepare SAFE-T</b><span>Copy the ready text, file it in Seller Central, then press "Mark filed".</span></div></div>' +
@@ -442,6 +502,8 @@
     $("pcClear").onclick = function () { Object.assign(S, { tile: "all", q: "", ship: "", amt: 0, date: 60, who: "" }); ["pcQ", "pcShip", "pcWhoF"].forEach(function (i) { $(i).value = ""; }); $("pcAmt").value = "0"; $("pcDate").value = "60"; render(); };
     $("pcXl").onclick = function () { csv(S.list, "Payments_" + (S.acct === "all" ? "all" : acctOf(S.acct)[1].replace(/\s+/g, "_"))); };
     $("pcRef").onclick = function () { load(true); };
+    $("pcRetUp").onclick = function () { $("pcRetFile").value = ""; $("pcRetFile").click(); };
+    $("pcRetFile").onchange = function (e) { var f = e.target.files && e.target.files[0]; if (f) uploadReturnLog(f); };
     var hk = "aikm_pc_help", hOn = function () { try { return localStorage.getItem(hk) === "1"; } catch (e) { return false; } };
     $("pcGuide").classList.toggle("on", hOn()); $("pcHelp").classList.toggle("on", hOn());
     $("pcHelp").onclick = function () { var on = !$("pcGuide").classList.contains("on"); $("pcGuide").classList.toggle("on", on); this.classList.toggle("on", on); try { localStorage.setItem(hk, on ? "1" : "0"); } catch (e) {} };

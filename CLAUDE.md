@@ -242,6 +242,13 @@
   or that is received in RTO Check (`aikm_admin/rtoReceived` r / oms.s done) is `back` for EVERY order (was only used for Easy Ship), also when
   the courier said lost, and a no-refund one is not "late". The page applies the same rule live (reads those 2 docs with payClaims, 2 extra reads),
   so it is right before the robot's next run; robot meta v3 forces one re-run after this upgrade. Staff "Item damaged?" still turns it into a claim.
+  OMS RETURN LOG UPLOAD (owner 13 Dec 2026, sent OMS Guru "Return Logs" export): tab button "⬆ OMS return log" parses the CSV in the browser
+  (Amazon channels only, FBA skipped) -> main `aikm_admin/omsReturnLog` {s: JSON {orderId: [received day, good, bad, reason, channel return
+  delivered day, 1 = RTO]}, n, from, to, at, by, file} (merged with earlier uploads, 150 days, ~90 KB). RTO = reason UND-* or OMS status
+  "Cancelled Return Received" without a CR- reason. Rule (page live + robot, LIABLE regex): in the log = item back; SAFE-T claim only for a buyer
+  return with bad qty / CR-SWITCHEROO / MISSING_PARTS / DEFECTIVE / DAMAGED_BY_CARRIER (deadline from channel return delivered day), or an Easy
+  Ship RTO with bad qty; self-ship RTO damaged = courier (ProShip) claim note, not SAFE-T. First file: 1,283 Amazon returns 16 Oct-11 Dec 2026.
+  Firebase: +1 read per page open and per robot run (main), 1 write per upload. Robot meta v4.
 
 - **Return not received · Easy Ship** (owner 11 Dec 2026, "Easy Ship orders marked RTO or refunded, return not received in our warehouse -
   returns are accepted in OMS Guru"): view inside the Payments & Claims tab (switch at the top of #pcRoot; `?tab=paycl&view=rn` opens it),

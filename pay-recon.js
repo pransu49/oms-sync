@@ -36,7 +36,8 @@ const SETTLE_TYPE = 'GET_V2_SETTLEMENT_REPORT_DATA_FLAT_FILE_V2';
 //   ea  when Amazon marked it (esAt = time esSt changed, else Amazon's LastUpdateDate; refund date for 'ret')
 //   om  OMS Guru status (main aikm_admin/omsReturnStatus, written by sync.js) · ok 1 = return accepted in OMS / received in RTO Check
 // The page (console/return-not-received.js) builds the list; settings rnWin / rnWait live in main aikm_admin/payClaims.
-const RN_WIN = 15, RN_WAIT = 5;                                    // defaults: SAFE-T window from "returned", wait before "claim now"
+const RN_WIN = 15, RN_WAIT = 5;
+const LIABLE = /^CR-(SWITCHEROO|MISSING_PARTS|DEFECTIVE|DAMAGED_BY_CARRIER)|wrong product|defective|incomplete|broken|damaged/i;                                    // defaults: SAFE-T window from "returned", wait before "claim now"
 const OMS_ACCEPTED = /(return|rto)\w*[\s_-]*(received|recieved|complete|completed|delivered|accepted|done)|^returned$|returned to (seller|warehouse|origin)/i;   // owner 13 Dec 2026: also RTO Delivered etc.
 
 const rs0 = (v) => '₹' + Math.round(Number(v) || 0).toLocaleString('en-IN');
@@ -107,7 +108,7 @@ async function runPaymentRecon(ctx) {
   const now = Date.now(), ist = new Date(now + IST), day = ist.toISOString().slice(0, 10), hr = ist.getUTCHours();
   const metaRef = db.collection(col).doc(`${acct}_payMeta`);
   const m0 = await metaRef.get(), meta = m0.exists ? m0.data() : {};
-  const force = String(process.env.PAY_RECON || '') === 'now' || (m0.exists && meta.v !== 3);   // manual run, or once after an upgrade (v3: OMS-accepted returns are never claims)
+  const force = String(process.env.PAY_RECON || '') === 'now' || (m0.exists && meta.v !== 4);   // manual run, or once after an upgrade (v3: OMS-accepted returns are never claims)
   if (!force && meta.day === day && !meta.backlog) return;        // done today, nothing waiting
   if (!force && meta.day !== day && hr < 5 && !meta.backlog) return;   // daily run after 5 AM IST
   if (apiGuard && apiGuard.isBlocked && apiGuard.isBlocked('reports', 'getReports')) { console.log('Payments: Reports API paused by the guard - skipped.'); return; }
@@ -149,7 +150,10 @@ async function runPaymentRecon(ctx) {
   catch (e) { console.log('Payments: ProShip index not read:', e.message || e); }
 
   // 2b. OMS Guru return status + RTO Check receipts + page settings (3 reads, main project)
-  let omsRet = {}, rtoRec = {}, pcl = {};
+  let omsRet = {}, rtoRec = {}, pcl = {}, rlog = {};
+  // OMS Guru Return Log, uploaded on the Payments & Claims tab (owner 13 Dec 2026) -> main aikm_admin/omsReturnLog (1 read)
+  try { const d = await dbMain.collection('aikm_admin').doc('omsReturnLog').get(); rlog = d.exists ? JSON.parse(d.data().s || '{}') : {}; }
+  catch (e) { console.log('Payments: OMS return log not read:', e.message || e); }
   try {
     const [a, b, c] = await Promise.all(['omsReturnStatus', 'rtoReceived', 'payClaims'].map((k) => dbMain.collection('aikm_admin').doc(k).get()));
     omsRet = a.exists ? JSON.parse(a.data().s || '{}') : {}; rtoRec = b.exists ? (b.data().m || {}) : {}; pcl = c.exists ? c.data() : {};
@@ -193,12 +197,22 @@ async function runPaymentRecon(ctx) {
     // "raise claim" while OMS said Return Received). Such an order is never a claim.
     const om = omsRet[id], rr = rtoRec[id] || {};
     if (om) row.om = om[0];
-    const accepted = !!((om && OMS_ACCEPTED.test(om[0])) || rr.r || (rr.oms && rr.oms.s === 'done'));
+    const L = rlog[id];                                                 // [received day, good, bad, reason, channel return delivered day]
+    const accepted = !!(L || (om && OMS_ACCEPTED.test(om[0])) || rr.r || (rr.oms && rr.oms.s === 'done'));
+    // Claim only where Amazon is liable: buyer return (not UND-* = RTO) with bad items / switcheroo / missing parts, or Easy Ship RTO damaged.
+    let logClaim = '';
+    if (L) {
+      const rto = L[5] === 1 || /^UND/i.test(L[3] || ''), bad = +L[2] || 0;
+      if (!rto && (bad > 0 || LIABLE.test(L[3] || ''))) logClaim = 'Buyer returned ' + (/SWITCHEROO|wrong/i.test(L[3]) ? 'a wrong item' : /MISSING|incomplete/i.test(L[3]) ? 'an incomplete item' : 'a damaged item') + ` (OMS: ${bad} bad · ${L[3] || 'no reason'})`;
+      else if (rto && bad > 0 && es) logClaim = `Easy Ship RTO came back damaged (OMS: ${bad} bad)`;
+      row.rl = L;
+    }
     if (accepted) row.ok = 1;
     let k;
     const itemBack = accepted || (ps && ps.s === 'rto_delivered') || (es && /returnedtoseller/i.test(o.esSt || ''));
     const lost = !accepted && ((ps && ps.s === 'lost') || (es && /^(lost|damaged)$/i.test(o.esSt || '')));
     if (s && s.st > 0) { k = 'won'; row.am = r2(s.st); row.dep = s.dep || row.dep; }
+    else if (logClaim) { k = 'claim'; row.cw = logClaim; row.cb = Date.parse(L[4] || L[0]) || base; }
     else if (lost) { k = 'claim'; row.cw = 'Lost / damaged by courier'; row.cb = (ps && ps.u) || rd || base; }
     else if (rf) {
       const since = rd ? Math.floor((now - rd) / DAY) : daysSince;
@@ -228,7 +242,7 @@ async function runPaymentRecon(ctx) {
   const claims = out.filter((r) => r.k === 'claim'), urgent = claims.filter((r) => WINDOW_DAYS - Math.floor((now - r.cb) / DAY) <= 5 && WINDOW_DAYS - Math.floor((now - r.cb) / DAY) > 0);
   const stats = { ...cnt, n: out.length, claimAmt: r2(claims.reduce((a, r) => a + (r.rf || r.v), 0)), urgent: urgent.length,
     lateAmt: r2(out.filter((r) => r.k === 'late').reduce((a, r) => a + r.v, 0)) };
-  await metaRef.set({ v: 3, run, n, at: now, day, backlog, done: [...done].slice(-400), stats, window: WINDOW_DAYS, lateDays: PAY_LATE_DAYS });
+  await metaRef.set({ v: 4, run, n, at: now, day, backlog, done: [...done].slice(-400), stats, window: WINDOW_DAYS, lateDays: PAY_LATE_DAYS });
   if (meta.run && meta.run !== run) {
     await Promise.all(Array.from({ length: meta.n || 0 }, (_, i) => db.collection(col).doc(`${acct}_pay_${meta.run}_${i}`).delete().catch(() => {})));
   }
