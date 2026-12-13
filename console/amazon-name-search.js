@@ -2267,7 +2267,11 @@
     var m = fields(await mr.json());
     if (!m.run) return { orders: [], inventory: [], pricing: [], syncedAt: null, missing: true, ts: Date.now() };
     var out = { orders: [], inventory: [], pricing: [], syncedAt: m.syncedAt || null, missing: false, ts: Date.now() };
-    var hashes = m.hashes || {}, chunks = m.chunks || {}, cs = await store(), need = [], fromCache = 0, KINDS = ["orders", "inventory", "pricing"];
+    // Download saver (owner 13 Dec 2026, Google billed ~0.6 GB/day on the SP-API project): the Self-Ship mapping window runs this
+    // whole page in a hidden frame (AIKM_EMBED) only to show #spapiMatchModal. It does not need the ORDERS part of the snapshot,
+    // which is by far the biggest (Sasta: 30 MB of 36 MB). Skip it there - the mapping window matches listings to LOTS items.
+    var hashes = m.hashes || {}, chunks = m.chunks || {}, cs = await store(), need = [], fromCache = 0,
+      KINDS = window.AIKM_EMBED ? ["inventory", "pricing"] : ["orders", "inventory", "pricing"];
     var parts = {}; KINDS.forEach(function (k) { parts[k] = []; });
     // 1) pieces this browser already has (same fingerprint)
     var cacheJobs = [];

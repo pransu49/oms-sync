@@ -219,6 +219,15 @@
   `applyUserRequests(sellerId, first, light)`: with `light` it applies ONLY price / max qty / stock (what the owner just pressed
   in the tool). MRP, GST/HSN, Add ASIN, new listings and deletions are robot queues and run once per sync (start + end) as before.
   Never add a queue read to the light path. Saves ~15,000-20,000 reads/day on the main project.
+- **Download (egress) is what Google bills, not reads** (owner 13 Dec 2026, "again amount billed, I want it free"): reads/writes/deletes were all
+  inside the free limits; the whole bill was `Cloud Firestore Internet Data Transfer Out` - 10 GiB/month free, then ~Rs 5.6/GiB. Measured
+  ~1 GiB/day (noworry-b7d56 ~0.6, aikm-oms-sync ~0.45), so the free 10 GiB ran out on ~10 Dec and billing started 11 Dec.
+  Read-only `egress-diag.yml` (input fields=on also shows which FIELDS fill a chunk) prints the size of every part:
+  spapiSnapshots 57.5 MB (sastastore 36.1; orders 30.2, pay 11.0, pricing 9.4, inventory 4.2), oms omsOrders/chunks 9.0 MB +
+  omsArchive 18.6 MB, main aikm_admin 11.2 MB + listingIndex 1.1 MB. Inside a chunk: orders.items 47%; inventory lastTaxPush 22% +
+  lastStockPush 15% (NO console file reads them); pricing offers 74% + relist 19%.
+  Rule: a doc that is rewritten often must be SMALL, and every open browser tab re-downloads each changed doc. Never make a frequently
+  changed doc bigger; split it instead. Check with `egress-diag.yml` before shipping anything that grows a snapshot or an index.
 - **Usage meter**: every robot prints `FBMETER ...` (from `fb-meter.js`, first line of each script) and the sync prints
   `FIREBASE OPS` + `FIREBASE OPS BY COLLECTION` — use these to estimate before shipping. `usage-diag.yml` (manual) prints hourly
   Firestore ops per project from Cloud Monitoring.
