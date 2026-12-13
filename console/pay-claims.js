@@ -436,7 +436,7 @@
   }
   function setup() {
     var bar = $("spapiRtabbar"), last = $("spapiRpanel-pricing"); if (!bar || !last || $("pcTab")) return !!$("pcTab");
-    bar.insertAdjacentHTML("beforeend", '<button class="rtabbtn" id="pcTab" data-spapi-r="' + ID + '"><i class="ti ti-currency-rupee"></i>₹ Payments &amp; Claims <span class="rtab-count" id="pcTabCnt" title="Claims + late payments">·</span></button>');
+    bar.insertAdjacentHTML("beforeend", '<button class="rtabbtn" id="pcTab" data-spapi-r="' + ID + '"><i class="ti ti-currency-rupee"></i>Payments &amp; Claims <span class="rtab-count" id="pcTabCnt" title="Claims + late payments">·</span></button>');
     last.insertAdjacentHTML("afterend", '<div class="rpanel" id="spapiRpanel-' + ID + '"></div>');
     var built = false, sw = window.switchSpapiSubtabKpi;
     window.switchSpapiSubtabKpi = function (n) { sw.apply(this, arguments); if (n === ID) { if (!built) { built = true; shell(); } load(); } syncSel && $("pcBulk") && syncSel(); };

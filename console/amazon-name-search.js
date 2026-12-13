@@ -69,7 +69,9 @@
       ".aa-msg{padding:28px 20px;text-align:center;color:var(--muted);font:13px 'Inter',sans-serif}",
       ".aa-sts{margin-top:6px;display:flex;flex-direction:column;gap:4px}",
       ".aa-st{display:flex;flex-wrap:wrap;gap:5px;align-items:center}",
-      ".aa-sa{font:600 10.5px ui-monospace,Menlo,monospace;color:var(--muted);margin-right:2px}",
+      ".aa-sa{all:unset;cursor:pointer;font:600 10.5px ui-monospace,Menlo,monospace;color:var(--muted);margin-right:2px;padding:2px 6px;border-radius:6px;border:1px dashed #D6D1C4;background:#fff}",
+      ".aa-sa:hover{border-color:var(--gold);color:var(--ink)}.aa-sa.on{border:1px solid var(--navy);background:var(--navy);color:#fff}",
+      ".aa-pk{font:500 11px 'Inter',sans-serif;color:#8B909B}.aa-pk.on{color:var(--navy)}.aa-rn .aa-pk b{display:inline;font:700 11px ui-monospace,Menlo,monospace;margin:0;color:inherit}",
       ".aa-sc{display:inline-flex;align-items:center;gap:6px;font:500 11px 'Inter',sans-serif;padding:2px 8px;border-radius:6px;border:1px solid transparent;white-space:nowrap}",
       ".aa-rn .aa-sc b{display:inline;font:700 11px 'Inter',sans-serif;margin:0;color:inherit;overflow:visible}.aa-sc i{font-style:normal;display:inline-flex;gap:5px;padding-left:6px;border-left:1px solid rgba(0,0,0,.12)}",
       ".aa-sc u{text-decoration:none;color:#9A9A92}.aa-sc u.y{color:inherit;font-weight:700}",
@@ -174,6 +176,7 @@
       var yp = r.querySelector(".aa-yp");
       if (on && !yp) r.insertAdjacentHTML("beforeend", ypHtml(i, sel)); else if (!on && yp) yp.remove();
       var pr = r.querySelector(".aa-pr"); pr && (pr.innerHTML = priceHtml(h, sel));
+      var st = r.querySelector(".aa-sts"); if (st) st.outerHTML = statusHtml(h) || "";
     }
     function ypHtml(i, sel) { return '<label class="aa-yp' + (sel.bad ? " bad" : "") + '" title="Your sale price - required (owner 23 Nov 2026: no auto price). Must still earn ₹15 or 10% per order.">₹<input data-yp="' + i + '" inputmode="decimal" placeholder="price" value="' + esc(sel.price || "") + '"></label>'; }
     function toggle(i) {
@@ -261,16 +264,23 @@
       (rev[p.code] || []).forEach(function (x) { if (!out.some(function (y) { return y[0] === x[0]; })) out.push(x); });
       return out.slice(0, 3);
     }
-    function statusHtml(p) {
+    /* Pick the ASIN to list (owner 9 Dec 2026, "yes do it"): a product can carry several ASINs (its own + saved mappings). Click one ->
+       the product is selected and the robot lists EXACTLY that ASIN (request saved by ASIN, not by barcode). Click it again = back to
+       "robot finds it by barcode". */
+    function statusHtml(h) {
+      var p = h.p, sel = pick.get(h.k);
       if (!stIdx) return "";
       var list = asinsOf(p); if (!list.length) return "";
-      var rows = list.map(function (x) { var l = stIdx[x[0]];
-        var head = '<span class="aa-sa">' + esc(x[0]) + (x[1] > 1 ? " · Pack of " + x[1] : "") + "</span>";
+      var many = list.length > 1;
+      var rows = list.map(function (x) { var l = stIdx[x[0]], on = sel && sel.asin === x[0];
+        var head = '<button type="button" class="aa-sa' + (on ? " on" : "") + '" data-pa="' + esc(x[0]) + '" title="' + (on ? "The robot will list THIS ASIN - click again to undo" : "List this exact ASIN") + '">' +
+          (on ? "✓ " : "") + esc(x[0]) + (x[1] > 1 ? " · Pack of " + x[1] : "") + "</button>";
         if (!l || !l.length) return '<div class="aa-st">' + head + '<span class="aa-sc s">Not listed on our accounts</span></div>';
         return '<div class="aa-st">' + head + l.map(function (v) { var b = ST_BB[v[1]] || ST_BB[""], u = v.slice(2, 6);
           return '<span class="aa-sc ' + b[1] + '" title="' + esc(ST_NM[v[0]] || v[0]) + " · " + b[0] + " · stock " + (v[6] || 0) + (v[7] ? " · our price ₹" + v[7] : "") + '"><b>' + esc(ST_NM[v[0]] || v[0]) + "</b> " + b[0] +
             '<i>' + u.map(function (n, k) { return '<u class="' + (n ? "y" : "") + '">' + [7, 14, 21, 30][k] + "d " + n + "</u>"; }).join("") + "</i></span>"; }).join("") + "</div>"; });
-      return '<div class="aa-sts">' + rows.join("") + "</div>";
+      var note = sel ? (sel.asin ? '<div class="aa-pk on">Will list ASIN <b>' + esc(sel.asin) + "</b></div>" : (many ? '<div class="aa-pk">Click an ASIN to choose which one to list · else the robot picks by barcode</div>' : "")) : "";
+      return '<div class="aa-sts">' + rows.join("") + note + "</div>";
     }
     // Draw rows in chunks of 30: the first chunk at once, more when you scroll / arrow near the end (keeps typing smooth)
     var CHUNK = 30;
@@ -290,7 +300,7 @@
         var prc = '<div class="aa-pr" data-pr="' + i + '">' + priceHtml(h, sel) + "</div>";
         var yp = sel ? ypHtml(i, sel) : "";
         return '<div class="aa-ri' + (h.ok ? "" : " off") + (pick.has(h.k) ? " on" : "") + '" data-i="' + i + '"><span class="aa-ck">' + CHECK + "</span>" + img +
-          '<div class="aa-rn"><b>' + esc(h.p.name) + '</b><div class="aa-meta">' + meta + "</div>" + statusHtml(h.p) + "</div>" + tag + prc + yp + "</div>";
+          '<div class="aa-rn"><b>' + esc(h.p.name) + '</b><div class="aa-meta">' + meta + "</div>" + statusHtml(h) + "</div>" + tag + prc + yp + "</div>";
       }).join(""));
       rowEls = Array.prototype.slice.call(rl.children);
       return true;
@@ -329,7 +339,17 @@
       if ((e.key === "/" && !typing) || ((e.ctrlKey || e.metaKey) && (e.key === "k" || e.key === "K"))) { e.preventDefault(); inp.focus(); inp.select(); }
     });
     $("aaRl").addEventListener("mousedown", function (e) { if (e.target.closest(".aa-yp")) return; if (e.target.closest(".aa-ri")) e.preventDefault(); });   // keep focus in the search box
-    $("aaRl").addEventListener("click", function (e) { if (e.target.closest(".aa-yp")) return; var r = e.target.closest(".aa-ri"); if (!r) return; var i = +r.dataset.i; setHi(i, false); toggle(i); nav = true; inp.focus(); });
+    $("aaRl").addEventListener("click", function (e) {
+      var pa = e.target.closest("[data-pa]");
+      if (pa) { e.stopPropagation(); var r0 = pa.closest(".aa-ri"), i0 = r0 ? +r0.dataset.i : -1, h0 = hits[i0]; if (!h0 || !h0.ok) return;
+        if (!pick.has(h0.k)) { pick.set(h0.k, { p: h0.p, price: "" }); }
+        var s0 = pick.get(h0.k); s0.asin = s0.asin === pa.dataset.pa ? null : pa.dataset.pa;
+        r0.classList.add("on"); if (!r0.querySelector(".aa-yp")) r0.insertAdjacentHTML("beforeend", ypHtml(i0, s0));
+        var st0 = r0.querySelector(".aa-sts"); if (st0) st0.outerHTML = statusHtml(h0) || "";
+        var pr0 = r0.querySelector(".aa-pr"); pr0 && (pr0.innerHTML = priceHtml(h0, s0));
+        setHi(i0, false); bulkBtn(); return; }
+    });
+    $("aaRl").addEventListener("click", function (e) { if (e.target.closest(".aa-yp") || e.target.closest("[data-pa]")) return; var r = e.target.closest(".aa-ri"); if (!r) return; var i = +r.dataset.i; setHi(i, false); toggle(i); nav = true; inp.focus(); });
     $("aaRl").addEventListener("scroll", function () { var rl = this; if (rl.scrollTop + rl.clientHeight > rl.scrollHeight - 200) moreRows(); }, { passive: true });
     $("aaRl").addEventListener("mouseover", function (e) { var r = e.target.closest(".aa-ri"); if (r && +r.dataset.i !== hi) setHi(+r.dataset.i, false); });
     // "Your price" box: live profit check; Enter / Esc goes back to the search box
@@ -362,8 +382,10 @@
         for (var i = 0; i < items.length; i += 400) {
           var batch = db.batch();
           items.slice(i, i + 400).forEach(function (e) {
-            var k = e[0], p = e[1].p, wp = parseFloat(e[1].price), bc = isBc(k);
+            var k = e[0], p = e[1].p, wp = parseFloat(e[1].price), ch = e[1].asin || null, bc = !ch && isBc(k);
+            if (ch) k = ch;   // owner picked the exact ASIN -> list that one (no barcode lookup)
             batch.set(db.collection("spapiAddAsin").doc(acct() + "_" + (bc ? "bc_" : "") + k), { account: acct(), asin: bc ? "" : k, barcode: bc ? k : null, name: p.name || null,
+              lotsBarcode: ch && isBc(e[0]) ? e[0] : null, pickedAsin: !!ch,
               qty: qty, cost: null, mrp: null, gst: null, wantPrice: wp > 0 ? wp : null, status: "pending", requestedAt: Date.now(), error: null, price: null, profit: null });
           });
           await batch.commit();
@@ -2535,7 +2557,8 @@
     "ti-receipt": '<path d="M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/>',
     "ti-trending-down": '<path d="M3 7l6 6 4-4 8 8"/><path d="M21 10v7h-7"/>',
     "ti-building-warehouse": '<path d="M3 21V8l9-5 9 5v13"/><path d="M13 13h4v8h-10v-6h6"/><path d="M13 21v-9a1 1 0 0 0-1-1h-2a1 1 0 0 0-1 1v3"/>',
-    "ti-stack-2": '<path d="M12 4L4 8l8 4 8-4-8-4"/><path d="M4 12l8 4 8-4M4 16l8 4 8-4"/>' };
+    "ti-stack-2": '<path d="M12 4L4 8l8 4 8-4-8-4"/><path d="M4 12l8 4 8-4M4 16l8 4 8-4"/>',
+    "ti-currency-rupee": '<path d="M7 4h11M7 9h11M13 21L7 14h3a5 5 0 0 0 0-10"/>' };
   function svgFor(cls, sz) { var k = Object.keys(P).find(function (x) { return cls.indexOf(x) > -1; }); return k ? SV(P[k]).replace(/width="16" height="16"/, 'width="' + sz + '" height="' + sz + '"') : ""; }
   function fixIcons() {
     document.querySelectorAll("#spapiKpiBar .ap-kgroup-h i.ti, #spapiRtabbar .rtabbtn > i.ti").forEach(function (i) {

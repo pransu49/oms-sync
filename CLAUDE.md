@@ -647,3 +647,9 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   cancelled + pending left out). Add ASIN name-search rows (`statusHtml()` in `amazon-name-search.js`) show per ASIN (LOTS item's own ASIN + saved
   single-product mappings, incl. Pack of N) one coloured chip per account with the 7/14/21/30-day units; "Not listed on our accounts" when none.
   Firebase: 0 extra robot reads/writes (same listingIndex write), page 5 reads per Add ASIN use (cached 10 min).
+- **Pick the ASIN to list** (owner 9 Dec 2026): in the Add ASIN name search each ASIN under a product (`statusHtml()`) is a button (`data-pa`); click =
+  product selected + `sel.asin` -> "List selected" saves the request by THAT ASIN (`spapiAddAsin/<acct>_<ASIN>`, barcode null, `lotsBarcode`,
+  `pickedAsin:true`) instead of the barcode lookup (which takes the ASIN already listed on the account, else Amazon's first match). Click again = undo.
+- **Payments & Claims tab look** (owner 13 Dec 2026, "more premium and aligned"): tab label without the typed "₹" (rupee SVG `ti-currency-rupee` added to
+  the ultra-skin icon map), and the "Payments & claims / Return not received · Easy Ship" switch (`.rn-sw` in `return-not-received.js`) is a segmented
+  control with SVG icons + red count badge. Design only, 0 Firebase.

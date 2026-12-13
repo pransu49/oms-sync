@@ -31,8 +31,14 @@
   function acctOf(k) { var A = api() ? api().ACC : []; return A.find(function (a) { return a[0] === k; }) || [k, k, "#14213D"]; }
 
   var css = "#rnRoot{display:none}#pcRoot.rn-on>*:not(.rn-sw):not(#rnRoot){display:none!important}#pcRoot.rn-on #rnRoot{display:block}" +
-    "#pcRoot .rn-sw{display:flex;gap:18px;border-bottom:1px solid #E7E1D3;margin:0 0 12px;padding:0 4px}#pcRoot .rn-sw button{all:unset;cursor:pointer;padding:10px 2px;font-weight:500;color:#8B909B;border-bottom:2px solid transparent;display:inline-flex;gap:7px;align-items:center}" +
-    "#pcRoot .rn-sw button.on{color:#14213D;font-weight:600;border-color:#C9A24B}#pcRoot .rn-sw .c{font-size:11px;font-weight:600;padding:1px 7px;border-radius:20px;background:#FCECEA;color:#B42318}" +
+    /* owner 13 Dec 2026 "make this section more premium and aligned": one segmented control (same look as the page's tab bar) */
+    "#pcRoot .rn-sw{display:inline-flex;align-items:center;gap:4px;margin:0 0 14px;padding:4px;background:#F3EEE2;border:1px solid #E7E1D3;border-radius:12px;box-shadow:inset 0 1px 2px rgba(15,30,53,.05)}" +
+    "#pcRoot .rn-sw button{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 14px;border-radius:9px;font:500 13px Inter,sans-serif;color:#5B6372;white-space:nowrap;transition:background .15s,color .15s,box-shadow .15s}" +
+    "#pcRoot .rn-sw button:hover{color:#0F1E35;background:rgba(255,255,255,.55)}" +
+    "#pcRoot .rn-sw button.on{background:#fff;color:#0F1E35;font-weight:600;box-shadow:0 1px 3px rgba(15,30,53,.14),0 0 0 1px rgba(201,162,75,.35)}" +
+    "#pcRoot .rn-sw button svg{width:16px;height:16px;flex:none;color:#B08A36}#pcRoot .rn-sw button.on svg{color:#C9A24B}" +
+    "#pcRoot .rn-sw .c{min-width:20px;height:20px;padding:0 7px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;border-radius:10px;font:700 11px Inter,sans-serif;background:#FCECEA;color:#B42318}" +
+    "#pcRoot .rn-sw button.on .c{background:#B42318;color:#fff}" +
     "#rnRoot .rn-card{background:#fff;border:1px solid #E7E1D3;border-radius:16px;overflow:hidden}" +
     "#rnRoot .rn-hero{display:flex;align-items:center;gap:14px;padding:14px 16px;background:linear-gradient(90deg,#0F1E35,#1A2C4A);color:#fff}#rnRoot .rn-hero b{font:600 14px Lexend,sans-serif}#rnRoot .rn-hero p{margin:2px 0 0;font-size:11.5px;opacity:.82}" +
     "#rnRoot .rn-amt{margin-left:auto;text-align:right}#rnRoot .rn-amt div{font:600 22px Lexend,sans-serif;color:#F3DFA9}#rnRoot .rn-amt small{font-size:11px;opacity:.75}" +
@@ -220,7 +226,7 @@
   function mount() {
     var root = $("pcRoot"); if (!root || $("rnRoot")) return !!$("rnRoot");
     var st = document.createElement("style"); st.id = "rnCss"; st.textContent = css; document.head.appendChild(st);
-    root.insertAdjacentHTML("afterbegin", '<div class="rn-sw"><button data-sw="pay" class="on">Payments &amp; claims</button><button data-sw="rn">📦 Return not received · Easy Ship <span class="c" id="rnSwCnt" style="display:none"></span></button></div>');
+    root.insertAdjacentHTML("afterbegin", '<div class="rn-sw"><button data-sw="pay" class="on"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"2\"/><path d=\"M3 10h18M7 15h3\"/></svg>Payments &amp; claims</button><button data-sw="rn"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3\"/><path d=\"M12 12l8-4.5M12 12v9M12 12L4 7.5\"/></svg>Return not received · Easy Ship <span class="c" id="rnSwCnt" style="display:none"></span></button></div>');
     root.insertAdjacentHTML("beforeend", '<div id="rnRoot"><div class="rn-card">' +
       '<div class="rn-hero"><div><b>Amazon says it came back — OMS Guru says it didn\'t</b><p id="rnHeroSub">Loading…</p></div><div class="rn-amt" id="rnHeroAmt"></div></div>' +
       '<div class="rn-tiles" id="rnTiles"></div>' +
