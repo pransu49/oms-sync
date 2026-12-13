@@ -33,18 +33,23 @@
   /* ───── styles ───── */
   var css = "#pcRoot{--n:#0F1E35;--n2:#1A2C4A;--n3:#243A5E;--g:#C9A24B;--g2:#B08A36;--gs:#F6EEDB;--gl:#EBDDBA;--cr:#FBF9F4;--ln:#E7E1D3;--ln2:#F0ECE2;--ink:#14213D;--ink2:#4A5468;--mu:#8B909B;--gr:#1E7A4B;--grs:#E6F3EC;--rd:#B42318;--rds:#FCECEA;--am:#A86A12;--ams:#FBF1DF;--bl:#1F4E8C;--bls:#E8EEF7;--pu:#5B3E9E;--pus:#EFEAF8;font:13px/1.45 Inter,system-ui,sans-serif;color:var(--ink)}" +
     "#pcRoot *{box-sizing:border-box}" +
-    "#pcRoot .pc-guide{display:grid;grid-template-columns:auto repeat(3,1fr);background:#fff;border:1px solid var(--ln);border-radius:16px;overflow:hidden;margin-bottom:12px}" +
+    "#pcRoot .pc-guide{display:none;grid-template-columns:auto repeat(3,1fr);background:#fff;border:1px solid var(--ln);border-radius:16px;overflow:hidden;margin-bottom:12px}" +
     "#pcRoot .pc-gh{padding:12px 16px;background:linear-gradient(135deg,var(--n),var(--n3));color:#fff;display:flex;flex-direction:column;justify-content:center;min-width:160px}#pcRoot .pc-gh b{font:600 14px Lexend,sans-serif}#pcRoot .pc-gh span{font-size:11.5px;opacity:.7}" +
     "#pcRoot .pc-step{padding:11px 16px;display:flex;gap:11px;border-left:1px solid var(--ln2)}#pcRoot .pc-step i{flex:none;width:24px;height:24px;border-radius:50%;background:var(--gs);color:var(--g2);font:600 12px Lexend,sans-serif;display:flex;align-items:center;justify-content:center;font-style:normal;border:1px solid var(--gl)}#pcRoot .pc-step b{display:block;font-size:12.5px}#pcRoot .pc-step span{font-size:11.5px;color:var(--ink2)}" +
-    "#pcRoot .pc-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}" +
+    "#pcRoot .pc-guide.on{display:grid}" +
+    "#pcRoot .pc-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px;background:#fff;border:1px solid var(--ln);border-radius:14px;padding:8px 10px;box-shadow:0 1px 2px rgba(15,30,53,.04)}#pcRoot .pc-top .rn-sw{margin:0}#pcRoot .pc-top .pc-seg{background:#F3EEE2;border:1px solid var(--ln)}#pcRoot .pc-top .rn-sw+.pc-seg{margin-left:4px;position:relative}#pcRoot .pc-top .rn-sw+.pc-seg:before{content:'';position:absolute;left:-8px;top:6px;bottom:6px;width:1px;background:var(--ln)}#pcRoot .pc-gh2.on{border-color:var(--g);background:var(--gs)}" +
+    "#pcRoot .pc-sh{display:flex;align-items:center;gap:10px;margin:2px 2px 8px;font:600 11px Lexend,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--g2)}#pcRoot .pc-sh i{flex:1;height:1px;background:linear-gradient(90deg,var(--gl),transparent)}" +
+    "#pcRoot .pc-th{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--ln2);background:linear-gradient(180deg,#fff,var(--cr))}#pcRoot .pc-th b{font:600 15px Lexend,sans-serif;color:var(--ink)}#pcRoot .pc-th span#pcTblS{margin-left:10px;font-size:12px;color:var(--mu)}" +
     "#pcRoot .pc-seg{display:flex;background:#EBE6DA;border-radius:11px;padding:3px;gap:2px;overflow:auto}#pcRoot .pc-seg button{all:unset;cursor:pointer;padding:7px 13px;border-radius:9px;font-size:12.5px;font-weight:500;color:var(--ink2);white-space:nowrap}#pcRoot .pc-seg button.on{background:#fff;color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(15,30,53,.12)}" +
     "#pcRoot .pc-sync{margin-left:auto;font-size:12px;color:var(--mu);display:flex;gap:8px;align-items:center}#pcRoot .pc-sync i{width:7px;height:7px;border-radius:50%;background:#22A05B;box-shadow:0 0 0 3px rgba(34,160,91,.15)}" +
-    "#pcRoot .pc-money{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:12px}" +
+    "#pcRoot .pc-money{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}" +
     "#pcRoot .pc-m{position:relative;background:#fff;border:1px solid var(--ln);border-radius:16px;padding:14px 16px;overflow:hidden;opacity:0;transform:translateY(8px);animation:pcUp .5s ease forwards}#pcRoot .pc-m:nth-child(2){animation-delay:.06s}#pcRoot .pc-m:nth-child(3){animation-delay:.12s}#pcRoot .pc-m:nth-child(4){animation-delay:.18s}" +
     "#pcRoot .pc-m:before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c)}#pcRoot .pc-m .l{font:600 10.5px Lexend,sans-serif;letter-spacing:.09em;text-transform:uppercase;color:var(--mu)}#pcRoot .pc-m .v{font:600 26px Lexend,sans-serif;letter-spacing:-.02em;margin-top:4px;color:var(--c);font-variant-numeric:tabular-nums}#pcRoot .pc-m .s{font-size:12px;color:var(--ink2)}#pcRoot .pc-m .bar{height:5px;border-radius:5px;background:var(--ln2);margin-top:9px;overflow:hidden}#pcRoot .pc-m .bar i{display:block;height:100%;background:var(--c);width:0;transition:width 1s ease .3s}" +
     "@keyframes pcUp{to{opacity:1;transform:none}}" +
     "#pcRoot .pc-card{background:#fff;border:1px solid var(--ln);border-radius:16px;overflow:hidden}" +
-    "#pcRoot .pc-tiles{display:grid;grid-template-columns:repeat(10,1fr);gap:7px;padding:12px}#pcRoot .pc-t{all:unset;cursor:pointer;border:1px solid var(--ln2);background:var(--cr);border-radius:12px;padding:9px 11px;position:relative;transition:.15s}#pcRoot .pc-t:hover{background:#fff;border-color:var(--ln);transform:translateY(-1px)}#pcRoot .pc-t.on{border-color:var(--g);background:var(--gs);box-shadow:0 0 0 3px rgba(201,162,75,.16)}" +
+    "#pcRoot .pc-tiles{display:flex;gap:10px;margin-bottom:18px;align-items:stretch}#pcRoot .pc-g{background:#fff;border:1px solid var(--ln);border-radius:16px;padding:10px;min-width:0;position:relative;overflow:hidden}#pcRoot .pc-g:before{content:'';position:absolute;left:0;right:0;top:0;height:3px;background:var(--c)}#pcRoot .pc-gall{flex:0 0 150px}" +
+    "#pcRoot .pc-g .gl{display:flex;align-items:center;gap:8px;font:600 10.5px Lexend,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--c);margin:2px 4px 8px}#pcRoot .pc-g .gl em{font-style:normal;margin-left:auto;font:600 11px Inter,sans-serif;letter-spacing:0;color:var(--mu)}#pcRoot .pc-g .gt{display:grid;gap:7px}" +
+    "#pcRoot .pc-t{all:unset;cursor:pointer;border:1px solid var(--ln2);background:var(--cr);border-radius:12px;padding:9px 11px;position:relative;transition:.15s;min-width:0}#pcRoot .pc-t:hover{background:#fff;border-color:var(--ln);transform:translateY(-1px)}#pcRoot .pc-t.on{border-color:var(--g);background:var(--gs);box-shadow:0 0 0 3px rgba(201,162,75,.16)}" +
     "#pcRoot .pc-t .l{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;color:var(--ink2);white-space:nowrap}#pcRoot .pc-t .d{width:7px;height:7px;border-radius:50%}#pcRoot .pc-t .n{font:600 21px Lexend,sans-serif;margin-top:3px;font-variant-numeric:tabular-nums}#pcRoot .pc-t .s{font-size:10.5px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#pcRoot .pc-t .u{position:absolute;top:7px;right:8px;font-size:9.5px;font-weight:700;color:#fff;background:var(--rd);border-radius:10px;padding:1px 6px}" +
     "#pcRoot .pc-fbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 12px;border-top:1px solid var(--ln2);border-bottom:1px solid var(--ln2)}" +
     "#pcRoot .ap-search{position:relative;flex:0 1 300px}#pcRoot .ap-search input{width:100%;border:1px solid var(--ln);background:var(--cr);border-radius:10px;padding:8px 12px 8px 32px;font-size:12.5px;outline:none}#pcRoot .ap-search input:focus{border-color:var(--g);background:#fff;box-shadow:0 0 0 3px rgba(201,162,75,.15)}#pcRoot .ap-search svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--mu)}" +
@@ -78,7 +83,7 @@
     ".pc-dr .ct{background:#0F1E35;color:#E9E4D6;border-radius:12px;padding:12px 14px;font-size:12px;line-height:1.55;white-space:pre-wrap}.pc-dr .df{padding:12px 22px;border-top:1px solid #F0ECE2;display:flex;gap:8px;flex-wrap:wrap}.pc-dr input.f{border:1px solid #E7E1D3;border-radius:9px;padding:8px 10px;font-size:12.5px;width:100%;outline:none}.pc-dr input.f:focus{border-color:#C9A24B}" +
     ".pc-neg{color:#B42318;font-weight:600}.pc-pos{color:#1E7A4B;font-weight:600}" +
     "#pcToast{position:fixed;top:84px;left:50%;transform:translate(-50%,-20px);opacity:0;background:#0F1E35;color:#fff;padding:10px 16px;border-radius:10px;font:500 12.5px Inter,sans-serif;z-index:2000;transition:.25s;border-left:3px solid #C9A24B;pointer-events:none}#pcToast.on{opacity:1;transform:translate(-50%,0)}" +
-    "@media(max-width:1300px){#pcRoot .pc-tiles{grid-template-columns:repeat(5,1fr)}}@media(max-width:1000px){#pcRoot .pc-money{grid-template-columns:repeat(2,1fr)}#pcRoot .pc-guide{grid-template-columns:1fr}#pcRoot .pc-step{border-left:0;border-top:1px solid var(--ln2)}}";
+    "@media(max-width:1300px){#pcRoot .pc-tiles{flex-wrap:wrap}#pcRoot .pc-g{flex:1 1 45%!important}}@media(max-width:1000px){#pcRoot .pc-money{grid-template-columns:repeat(2,1fr)}#pcRoot .pc-guide{grid-template-columns:1fr}#pcRoot .pc-step{border-left:0;border-top:1px solid var(--ln2)}}";
 
   /* ───── data ───── */
   function loadAcct(a, force) {
@@ -161,12 +166,20 @@
     $("pcMoney").querySelectorAll(".v").forEach(function (el) { var to = +el.dataset.v, t0 = performance.now(); (function f(t) { var k = Math.min(1, (t - t0) / 700); el.textContent = rs(to * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(f); })(t0); });
     requestAnimationFrame(function () { $("pcMoney").querySelectorAll(".bar i").forEach(function (i) { i.style.width = i.dataset.w + "%"; }); });
   }
+  var GROUPS = [["Needs your action", "#B42318", ["claim", "late", "short"]], ["In progress", "#1F4E8C", ["due", "filed"]], ["Done", "#1E7A4B", ["paid", "won", "back", "missed"]]];
   function drawTiles() {
     var b = base(), c = function (k) { return k === "all" ? b.length : b.filter(function (r) { return r.f.k === k; }).length; }, urg = b.filter(function (r) { return r.f.k === "claim" && r.f.left <= ALERT; }).length;
-    $("pcTiles").innerHTML = TILES.filter(function (k) { return k !== "missed" || c(k) > 0 || S.tile === "missed"; }).map(function (k) {
+    var tile = function (k) {
       var s = ST[k] || { l: "All orders", d: "#14213D", sub: "last " + S.date + " days" };
       return '<button class="pc-t' + (S.tile === k ? " on" : "") + '" data-t="' + k + '">' + (k === "claim" && urg ? '<span class="u">' + urg + " urgent</span>" : "") + '<div class="l"><span class="d" style="background:' + s.d + '"></span>' + (s.s || s.l) + '</div><div class="n">' + c(k).toLocaleString("en-IN") + '</div><div class="s">' + s.sub + "</div></button>";
-    }).join("");
+    };
+    $("pcTiles").innerHTML = '<div class="pc-g pc-gall"><div class="gl" style="--c:#14213D">Total</div><div class="gt">' + tile("all") + "</div></div>" +
+      GROUPS.map(function (g) {
+        var ks = g[2].filter(function (k) { return k !== "missed" || c(k) > 0 || S.tile === "missed"; });
+        var n = ks.reduce(function (a, k) { return a + c(k); }, 0);
+        return '<div class="pc-g" style="--c:' + g[1] + ';flex:' + ks.length + '"><div class="gl" style="--c:' + g[1] + '">' + g[0] + "<em>" + n.toLocaleString("en-IN") + '</em></div><div class="gt" style="grid-template-columns:repeat(' + ks.length + ',1fr)">' + ks.map(tile).join("") + "</div></div>";
+      }).join("");
+    var cur = ST[S.tile]; $("pcTblT").textContent = cur ? cur.l : "All orders"; $("pcTblS").textContent = cur ? cur.sub : "last " + S.date + " days";
   }
   function drawChips() {
     var c = [];
@@ -372,20 +385,23 @@
     };
     var panel = $("spapiRpanel-" + ID);
     panel.innerHTML = '<div id="pcRoot">' +
-      '<section class="pc-guide"><div class="pc-gh"><b>How to use</b><span>3 steps · every morning</span></div>' +
+      '<div class="pc-top" id="pcTop"><div class="pc-seg" id="pcAcct"></div><span class="pc-sync"><i></i><span id="pcSyncTxt">Loading…</span></span><button class="pc-gh2" id="pcHelp" title="How to use">? How to use</button><button class="pc-gh2" id="pcWin" title="SAFE-T filing window">⚙ SAFE-T window</button><button class="pc-gh2" id="pcRef">↻ Refresh</button></div>' +
+      '<section class="pc-guide" id="pcGuide"><div class="pc-gh"><b>How to use</b><span>3 steps · every morning</span></div>' +
       '<div class="pc-step"><i>1</i><div><b>Open "Claim money" first</b><span>Red days = deadline close. Do these before anything else.</span></div></div>' +
       '<div class="pc-step"><i>2</i><div><b>Tick orders → Prepare SAFE-T</b><span>Copy the ready text, file it in Seller Central, then press "Mark filed".</span></div></div>' +
       '<div class="pc-step"><i>3</i><div><b>Then "Late payment"</b><span>Tick all → "Raise case" copies one Seller Support text per account.</span></div></div></section>' +
-      '<div class="pc-top"><div class="pc-seg" id="pcAcct"></div><span class="pc-sync"><i></i><span id="pcSyncTxt">Loading…</span></span><button class="pc-gh2" id="pcWin" title="SAFE-T filing window">⚙ SAFE-T window</button><button class="pc-gh2" id="pcRef">↻ Refresh</button></div>' +
+      '<div class="pc-sh"><span>Money overview</span><i></i></div>' +
       '<section class="pc-money" id="pcMoney"></section>' +
-      '<section class="pc-card"><div class="pc-tiles" id="pcTiles"></div>' +
+      '<div class="pc-sh"><span>Orders by status</span><i></i></div>' +
+      '<section class="pc-tiles" id="pcTiles"></section>' +
+      '<section class="pc-card"><div class="pc-th"><div><b id="pcTblT">Orders</b><span id="pcTblS"></span></div><span class="pc-cnt" id="pcCount"></span></div>' +
       '<div class="pc-fbar ap-tools"><label class="ap-search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="pcQ" placeholder="Search order ID, product, AWB…"></label>' +
       '<select class="pc-sel" id="pcShip"><option value="">All shipping</option><option value="S">Self-ship</option><option value="E">Easy Ship</option></select>' +
       '<select class="pc-sel" id="pcDate"><option value="60">Last 60 days</option><option value="30">Last 30 days</option><option value="7">Last 7 days</option></select>' +
       '<select class="pc-sel" id="pcAmt"><option value="0">Any amount</option><option value="500">Above ₹500</option><option value="200">Above ₹200</option></select>' +
       '<select class="pc-sel" id="pcWhoF"><option value="">Anyone</option></select>' +
       '<select class="pc-sel" id="pcSort"><option value="urgent">Sort: Most urgent first</option><option value="new">Newest first</option><option value="old">Oldest first</option><option value="amt">Highest amount first</option><option value="days">Most days waiting</option></select>' +
-      '<button class="pc-gh2" id="pcClear">Clear filters</button><button class="pc-gh2" id="pcXl">⬇ Excel</button><span class="pc-cnt" id="pcCount"></span></div>' +
+      '<button class="pc-gh2" id="pcClear">Clear filters</button><button class="pc-gh2" id="pcXl">⬇ Excel</button></div>' +
       '<div class="pc-chips" id="pcChips"></div>' +
       '<div class="pc-scroll" id="pcScroll"><table><thead><tr><th style="width:36px"><input type="checkbox" class="cb" id="pcAll" title="Select all shown"></th><th>Order</th><th>Product</th><th>Account</th><th>Status</th><th class="r">Amount</th><th>Days</th><th>What to do</th></tr></thead><tbody id="pcRows"></tbody></table><div class="pc-load" id="pcSent"></div></div></section></div>';
     io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }); }, { root: $("pcScroll") });
@@ -407,6 +423,9 @@
     $("pcClear").onclick = function () { Object.assign(S, { tile: "all", q: "", ship: "", amt: 0, date: 60, who: "" }); ["pcQ", "pcShip", "pcWhoF"].forEach(function (i) { $(i).value = ""; }); $("pcAmt").value = "0"; $("pcDate").value = "60"; render(); };
     $("pcXl").onclick = function () { csv(S.list, "Payments_" + (S.acct === "all" ? "all" : acctOf(S.acct)[1].replace(/\s+/g, "_"))); };
     $("pcRef").onclick = function () { load(true); };
+    var hk = "aikm_pc_help", hOn = function () { try { return localStorage.getItem(hk) === "1"; } catch (e) { return false; } };
+    $("pcGuide").classList.toggle("on", hOn()); $("pcHelp").classList.toggle("on", hOn());
+    $("pcHelp").onclick = function () { var on = !$("pcGuide").classList.contains("on"); $("pcGuide").classList.toggle("on", on); this.classList.toggle("on", on); try { localStorage.setItem(hk, on ? "1" : "0"); } catch (e) {} };
     $("pcWin").onclick = function () {
       var v = prompt("SAFE-T filing window in days (Amazon's deadline to raise a claim). Check Seller Central's current rule.", CL.win); if (v == null) return; var n = parseInt(v, 10); if (!(n >= 7 && n <= 120)) return toast("Enter 7 to 120 days", true);
       CL.win = n; var db = dbM(); db && db.collection("aikm_admin").doc("payClaims").set({ win: n }, { merge: true }).then(function () { toast("✓ SAFE-T window set to " + n + " days"); }); build(); render();

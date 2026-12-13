@@ -30,7 +30,7 @@
   function me() { try { var u = firebase.auth && firebase.auth().currentUser; return u && u.email ? u.email.split("@")[0] : ""; } catch (e) { return ""; } }
   function acctOf(k) { var A = api() ? api().ACC : []; return A.find(function (a) { return a[0] === k; }) || [k, k, "#14213D"]; }
 
-  var css = "#rnRoot{display:none}#pcRoot.rn-on>*:not(.rn-sw):not(#rnRoot){display:none!important}#pcRoot.rn-on #rnRoot{display:block}" +
+  var css = "#rnRoot{display:none}#pcRoot.rn-on>*:not(.rn-sw):not(#rnRoot):not(.pc-top){display:none!important}#pcRoot.rn-on .pc-top>*:not(.rn-sw){display:none!important}#pcRoot.rn-on #rnRoot{display:block}" +
     /* owner 13 Dec 2026 "make this section more premium and aligned": one segmented control (same look as the page's tab bar) */
     "#pcRoot .rn-sw{display:inline-flex;align-items:center;gap:4px;margin:0 0 14px;padding:4px;background:#F3EEE2;border:1px solid #E7E1D3;border-radius:12px;box-shadow:inset 0 1px 2px rgba(15,30,53,.05)}" +
     "#pcRoot .rn-sw button{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 14px;border-radius:9px;font:500 13px Inter,sans-serif;color:#5B6372;white-space:nowrap;transition:background .15s,color .15s,box-shadow .15s}" +
@@ -226,7 +226,8 @@
   function mount() {
     var root = $("pcRoot"); if (!root || $("rnRoot")) return !!$("rnRoot");
     var st = document.createElement("style"); st.id = "rnCss"; st.textContent = css; document.head.appendChild(st);
-    root.insertAdjacentHTML("afterbegin", '<div class="rn-sw"><button data-sw="pay" class="on"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"2\"/><path d=\"M3 10h18M7 15h3\"/></svg>Payments &amp; claims</button><button data-sw="rn"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3\"/><path d=\"M12 12l8-4.5M12 12v9M12 12L4 7.5\"/></svg>Return not received · Easy Ship <span class="c" id="rnSwCnt" style="display:none"></span></button></div>');
+    var top = $("pcTop");
+    (top || root).insertAdjacentHTML("afterbegin", '<div class="rn-sw"><button data-sw="pay" class="on"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"2\"/><path d=\"M3 10h18M7 15h3\"/></svg>Payments &amp; claims</button><button data-sw="rn"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3\"/><path d=\"M12 12l8-4.5M12 12v9M12 12L4 7.5\"/></svg>Return not received · Easy Ship <span class="c" id="rnSwCnt" style="display:none"></span></button></div>');
     root.insertAdjacentHTML("beforeend", '<div id="rnRoot"><div class="rn-card">' +
       '<div class="rn-hero"><div><b>Amazon says it came back — OMS Guru says it didn\'t</b><p id="rnHeroSub">Loading…</p></div><div class="rn-amt" id="rnHeroAmt"></div></div>' +
       '<div class="rn-tiles" id="rnTiles"></div>' +

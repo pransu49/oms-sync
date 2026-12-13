@@ -653,3 +653,6 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
 - **Payments & Claims tab look** (owner 13 Dec 2026, "more premium and aligned"): tab label without the typed "₹" (rupee SVG `ti-currency-rupee` added to
   the ultra-skin icon map), and the "Payments & claims / Return not received · Easy Ship" switch (`.rn-sw` in `return-not-received.js`) is a segmented
   control with SVG icons + red count badge. Design only, 0 Firebase.
+  Layout (owner 13 Dec 2026 "more categorised, too unorganised"): ONE white header bar `#pcTop` = view switch (rn-sw is mounted INTO it) | accounts | sync | ? How to use | SAFE-T window | Refresh;
+  How-to guide hidden by default (`#pcGuide`, toggle saved in localStorage `aikm_pc_help`); section labels "Money overview" / "Orders by status"; status tiles grouped
+  Total | Needs your action (claim, late, short) | In progress (due, filed) | Done (paid, won, back, missed) (`GROUPS`); table card header = selected status name + count.
