@@ -137,7 +137,8 @@
     var rto = L[5] === 1 || /^UND/i.test(L[3] || ""), bad = +L[2] || 0, why = "", claim = false, at = Date.parse(L[4] || L[0]) || Date.now();
     if (!rto && (bad > 0 || LIABLE.test(L[3] || ""))) { claim = true; why = "Buyer returned " + (/SWITCHEROO|wrong/i.test(L[3]) ? "a wrong item" : /MISSING|incomplete/i.test(L[3]) ? "an incomplete item" : "a damaged item") + " (OMS: " + bad + " bad · " + (L[3] || "no reason") + ")"; }
     else if (rto && bad > 0 && r.e) { claim = true; why = "Easy Ship RTO came back damaged (OMS: " + bad + " bad)"; }
-    var txt = "Return received in OMS Guru · " + L[0] + " · " + (+L[1] || 0) + " good" + (bad ? ", " + bad + " bad" : "") + (L[3] ? " · " + L[3] : "");
+    var txt = L[6] === 1 ? "Return received in OMS Guru · " + L[0] + (L[3] ? " · " + L[3] : "") + " · auto (item condition not checked)"
+      : "Return received in OMS Guru · " + L[0] + " · " + (+L[1] || 0) + " good" + (bad ? ", " + bad + " bad" : "") + (L[3] ? " · " + L[3] : "");
     if (rto && bad > 0 && !r.e) txt += " — courier claim with ProShip, not SAFE-T";
     return { claim: claim, why: why, at: at, txt: txt };
   }

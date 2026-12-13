@@ -558,9 +558,44 @@ async function saveReturnStatus(orders) {
   Object.entries(old).forEach(([id, v]) => { if (!(id in seen) && v[1] >= keepFrom) next[id] = v; });   // not in this export: keep
   Object.entries(seen).forEach(([id, st]) => { if (/return|rto/i.test(st)) next[id] = old[id] && old[id][0] === st ? old[id] : [st, today]; });
   const body = JSON.stringify(next);
-  if (d.exists && d.data().s === body) { console.log(`OMS return status: ${Object.keys(next).length} Amazon returns, no change.`); return; }
-  await ref.set({ s: body, n: Object.keys(next).length, at: admin.firestore.FieldValue.serverTimestamp() });
-  console.log(`OMS return status saved: ${Object.keys(next).length} Amazon returns (${Math.round(body.length / 1024)} KB).`);
+  if (d.exists && d.data().s === body) console.log(`OMS return status: ${Object.keys(next).length} Amazon returns, no change.`);
+  else {
+    await ref.set({ s: body, n: Object.keys(next).length, at: admin.firestore.FieldValue.serverTimestamp() });
+    console.log(`OMS return status saved: ${Object.keys(next).length} Amazon returns (${Math.round(body.length / 1024)} KB).`);
+  }
+  await saveAutoReturnLog(db, orders).catch((e) => console.log('OMS return log (auto) skipped:', e.message || e));
+}
+
+// ---- Automatic OMS return log (owner 13 Dec 2026: "I want that automatic, I don't want to upload it daily") ----
+// Every received Amazon return in the OMS order export (status "Return Received" / "Cancelled Return Received" ...) is added to
+// main aikm_admin/omsReturnLog in the SAME format as the uploaded Return Logs file: [received day, good, bad, reason, '', 1 = RTO, 1 = auto].
+// The order export has Return Date + Return Reason but NO good / bad qty, so auto rows count all units as good (bad = 0) and carry [6] = 1.
+// An uploaded file's row (real good / bad qty, no [6]) always wins and is never overwritten. Buyer returns with a CR- reason
+// (switcheroo, missing parts, defective ...) still become SAFE-T claims from the reason alone. Read by pay-recon.js + console/pay-claims.js.
+// Firebase (main): 1 read per sync run (~150/day), 1 write only when a new return appears.
+const RECEIVED = /(return|rto)\w*[\s_-]*(received|recieved|complete|completed|delivered|accepted|done)|^returned$/i;
+async function saveAutoReturnLog(db, orders) {
+  const ref = db.collection('aikm_admin').doc('omsReturnLog');
+  const d = await ref.get(), cur = d.exists ? d.data() : {}, all = (() => { try { return JSON.parse(cur.s || '{}'); } catch (e) { return {}; } })();
+  const ymd = (s) => { const t = toIso(s); return t || ''; }, today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
+  const keep = new Date(Date.now() - 150 * 864e5).toISOString().slice(0, 10), add = {};
+  orders.forEach((o) => {
+    if (!/amazon/i.test(o.channel || '') || /fba/i.test(o.channel || '') || !o.channelOrderId) return;
+    const st = String(o.status || '').trim(); if (!RECEIVED.test(st)) return;
+    const id = String(o.channelOrderId).replace(/^'/, '').trim(); if (!/^\d{3}-\d{7}-\d{7}$/.test(id)) return;
+    if (all[id] && all[id][6] !== 1) return;                         // uploaded Return Logs row: real qty, keep it
+    const why = String(o.returnReason || '').trim().slice(0, 40), q = Math.max(1, parseInt(o.qty, 10) || 1);
+    const a = add[id] || (add[id] = [ymd(o.returnDate) || (all[id] && all[id][0]) || today, 0, 0, why, '', 0, 1]);
+    a[1] += q; if (!a[3] && why) a[3] = why;
+    a[5] = /^UND/i.test(a[3]) || (/^cancelled/i.test(st) && !/^CR-/i.test(a[3])) ? 1 : 0;
+  });
+  let changed = 0;
+  Object.entries(add).forEach(([id, v]) => { if (JSON.stringify(all[id]) !== JSON.stringify(v)) { all[id] = v; changed++; } });
+  Object.keys(all).forEach((k) => { if (all[k][0] && all[k][0] < keep) { delete all[k]; changed++; } });
+  if (!changed) { console.log(`OMS return log (auto): ${Object.keys(add).length} received returns in this export, nothing new.`); return; }
+  const days = Object.values(all).map((v) => v[0]).filter(Boolean).sort();
+  await ref.set({ ...cur, s: JSON.stringify(all), n: Object.keys(all).length, from: days[0] || '', to: days[days.length - 1] || '', autoAt: Date.now() });
+  console.log(`OMS return log (auto): ${changed} order(s) added/updated · ${Object.keys(all).length} returns saved.`);
 }
 
 main().catch((e) => {
