@@ -1,5 +1,10 @@
 name: Download (egress) diagnostic - read only
-on: { workflow_dispatch: {} }
+on:
+  workflow_dispatch:
+    inputs:
+      fields:
+        description: 'on = also show which fields fill an orders chunk'
+        default: 'off'
 jobs:
   d:
     runs-on: ubuntu-latest
@@ -11,6 +16,7 @@ jobs:
       - run: npm install --no-save firebase-admin@12
       - run: node tools/egress-diag.js
         env:
+          FIELDS: ${{ inputs.fields }}
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           FIREBASE_SERVICE_ACCOUNT_OMS: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_OMS }}
           FIREBASE_SERVICE_ACCOUNT_SPAPI: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SPAPI }}

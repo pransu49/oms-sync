@@ -68,6 +68,37 @@ async function topDocs(db, col, label, max) {
     Object.entries(byKind).sort((a, b) => b[1] - a[1]).slice(0, 10).forEach(([k, v]) => console.log(`   kind ${k} ${MB(v)}`));
   }
 
+  if (sp && process.env.FIELDS === 'on') {
+    // What is INSIDE one orders chunk: which fields eat the bytes
+    const metaD = await sp.collection('spapiSnapshots').doc('sastastore_meta').get();
+    const meta = metaD.exists ? metaD.data() : {};
+    const run = meta.rev || meta.run || 's';
+    for (const kind of ['orders', 'inventory', 'pricing']) {
+      const list = (meta.hashes && meta.hashes[kind]) || [];
+      let found = null;
+      for (let i = 0; i < list.length && !found; i++) {
+        const d = await sp.collection('spapiSnapshots').doc(`sastastore_${kind}_s_${i}`).get();
+        if (d.exists && size(d.data()) > 20000) found = d;
+      }
+      if (!found) { console.log(`EGRESS fields ${kind} | no chunk found (run ${run})`); continue; }
+      const data = found.data();
+      const items = data.items || data.data || data;
+      const keys = typeof items === 'string' ? null : Object.keys(items);
+      const tot = size(data);
+      console.log(`EGRESS fields ${kind} | chunk ${found.id} ${KB(tot)} | ${keys ? keys.length : 'string'} entries`);
+      if (!keys || !keys.length) continue;
+      const by = {};
+      keys.slice(0, 400).forEach((k) => {
+        const row = items[k];
+        if (!row || typeof row !== 'object') return;
+        Object.keys(row).forEach((f) => { by[f] = (by[f] || 0) + size(row[f]); });
+      });
+      const sum = Object.values(by).reduce((a, b) => a + b, 0) || 1;
+      Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 14)
+        .forEach(([f, v]) => console.log(`   ${kind}.${f} ${KB(v)} (${Math.round(v / sum * 100)}%)`));
+    }
+  }
+
   if (main) {
     console.log('--- main project (aikm--order-file) ---');
     await topDocs(main, 'listingIndex', 'main:listingIndex', 8);
