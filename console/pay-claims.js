@@ -104,7 +104,12 @@
   function loadClaims(force) {
     if (clLoaded && !force) return Promise.resolve(CL);
     var db = dbM(); if (!db) return Promise.resolve(CL);
-    return db.collection("aikm_admin").doc("payClaims").get().then(function (d) { var x = d.exists ? d.data() : {}; CL = { c: x.c || {}, win: +x.win || 30, rnWin: +x.rnWin || 15, rnWait: x.rnWait != null ? +x.rnWait : 5 }; clLoaded = true; return CL; }).catch(function () { return CL; });
+    var A = db.collection("aikm_admin");
+    /* OMS Guru return status (sync.js -> omsReturnStatus) + RTO Check receipts (rtoReceived): an item accepted back there is never a claim
+       (owner 13 Dec 2026: 408-1491716-3057130 "OMS shows return received, tool says raise claim"). 2 extra reads, cached with the claims doc. */
+    A.doc("omsReturnStatus").get().then(function (d) { try { RET.oms = d.exists ? JSON.parse(d.data().s || "{}") : {}; } catch (e) { RET.oms = {}; } }).catch(function () {})
+      .then(function () { return A.doc("rtoReceived").get(); }).then(function (d) { RET.rto = (d && d.exists && d.data().m) || {}; RET.ok = 1; if (S.rows && S.rows.length) { build(); render(); } }).catch(function () {});
+    return A.doc("payClaims").get().then(function (d) { var x = d.exists ? d.data() : {}; CL = { c: x.c || {}, win: +x.win || 30, rnWin: +x.rnWin || 15, rnWait: x.rnWait != null ? +x.rnWait : 5 }; clLoaded = true; return CL; }).catch(function () { return CL; });
   }
   function saveClaims(patch, msg) {
     var db = dbM(); if (!db) return toast("⚠ Not saved — page not ready", true);
@@ -119,11 +124,24 @@
   function me() { try { var u = firebase.auth && firebase.auth().currentUser; return u && u.email ? u.email.split("@")[0] : ""; } catch (e) { return ""; } }
 
   /* robot status + staff actions -> final status */
+  /* item accepted back in OMS Guru / RTO Check / robot flag -> text, else "" */
+  var RET = { oms: {}, rto: {} }, ACCEPT = /(return|rto)\w*[\s_-]*(received|recieved|complete|completed|delivered|accepted|done)|^returned$|returned to (seller|warehouse|origin)/i;
+  function accepted(r) {
+    var om = RET.oms[r.o], rr = RET.rto[r.o] || {}, st = om ? om[0] : r.om || "";
+    if (st && ACCEPT.test(st)) return "Return received in OMS Guru · " + st + (om && om[1] ? " (" + om[1] + ")" : "");
+    if (rr.r) return "Received in RTO Check · " + rr.r + (rr.cond === "bad" ? " · damaged" : "");
+    if (rr.oms && rr.oms.s === "done") return "Return accepted in OMS Guru";
+    if (r.ok) return "Return received in OMS Guru";
+    return "";
+  }
   function finalOf(r) {
-    var c = CL.c[r.o] || {}, k = r.k, x = { k: k, cw: r.cw, cb: r.cb, left: null };
+    var c = CL.c[r.o] || {}, k = r.k, x = { k: k, cw: r.cw, cb: r.cb, left: null }, acc = accepted(r);
+    if (acc) x.rcv = acc;
+    if (acc && (k === "claim" || k === "late")) k = "back";
     if (c.st === "won" || k === "won") x.k = "won";
     else if (c.st === "dmg" && (k === "back" || k === "paid" || k === "short")) { x.k = "claim"; x.cw = "Damaged / wrong item returned"; x.cb = c.cb || c.at || r.rd || Date.now(); }
     else if (k === "claim" && (c.st === "back" || c.st === "skip")) x.k = "back";
+    else x.k = k;
     if (x.k === "claim" && (c.st === "filed" || c.st === "rejected" || c.st === "dmgfiled")) x.k = "filed";
     if (x.k === "claim") { x.left = CL.win - Math.floor((Date.now() - x.cb) / DAY); if (x.left <= 0) x.k = "missed"; }
     if (k === "cod") x.k = "due";
@@ -202,7 +220,7 @@
     else if (f.k === "filed") why = (c.st === "rejected" ? "<b style='color:#B42318'>Rejected by Amazon</b>" : "Filed " + fmtD(c.at)) + (c.id ? " · ID " + esc(c.id) : "");
     else if (f.k === "late") why = (r.dv ? "Delivered " + fmtD(r.dv) : "Shipped, delivery date unknown") + ". Amazon pays ~7 days after delivery.";
     else if (f.k === "short") why = "Amazon took " + rs(-(r.x || 0)) + " extra: " + esc((r.xd || []).join(", ") || "adjustment");
-    else if (f.k === "back") why = r.bw && c.st !== "back" ? "Refund " + rs(r.rf) + " · return on the way" : "Refund " + rs(r.rf || 0) + " · item came back";
+    else if (f.k === "back") why = f.rcv ? "Refund " + rs(r.rf || 0) + " · <b style='color:#1E7A4B'>" + esc(f.rcv) + "</b>" : r.bw && c.st !== "back" ? "Refund " + rs(r.rf) + " · return on the way" : "Refund " + rs(r.rf || 0) + " · item came back";
     else if (r.k === "cod") why = "COD · money comes from the courier, not Amazon";
     else if (f.k === "due" && r.dep) why = "Released by Amazon · reaches bank " + fmtD(r.dep);
     if (c.case && (f.k === "late" || f.k === "short")) why += "<br><span style='color:#5B3E9E'>Case raised " + fmtD(c.case) + "</span>";
@@ -223,7 +241,7 @@
       late: ['<button class="pc-btn sec" data-a="case">✉ ' + (c.case ? "Case text again" : "Raise case") + "</button>", "Ask Seller Support"],
       short: ['<button class="pc-btn sec" data-a="case">✉ Dispute deduction</button>', "Copy case text"],
       filed: ['<button class="pc-btn sec" data-a="open">Update result</button>', c.st === "rejected" ? "Appeal if you have proof" : "Check in Seller Central"],
-      back: [r.bw && c.st !== "back" ? "" : '<button class="pc-btn sec" data-a="dmg">Item damaged?</button>', r.bw && c.st !== "back" ? "Wait for the parcel" : "Only if wrong / used"],
+      back: [r.bw && c.st !== "back" && !r.f.rcv ? "" : '<button class="pc-btn sec" data-a="dmg">Item damaged?</button>', r.bw && c.st !== "back" && !r.f.rcv ? "Wait for the parcel" : "Only if wrong / used"],
       missed: ["", "Too late to claim"], due: ["", '<span style="color:#1E7A4B">✓ Nothing to do</span>'], won: ["", '<span style="color:#1E7A4B">✓ Done</span>'], paid: ["", '<span style="color:#1E7A4B">✓ Done</span>']
     }[k];
     return '<div class="todo">' + t[0] + '<span class="tt">' + t[1] + (c.who ? " · 👤 " + esc(c.who) : "") + "</span></div>";
@@ -313,6 +331,7 @@
     if (f.k === "claim" || f.k === "missed") steps.push([f.cw, "checked daily by the robot", "#B42318"]);
     if (r.dep) steps.push([f.k === "won" ? "SAFE-T money paid" : "Money in bank", fmtD(r.dep) + (r.d != null && (f.k === "paid" || f.k === "short") ? " · " + r.d + " days after " + (r.dv ? "delivery" : "order") : ""), "#1E7A4B"]);
     if (c.st === "filed" || c.st === "rejected") steps.push([c.st === "rejected" ? "Claim rejected" : "SAFE-T filed", fmtD(c.at) + (c.id ? " · ID " + c.id : "") + (c.by ? " · by " + c.by : ""), "#5B3E9E"]);
+    if (f.rcv) steps.push(["Item came back", f.rcv, "#1E7A4B"]);
     if (c.case) steps.push(["Seller Support case raised", fmtD(c.case), "#5B3E9E"]);
     var body = "";
     if (f.k === "claim") body += '<div class="sec"><span class="pc-cd ' + (f.left <= ALERT ? "red" : "amb") + '" style="font-size:13px;padding:8px 12px">⏰ ' + f.left + " days left to file · by " + fmtD(f.cb + CL.win * DAY) + "</span></div>";
@@ -333,7 +352,7 @@
     if (f.k === "claim") foot = btn("copy", "📋 Copy claim text", "gold") + btn("sc", "Open order in Seller Central ↗") + btn("filed", "✓ Mark filed") + btn("back", "Item came back") + btn("skip", "Not a claim");
     else if (f.k === "filed") foot = btn("won", "✓ Claim won", "gold") + btn("rejected", "Rejected") + btn("copy", "Copy claim text") + btn("sc", "Seller Central ↗");
     else if (f.k === "late" || f.k === "short") foot = btn("casecopy", "✉ Copy case text", "gold") + btn("sc", "Open order ↗");
-    else if (f.k === "back" && !(r.bw && c.st !== "back")) foot = btn("dmg", "Item damaged / wrong — claim it", "gold");
+    else if (f.k === "back" && !(r.bw && c.st !== "back" && !f.rcv)) foot = btn("dmg", "Item damaged / wrong — claim it", "gold");
     else if (f.k === "back") foot = btn("backok", "✓ Item came back");
     foot += btn("save", "Save", "sec") + btn("close", "Close", "sec");
     $("pcDr").innerHTML = '<div class="dh"><div><div class="k">' + a[1] + " · " + (r.e ? "Easy Ship" : "Self-ship") + "</div><h3>" + esc(r.n || "Order") + '</h3><span class="mono" style="font:11.5px ui-monospace,Menlo,monospace;color:#4A5468">' + r.o + '</span> <span class="pc-pill pc-' + s.c + '" style="margin-left:6px"><i></i>' + (f.k === "filed" && c.st === "rejected" ? "Claim rejected" : s.l) + '</span></div><button class="dx" data-d="close">×</button></div><div class="db">' + body + '</div><div class="df">' + foot + "</div>";

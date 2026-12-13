@@ -237,6 +237,11 @@
   before the Premium Inventory block - keep it; `?tab=paycl` opens it). Staff actions ONLY in main `aikm_admin/payClaims`
   {c:{orderId:{st filed|rejected|won|back|skip|dmg, id claim ID, who assigned, case raised-at, by, at, cb}}, win SAFE-T window days (default 30,
   US cut it 60 -> 30 on 16 Feb 2026; India rule not confirmed)}. Page reads 1 + (1 + pieces) per account (cached 10 min), 1 write per action.
+  RETURN ACCEPTED = NEVER A CLAIM (owner 13 Dec 2026, 408-1491716-3057130: OMS "return received", tool said raise claim): an order whose OMS Guru
+  status (main `aikm_admin/omsReturnStatus`, written by sync.js) matches OMS_ACCEPTED (return/RTO received/completed/delivered/accepted, "Returned")
+  or that is received in RTO Check (`aikm_admin/rtoReceived` r / oms.s done) is `back` for EVERY order (was only used for Easy Ship), also when
+  the courier said lost, and a no-refund one is not "late". The page applies the same rule live (reads those 2 docs with payClaims, 2 extra reads),
+  so it is right before the robot's next run; robot meta v3 forces one re-run after this upgrade. Staff "Item damaged?" still turns it into a claim.
 
 - **Return not received · Easy Ship** (owner 11 Dec 2026, "Easy Ship orders marked RTO or refunded, return not received in our warehouse -
   returns are accepted in OMS Guru"): view inside the Payments & Claims tab (switch at the top of #pcRoot; `?tab=paycl&view=rn` opens it),
