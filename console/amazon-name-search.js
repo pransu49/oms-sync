@@ -1190,6 +1190,7 @@
   function apply() {
     var body = document.getElementById("omiBody"); if (!body || !data) return;
     var nowMapped = data.unl.filter(function (r) { return recOf(r.asins); }), left = data.unl.length - nowMapped.length;
+    left -= data.unl.filter(function (r) { return !recOf(r.asins) && window.aikmOmiDiscSku && window.aikmOmiDiscSku(r.sku); }).length;   // discontinued (marked, robot not run yet)
     var card = body.querySelector('.omi-k [data-of="unl"]');
     if (card) {
       var num = [].slice.call(card.querySelectorAll("*")).filter(function (e) { return !e.children.length && /^[\d,]+$/.test(e.textContent.trim()); })[0];
@@ -1216,7 +1217,7 @@
     var hidden = 0;
     body.querySelectorAll(".ap-scroll tbody tr").forEach(function (tr) {
       var asins = [].map.call(tr.querySelectorAll('a[href*="/dp/"]'), function (a) { return (a.href.split("/dp/")[1] || "").slice(0, 10).toUpperCase(); });
-      var hide = !showMapped && !!recOf(asins);
+      var hide = (!showMapped && !!recOf(asins)) || !!(window.aikmOmiIsDisc && window.aikmOmiIsDisc(tr));   // + discontinued (block below)
       if (hide) hidden++;
       var want = hide ? "none" : ""; if (tr.style.display !== want) tr.style.display = want;
     });
@@ -1227,6 +1228,113 @@
   (function watch() {
     var body = document.getElementById("omiBody");
     if (body && body.innerHTML.length > 100) load().then(apply);
+    setTimeout(watch, 1500);
+  })();
+} catch (e) {} })();
+
+/* ===== DO NOT REMOVE — OMS inventory: DISCONTINUED products (owner 15 Dec 2026, "many products in Not linked we have discontinued for selling").
+   Not linked list: "Discontinued" button on every row + gold-outline "No sale 30d → discontinued" (rows still unmapped with 0 units in 30 days on
+   ALL 5 accounts, from listingIndex `ax` u30) + "Discontinued · N" view with Undo. Saved in main aikm_admin/omsDiscontinued {s:{masterSku:{at,n,by}}}.
+   Marked rows are hidden at once; the hourly OMS robot (oms-inventory-push.js) drops them from Not linked and sets their OMS stock to 0
+   (= Amazon 0) so they never sell. Firebase: 1 main read per open (5 min cache), 1 write per change; bulk = +5 listingIndex reads. ===== */
+(function () { try {
+  if (window.__aikmOmiDisc) return; window.__aikmOmiDisc = true;
+  var D = null, dAt = 0, dBusy = null, view = false, unl = null, uAt = 0;
+  var esc = function (x) { return String(x == null ? "" : x).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+  var toast = function (m, b) { typeof spToast === "function" ? spToast(m, b) : alert(m); };
+  var REF = function () { return fbDb.collection("aikm_admin").doc("omsDiscontinued"); };
+  function loadD() {
+    if (dBusy) return dBusy; if (D && Date.now() - dAt < 3e5) return Promise.resolve(D);
+    dBusy = REF().get().then(function (d) { D = (d.exists && d.data().s) || {}; dAt = Date.now(); dBusy = null; return D; }, function () { dBusy = null; D = D || {}; return D; });
+    return dBusy;
+  }
+  function loadUnl() {   // the robot's own Not linked rows (same data the live-count block reads)
+    if (unl && Date.now() - uAt < 3e5) return Promise.resolve(unl);
+    var C = fbDbSpapi.collection("spapiSnapshots");
+    return C.doc("omsInventory").get().then(function (m) { var n = (m.exists && m.data().chunks) || 0, j = []; for (var i = 0; i < n; i++) j.push(C.doc("omsInventory_rows_" + i).get()); return Promise.all(j); })
+      .then(function (ps) { var x = {}; try { x = JSON.parse(ps.map(function (p) { return p.exists ? p.data().data : ""; }).join("") || "{}"); } catch (e) {}
+        unl = (x.unlinked || []).map(function (r) { return { sku: r[0], name: r[1], asins: String(r[2] || "").split(" ").filter(Boolean), oms: +r[3] || 0 }; })
+          .concat((x.disc || []).map(function (r) { return { sku: r[0], name: r[1], asins: String(r[2] || "").split(" ").filter(Boolean), oms: +r[3] || 0, d: 1 }; }));
+        uAt = Date.now(); return unl; });
+  }
+  function save(patch, msg) {
+    var by = ""; try { by = (firebase.auth().currentUser || {}).email || ""; } catch (e) {}
+    var upd = {}; Object.keys(patch).forEach(function (k) { upd[k] = patch[k] ? { at: Date.now(), n: patch[k], by: by } : firebase.firestore.FieldValue.delete(); });
+    return REF().set({ s: upd, at: Date.now() }, { merge: true }).then(function () {
+      Object.keys(patch).forEach(function (k) { if (patch[k]) D[k] = { at: Date.now(), n: patch[k] }; else delete D[k]; }); toast(msg); apply();
+    }, function (e) { toast("Not saved: " + (e.message || e), true); });
+  }
+  function rowSku(tr) {   // master SKU = the mono line under the product name ("SKU · ASIN")
+    var asins = [].map.call(tr.querySelectorAll('a[href*="/dp/"]'), function (a) { return (a.href.split("/dp/")[1] || "").slice(0, 10).toUpperCase(); });
+    var hit = (unl || []).filter(function (r) { return r.asins.some(function (a) { return asins.indexOf(a) >= 0; }); })[0];
+    if (hit) return hit;
+    var t = tr.innerText || ""; return (unl || []).filter(function (r) { return t.indexOf(r.sku) >= 0; })[0] || null;
+  }
+  function soldAll(list) {   // units in 30 days across ALL accounts (listingIndex ax)
+    var accs = ["praso", "sastastore", "vishal", "munda", "aikm"];
+    return Promise.all(accs.map(function (a) { return fbDb.collection("listingIndex").doc(a).get().then(function (d) { try { return JSON.parse((d.exists && d.data().ax) || "{}") || {}; } catch (e) { return {}; } }, function () { return null; }); }))
+      .then(function (ix) { if (ix.some(function (x) { return x === null; })) throw new Error("could not read every account"); var u = {};
+        list.forEach(function (r) { u[r.sku] = r.asins.reduce(function (s, a) { return s + ix.reduce(function (t, x) { return t + (+((x[a] || [])[4]) || 0); }, 0); }, 0); }); return u; });
+  }
+  window.aikmOmiDiscSku = function (k) { return !!(D && D[k]); };
+  window.aikmOmiIsDisc = function (tr) { if (!D || !unl) return false; var r = rowSku(tr); return !!(r && D[r.sku]); };
+  function bulk() {
+    Promise.all([loadD(), loadUnl()]).then(function () {
+      var M = {}; try { M = STORE.asinLotsMap || {}; } catch (e) {}
+      var cand = unl.filter(function (r) { return !r.d && !D[r.sku] && !r.asins.some(function (a) { var x = M[a]; return x && (x.code || x.vendorName || (x.parts || []).length); }); });
+      toast("Checking 30-day sales on all accounts…");
+      return soldAll(cand).then(function (u) {
+        var zero = cand.filter(function (r) { return !u[r.sku]; });
+        if (!zero.length) return toast("Every Not linked product sold in the last 30 days on some account - nothing to mark.");
+        if (!confirm(zero.length + " Not linked products had NO sale in 30 days on any of the 5 Amazon accounts.\n\nMark them as DISCONTINUED?\n\n• They leave the Not linked list\n• Their OMS Guru stock is set to 0 at the next hourly run, so Amazon shows them out of stock\n• You can undo any of them under \"Discontinued\"")) return;
+        var patch = {}; zero.forEach(function (r) { patch[r.sku] = String(r.name || "").slice(0, 80) || r.sku; });
+        return save(patch, "✓ " + zero.length + " marked discontinued · OMS stock goes to 0 within 1 hour");
+      });
+    }).catch(function (e) { toast("Could not check sales: " + (e.message || e), true); });
+  }
+  function apply() {
+    var body = document.getElementById("omiBody"); if (!body || !D) return;
+    var card = body.querySelector('.omi-k [data-of="unl"]'), unlOn = card && card.classList.contains("on"), tools = body.querySelectorAll(".ap-tools")[1];
+    var mine = tools ? tools.querySelectorAll("#omiDiscAll, #omiDiscView") : [];
+    [].forEach.call(mine, function (x) { var w = unlOn ? "" : "none"; if (x.style.display !== w) x.style.display = w; });
+    var dv = document.getElementById("omiDiscBox");
+    if (!unlOn) { if (dv) dv.style.display = "none"; return; }
+    if (tools && !tools.querySelector("#omiDiscAll")) {
+      tools.insertAdjacentHTML("beforeend", '<button class="tbl-push" id="omiDiscAll" title="Not linked products with 0 sales in 30 days on ALL accounts - mark them discontinued (OMS stock 0)" style="border-color:#C9A24B">No sale 30d → discontinued</button>' +
+        '<button class="tbl-push" id="omiDiscView">Discontinued · <span id="omiDiscN">0</span></button>');
+      tools.querySelector("#omiDiscAll").onclick = bulk;
+      tools.querySelector("#omiDiscView").onclick = function () { view = !view; apply(); };
+    }
+    var n = Object.keys(D).length, ne = document.getElementById("omiDiscN"); if (ne && ne.textContent !== String(n)) ne.textContent = n;
+    var vb = document.getElementById("omiDiscView"); if (vb) { var on = view ? "#0F1E35" : ""; if (vb.style.background !== on) { vb.style.background = on; vb.style.color = view ? "#fff" : ""; } }
+    var scroll = body.querySelector(".ap-scroll");
+    if (!dv && scroll) { scroll.insertAdjacentHTML("beforebegin", '<div id="omiDiscBox" style="display:none;padding:6px 16px 14px"></div>'); dv = document.getElementById("omiDiscBox");
+      dv.addEventListener("click", function (e) { var b = e.target.closest("[data-undo]"); if (b) { var p = {}; p[b.dataset.undo] = null; save(p, "✓ Back in Not linked · OMS stock is managed again after mapping"); } }); }
+    if (dv) {
+      var want = view ? "" : "none"; if (dv.style.display !== want) dv.style.display = want;
+      if (scroll) { var sw = view ? "none" : ""; if (scroll.style.display !== sw) scroll.style.display = sw; }
+      if (view) {
+        var keys = Object.keys(D).sort(function (a, b) { return (D[b].at || 0) - (D[a].at || 0); });
+        var h = !keys.length ? '<div style="padding:26px;text-align:center;color:#8A8372;font:500 13px Inter,sans-serif">Nothing marked discontinued yet.</div>' :
+          '<table style="width:100%;border-collapse:collapse;font:500 13px Inter,sans-serif"><thead><tr style="text-align:left;color:#8A8372;font-size:11px;letter-spacing:.06em;text-transform:uppercase"><th style="padding:10px 6px">Product (OMS master SKU)</th><th style="padding:10px 6px">Marked</th><th style="padding:10px 6px;text-align:right">Action</th></tr></thead><tbody>' +
+          keys.map(function (k) { var x = D[k]; return '<tr style="border-top:1px solid #EFEAE0"><td style="padding:10px 6px"><div style="color:#0F1E35">' + esc(x.n || k) + '</div><div style="font:500 11.5px ui-monospace,monospace;color:#8A8372">' + esc(k) + '</div></td><td style="padding:10px 6px;color:#6B6455">' + (x.at ? new Date(x.at).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : "") + '</td><td style="padding:10px 6px;text-align:right"><button class="tbl-push" data-undo="' + esc(k) + '" style="display:inline-flex">Undo</button></td></tr>'; }).join("") + "</tbody></table>";
+        if (dv.__h !== h) { dv.innerHTML = h; dv.__h = h; }
+      }
+    }
+    if (view) return;
+    body.querySelectorAll(".ap-scroll tbody tr").forEach(function (tr) {
+      var r = rowSku(tr); if (!r) return;
+      if (D[r.sku]) { if (tr.style.display !== "none") tr.style.display = "none"; return; }
+      var last = tr.lastElementChild; if (!last || last.querySelector(".omi-dc")) return;
+      var b = document.createElement("button"); b.type = "button"; b.className = "tbl-push omi-dc"; b.textContent = "Discontinued";
+      b.title = "We don't sell this any more - hide it and set OMS stock to 0"; b.style.cssText = "display:inline-flex;margin-left:6px;height:28px;font-size:12px;color:#8A3B2E";
+      b.onclick = function () { var p = {}; p[r.sku] = String(r.name || "").slice(0, 80) || r.sku; save(p, "✓ Marked discontinued · OMS stock goes to 0 within 1 hour"); };
+      last.appendChild(b);
+    });
+  }
+  (function watch() {
+    var body = document.getElementById("omiBody");
+    if (body && body.innerHTML.length > 100 && typeof fbDb !== "undefined" && fbDb) Promise.all([loadD(), loadUnl()]).then(apply, function () {});
     setTimeout(watch, 1500);
   })();
 } catch (e) {} })();

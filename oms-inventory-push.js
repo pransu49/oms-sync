@@ -318,6 +318,12 @@ async function main() {
     if (r['Is Combo Product'] === 'Yes') { combo.add(sku); continue; }
     (bySku[sku] = bySku[sku] || { sku, name: r['Product Name'], list: [] }).list.push({ asin: (r['Extra Data'] || '').toUpperCase(), title: r['Channel Listing Title'], channel: r['Channel Name'], lsku: r['Channel Listing SKU Code'] });
   }
+  // Discontinued products (owner 15 Dec 2026, "mostly products we have discontinued for selling"): marked on the OMS inventory tab ->
+  // main aikm_admin/omsDiscontinued {s:{masterSku:{at,n,by}}}. They leave the Not linked list and their OMS stock is set to 0 so OMS Guru
+  // shows them out of stock on Amazon. 1 main read per run.
+  let DISC = {};
+  try { const dd = await dbMain.collection('aikm_admin').doc('omsDiscontinued').get(); DISC = (dd.exists && dd.data().s) || {}; } catch (e) { console.warn('Discontinued list not read:', e.message || e); }
+  const discPush = [], discRows = [];
   const rows = [], unlinked = [], mappedElse = []; let notLinked = 0, conflicts = 0;
   const robotSkus = new Set();   // Amazon SKUs whose stock THIS robot sets in OMS Guru (fix 15 Nov 2026)
   for (const g of Object.values(bySku)) {
@@ -332,6 +338,7 @@ async function main() {
       // Owner 7 Nov 2026: a product mapped to a vendor (PAWAN, NAV DURGA...) is NOT "not linked" - it goes to its own list.
       const mr = asins.map((a) => L.asinMap[a]).find((r) => r && (r.code || r.vendorName || (r.parts || []).length));
       const row = [g.sku, String(g.name || '').slice(0, 90), asins.slice(0, 4).join(' '), omsQty[g.sku], g.list.length, why];
+      if (DISC[g.sku]) { notLinked--; discRows.push(row); if (omsQty[g.sku] > (blocked[g.sku] || 0)) discPush.push({ sku: g.sku, lotsQty: 'discontinued', newQty: blocked[g.sku] || 0, omsQty: omsQty[g.sku] }); continue; }
       if (mr) mappedElse.push([...row, String(mr.vendorName || 'LOTS'), String((mr.vendor && mr.vendor.item) || mr.name || '').slice(0, 90)]);
       else unlinked.push(row);
       continue;
@@ -376,9 +383,10 @@ async function main() {
     status = 'stopped'; result.note = `Stopped: ${goingZero} of ${linkedInStock} in-stock products would go to 0 - LOTS stock looks broken. Nothing changed.`;
     console.warn(result.note);
   } else if (DRY) { status = 'test'; result.note = 'Test run - nothing was sent to OMS Guru.'; console.log(result.note); }
-  else if (!push.length) result.note = 'OMS Guru already matches LOTS - nothing to send.';
+  else if (!push.length && !discPush.length) result.note = 'OMS Guru already matches LOTS - nothing to send.';
   else {
-    result = await uploadInventory(push);
+    if (discPush.length) console.log(`Discontinued: ${discPush.length} product(s) set to 0 in OMS Guru (${discRows.length} marked).`);
+    result = await uploadInventory(push.concat(discPush));
     const failed = Object.keys(result.errors).length;
     if (result.ok === false) status = failed && failed < push.length ? 'partial' : 'failed';
     if (result.ok === null) status = 'sent';
@@ -402,7 +410,7 @@ async function main() {
       err[r.sku] ? 'OMS Guru: ' + String(err[r.sku]).slice(0, 120) : r.note, ...last, r.blocked, r.oos ? 1 : 0];
   });
   const doc = { at: runAt, finishedAt: Date.now(), status, dry: DRY, note: result.note || '', stats: { ...stats, failed: Object.keys(err).length }, rule: `LOTS stock (or LOTS minus blocked) below ${OOS_BELOW} -> Amazon 0, otherwise LOTS stock`, warehouse: 'DEFAULT 310803' };
-  const json = JSON.stringify({ rows: pack, unlinked: unlinked.slice(0, 4000), mapped: mappedElse.slice(0, 3000) });
+  const json = JSON.stringify({ rows: pack, unlinked: unlinked.slice(0, 4000), mapped: mappedElse.slice(0, 3000), disc: discRows.slice(0, 3000) });
   const parts = []; for (let i = 0; i < json.length; i += 900000) parts.push(json.slice(i, i + 900000));
   await Promise.all(parts.map((p, i) => C.doc(`${base}_rows_${i}`).set({ data: p, at: runAt })));
   await C.doc(base).set({ ...doc, chunks: parts.length, v: 2, autoMap: { at: runAt, note: autoMap.note || '', mappedJson: JSON.stringify(autoMap.mapped.slice(0, 300)), skippedJson: JSON.stringify(autoMap.skipped.slice(0, 300)) } });

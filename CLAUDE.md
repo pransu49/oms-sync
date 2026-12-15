@@ -737,6 +737,11 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   items = still-unmapped rows sorted by 30-day units sold, barcodes from ALL accounts' `<acct>_brands`, skip key "oms|ASIN"). First check
   15 Dec 2026: of 1,429 unlinked only 23 had been hand-mapped (the rest of the owner's mappings were other accounts' listings, not in this list).
   Firebase: 1 + chunks reads per 5 min on the tab; Auto map on this list = 5 SP-API reads.
+- **OMS inventory: Discontinued** (owner 15 Dec 2026, "many Not linked products we have discontinued"): block "OMS inventory: DISCONTINUED" in
+  `amazon-name-search.js` (keep it, before the "Mapped to vendor" block). Not linked rows get a "Discontinued" button; "No sale 30d -> discontinued" marks
+  unmapped rows with 0 units in 30 days on ALL accounts (listingIndex `ax` u30, confirm box); "Discontinued · N" view with Undo. Main
+  `aikm_admin/omsDiscontinued` {s:{masterSku:{at,n,by}}}. Robot `oms-inventory-push.js`: those SKUs leave `unlinked` (saved as `disc`) and their OMS
+  In Stock is RESET to the blocked qty (= Amazon 0) in the same upload. Firebase: robot +1 main read per run (~24/day); page 1 read per open + 1 write per change.
 - **Payments & Claims tab look** (owner 13 Dec 2026, "more premium and aligned"): tab label without the typed "₹" (rupee SVG `ti-currency-rupee` added to
   the ultra-skin icon map), and the "Payments & claims / Return not received · Easy Ship" switch (`.rn-sw` in `return-not-received.js`) is a segmented
   control with SVG icons + red count badge. Design only, 0 Firebase.
