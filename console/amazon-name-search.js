@@ -685,6 +685,26 @@
     var ADM = function () { try { return ADMIN(); } catch (e) { return typeof fbDb !== "undefined" && fbDb ? fbDb.collection("aikm_admin") : null; } };
     var say = function (m, bad) { try { spToast(m, bad); } catch (e) { toast(m, bad); } };
     var isRecord = function (v) { return v && typeof v === "object" && (v.savedAt || v.parts || v.code || v.vendorName); };
+    function fsVal(v) {
+      if (v === null || v === undefined) return { nullValue: null };
+      if (typeof v === "boolean") return { booleanValue: v };
+      if (typeof v === "number") return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
+      if (typeof v === "string") return { stringValue: v };
+      if (Array.isArray(v)) return { arrayValue: { values: v.map(fsVal) } };
+      var f = {}; Object.keys(v).forEach(function (k) { if (v[k] !== undefined) f[k] = fsVal(v[k]); }); return { mapValue: { fields: f } };
+    }
+    function restMapSave(patchObj, stamp) {
+      if (typeof window.aikmIdToken !== "function") return Promise.reject(new Error("no sign-in helper"));
+      var pid = typeof window.aikmProject === "function" ? window.aikmProject("aikm--order-file") : "aikm--order-file";
+      var keys = Object.keys(patchObj || {}); if (!keys.length) return Promise.reject(new Error("nothing to save"));
+      var mask = keys.map(function (k) { return "updateMask.fieldPaths=" + encodeURIComponent("map.`" + k.replace(/`/g, "") + "`"); }).concat(["updateMask.fieldPaths=savedAt"]).join("&");
+      var fields = {}; keys.forEach(function (k) { fields[k] = fsVal(patchObj[k]); });
+      return window.aikmIdToken("aikm--order-file").then(function (tok) {
+        if (!tok) throw new Error("not signed in");
+        return fetch("https://firestore.googleapis.com/v1/projects/" + pid + "/databases/(default)/documents/aikm_admin/spapiAsinLotsMap?" + mask,
+          { method: "PATCH", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify({ fields: { map: { mapValue: { fields: fields } }, savedAt: { stringValue: stamp } } }) });
+      }).then(function (r) { if (!r.ok) return r.text().then(function (t) { throw new Error("REST " + r.status + ": " + t.slice(0, 120)); }); return true; });
+    }
     // 1. save with fallback
     (function patch() {
       if (typeof fsMerge !== "function") return void setTimeout(patch, 1000);
@@ -695,9 +715,14 @@
         var A = ADM(); if (!A) return orig.apply(this, arguments);
         var stamp = new Date().toISOString();
         var hasDeletes = Object.keys(patchObj || {}).some(function (k) { return !isRecord(patchObj[k]); });
+        // FAST SAVE 2 (owner 15 Dec 2026 "mapping is taking too much time for saving"): with several tool tabs open the Firebase library
+        // queues writes behind the tab that holds its "primary lease" -> "Saving…" for a long time. The same fields are now ALSO written
+        // straight to Firestore by REST (staff token, only the changed map.<ASIN> fields); whichever finishes first says "✓ Saved".
+        var said = false, ok = function () { if (!said) { said = true; say("✓ Saved"); } };
+        if (!hasDeletes) restMapSave(patchObj, stamp).then(ok).catch(function (e) { console.warn("REST mapping save skipped:", e && e.message || e); });
         return A.doc("spapiAsinLotsMap").set({ map: patchObj, savedAt: stamp }, { merge: true }).then(function () {
           if (hasDeletes) A.doc("spapiAsinLotsMap2").set({ map: patchObj, savedAt: stamp }, { merge: true }).catch(function () {});
-          say("✓ Saved");
+          ok();
         }).catch(function (e) {
           console.warn("Main mapping record not saved - using the overflow record", e);
           return A.doc("spapiAsinLotsMap2").set({ map: patchObj, savedAt: stamp }, { merge: true })
