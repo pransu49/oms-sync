@@ -686,6 +686,12 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
 - **Pick the ASIN to list** (owner 9 Dec 2026): in the Add ASIN name search each ASIN under a product (`statusHtml()`) is a button (`data-pa`); click =
   product selected + `sel.asin` -> "List selected" saves the request by THAT ASIN (`spapiAddAsin/<acct>_<ASIN>`, barcode null, `lotsBarcode`,
   `pickedAsin:true`) instead of the barcode lookup (which takes the ASIN already listed on the account, else Amazon's first match). Click again = undo.
+- **Approved brands REMOVED** (owner 15 Dec 2026, later the same day, "remove brand approved option from tool"): loader block deleted from
+  `amazon-name-search.js` (brandOk() returns null), robot `brandApproved()` returns true, syncAmazonBrands no longer writes brandApproval (still reads
+  brands for Auto map barcodes). `brand_not_approved` requests are put back to pending until 18 Dec 2026. `console/brand-approval.js` kept, NOT loaded.
+  Do not bring it back unless the owner asks. History of the old feature below.
+- **Robot changes merged into Robot status** (owner 15 Dec 2026, "showing twice"): #rlOpen is hidden in the header (CSS in SIMPLE HEADER MENUS, not in
+  MENUS); the Robot status pop-up has a "Robot's own changes →" button (#rsRl) that clicks the hidden #rlOpen. Keep #rlOpen in the page (it is the panel).
 - **Approved brands per account** (owner 15 Dec 2026, "approve brand name in each account, so we push only approved products for listing in that
   account"): header button "Approved brands" (`console/brand-approval.js`, loader block `aikmBrandApprovalJs` in `amazon-name-search.js` - keep it).
   Main `aikm_admin/brandApproval` {a:{<acct>:{<key>:{n,at}}}, at}; key = lower case letters+digits. Account WITH a list = only those brands;

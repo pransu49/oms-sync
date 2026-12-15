@@ -150,10 +150,11 @@
     var o = $("rsOv"); if (o) return o;
     document.body.insertAdjacentHTML("beforeend", '<div class="rs-ov" id="rsOv"><div class="rs-box"><div class="rs-head"><div><div class="rs-k" id="rsAcc">Robot status</div><h3>What you sent to the robot, and what it did</h3>' +
       '<div class="rs-sub" id="rsSub">Every price, MRP, GST/HSN, stock, max-order, delete, Add ASIN and new-listing request of this account (last 7 days). The robot runs about every 15 minutes.</div></div>' +
-      '<button type="button" class="rs-x" id="rsX" title="Close (Esc)">×</button></div><div class="rs-kpi" id="rsKpi"></div><div class="rs-bar" id="rsBar"></div><div class="rs-scroll" id="rsBody"></div></div></div>');
+      '<div style="display:flex;gap:8px;align-items:flex-start"><button type="button" id="rsRl" title="Price / stock / relist changes the robot made by itself" style="height:34px;padding:0 14px;border-radius:9px;border:1px solid #E3C47A;background:#FBF6EA;color:#0F1E35;font:600 13px Inter,sans-serif;cursor:pointer;white-space:nowrap">Robot\'s own changes →</button><button type="button" class="rs-x" id="rsX" title="Close (Esc)">×</button></div></div><div class="rs-kpi" id="rsKpi"></div><div class="rs-bar" id="rsBar"></div><div class="rs-scroll" id="rsBody"></div></div></div>');
     o = $("rsOv");
     o.addEventListener("click", function (e) {
       if (e.target === o || e.target.closest("#rsX")) { o.style.display = "none"; return; }
+      if (e.target.closest("#rsRl")) { o.style.display = "none"; var rl = $("rlOpen"); if (rl) rl.click(); return; }   // owner 15 Dec 2026: "Robot changes" button merged in here
       var c = e.target.closest("[data-st]"); if (c) { fSt = fSt === c.dataset.st ? "" : c.dataset.st; shown = 150; draw(); return; }
       c = e.target.closest("[data-ty]"); if (c) { fType = c.dataset.ty; shown = 150; draw(); return; }
       if (e.target.closest("#rsMore")) { shown += 150; drawBody(); return; }

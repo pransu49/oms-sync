@@ -180,7 +180,7 @@
     }
     function ypHtml(i, sel) { return '<label class="aa-yp' + (sel.bad ? " bad" : "") + '" title="Your sale price - required (owner 23 Nov 2026: no auto price). Must still earn ₹15 or 10% per order.">₹<input data-yp="' + i + '" inputmode="decimal" placeholder="price" value="' + esc(sel.price || "") + '"></label>'; }
     // Approved brands (owner 15 Dec 2026): false = this account has a brand list and the product's brand is not on it (relists of listed products allowed)
-    function brandOk(h) { try { if (h.listed || !window.aikmBrands) return null; return window.aikmBrands.ok(acct(), h.p.brand || ""); } catch (e) { return null; } }
+    function brandOk(h) { return null; }   // Approved brands REMOVED (owner 15 Dec 2026) - every brand can be listed
     function toggle(i) {
       var h = hits[i]; if (!h || !h.ok) return;
       if (!pick.has(h.k) && brandOk(h) === false) return toast("Brand " + (h.p.brand || "unknown") + " is not approved on this account - open Approved brands to allow it", true);
@@ -2308,16 +2308,7 @@
     .catch(function () { if (!done) { done = true; clearTimeout(t); add("main"); } });
 } catch (e) {} })();
 
-/* ===== DO NOT REMOVE — loads "Approved brands" (brand list per account, only those brands are listed - console/brand-approval.js, owner 15 Dec 2026). Keep this block when replacing amazon-name-search.js. ===== */
-(function () { try { if (document.getElementById("aikmBrandApprovalJs")) return;
-  function add(ref) { if (document.getElementById("aikmBrandApprovalJs")) return; var s = document.createElement("script"); s.id = "aikmBrandApprovalJs"; s.defer = true;
-    var __u = "https://cdn.jsdelivr.net/gh/pransu49/oms-sync@" + ref + "/console/brand-approval.js" + (ref === "main" ? "?v=" + Math.floor(Date.now() / 6e5) : ""); if (ref === "main") { /* jsDelivr @main can lag hours behind (owner 20 Nov 2026): take the file straight from GitHub (5-min cache), CDN if that fails */ fetch("https://raw.githubusercontent.com/pransu49/oms-sync/main/console/brand-approval.js?t=" + Math.floor(Date.now() / 6e4)).then(function (r) { if (!r.ok) throw 0; return r.text(); }).then(function (t) { s.src = URL.createObjectURL(new Blob([t], { type: "text/javascript" })); }).catch(function () { s.src = __u; }); } else s.src = __u; s.onerror = function () { if (ref !== "main") { s.remove(); add("main"); } }; /* brand-new version not on the CDN yet -> latest saved copy */ document.head.appendChild(s); }
-  var done = false, t = setTimeout(function () { if (!done) { done = true; add("main"); } }, 4000);
-  fetch("https://api.github.com/repos/pransu49/oms-sync/commits?path=console/brand-approval.js&per_page=1")
-    .then(function (r) { return r.ok ? r.json() : null; })
-    .then(function (j) { if (done) return; done = true; clearTimeout(t); add(j && j[0] && j[0].sha ? j[0].sha : "main"); })
-    .catch(function () { if (!done) { done = true; clearTimeout(t); add("main"); } });
-} catch (e) {} })();
+/* Approved brands (console/brand-approval.js) REMOVED by owner 15 Dec 2026 - do not load it again. */
 
 /* ===== DO NOT REMOVE — loads "Auto map" (exact LOTS / vendor matches mapped automatically + suggested matches - console/auto-map.js, owner 15 Dec 2026). Keep this block when replacing amazon-name-search.js. ===== */
 (function () { try { if (document.getElementById("aikmAutoMapJs")) return;
@@ -2576,9 +2567,9 @@
 (function () {
   if (window.__aikmSimpleMenu) return; window.__aikmSimpleMenu = 1;
   var MENUS = [
-    { k: "list", t: "List", ids: ["aaOpen", "nlOpen", "baOpen"] },
+    { k: "list", t: "List", ids: ["aaOpen", "nlOpen"] },
     { k: "fix", t: "Fix", ids: ["atOpen", "cfOpen", "llOpen", "amOpen", "noOpen"] },
-    { k: "price", t: "Prices & robot", ids: ["psOpen", "rlOpen", "rsOpen"] }
+    { k: "price", t: "Prices & robot", ids: ["psOpen", "rsOpen"] }
   ];
   var G = "html body .ap-top .ap-act .smn-p";
   var css = document.createElement("style"); css.id = "aikmSmnCss";
@@ -2599,6 +2590,7 @@
     G + ">button#aaOpen{background:linear-gradient(135deg,#F0D795,#C9A24B 52%,#A88232)!important;color:#0F1E35!important;font-weight:600!important}" +
     G + ">button#aaOpen .ap-ic{color:#0F1E35!important}" +
     "html body .ap-top .ap-act .ap-act-in{flex-wrap:wrap!important;row-gap:8px!important}" +
+    "html body #rlOpen,html body #baOpen{display:none!important}" +   /* owner 15 Dec 2026: Robot changes is inside Robot status; Approved brands removed */
     "@media (max-width:1500px){" + G + ">button{padding:0 8px!important;font-size:12.5px!important}}";
   function tick() {
     var row = document.querySelector(".ap-act-in"); if (!row) return;

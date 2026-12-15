@@ -710,8 +710,7 @@ async function syncAmazonBrands() {
   inv.forEach((x) => { const b = (known[x.asin] || [])[0]; if (!b) return; const k = b.toLowerCase().replace(/[^a-z0-9]/g, ''); if (!k) return;
     const g = agg[k] || (agg[k] = [b, 0, 0]); g[1]++; if (Number(x.quantity) > 0) g[2]++; });
   const list = Object.values(agg).sort((a, b) => b[1] - a[1]), out = JSON.stringify(list);
-  const bdoc = dbMain.collection('aikm_admin').doc('brandApproval'), cur = await bdoc.get(), prev = cur.exists ? ((cur.data().amz || {})[ACCOUNT_LABEL] || '') : '';
-  if (prev !== out) await bdoc.set({ amz: { [ACCOUNT_LABEL]: out }, amzAt: { [ACCOUNT_LABEL]: Date.now() } }, { merge: true });
+  // brandApproval write removed (owner 15 Dec 2026, Approved brands option removed) - brands are still read for Auto map barcodes
   console.log(`Brands on Amazon: ${list.length} brands across ${asins.length} ASINs (${added} new ASIN brands read, ${Math.max(0, need.length - calls * 20)} left for later runs).`);
   await autoMapExact(inv, known).catch((e) => console.warn('Auto-mapping skipped (sync continues):', e.message || e));
 }
@@ -2826,12 +2825,21 @@ async function brandList() {
 }
 const brandKey = (b) => String(b || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 async function brandApproved(brand) {
+  return true;   // owner 15 Dec 2026: Approved brands REMOVED from the tool - every brand is listed again (old check kept below, unused)
   const l = await brandList(); if (!l.length) return true;
   const b = brandKey(brand); if (!b) return false;
   return l.some((k) => k === b || (k.length >= 4 && b.startsWith(k)) || (b.length >= 4 && k.startsWith(b)));
 }
 
 async function applyAddAsinRequests(sellerId) {
+  // owner 15 Dec 2026: Approved brands removed - requests the robot stopped as "brand_not_approved" go back to waiting.
+  // Runs only until 18 Dec 2026 (1-2 reads per run, then never again).
+  if (Date.now() < Date.UTC(2026, 11, 18)) for (const col of ['spapiAddAsin', 'spapiNewListingRequests']) {
+    try { const bn = await db.collection(col).where('account', '==', ACCOUNT_LABEL).where('status', '==', 'brand_not_approved').limit(100).get();
+      for (const d of bn.docs) await d.ref.set({ status: 'pending', error: null }, { merge: true });
+      if (bn.size) console.log(`Approved brands removed: ${bn.size} ${col} request(s) put back to waiting.`);
+    } catch (e) { console.warn('Brand requeue skipped:', e.message || e); }
+  }
   const snap = await db.collection('spapiAddAsin').where('account', '==', ACCOUNT_LABEL).where('status', '==', 'pending').limit(15).get();
   // Owner, 24 Oct 2026: a "Needs cost" row whose ASIN has been mapped since is retried automatically (no Retry click needed)
   let mappedNow = [];
