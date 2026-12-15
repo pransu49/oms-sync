@@ -692,6 +692,10 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   Do not bring it back unless the owner asks. History of the old feature below.
 - **Robot changes merged into Robot status** (owner 15 Dec 2026, "showing twice"): #rlOpen is hidden in the header (CSS in SIMPLE HEADER MENUS, not in
   MENUS); the Robot status pop-up has a "Robot's own changes →" button (#rsRl) that clicks the hidden #rlOpen. Keep #rlOpen in the page (it is the panel).
+- **Merged tabs + Needs attention hidden** (owner 15 Dec 2026, "if any duplicate or same functionality is here merge or remove"): block "MERGED TABS"
+  in `amazon-name-search.js` (before the ultra skin - keep it). Tabs #bblTab (Buy Box lost) and #omiTab (OMS inventory) are hidden; a switch `.mg-sw`
+  at the top of Competitor Pricing / Buy Box lost and Central inventory / OMS inventory panels moves between them. Header #atOpen (Needs attention)
+  hidden (same lists as Buy Box lost chips + Auto map). Nothing deleted. 0 Firebase.
 - **Approved brands per account** (owner 15 Dec 2026, "approve brand name in each account, so we push only approved products for listing in that
   account"): header button "Approved brands" (`console/brand-approval.js`, loader block `aikmBrandApprovalJs` in `amazon-name-search.js` - keep it).
   Main `aikm_admin/brandApproval` {a:{<acct>:{<key>:{n,at}}}, at}; key = lower case letters+digits. Account WITH a list = only those brands;

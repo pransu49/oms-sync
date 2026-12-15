@@ -2568,7 +2568,7 @@
   if (window.__aikmSimpleMenu) return; window.__aikmSimpleMenu = 1;
   var MENUS = [
     { k: "list", t: "List", ids: ["aaOpen", "nlOpen"] },
-    { k: "fix", t: "Fix", ids: ["atOpen", "cfOpen", "llOpen", "amOpen", "noOpen"] },
+    { k: "fix", t: "Fix", ids: ["cfOpen", "llOpen", "amOpen", "noOpen"] },
     { k: "price", t: "Prices & robot", ids: ["psOpen", "rsOpen"] }
   ];
   var G = "html body .ap-top .ap-act .smn-p";
@@ -2590,7 +2590,7 @@
     G + ">button#aaOpen{background:linear-gradient(135deg,#F0D795,#C9A24B 52%,#A88232)!important;color:#0F1E35!important;font-weight:600!important}" +
     G + ">button#aaOpen .ap-ic{color:#0F1E35!important}" +
     "html body .ap-top .ap-act .ap-act-in{flex-wrap:wrap!important;row-gap:8px!important}" +
-    "html body #rlOpen,html body #baOpen{display:none!important}" +   /* owner 15 Dec 2026: Robot changes is inside Robot status; Approved brands removed */
+    "html body #rlOpen,html body #baOpen,html body #atOpen{display:none!important}" +   /* owner 15 Dec 2026: Robot changes is inside Robot status; Approved brands removed */
     "@media (max-width:1500px){" + G + ">button{padding:0 8px!important;font-size:12.5px!important}}";
   function tick() {
     var row = document.querySelector(".ap-act-in"); if (!row) return;
@@ -2607,6 +2607,49 @@
     });
   }
   setInterval(tick, 700); tick();
+})();
+
+/* ===== DO NOT REMOVE — MERGED TABS (owner 15 Dec 2026, "if any duplicate or same functionality is here merge or remove").
+   7 tabs -> 5: "Buy Box lost · top sellers" (#bblTab) lives INSIDE Competitor Pricing, "OMS inventory" (#omiTab) lives INSIDE Central inventory.
+   The old tab buttons are hidden (kept - their panels still work); a small switch at the top of each panel moves between the two views, and
+   the visible parent tab stays underlined. Header "Needs attention" (#atOpen) is hidden: its lists = Buy Box lost chips (Robot can win / Map cost /
+   Win = loss / Not selling) + Auto map. Design only, 0 Firebase. Keep this block BEFORE the ultra skin. ===== */
+(function () {
+  if (window.__aikmMergedTabs) return; window.__aikmMergedTabs = 1;
+  var PAIRS = [
+    { main: "pricing", sub: "bblost", hide: "bblTab", a: "All listings", b: "Buy Box lost · top sellers" },
+    { main: "centralinv", sub: "omsinv", hide: "omiTab", a: "Central inventory", b: "OMS Guru stock push" }
+  ];
+  var css = document.createElement("style"); css.id = "aikmMergeCss";
+  css.textContent = "html body #bblTab,html body #omiTab{display:none!important}" +
+    ".mg-sw{display:inline-flex;gap:2px;padding:3px;margin:0 0 12px;border-radius:11px;background:#F4EEDF;border:1px solid #E8DCC0}" +
+    ".mg-sw button{all:unset;cursor:pointer;padding:7px 14px;border-radius:8px;font:600 12.5px Inter,sans-serif;color:#6B6455;white-space:nowrap;display:inline-flex;gap:6px;align-items:center}" +
+    ".mg-sw button:hover{color:#0F1E35}.mg-sw button.on{background:#0F1E35;color:#fff;box-shadow:0 1px 2px rgba(15,30,53,.25)}" +
+    ".mg-sw button i{font-style:normal;font-size:11px;padding:0 7px;border-radius:9px;background:rgba(201,162,75,.25);color:inherit}";
+  function tabBtn(r) { return document.querySelector('#spapiRtabbar [data-spapi-r="' + r + '"]'); }
+  function panel(r) { return document.getElementById("spapiRpanel-" + r); }
+  function cnt(btn) { var m = btn && btn.textContent.match(/(\d[\d,]*)\s*$/); return m ? m[1] : ""; }
+  function tick() {
+    if (!document.getElementById("spapiRtabbar")) return;
+    if (!document.getElementById("aikmMergeCss")) document.head.appendChild(css);
+    PAIRS.forEach(function (P) {
+      var bm = tabBtn(P.main), bs = tabBtn(P.sub); if (!bm || !bs) return;
+      var subOn = bs.classList.contains("active");
+      if (subOn && !bm.classList.contains("active")) bm.classList.add("active");
+      [P.main, P.sub].forEach(function (r) {
+        var pn = panel(r); if (!pn) return;
+        var sw = pn.querySelector(":scope>.mg-sw");
+        if (!sw) { sw = document.createElement("div"); sw.className = "mg-sw"; pn.insertBefore(sw, pn.firstChild);
+          sw.addEventListener("click", function (e) { var x = e.target.closest("button[data-go]"); if (!x) return;
+            var t = tabBtn(x.dataset.go); if (t) { t.click(); if (x.dataset.go === P.main) bs.classList.remove("active"); setTimeout(tick, 50); } }); }
+        if (pn.firstChild !== sw) pn.insertBefore(sw, pn.firstChild);
+        var c = cnt(bs), h = '<button type="button" data-go="' + P.main + '"' + (subOn ? "" : ' class="on"') + ">" + P.a + "</button>" +
+          '<button type="button" data-go="' + P.sub + '"' + (subOn ? ' class="on"' : "") + ">" + P.b + (c ? " <i>" + c + "</i>" : "") + "</button>";
+        if (sw.innerHTML !== h) sw.innerHTML = h;
+      });
+    });
+  }
+  setInterval(tick, 600); tick();
 })();
 
 /* ===== ULTRA PREMIUM SKIN (owner 4-5 Dec 2026, "ultra premium like a big-brand SaaS" - owner picked look B). Design layer only:
