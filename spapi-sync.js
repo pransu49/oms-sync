@@ -680,6 +680,8 @@ async function syncAmazonBrands() {
   if (SYNC_MODE !== 'full' || String(process.env.BRAND_SYNC || 'on') === 'off') return;
   const ref = db.collection(SNAP_COL).doc(`${ACCOUNT_LABEL}_brands`), d0 = await ref.get();
   let known = {}; try { known = JSON.parse((d0.exists && d0.data().b) || '{}') || {}; } catch (e) { known = {}; }
+  // v2 (15 Dec 2026, auto-mapping): each ASIN = [brand, barcode (EAN/UPC/GTIN from Amazon's catalogue)]; old string entries are re-read once
+  Object.keys(known).forEach((a) => { if (!Array.isArray(known[a])) delete known[a]; });
   const inv = Object.values(SNAP.inventory || {}).filter((x) => x && x.account === ACCOUNT_LABEL && /^[A-Z0-9]{10}$/.test(String(x.asin || '')));
   const asins = [...new Set(inv.map((x) => String(x.asin)))];
   const need = asins.filter((a) => known[a] == null);
@@ -688,27 +690,61 @@ async function syncAmazonBrands() {
     const chunk = need.slice(i, i + 20);
     try {
       const res = await spClient.callAPI({ operation: 'searchCatalogItems', endpoint: 'catalogItems', options: { version: '2022-04-01' },
-        query: { marketplaceIds: [MARKETPLACE_ID], identifiers: chunk, identifiersType: 'ASIN', includedData: ['summaries'], pageSize: 20 } });
+        query: { marketplaceIds: [MARKETPLACE_ID], identifiers: chunk, identifiersType: 'ASIN', includedData: ['summaries', 'identifiers'], pageSize: 20 } });
       const items = res.items || res.payload?.items || [];
       const got = {};
       items.forEach((it) => { const sm = (it.summaries || []).find((x) => x.marketplaceId === MARKETPLACE_ID) || (it.summaries || [])[0] || {};
-        got[it.asin] = String(sm.brand || sm.brandName || '').replace(/\s+/g, ' ').trim(); });
-      chunk.forEach((a) => { known[a] = got[a] != null ? got[a] : ''; if (got[a]) added++; });
+        const ids = ((it.identifiers || []).find((x) => x.marketplaceId === MARKETPLACE_ID) || (it.identifiers || [])[0] || {}).identifiers || [];
+        const bc = (ids.find((x) => /EAN|GTIN|UPC/i.test(x.identifierType || '')) || {}).identifier || '';
+        got[it.asin] = [String(sm.brand || sm.brandName || '').replace(/\s+/g, ' ').trim(), String(bc).replace(/\D/g, '')]; });
+      chunk.forEach((a) => { known[a] = got[a] || ['', '']; if (got[a] && got[a][0]) added++; });
     } catch (e) { console.warn('Brand lookup failed (next run retries):', e.message || e); break; }
     await new Promise((r) => setTimeout(r, 600));
   }
   // forget ASINs we no longer list (keeps the doc small)
   const live = new Set(asins); Object.keys(known).forEach((a) => { if (!live.has(a)) delete known[a]; });
   const json = JSON.stringify(known);
-  if (!d0.exists || d0.data().b !== json) await ref.set({ b: json, at: Date.now() });
+  if (!d0.exists || d0.data().b !== json) await ref.set({ b: json, v: 2, at: Date.now() });
   // brand -> [listings, in stock]
   const agg = {};
-  inv.forEach((x) => { const b = known[x.asin]; if (!b) return; const k = b.toLowerCase().replace(/[^a-z0-9]/g, ''); if (!k) return;
+  inv.forEach((x) => { const b = (known[x.asin] || [])[0]; if (!b) return; const k = b.toLowerCase().replace(/[^a-z0-9]/g, ''); if (!k) return;
     const g = agg[k] || (agg[k] = [b, 0, 0]); g[1]++; if (Number(x.quantity) > 0) g[2]++; });
   const list = Object.values(agg).sort((a, b) => b[1] - a[1]), out = JSON.stringify(list);
   const bdoc = dbMain.collection('aikm_admin').doc('brandApproval'), cur = await bdoc.get(), prev = cur.exists ? ((cur.data().amz || {})[ACCOUNT_LABEL] || '') : '';
   if (prev !== out) await bdoc.set({ amz: { [ACCOUNT_LABEL]: out }, amzAt: { [ACCOUNT_LABEL]: Date.now() } }, { merge: true });
   console.log(`Brands on Amazon: ${list.length} brands across ${asins.length} ASINs (${added} new ASIN brands read, ${Math.max(0, need.length - calls * 20)} left for later runs).`);
+  await autoMapExact(inv, known).catch((e) => console.warn('Auto-mapping skipped (sync continues):', e.message || e));
+}
+
+// ── Auto-mapping, EXACT matches only (owner 15 Dec 2026, "auto map with LOTS and vendor which has exact match, suggested match where applicable") ──
+// A listing with NO saved mapping is mapped to a LOTS product when (a) the LOTS product carries this ASIN, or (b) Amazon's barcode of the
+// ASIN = the LOTS barcode - and the Amazon title is NOT a pack / set / combo and the LOTS name is not a pack (those go to the page's
+// "check pack" list). Vendor (purchase-bill) exact matches + name suggestions are done on the Amazon page (console/auto-map.js),
+// which has the purchase bills. Record source 'auto-lots-asin' / 'auto-barcode'. Never overwrites a saved mapping. 0 extra reads (cost data
+// is already loaded), 1 write per run only when something new was mapped. Env AUTO_MAP=off stops it.
+async function autoMapExact(inv, known) {
+  if (String(process.env.AUTO_MAP || 'on') === 'off') return;
+  const c = await loadCostData(), strip = (x) => String(x || '').replace(/\D/g, '').replace(/^0+/, '');
+  const packOf = (t) => { const r = /pack\s*of\s*(\d{1,2})|set\s*of\s*(\d{1,2})|combo\s*of\s*(\d{1,2})|\b(\d{1,2})\s*-?\s*(?:pack|pcs|pieces|units)\b|\bpk\s*-?\s*(\d{1,2})\b|\(\s*(\d{1,2})\s*[x×]\s*/i.exec(String(t || '')); const n = r ? +(r[1] || r[2] || r[3] || r[4] || r[5] || r[6]) : 1; return n >= 1 && n <= 50 ? n : 1; };
+  const byAsin = {}, byBc = {};
+  Object.values(c.lots).forEach((p) => { if (!p || bestSlab(p) == null) return;
+    if (p.asin) byAsin[String(p.asin).trim().toUpperCase()] = p;
+    const b = strip(p.barcode); if (b.length >= 8) (byBc[b] = byBc[b] || []).push(p); });
+  const add = {}, now = new Date().toISOString(); let n = 0;
+  for (const x of inv) {
+    const A = String(x.asin).toUpperCase(); if (c.map[A] || add[A]) continue;
+    if (packOf(x.name) > 1) continue;                                  // pack listing -> page "check pack"
+    let p = byAsin[A], src = 'auto-lots-asin';
+    if (!p) { const bc = strip((known[A] || [])[1]); const hits = bc.length >= 8 ? (byBc[bc] || []) : []; if (hits.length === 1) { p = hits[0]; src = 'auto-barcode'; } }
+    if (!p || packOf(p.name) > 1) continue;
+    add[A] = { code: String(p.code), name: p.name || '', vendorName: 'LOTS', parts: [{ code: String(p.code), name: p.name || '', qty: 1 }], savedAt: now, source: src };
+    n++;
+  }
+  if (!n) { console.log('Auto-mapping: no new exact LOTS match.'); return; }
+  const A0 = dbMain.collection('aikm_admin');
+  await A0.doc('spapiAsinLotsMap').set({ map: add, savedAt: now }, { merge: true }).catch(() => A0.doc('spapiAsinLotsMap2').set({ map: add, savedAt: now }, { merge: true }));
+  Object.assign(c.map, add);
+  console.log(`Auto-mapping: ${n} listing(s) mapped to LOTS by exact ASIN / barcode: ${Object.keys(add).slice(0, 15).join(', ')}${n > 15 ? ' ...' : ''}`);
 }
 
 async function runNightlyTaxMrpFix() {

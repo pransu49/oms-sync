@@ -699,6 +699,19 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   -> main brandApproval `amz.<acct>` = JSON [[brand, listings, in stock]] + `amzAt.<acct>` (written only when changed). Pop-up section "Brands live on
   Amazon" (approved = green, else click to approve) + "Approve all N" / "Approve N with stock". Nothing is approved automatically. Env BRAND_SYNC=off stops it.
   Firebase: +1 SP-API read + 1 main read per full run, writes only on change.
+- **Auto map** (owner 15 Dec 2026, "auto map with LOTS and vendor which has exact match, and suggested match where applicable"):
+  ROBOT `autoMapExact()` (spapi-sync.js, end of `syncAmazonBrands`, FULL runs): unmapped listings -> LOTS product carrying the ASIN, or Amazon
+  barcode = ONE LOTS barcode; skipped when the Amazon title or the LOTS name is a pack (page "check pack"). Saved in spapiAsinLotsMap (overflow
+  ...2), source `auto-lots-asin` / `auto-barcode`, ONE write per run only when new; never overwrites. Env AUTO_MAP=off. `<acct>_brands` is now v2
+  {asin: [brand, barcode]} (searchCatalogItems includedData summaries + identifiers; old entries re-read once, max 80 calls/run).
+  PAGE `console/auto-map.js` (loader block `aikmAutoMapJs` in amazon-name-search.js - keep it): header button "Auto map · N" (N = unmapped listings
+  of the open account). On load (exact-only pass, no fuzzy = fast) it saves exact matches incl. VENDOR purchase-bill items with the same barcode.
+  Pop-up groups: Exact · check pack (same barcode, Amazon pack, qty pre-filled) / Strong (same size + name score >= 65%) / Possible (>= 50%, size not
+  mismatched) / No match / Not this (localStorage `aikm_automap_skip`) / Mapped now. Up to 3 choices per row (page's topMatches over LOTS
+  allPrepped + pbPrepped vendors), qty box, Accept / Map by hand (openSpapiMatchModal, z 1700) / Not this, tick + "Accept N ticked", "Tick best
+  matches" (same size + 70%+). Name scores are rough (live check: Neopeptine -> Honitus at 62%) - suggestions are NEVER saved without a click.
+  Saves build the same records as saveSpapiBundle / saveSpapiVendor (source auto-exact / suggest-accepted) in ONE fsMerge. Firebase: page 1 SP-API read
+  per account (10 min cache) + 1 write per batch; robot 0 extra reads.
 - **Payments & Claims tab look** (owner 13 Dec 2026, "more premium and aligned"): tab label without the typed "₹" (rupee SVG `ti-currency-rupee` added to
   the ultra-skin icon map), and the "Payments & claims / Return not received · Easy Ship" switch (`.rn-sw` in `return-not-received.js`) is a segmented
   control with SVG icons + red count badge. Design only, 0 Firebase.
