@@ -2590,17 +2590,20 @@
   var P = "html body .smn-p";
   css.textContent =
     "html body .ap-act .ap-act-in>button.smn-b{gap:8px!important}" +
-    "html body .ap-act .ap-act-in>button.smn-b .smn-c{all:unset;margin-left:2px;min-width:18px;height:18px;padding:0 6px;border-radius:9px;background:#E5484D;color:#fff;font:700 11px Inter,sans-serif;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}" +
-    "html body .ap-act .ap-act-in>button.smn-b .smn-c:empty{display:none}" +
-    "html body .ap-act .ap-act-in>button.smn-b .smn-v{opacity:.6;font-size:10px;margin-left:2px}" +
+    "html body .ap-act .ap-act-in>button.smn-b>i{all:unset!important;display:inline-flex!important;align-items:center;font-style:normal}" +
+    "html body .ap-act .ap-act-in>button.smn-b>i.smn-c{all:unset!important;margin-left:2px;min-width:18px;height:18px;padding:0 6px;border-radius:9px;background:#E5484D;color:#fff;font:700 11px Inter,sans-serif;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}" +
+    "html body .ap-act .ap-act-in>button.smn-b>i.smn-c:empty{display:none!important}" +
+    "html body .ap-act .ap-act-in>button.smn-b>i.smn-v{opacity:.65;margin-left:-2px}html body .ap-act .ap-act-in>button.smn-b>i.smn-v svg{width:14px;height:14px}" +
     "html body .ap-act .ap-act-in>button.smn-b.on{background:rgba(255,255,255,.12)!important;color:#fff!important}" +
-    "html body .ap-act .ap-act-in>button.smn-gold{background:linear-gradient(135deg,#F0D795,#C9A24B 52%,#A88232)!important;color:#0F1E35!important;font-weight:600}" +
+    "html body .ap-act .ap-act-in>button.smn-gold{background:linear-gradient(135deg,#F0D795,#C9A24B 52%,#A88232)!important;color:#0F1E35!important;font-weight:600}html body .ap-act .ap-act-in>button.smn-gold .ap-ic{color:#0F1E35!important}" +
     P + "{position:fixed;z-index:3000;min-width:320px;background:#fff;border:1px solid #E7E1D3;border-radius:14px;box-shadow:0 18px 48px rgba(15,30,53,.22);padding:8px;display:none;font-family:Inter,sans-serif}" +
     P + ".on{display:block}" +
     P + " .smn-h{font:600 11px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#9A8F78;padding:6px 10px 8px}" +
     P + ">button{all:unset!important;box-sizing:border-box!important;display:flex!important;align-items:center!important;gap:10px!important;width:100%!important;padding:9px 10px!important;border-radius:9px!important;cursor:pointer!important;color:#0F1E35!important;font:500 14px Inter,sans-serif!important;height:auto!important;margin:0!important;background:transparent!important;border:0!important;box-shadow:none!important;transform:none!important;position:relative!important}" +
     P + ">button::before,"+P+">button::after{display:none!important}" +
     P + ">button:hover{background:#F6F1E6!important}" +
+    "html body div.smn-p>button#llOpen,html body div.smn-p>button#cfOpen,html body div.smn-p>button#noOpen,html body div.smn-p>button#amOpen,html body div.smn-p>button#aaOpen{background:transparent!important;color:#0F1E35!important;border:0!important;box-shadow:none!important}html body div.smn-p>button#llOpen:hover,html body div.smn-p>button#cfOpen:hover,html body div.smn-p>button#noOpen:hover,html body div.smn-p>button#amOpen:hover,html body div.smn-p>button#aaOpen:hover{background:#F6F1E6!important}" +
+    P + ">button>svg{flex:none;width:28px!important;height:28px!important;padding:6px;box-sizing:border-box;border-radius:8px;background:#FBF4E4;color:#A88232}" +
     P + ">button .ap-ic{color:#A88232!important;display:inline-flex!important;width:28px;height:28px;border-radius:8px;background:#FBF4E4;align-items:center;justify-content:center;flex:none}" +
     P + ">button .smn-t{display:flex;flex-direction:column;gap:1px;flex:1;min-width:0}" +
     P + ">button .smn-t small{font:400 12px Inter,sans-serif;color:#7A7160;white-space:normal}" +
@@ -2618,7 +2621,7 @@
     var first = row.querySelector(".ap-tsearch") || row.querySelector(".ap-act-sp") || null;
     MENUS.forEach(function (M) {
       var b = document.createElement("button"); b.type = "button"; b.className = "smn-b" + (M.gold ? " smn-gold" : ""); b.id = "smn_" + M.k;
-      b.innerHTML = '<span class="ap-ic">' + SV(M.ic) + '</span>' + M.t + '<span class="smn-c"></span><span class="smn-v">▾</span>';
+      b.innerHTML = '<span class="ap-ic">' + SV(M.ic) + '</span>' + M.t + '<i class="smn-c"></i><i class="smn-v">' + SV('<path d="M6 9l6 6 6-6"/>') + '</i>';
       b.title = M.t;
       row.insertBefore(b, first);
       var p = document.createElement("div"); p.className = "smn-p"; p.id = "smnp_" + M.k;
