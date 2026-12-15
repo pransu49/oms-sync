@@ -682,6 +682,17 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
 - **Pick the ASIN to list** (owner 9 Dec 2026): in the Add ASIN name search each ASIN under a product (`statusHtml()`) is a button (`data-pa`); click =
   product selected + `sel.asin` -> "List selected" saves the request by THAT ASIN (`spapiAddAsin/<acct>_<ASIN>`, barcode null, `lotsBarcode`,
   `pickedAsin:true`) instead of the barcode lookup (which takes the ASIN already listed on the account, else Amazon's first match). Click again = undo.
+- **Approved brands per account** (owner 15 Dec 2026, "approve brand name in each account, so we push only approved products for listing in that
+  account"): header button "Approved brands" (`console/brand-approval.js`, loader block `aikmBrandApprovalJs` in `amazon-name-search.js` - keep it).
+  Main `aikm_admin/brandApproval` {a:{<acct>:{<key>:{n,at}}}, at}; key = lower case letters+digits. Account WITH a list = only those brands;
+  EMPTY list = every brand (old behaviour). Match rule (page `aikmBrands.ok` = robot `brandApproved`): equal, or one starts with the other (4+ letters).
+  Pop-up: accounts left (count / "All brands allowed"), add box (paste many), approved chips (x remove, Remove all), Copy from account,
+  "Add brands already listed here" (open account's listings -> saved LOTS mappings -> LOTS brand), LOTS catalogue brands as click-to-approve.
+  Enforced: Add ASIN name search (`brandOk()` in amazon-name-search.js: red tag "Brand X not approved", row can't be selected; listed products
+  = relist, allowed) and the robot (`applyAddAsinRequests`: Amazon catalogue brand -> status `brand_not_approved` + `brand`, except relists /
+  FBA / source relist-gone, dash-relist; `applyPendingNewListings`: typed brand). Request list row gets "Approve brand & retry". Pasted ASINs in the
+  ASIN box are checked by the robot only (page doesn't know Amazon's brand). Firebase: page 1 main read per open (5 min cache), 1 write per change;
+  robot +1 main read per run only when Add ASIN / new-listing requests wait.
 - **Payments & Claims tab look** (owner 13 Dec 2026, "more premium and aligned"): tab label without the typed "₹" (rupee SVG `ti-currency-rupee` added to
   the ultra-skin icon map), and the "Payments & claims / Return not received · Easy Ship" switch (`.rn-sw` in `return-not-received.js`) is a segmented
   control with SVG icons + red count badge. Design only, 0 Firebase.

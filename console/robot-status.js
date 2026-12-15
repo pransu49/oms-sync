@@ -65,6 +65,7 @@
     if (st === "applied") return (type === "price" || type === "mrp") ? ["s", "Sent to Amazon · checking"] : type === "gst" ? ["l", "Sent to Amazon ✓"] : ["l", "Done ✓"];
     if (st === "failed" || st === "error") return ["f", "Failed"];
     if (/^needs_|^checked$/.test(st)) return ["a", { needs_price: "Needs a sale price", needs_cost: "Needs a cost / mapping", needs_info: "Amazon needs more details", needs_mrp: "Needs MRP", checked: "Checked - press Create" }[st] || st];
+    if (st === "brand_not_approved") return ["a", "Brand not approved on this account"];
     if (st === "submitted") return ["s", "Sent to Amazon · waiting for ASIN"];
     if (/^(deleted|done|listed|exists|flagged_for_manual_action)$/.test(st)) return st === "exists" ? ["a", "Already on Amazon - use Add ASIN"] : st === "flagged_for_manual_action" ? ["a", "Do it by hand"] : ["l", st === "deleted" ? "Deleted ✓" : "Done ✓"];
     return ["s", st];

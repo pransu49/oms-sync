@@ -179,13 +179,16 @@
       var st = r.querySelector(".aa-sts"); if (st) st.outerHTML = statusHtml(h) || "";
     }
     function ypHtml(i, sel) { return '<label class="aa-yp' + (sel.bad ? " bad" : "") + '" title="Your sale price - required (owner 23 Nov 2026: no auto price). Must still earn ₹15 or 10% per order.">₹<input data-yp="' + i + '" inputmode="decimal" placeholder="price" value="' + esc(sel.price || "") + '"></label>'; }
+    // Approved brands (owner 15 Dec 2026): false = this account has a brand list and the product's brand is not on it (relists of listed products allowed)
+    function brandOk(h) { try { if (h.listed || !window.aikmBrands) return null; return window.aikmBrands.ok(acct(), h.p.brand || ""); } catch (e) { return null; } }
     function toggle(i) {
       var h = hits[i]; if (!h || !h.ok) return;
+      if (!pick.has(h.k) && brandOk(h) === false) return toast("Brand " + (h.p.brand || "unknown") + " is not approved on this account - open Approved brands to allow it", true);
       if (pick.has(h.k)) pick.delete(h.k); else pick.set(h.k, { p: h.p, price: "" });
       updateRow(i); bulkBtn();
     }
     function selectAll() {
-      var ok = hits.filter(function (h) { return h.ok; }); if (!ok.length) return;
+      var ok = hits.filter(function (h) { return h.ok && brandOk(h) !== false; }); if (!ok.length) return;
       var all = ok.every(function (h) { return pick.has(h.k); });
       ok.forEach(function (h) { all ? pick.delete(h.k) : (pick.has(h.k) || pick.set(h.k, { p: h.p, price: "" })); });
       hits.forEach(function (h, i) { updateRow(i); }); bulkBtn();
@@ -295,7 +298,8 @@
           isNaN(st) ? "" : (st > 0 ? '<span class="aa-dot in">' + st + " in stock</span>" : '<span class="aa-dot out">Out of stock</span>'),
           h.p.barcode ? '<span class="mono">' + esc(h.p.barcode) + "</span>" : "", h.p.asin ? '<span class="mono">' + esc(h.p.asin) + "</span>" : "",
           !h.p.barcode && !h.p.asin ? "Code " + esc(h.p.code) : ""].filter(Boolean).join("");
-        var tag = !h.ok ? '<span class="aa-tag no">No barcode / ASIN</span>' : h.listed ? '<span class="aa-tag re">Listed · will relist</span>' : "";
+        var bOk = brandOk(h);   // owner 15 Dec 2026: approved brands per account (console/brand-approval.js)
+        var tag = !h.ok ? '<span class="aa-tag no">No barcode / ASIN</span>' : bOk === false ? '<span class="aa-tag bn" title="Approve this brand in Approved brands to list it on this account">Brand ' + esc(h.p.brand || "unknown") + " not approved</span>" : h.listed ? '<span class="aa-tag re">Listed · will relist</span>' : "";
         h.P = pricing(h.p); var sel = pick.get(h.k);
         var prc = '<div class="aa-pr" data-pr="' + i + '">' + priceHtml(h, sel) + "</div>";
         var yp = sel ? ypHtml(i, sel) : "";
@@ -2205,6 +2209,17 @@
     var __u = "https://cdn.jsdelivr.net/gh/pransu49/oms-sync@" + ref + "/console/robot-status.js" + (ref === "main" ? "?v=" + Math.floor(Date.now() / 6e5) : ""); if (ref === "main") { /* jsDelivr @main can lag hours behind (owner 20 Nov 2026): take the file straight from GitHub (5-min cache), CDN if that fails */ fetch("https://raw.githubusercontent.com/pransu49/oms-sync/main/console/robot-status.js?t=" + Math.floor(Date.now() / 6e4)).then(function (r) { if (!r.ok) throw 0; return r.text(); }).then(function (t) { s.src = URL.createObjectURL(new Blob([t], { type: "text/javascript" })); }).catch(function () { s.src = __u; }); } else s.src = __u; s.onerror = function () { if (ref !== "main") { s.remove(); add("main"); } }; /* brand-new version not on the CDN yet -> latest saved copy */ document.head.appendChild(s); }
   var done = false, t = setTimeout(function () { if (!done) { done = true; add("main"); } }, 4000);
   fetch("https://api.github.com/repos/pransu49/oms-sync/commits?path=console/robot-status.js&per_page=1")
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (j) { if (done) return; done = true; clearTimeout(t); add(j && j[0] && j[0].sha ? j[0].sha : "main"); })
+    .catch(function () { if (!done) { done = true; clearTimeout(t); add("main"); } });
+} catch (e) {} })();
+
+/* ===== DO NOT REMOVE — loads "Approved brands" (brand list per account, only those brands are listed - console/brand-approval.js, owner 15 Dec 2026). Keep this block when replacing amazon-name-search.js. ===== */
+(function () { try { if (document.getElementById("aikmBrandApprovalJs")) return;
+  function add(ref) { if (document.getElementById("aikmBrandApprovalJs")) return; var s = document.createElement("script"); s.id = "aikmBrandApprovalJs"; s.defer = true;
+    var __u = "https://cdn.jsdelivr.net/gh/pransu49/oms-sync@" + ref + "/console/brand-approval.js" + (ref === "main" ? "?v=" + Math.floor(Date.now() / 6e5) : ""); if (ref === "main") { /* jsDelivr @main can lag hours behind (owner 20 Nov 2026): take the file straight from GitHub (5-min cache), CDN if that fails */ fetch("https://raw.githubusercontent.com/pransu49/oms-sync/main/console/brand-approval.js?t=" + Math.floor(Date.now() / 6e4)).then(function (r) { if (!r.ok) throw 0; return r.text(); }).then(function (t) { s.src = URL.createObjectURL(new Blob([t], { type: "text/javascript" })); }).catch(function () { s.src = __u; }); } else s.src = __u; s.onerror = function () { if (ref !== "main") { s.remove(); add("main"); } }; /* brand-new version not on the CDN yet -> latest saved copy */ document.head.appendChild(s); }
+  var done = false, t = setTimeout(function () { if (!done) { done = true; add("main"); } }, 4000);
+  fetch("https://api.github.com/repos/pransu49/oms-sync/commits?path=console/brand-approval.js&per_page=1")
     .then(function (r) { return r.ok ? r.json() : null; })
     .then(function (j) { if (done) return; done = true; clearTimeout(t); add(j && j[0] && j[0].sha ? j[0].sha : "main"); })
     .catch(function () { if (!done) { done = true; clearTimeout(t); add("main"); } });

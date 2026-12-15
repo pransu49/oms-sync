@@ -2736,6 +2736,24 @@ async function mapByLotsAsin(asin) {
   console.log(`Add ASIN: ${A} = LOTS ${p.code} (${p.name}) from the LOTS catalogue ASIN - mapped.`);
   return p;
 }
+// ── Approved brands per account (owner 15 Dec 2026: "push only approved products for listing in that account") ──
+// main aikm_admin/brandApproval { a: { <acct>: { <key>: { n, at } } } } - set on the Amazon page (console/brand-approval.js).
+// An account WITH a list lists only those brands; an empty list = every brand. Same match rule as the page: equal, or one starts with
+// the other (4+ letters). 1 main read per run, only when there are Add ASIN / new-listing requests.
+let BRAND_CACHE = null;
+async function brandList() {
+  if (BRAND_CACHE) return BRAND_CACHE;
+  try { const d = await dbMain.collection('aikm_admin').doc('brandApproval').get(); const m = ((d.exists && d.data().a) || {})[ACCOUNT_LABEL] || {};
+    BRAND_CACHE = Object.keys(m); } catch (e) { console.warn('Approved brands not read (all brands allowed this run):', e.message || e); BRAND_CACHE = []; }
+  return BRAND_CACHE;
+}
+const brandKey = (b) => String(b || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+async function brandApproved(brand) {
+  const l = await brandList(); if (!l.length) return true;
+  const b = brandKey(brand); if (!b) return false;
+  return l.some((k) => k === b || (k.length >= 4 && b.startsWith(k)) || (b.length >= 4 && k.startsWith(b)));
+}
+
 async function applyAddAsinRequests(sellerId) {
   const snap = await db.collection('spapiAddAsin').where('account', '==', ACCOUNT_LABEL).where('status', '==', 'pending').limit(15).get();
   // Owner, 24 Oct 2026: a "Needs cost" row whose ASIN has been mapped since is retried automatically (no Retry click needed)
@@ -2776,6 +2794,10 @@ async function applyAddAsinRequests(sellerId) {
       const name = sm.itemName || r.name || asin;
       const imgSet = (cat.images || [])[0], img = imgSet && (imgSet.images || []).find((x) => x.variant === 'MAIN');
       if (!productType) { await done({ status: 'failed', name, error: 'Amazon has no product type for this ASIN - it may not be sellable in India.' }); continue; }
+      // our own approved-brand list for this account (relists of a product already listed here are not stopped)
+      const brand = String(sm.brand || ((ca.brand || [])[0] || {}).value || '').trim();
+      if (!oldOnes.length && !fbaOnes.length && !['relist-gone', 'dash-relist'].includes(r.source) && !(await brandApproved(brand))) {
+        await done({ status: 'brand_not_approved', name, brand: brand || null, img: img ? img.link : null, error: `Brand "${brand || 'unknown'}" is not in this account's approved brands. Approve it in Approved brands (Amazon page) and press Retry.` }); continue; }
       // 2) can we sell it?
       let restricted = null;
       try {
@@ -2944,6 +2966,7 @@ async function applyPendingNewListings(sellerId) {
       const title = String(r.title || '').trim(), brand = String(r.brand || '').trim();
       const mrp = Number(r.mrp) || 0, price = Number(r.price) || 0, qty0 = Math.max(0, Math.min(999, parseInt(r.qty, 10) || 0));
       if (!title || !brand || !mrp || !price) { await done({ status: 'needs_info', error: 'Name, brand, MRP and selling price are needed.', issues: [] }); continue; }
+      if (!(await brandApproved(brand))) { await done({ status: 'brand_not_approved', error: `Brand "${brand}" is not in this account's approved brands. Approve it in Approved brands (Amazon page), then send again.`, issues: [] }); continue; }
       if (price > mrp) { await done({ status: 'needs_info', error: `Selling price ₹${price} is above MRP ₹${mrp}.`, issues: [] }); continue; }
       const barcode = String(r.barcode || '').replace(/\D/g, '');
       // 1) already on Amazon? -> just add our offer to that ASIN (Add ASIN robot), no new product
