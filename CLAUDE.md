@@ -693,6 +693,12 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   FBA / source relist-gone, dash-relist; `applyPendingNewListings`: typed brand). Request list row gets "Approve brand & retry". Pasted ASINs in the
   ASIN box are checked by the robot only (page doesn't know Amazon's brand). Firebase: page 1 main read per open (5 min cache), 1 write per change;
   robot +1 main read per run only when Add ASIN / new-listing requests wait.
+  FROM AMAZON (owner 15 Dec 2026, "fetch already approved brand list from Amazon"): there is NO API for Seller Central's approved-brands page
+  (Selling application status). `syncAmazonBrands()` in spapi-sync.js (FULL runs, after the nightly fix) reads the Amazon catalogue brand of every
+  ASIN the account lists (searchCatalogItems 20/call, only NEW ASINs, max 80 calls/run; memory `spapiSnapshots/<acct>_brands` {b: JSON {asin: brand}})
+  -> main brandApproval `amz.<acct>` = JSON [[brand, listings, in stock]] + `amzAt.<acct>` (written only when changed). Pop-up section "Brands live on
+  Amazon" (approved = green, else click to approve) + "Approve all N" / "Approve N with stock". Nothing is approved automatically. Env BRAND_SYNC=off stops it.
+  Firebase: +1 SP-API read + 1 main read per full run, writes only on change.
 - **Payments & Claims tab look** (owner 13 Dec 2026, "more premium and aligned"): tab label without the typed "₹" (rupee SVG `ti-currency-rupee` added to
   the ultra-skin icon map), and the "Payments & claims / Return not received · Easy Ship" switch (`.rn-sw` in `return-not-received.js`) is a segmented
   control with SVG icons + red count badge. Design only, 0 Firebase.

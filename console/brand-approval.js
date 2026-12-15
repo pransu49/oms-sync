@@ -40,7 +40,8 @@
     var b = key(brand); if (!b) return false;
     return l.some(function (x) { return x.k === b || (x.k.length >= 4 && b.indexOf(x.k) === 0) || (b.length >= 4 && x.k.indexOf(b) === 0); });
   }
-  window.aikmBrands = { load: load, ok: ok, list: listOf, key: key, approve: approve, data: function () { return D; } };
+  function amzOf(a) { try { return JSON.parse(((D.amz || {})[a]) || "[]") || []; } catch (e) { return []; } }
+  window.aikmBrands = { load: load, ok: ok, list: listOf, key: key, approve: approve, amz: amzOf, data: function () { return D; } };
 
   function approve(a, names) {
     var db = mdb(); if (!db) return Promise.reject(new Error("Not connected - reload the page"));
@@ -143,6 +144,13 @@
         try { var n = await approve(cur, names); $("baIn").value = ""; toast("✓ " + n + " brand" + (n === 1 ? "" : "s") + " approved"); } catch (err) { toast("⚠ Not saved: " + (err.message || err), true); }
         return;
       }
+      t = e.target.closest("[data-amzall]"); if (t) {
+        var al = amzOf(cur).filter(function (x) { return t.dataset.amzall === "all" || x[2] > 0; }).map(function (x) { return x[0]; });
+        if (!al.length) return toast("Nothing to approve", true);
+        if (!confirm("Approve " + al.length + " brands that are live on Amazon for " + nameOf(cur) + "?\nAfter this, " + nameOf(cur) + " lists ONLY approved brands.")) return;
+        try { var n4 = await approve(cur, al); toast("✓ " + n4 + " brands from Amazon approved"); } catch (err) { toast("⚠ Not saved: " + (err.message || err), true); }
+        return;
+      }
       if (e.target.closest("#baSell")) {
         var sb = sellingBrands(); if (!sb.length) return toast("No mapped products with a brand found on this account yet", true);
         try { var n2 = await approve(cur, sb); toast("✓ " + n2 + " brands of products already listed here approved"); } catch (err) { toast("⚠ Not saved: " + (err.message || err), true); }
@@ -178,10 +186,25 @@
       '<div class="ba-sec"><h4>Add brands<i></i></h4><div class="ba-add"><textarea id="baIn" placeholder="Type a brand, or paste many (one per line or comma separated)… e.g. Dettol, Colgate, Tata"></textarea><button type="button" class="ba-btn pri" id="baAdd">✓ Approve</button></div>' +
       '<div class="ba-tools" style="margin:10px 0 0">' + (cur === acct() ? '<button type="button" class="ba-btn sm" id="baSell" title="Approve the brands of products already listed on this account (from the saved mappings)">Add brands already listed here</button>' : "") +
       (others.length ? '<select class="ba-sel" id="baFrom"><option value="">Copy from account…</option>' + others.map(function (a) { return '<option value="' + a[0] + '">' + esc(a[1]) + " (" + listOf(a[0]).length + ")</option>"; }).join("") + '</select><button type="button" class="ba-btn sm" id="baCopy">Copy</button>' : "") + "</div></div>" +
+      amzHtml() +
       '<div class="ba-sec"><h4>Approved on ' + esc(nameOf(cur)) + " · " + n + '<i></i></h4><div class="ba-tools"><input class="ba-q" id="baQ" placeholder="Search approved brands" value="' + esc(q) + '">' +
       (n ? '<button type="button" class="ba-btn sm red" id="baClear" style="margin-left:auto">Remove all</button>' : "") + '</div><div class="ba-chips" id="baChips"></div></div>' +
       '<div class="ba-sec"><h4>Brands in your LOTS catalogue · click to approve<i></i></h4><div class="ba-tools"><input class="ba-q" id="baSQ" placeholder="Search brands" value="' + esc(sq) + '"></div><div class="ba-chips" id="baSug"></div></div>';
     drawChips(); drawSug();
+  }
+  function amzHtml() {
+    var l = amzOf(cur), at2 = ((D.amzAt || {})[cur]) || 0;
+    if (!l.length) return '<div class="ba-sec"><h4>Brands live on Amazon<i></i></h4><div class="ba-empty">Not read yet - the robot reads the brand of every listing of this account from Amazon at its next full sync (every 2 hours).</div></div>';
+    var have = {}; listOf(cur).forEach(function (x) { have[x.k] = 1; });
+    var isOk = function (b) { var k = key(b); return listOf(cur).some(function (x) { return x.k === k || (x.k.length >= 4 && k.indexOf(x.k) === 0) || (k.length >= 4 && x.k.indexOf(k) === 0); }); };
+    var notYet = l.filter(function (x) { return !isOk(x[0]); }), stockN = notYet.filter(function (x) { return x[2] > 0; }).length;
+    return '<div class="ba-sec"><h4>Brands live on Amazon · ' + l.length + ' (from Amazon, ' + (at2 ? new Date(at2).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "") + ')<i></i></h4>' +
+      '<div class="ba-tools">' + (notYet.length ? '<button type="button" class="ba-btn sm pri" data-amzall="all">✓ Approve all ' + notYet.length + '</button>' +
+        (stockN && stockN < notYet.length ? '<button type="button" class="ba-btn sm" data-amzall="stock">Approve ' + stockN + ' with stock</button>' : "") : '<span class="ba-empty">✓ All brands live on Amazon are approved</span>') +
+      '<span class="ba-empty" style="margin-left:auto">Amazon brand of every listing on this account · N = listings</span></div><div class="ba-chips">' +
+      l.map(function (x) { var ok2 = isOk(x[0]);
+        return ok2 ? '<span class="ba-c" style="background:#E6F3EC;border-color:#BFE3CE;color:#14532D;padding-right:12px" title="Approved">✓ ' + esc(x[0]) + ' <em style="font-style:normal;color:#5E8F72;font-size:11px">' + x[1] + "</em></span>"
+          : '<button type="button" class="ba-s" data-sg="' + esc(x[0]) + '" title="' + x[1] + " listings, " + x[2] + ' in stock - click to approve">+ ' + esc(x[0]) + " <em>" + x[1] + "</em></button>"; }).join("") + "</div></div>";
   }
   function drawChips() {
     var s = key(q), l = listOf(cur).filter(function (x) { return !s || x.k.indexOf(s) >= 0; });

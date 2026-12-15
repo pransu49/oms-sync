@@ -670,6 +670,47 @@ const TAX_CODE_RATE = {
 // sale price not above the LOTS MRP. GST: LOTS rate must be a current slab (0/0.25/3/5/18/40). HSN: Amazon missing or different
 // (Amazon's longer code that starts with the LOTS code counts as a match). Max 250 MRP + 250 GST/HSN per account per night.
 // Firebase: per account per night 1 read + 1 write (state doc spapiSnapshots/<acct>_autoFix) + 1 write per queued fix.
+// ── Brands live on Amazon per account (owner 15 Dec 2026, "fetch already approved brand list from Amazon") ──
+// Amazon has NO API for the Seller Central "Selling application status" (approved brands) page, so the robot uses what Amazon itself
+// accepted: the Amazon catalogue brand of every ASIN this account has a listing for (searchCatalogItems, 20 ASINs per call).
+// Brand per ASIN is remembered in spapiSnapshots/<acct>_brands {b: JSON {asin: brand}} - only NEW ASINs are looked up (max 80 calls/run).
+// Result: main aikm_admin/brandApproval  amz.<acct> = JSON [[brand, listings, in stock]], amzAt.<acct>. Shown in the page's
+// Approved brands pop-up ("Brands live on Amazon" + "Approve all"). Full runs only. Firebase: 1 read per full run, writes only when changed.
+async function syncAmazonBrands() {
+  if (SYNC_MODE !== 'full' || String(process.env.BRAND_SYNC || 'on') === 'off') return;
+  const ref = db.collection(SNAP_COL).doc(`${ACCOUNT_LABEL}_brands`), d0 = await ref.get();
+  let known = {}; try { known = JSON.parse((d0.exists && d0.data().b) || '{}') || {}; } catch (e) { known = {}; }
+  const inv = Object.values(SNAP.inventory || {}).filter((x) => x && x.account === ACCOUNT_LABEL && /^[A-Z0-9]{10}$/.test(String(x.asin || '')));
+  const asins = [...new Set(inv.map((x) => String(x.asin)))];
+  const need = asins.filter((a) => known[a] == null);
+  let calls = 0, added = 0;
+  for (let i = 0; i < need.length && calls < 80; i += 20, calls++) {
+    const chunk = need.slice(i, i + 20);
+    try {
+      const res = await spClient.callAPI({ operation: 'searchCatalogItems', endpoint: 'catalogItems', options: { version: '2022-04-01' },
+        query: { marketplaceIds: [MARKETPLACE_ID], identifiers: chunk, identifiersType: 'ASIN', includedData: ['summaries'], pageSize: 20 } });
+      const items = res.items || res.payload?.items || [];
+      const got = {};
+      items.forEach((it) => { const sm = (it.summaries || []).find((x) => x.marketplaceId === MARKETPLACE_ID) || (it.summaries || [])[0] || {};
+        got[it.asin] = String(sm.brand || sm.brandName || '').replace(/\s+/g, ' ').trim(); });
+      chunk.forEach((a) => { known[a] = got[a] != null ? got[a] : ''; if (got[a]) added++; });
+    } catch (e) { console.warn('Brand lookup failed (next run retries):', e.message || e); break; }
+    await new Promise((r) => setTimeout(r, 600));
+  }
+  // forget ASINs we no longer list (keeps the doc small)
+  const live = new Set(asins); Object.keys(known).forEach((a) => { if (!live.has(a)) delete known[a]; });
+  const json = JSON.stringify(known);
+  if (!d0.exists || d0.data().b !== json) await ref.set({ b: json, at: Date.now() });
+  // brand -> [listings, in stock]
+  const agg = {};
+  inv.forEach((x) => { const b = known[x.asin]; if (!b) return; const k = b.toLowerCase().replace(/[^a-z0-9]/g, ''); if (!k) return;
+    const g = agg[k] || (agg[k] = [b, 0, 0]); g[1]++; if (Number(x.quantity) > 0) g[2]++; });
+  const list = Object.values(agg).sort((a, b) => b[1] - a[1]), out = JSON.stringify(list);
+  const bdoc = dbMain.collection('aikm_admin').doc('brandApproval'), cur = await bdoc.get(), prev = cur.exists ? ((cur.data().amz || {})[ACCOUNT_LABEL] || '') : '';
+  if (prev !== out) await bdoc.set({ amz: { [ACCOUNT_LABEL]: out }, amzAt: { [ACCOUNT_LABEL]: Date.now() } }, { merge: true });
+  console.log(`Brands on Amazon: ${list.length} brands across ${asins.length} ASINs (${added} new ASIN brands read, ${Math.max(0, need.length - calls * 20)} left for later runs).`);
+}
+
 async function runNightlyTaxMrpFix() {
   if (SYNC_MODE !== 'full' || String(process.env.NIGHTLY_FIX || 'on') === 'off') return;
   const IST = 5.5 * 3600e3, ist = new Date(Date.now() + IST), day = ist.toISOString().slice(0, 10), hr = ist.getUTCHours();
@@ -3805,6 +3846,7 @@ async function runSync() {
   console.log('Step 3a2: removing listings that no longer exist on Amazon...');
   await pruneRemovedListings(asinsFromInventory).catch((e) => console.warn('Prune skipped (sync continues):', e.message || e));
   await runNightlyTaxMrpFix().catch((e) => console.warn('Nightly MRP/GST fix skipped (sync continues):', e.message || e));
+  await syncAmazonBrands().catch((e) => console.warn('Brands on Amazon skipped (sync continues):', e.message || e));
 
   console.log('Step 3b: saving compact snapshot for the Amazon page...');
   await writeSnapshot();
