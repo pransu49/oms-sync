@@ -19,11 +19,15 @@
   var strip = function (x) { return String(x || "").replace(/\D/g, "").replace(/^0+/, ""); };
   var SKIP_KEY = "aikm_automap_skip";
   var skip = {}; try { skip = JSON.parse(localStorage.getItem(SKIP_KEY) || "{}") || {}; } catch (e) {}
-  var EAN = {}, eanAt = {}, rows = [], view = "pack", q = "", sel = new Set(), done = {}, busy = false, autoRanFor = {};
+  var EAN = {}, eanAt = {}, rows = [], view = "pack", q = "", sel = new Set(), done = {}, busy = false, autoRanFor = {}, SRC = null;   // SRC = {label, items} = an outside list (OMS "Not linked")
 
   /* ---- data ---- */
+  var ACCTS = ["praso", "sastastore", "vishal", "munda", "aikm"];
   function loadEan(force) {
-    var a = acct(); if (!force && eanAt[a] && Date.now() - eanAt[a] < 6e5) return Promise.resolve(EAN[a]);
+    if (SRC) return Promise.all(ACCTS.map(function (x) { return loadEanFor(x, force); })).then(function (l) { var u = {}; l.forEach(function (m) { Object.assign(u, m); }); return (EAN.__all = u); });
+    return loadEanFor(acct(), force);
+  }
+  function loadEanFor(a, force) { if (!force && eanAt[a] && Date.now() - eanAt[a] < 6e5) return Promise.resolve(EAN[a]);
     var db = typeof fbDbSpapi !== "undefined" ? fbDbSpapi : null; if (!db) return Promise.resolve({});
     return db.collection("spapiSnapshots").doc(a + "_brands").get().then(function (d) {
       var m = {}; try { m = JSON.parse((d.exists && d.data().b) || "{}") || {}; } catch (e) {}
@@ -44,15 +48,15 @@
     return { kind: "l", code: String(x.code), name: x.name, cost: lotsCost(String(x.code)), mrp: lotsMrp(String(x.code)), score: score, size: x.sizeStatus, how: how };
   }
   function build(exactOnly) {
-    var a = acct(), inv = (G("spapiInventoryRaw") || []).filter(function (x) { return x && x.asin && (!x.account || x.account === a); });
-    var map = mapOf(), L = lotsList(), V = vendList(), ean = EAN[a] || {};
+    var a = acct(), inv = SRC ? SRC.items : (G("spapiInventoryRaw") || []).filter(function (x) { return x && x.asin && (!x.account || x.account === a); });
+    var map = mapOf(), L = lotsList(), V = vendList(), ean = SRC ? (EAN.__all || {}) : (EAN[a] || {});
     var byAsin = {}, byBc = {}, vByBc = {};
     L.forEach(function (p) { if (p.asin) byAsin[String(p.asin).trim().toUpperCase()] = p; var b = strip(p.barcode); if (b.length >= 8) (byBc[b] = byBc[b] || []).push(p); });
     V.forEach(function (p) { var b = strip(p.it && p.it.barcode); if (b.length >= 8) (vByBc[b] = vByBc[b] || []).push(p); });
     var seen = {}; rows = [];
     inv.forEach(function (x) {
       var A = String(x.asin).toUpperCase(); if (seen[A] || map[A] || map[x.asin]) return; seen[A] = 1;
-      var r = { asin: A, sku: x.sku, name: x.name || "", img: x.img || "", stock: +x.quantity || 0, price: +x.price || 0, pack: packOf(x.name), cands: [], type: "none", pick: 0, qty: 1 };
+      var r = { asin: A, sku: x.sku, name: x.name || "", img: x.img || "", stock: +x.quantity || 0, price: +x.price || 0, sold: x.sold, pack: packOf(x.name), cands: [], type: "none", pick: 0, qty: 1 };
       // exact
       var ex = null, bc = ean[A];
       if (byAsin[A]) ex = cand(byAsin[A], "LOTS product has this ASIN", 1);
@@ -73,7 +77,7 @@
         r.type = !b ? "none" : (b.size === "match" && b.score >= 0.65 ? "strong" : "possible");
         if (b) { var ip2 = itemPack(b.name); r.qty = ip2 > 1 && r.pack % ip2 === 0 ? r.pack / ip2 : (ip2 >= r.pack ? 1 : r.pack); }
       }
-      if (skip[a + "|" + A] && r.type !== "exact") r.type = "skipped";
+      if (skip[(SRC ? "oms" : a) + "|" + A] && r.type !== "exact") r.type = "skipped";
       rows.push(r);
     });
     var rank = { exact: 0, pack: 1, strong: 2, possible: 3, none: 4, skipped: 5, later: 6 };
@@ -102,7 +106,7 @@
     });
   }
   function autoExact() {
-    var a = acct(); if (autoRanFor[a] || !ready() || !G("pbVend")) return;
+    var a = acct(); if (SRC || autoRanFor[a] || !ready() || !G("pbVend")) return;
     autoRanFor[a] = true;
     loadEan().then(function () {
       build(true);
@@ -161,10 +165,11 @@
     b = document.createElement("button"); b.type = "button"; b.id = "amOpen"; b.className = ref.className || "aa-open";
     b.title = "Auto map: listings with no LOTS / vendor mapping - exact matches are mapped automatically, the rest get suggestions";
     b.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2"/><circle cx="5" cy="18" r="1.4"/></svg><span>Auto map</span>';
-    b.onclick = open; ref.parentNode.insertBefore(b, ref.nextSibling); place(b); return b;
+    b.onclick = function () { open(); }; ref.parentNode.insertBefore(b, ref.nextSibling); place(b); return b;
   }
+  window.aikmAutoMapOpen = function (src) { open(src); };   // OMS inventory "Not linked" list opens it with its own items
   function badge() {
-    var b = btn(); if (!b) return; var n = rows.filter(function (r) { return r.type !== "exact" && r.type !== "skipped"; }).length, x = b.querySelector("b");
+    var b = btn(); if (!b || SRC) return; var n = rows.filter(function (r) { return r.type !== "exact" && r.type !== "skipped"; }).length, x = b.querySelector("b");
     if (n) { if (!x) { x = document.createElement("b"); b.appendChild(x); } if (x.textContent !== String(n)) x.textContent = n; b.title = n + " listings have no mapping yet - click for exact + suggested matches"; }
     else if (x) x.remove();
   }
@@ -179,12 +184,12 @@
       '<button type="button" class="am-x" id="amX" title="Close (Esc)">×</button></div><div class="am-kpi" id="amKpi"></div><div class="am-bar" id="amBar"></div><div class="am-scroll" id="amBody"></div></div></div>');
     o = $("amOv");
     o.addEventListener("click", function (e) {
-      if (e.target === o || e.target.closest("#amX")) { o.style.display = "none"; return; }
+      if (e.target === o || e.target.closest("#amX")) { o.style.display = "none"; if (SRC) { SRC = null; rows = []; try { window.dispatchEvent(new Event("aikm-automap-closed")); } catch (e2) {} } return; }
       var t = e.target.closest("[data-v]"); if (t) { view = t.dataset.v; sel.clear(); draw(); return; }
       t = e.target.closest("[data-o]"); if (t) { var r = rowOf(t.dataset.a); if (r) { r.pick = +t.dataset.o; var c = r.cands[r.pick], ip = itemPack(c.name); r.qty = ip > 1 && r.pack % ip === 0 ? r.pack / ip : (ip >= r.pack ? 1 : r.pack); drawBody(); } return; }
       t = e.target.closest("[data-acc]"); if (t) { accept([t.dataset.acc], t); return; }
       t = e.target.closest("[data-map]"); if (t) { openMap(t.dataset.map); return; }
-      t = e.target.closest("[data-skip]"); if (t) { var k = acct() + "|" + t.dataset.skip; if (skip[k]) delete skip[k]; else skip[k] = Date.now(); try { localStorage.setItem(SKIP_KEY, JSON.stringify(skip)); } catch (e2) {} build(); draw(); badge(); return; }
+      t = e.target.closest("[data-skip]"); if (t) { var k = (SRC ? "oms" : acct()) + "|" + t.dataset.skip; if (skip[k]) delete skip[k]; else skip[k] = Date.now(); try { localStorage.setItem(SKIP_KEY, JSON.stringify(skip)); } catch (e2) {} build(); draw(); badge(); return; }
       if (e.target.closest("#amAccSel")) { accept(Array.from(sel), e.target.closest("#amAccSel")); return; }
       if (e.target.closest("#amTickStrong")) { list().forEach(function (r) { if (r.cands[0] && (r.type === "pack" || (r.cands[0].size === "match" && r.cands[0].score >= 0.7))) sel.add(r.asin); }); drawBody(); drawBar(); return; }
       if (e.target.closest("#amClear")) { sel.clear(); drawBody(); drawBar(); return; }
@@ -207,7 +212,7 @@
   }
   function draw() {
     var nm = acct(); try { nm = (SPAPI_ACCOUNTS.find(function (a) { return a.label === acct(); }) || {}).name || nm; } catch (e) {}
-    $("amAcc").textContent = nm + " · auto map";
+    $("amAcc").textContent = SRC ? SRC.label + " · auto map" : nm + " · auto map";
     var cnt = function (v) { return v === "done" ? Object.keys(done).length : rows.filter(function (r) { return r.type === v; }).length; };
     $("amKpi").innerHTML = VIEWS.map(function (v) { return '<button type="button" class="am-kc' + (view === v[0] ? " on" : "") + '" data-v="' + v[0] + '" style="--c:' + v[2] + '"><span>' + v[1] + "</span><b>" + cnt(v[0]) + "</b><i>" + v[3] + "</i></button>"; }).join("");
     drawBar(); drawBody();
@@ -234,7 +239,7 @@
         var opts = r.cands.length ? r.cands.map(function (c, i) { return optHtml(r, c, i); }).join("") : '<span class="am-tag oo">No LOTS / vendor product with a similar name</span>';
         return '<tr class="' + (sel.has(r.asin) ? "sel" : "") + '">' + (canAcc ? '<td><input type="checkbox" class="am-cb" data-cb="' + r.asin + '"' + (sel.has(r.asin) ? " checked" : "") + "></td>" : "") +
           '<td><div class="am-p">' + (r.img ? '<img src="' + esc(r.img) + '" loading="lazy" alt="">' : '<span class="ph"></span>') + "<div><b>" + esc(r.name) + "</b><small>" + r.asin + " · " + esc(r.sku || "") + "</small>" +
-          (r.pack > 1 ? '<span class="am-tag pk">Pack of ' + r.pack + "</span>" : "") + '<span class="am-tag ' + (r.stock > 0 ? "st" : "oo") + '">' + (r.stock > 0 ? r.stock + " on Amazon" : "0 on Amazon") + "</span>" + (r.price ? '<span class="am-tag oo">₹' + r.price + "</span>" : "") + "</div></div></td>" +
+          (r.pack > 1 ? '<span class="am-tag pk">Pack of ' + r.pack + "</span>" : "") + '<span class="am-tag ' + (r.stock > 0 ? "st" : "oo") + '">' + (SRC ? "OMS stock " + r.stock : r.stock > 0 ? r.stock + " on Amazon" : "0 on Amazon") + "</span>" + (r.sold ? '<span class="am-tag st">' + r.sold + " sold 30d</span>" : "") + (r.price ? '<span class="am-tag oo">₹' + r.price + "</span>" : "") + "</div></div></td>" +
           '<td><div class="am-c">' + opts + "</div></td>" +
           '<td>' + (r.cands.length ? '<label class="am-qty"><span>Qty</span><input type="number" min="1" max="999" value="' + r.qty + '" data-qty="' + r.asin + '"></label>' : "") + "</td>" +
           '<td><div class="am-act">' + (r.cands.length && canAcc ? '<button type="button" class="am-btn sm nv" data-acc="' + r.asin + '">✓ Accept</button>' : "") +
@@ -256,9 +261,10 @@
     var t = setInterval(function () { if (mm && mm.style.display === "none") { clearInterval(t); var m = mapOf(); if (m[asin]) done[asin] = m[asin].name || "mapped"; build(); badge(); o.style.display = "flex"; draw(); } }, 400);
   }
   function refresh() { if ($("amOv") && $("amOv").style.display === "flex") { build(); draw(); } }
-  function open() {
+  function open(src) {
+    SRC = src && src.items ? src : null;
     var o = overlay(); o.style.display = "flex"; sel.clear();
-    $("amBody").innerHTML = '<div class="am-empty">Checking ' + ((G("spapiInventoryRaw") || []).length) + " listings…</div>"; $("amKpi").innerHTML = ""; $("amBar").innerHTML = "";
+    $("amBody").innerHTML = '<div class="am-empty">Checking ' + (SRC ? SRC.items.length : (G("spapiInventoryRaw") || []).length) + " listings…</div>"; $("amKpi").innerHTML = ""; $("amBar").innerHTML = "";
     if (!ready()) { $("amBody").innerHTML = '<div class="am-empty"><b>Still loading the LOTS price list…</b>Try again in a few seconds.</div>'; return; }
     loadEan().then(function () {
       build();

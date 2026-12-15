@@ -1137,6 +1137,75 @@
   })(0);
 } catch (e) {} })();
 
+/* ===== OMS inventory -> "Not linked" LIVE count (owner 15 Dec 2026: "we mapped too many ASINs by hand but the count is not reducing").
+   The list + the 1,429 come from the hourly OMS robot run (oms-inventory-push.js), so a mapping only counted after the next run.
+   Now: rows mapped since then are hidden (switch "Show mapped") and the KPI shows the live number + "N mapped, robot updates within 1 h".
+   Button "Auto map these" opens the Auto map pop-up (console/auto-map.js) on this list: exact LOTS / vendor matches saved at once,
+   suggestions for the rest. Data: the robot's own omsInventory rows (1 + chunks reads, cached 5 min, only on this tab). ===== */
+(function () { try {
+  if (window.__aikmOmiLive) return; window.__aikmOmiLive = true;
+  var data = null, at = 0, loading = null, showMapped = false;
+  function load() {
+    if (loading) return loading;
+    if (data && Date.now() - at < 5 * 60e3) return Promise.resolve(data);
+    var C = fbDbSpapi.collection("spapiSnapshots");
+    loading = C.doc("omsInventory").get().then(function (m) {
+      var n = (m.exists && m.data().chunks) || 0, jobs = [];
+      for (var i = 0; i < n; i++) jobs.push(C.doc("omsInventory_rows_" + i).get());
+      return Promise.all(jobs).then(function (ps) { return { ps: ps, at: m.exists ? (m.data().at || 0) : 0 }; });
+    }).then(function (x) {
+      var j = {}; try { j = JSON.parse(x.ps.map(function (p) { return p.exists ? p.data().data : ""; }).join("") || "{}"); } catch (e) {}
+      data = { at: x.at, unl: (j.unlinked || []).map(function (r) { return { sku: r[0], name: r[1], asins: String(r[2] || "").split(" ").filter(Boolean), oms: +r[3] || 0 }; }) };
+      at = Date.now(); loading = null; return data;
+    }).catch(function (e) { loading = null; console.warn("OMS not linked list", e); return data; });
+    return loading;
+  }
+  function recOf(asins) { var M = {}; try { M = STORE.asinLotsMap || {}; } catch (e) {} for (var i = 0; i < asins.length; i++) { var r = M[asins[i]]; if (r && (r.code || r.vendorName || (r.parts || []).length)) return r; } return null; }
+  function sold(asins) { var u = 0; try { var now = Date.now(); (spapiOrdersRaw || []).forEach(function (o) { if (o.isCanceled || !o.purchaseDate || (now - Date.parse(o.purchaseDate)) / 864e5 > 30) return; (o.items || []).forEach(function (it) { if (asins.indexOf(it.asin) >= 0) u += +it.qty || 1; }); }); } catch (e) {} return u; }
+  function apply() {
+    var body = document.getElementById("omiBody"); if (!body || !data) return;
+    var nowMapped = data.unl.filter(function (r) { return recOf(r.asins); }), left = data.unl.length - nowMapped.length;
+    var card = body.querySelector('.omi-k [data-of="unl"]');
+    if (card) {
+      var num = [].slice.call(card.querySelectorAll("*")).filter(function (e) { return !e.children.length && /^[\d,]+$/.test(e.textContent.trim()); })[0];
+      var txt = left.toLocaleString("en-IN"); if (num && num.textContent !== txt) num.textContent = txt;
+      var sub = card.querySelector(".omi-live"); if (!sub) { card.insertAdjacentHTML("beforeend", '<div class="omi-live" style="font-size:11px;color:#1E7A4B;font-weight:600;margin-top:2px"></div>'); sub = card.querySelector(".omi-live"); }
+      var st = nowMapped.length ? "✓ " + nowMapped.length + " mapped since the last robot run · OMS updates within 1 h" : ""; if (sub.textContent !== st) sub.textContent = st;
+    }
+    var unlOn = card && card.classList.contains("on"), tools = body.querySelectorAll(".ap-tools")[1];
+    var mine = tools ? tools.querySelectorAll("#omiAuto, #omiShowMapped") : [];
+    [].forEach.call(mine, function (x) { var el = x.id === "omiShowMapped" ? x.parentNode : x, w = unlOn ? "" : "none"; if (el.style.display !== w) el.style.display = w; });
+    if (!unlOn) { body.querySelectorAll(".ap-scroll tbody tr").forEach(function (tr) { if (tr.style.display === "none") tr.style.display = ""; }); return; }
+    if (tools && !tools.querySelector("#omiAuto")) {
+      tools.insertAdjacentHTML("beforeend", '<button class="tbl-push" id="omiAuto" style="background:linear-gradient(135deg,#E3C47A,#C9A24B);border-color:transparent;color:#0F1E35;font-weight:600" title="Exact matches (same ASIN / barcode) are mapped at once; the rest get suggested LOTS / vendor products">Auto map these</button>' +
+        '<label class="tbl-push" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="omiShowMapped"> Show mapped</label>');
+      tools.querySelector("#omiShowMapped").checked = showMapped;
+      tools.querySelector("#omiShowMapped").onchange = function (e) { showMapped = e.target.checked; apply(); };
+      tools.querySelector("#omiAuto").onclick = function () {
+        if (!window.aikmAutoMapOpen) return spToast("Auto map still loading - try again in a few seconds", true);
+        var items = data.unl.filter(function (r) { return !recOf(r.asins) && r.asins[0]; }).map(function (r) { return { asin: r.asins[0], name: r.name, sku: r.sku, quantity: r.oms, sold: sold(r.asins) }; });
+        items.sort(function (a, b) { return (b.sold || 0) - (a.sold || 0); });
+        window.aikmAutoMapOpen({ label: "OMS inventory · not linked (" + items.length + ")", items: items });
+      };
+    }
+    var hidden = 0;
+    body.querySelectorAll(".ap-scroll tbody tr").forEach(function (tr) {
+      var asins = [].map.call(tr.querySelectorAll('a[href*="/dp/"]'), function (a) { return (a.href.split("/dp/")[1] || "").slice(0, 10).toUpperCase(); });
+      var hide = !showMapped && !!recOf(asins);
+      if (hide) hidden++;
+      var want = hide ? "none" : ""; if (tr.style.display !== want) tr.style.display = want;
+    });
+    var cnt = tools && tools.querySelector(".ap-count");
+    if (cnt) { var t2 = left.toLocaleString("en-IN") + " not mapped" + (nowMapped.length ? " · " + nowMapped.length + " mapped" + (showMapped ? "" : " (hidden)") : ""); if (cnt.textContent !== t2) cnt.textContent = t2; }
+  }
+  window.addEventListener("aikm-automap-closed", function () { setTimeout(apply, 300); });
+  (function watch() {
+    var body = document.getElementById("omiBody");
+    if (body && body.innerHTML.length > 100) load().then(apply);
+    setTimeout(watch, 1500);
+  })();
+} catch (e) {} })();
+
 /* ===== OMS inventory: "Mapped to vendor" list (owner, 7 Nov 2026: "already mapped but still showing under not mapped").
    The robot (oms-inventory-push.js) now keeps vendor-mapped products (PAWAN, NAV DURGA...) out of "Not linked" and saves them
    as `mapped` in spapiSnapshots/omsInventory_rows_*. This adds a button + list for them. 2 reads, only when opened. ===== */

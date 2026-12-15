@@ -712,6 +712,14 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   matches" (same size + 70%+). Name scores are rough (live check: Neopeptine -> Honitus at 62%) - suggestions are NEVER saved without a click.
   Saves build the same records as saveSpapiBundle / saveSpapiVendor (source auto-exact / suggest-accepted) in ONE fsMerge. Firebase: page 1 SP-API read
   per account (10 min cache) + 1 write per batch; robot 0 extra reads.
+- **OMS inventory "Not linked" live count** (owner 15 Dec 2026, "mapped too many ASINs by hand but count not reducing"): the list + KPI come from
+  the hourly OMS robot (oms-inventory-push.js; gate = 1 real run per hour), so hand mappings only counted after the next run. Block "OMS inventory ->
+  Not linked LIVE count" in amazon-name-search.js (keep it, before the "Mapped to vendor" block): KPI card [data-of=unl] shows unlinked minus rows
+  whose ASIN now has a saved record in STORE.asinLotsMap + green line "N mapped since the last robot run"; those rows are hidden (switch "Show
+  mapped"); count text "N not mapped · M mapped (hidden)"; gold "Auto map these" = window.aikmAutoMapOpen({label, items}) (auto-map.js SRC mode:
+  items = still-unmapped rows sorted by 30-day units sold, barcodes from ALL accounts' `<acct>_brands`, skip key "oms|ASIN"). First check
+  15 Dec 2026: of 1,429 unlinked only 23 had been hand-mapped (the rest of the owner's mappings were other accounts' listings, not in this list).
+  Firebase: 1 + chunks reads per 5 min on the tab; Auto map on this list = 5 SP-API reads.
 - **Payments & Claims tab look** (owner 13 Dec 2026, "more premium and aligned"): tab label without the typed "₹" (rupee SVG `ti-currency-rupee` added to
   the ultra-skin icon map), and the "Payments & claims / Return not received · Easy Ship" switch (`.rn-sw` in `return-not-received.js`) is a segmented
   control with SVG icons + red count badge. Design only, 0 Firebase.
