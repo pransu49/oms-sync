@@ -131,7 +131,7 @@
 
   function place(b) {
     var ref = $("rlOpen") || $("psOpen") || $("atOpen") || $("aaOpen");
-    if (b && ref && ref.parentNode && (b.parentNode !== ref.parentNode || b.previousSibling !== ref)) ref.parentNode.insertBefore(b, ref.nextSibling);
+    if (b && ref && ref.parentNode && !(b.parentNode && b.parentNode.classList && b.parentNode.classList.contains("smn-p")) && (b.parentNode !== ref.parentNode || b.previousSibling !== ref)) ref.parentNode.insertBefore(b, ref.nextSibling);
   }
   function btn() {
     var b = $("rsOpen"); if (b) { place(b); return b; }

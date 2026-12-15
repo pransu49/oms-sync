@@ -88,7 +88,7 @@
      stayed behind in the old (hidden) row. place() keeps it right after "In loss" (or the last header button) wherever they end up. */
   function place(b) {
     var ref = $("llOpen") || $("rlOpen") || $("psOpen") || $("cfOpen") || $("atOpen") || $("aaOpen");
-    if (b && ref && ref.parentNode && (b.parentNode !== ref.parentNode || b.previousSibling !== ref)) ref.parentNode.insertBefore(b, ref.nextSibling);
+    if (b && ref && ref.parentNode && !(b.parentNode && b.parentNode.classList && b.parentNode.classList.contains("smn-p")) && (b.parentNode !== ref.parentNode || b.previousSibling !== ref)) ref.parentNode.insertBefore(b, ref.nextSibling);
   }
   function btn() {
     var b = $("noOpen"); if (b) { place(b); return b; }

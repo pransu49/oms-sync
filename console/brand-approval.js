@@ -92,7 +92,7 @@
   /* ---- header button ---- */
   function place(b) {
     var ref = $("rsOpen") || $("rlOpen") || $("psOpen") || $("aaOpen");
-    if (b && ref && ref.parentNode && (b.parentNode !== ref.parentNode || b.previousSibling !== ref)) ref.parentNode.insertBefore(b, ref.nextSibling);
+    if (b && ref && ref.parentNode && !(b.parentNode && b.parentNode.classList && b.parentNode.classList.contains("smn-p")) && (b.parentNode !== ref.parentNode || b.previousSibling !== ref)) ref.parentNode.insertBefore(b, ref.nextSibling);
   }
   function btn() {
     var b = $("baOpen"); if (b) { place(b); return b; }
