@@ -1394,7 +1394,7 @@
       sp = document.createElement("span"); sp.className = "ap-act-sp"; inner.appendChild(sp);
       tin.insertAdjacentElement("afterend", act);
     }
-    ORDER.forEach(function (id) { var b = document.getElementById(id); if (b && b.parentNode && b.parentNode !== inner) inner.insertBefore(b, sp); });
+    ORDER.forEach(function (id) { var b = document.getElementById(id); if (b && b.parentNode && b.parentNode !== inner && !(b.parentNode.classList && b.parentNode.classList.contains("smn-p"))) inner.insertBefore(b, sp); });
     // keep the fixed order even when buttons arrive late
     var prev = null; ORDER.forEach(function (id) { var b = document.getElementById(id); if (!b || b.parentNode !== inner) return; if (prev ? prev.nextSibling !== b : inner.firstChild !== b) inner.insertBefore(b, prev ? prev.nextSibling : inner.firstChild); prev = b; });
     var ah = document.getElementById("ahPill"); if (ah && ah.parentNode !== inner) inner.appendChild(ah);
@@ -2615,7 +2615,7 @@
   }
   function build(row) {
     if (!document.getElementById("aikmSmnCss")) document.head.appendChild(css);
-    var first = row.firstChild;
+    var first = row.querySelector(".ap-tsearch") || row.querySelector(".ap-act-sp") || null;
     MENUS.forEach(function (M) {
       var b = document.createElement("button"); b.type = "button"; b.className = "smn-b" + (M.gold ? " smn-gold" : ""); b.id = "smn_" + M.k;
       b.innerHTML = '<span class="ap-ic">' + SV(M.ic) + '</span>' + M.t + '<span class="smn-c"></span><span class="smn-v">▾</span>';
