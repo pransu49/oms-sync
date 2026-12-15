@@ -2591,8 +2591,10 @@
     G + ">button:hover{background:rgba(255,255,255,.10)!important;color:#fff!important}" +
     G + ">button .ap-ic," + G + ">button>svg{color:#E3C47A!important;display:inline-flex;width:15px;height:15px;flex:none}" +
     G + ">button .ap-ic svg{width:15px;height:15px}" +
-    G + ">button b," + G + ">button span:not(.ap-ic){all:unset!important;min-width:18px;height:18px;padding:0 6px!important;border-radius:9px!important;background:rgba(201,162,75,.25)!important;color:#F0D795!important;font:700 11px Inter,sans-serif!important;display:inline-flex!important;align-items:center;justify-content:center;box-sizing:border-box}" +
-    G + ">button#amOpen>span:first-of-type{all:unset!important;font:500 13px Inter,sans-serif!important;color:inherit!important}" +
+    G + ">button#llOpen," + G + ">button#cfOpen," + G + ">button#noOpen," + G + ">button#amOpen," + G + ">button#rsOpen," + G + ">button#baOpen," + G + ">button#atOpen{background:transparent!important;color:rgba(255,255,255,.85)!important;border:0!important;box-shadow:none!important}" +
+    G + ">button#llOpen:hover," + G + ">button#cfOpen:hover," + G + ">button#noOpen:hover," + G + ">button#amOpen:hover," + G + ">button#rsOpen:hover," + G + ">button#baOpen:hover," + G + ">button#atOpen:hover{background:rgba(255,255,255,.10)!important;color:#fff!important}" +
+    G + ">button span.smn-lbl{all:unset!important;font:inherit!important;color:inherit!important}" +
+    G + ">button b," + G + ">button span:not(.ap-ic):not(.smn-lbl){all:unset!important;min-width:18px;height:18px;padding:0 6px!important;border-radius:9px!important;background:rgba(201,162,75,.25)!important;color:#F0D795!important;font:700 11px Inter,sans-serif!important;display:inline-flex!important;align-items:center;justify-content:center;box-sizing:border-box}" +
     G + ">button#cfOpen b," + G + ">button#llOpen b," + G + ">button#cfOpen span:not(.ap-ic)," + G + ">button#llOpen span:not(.ap-ic){background:#E5484D!important;color:#fff!important}" +
     G + ">button#aaOpen{background:linear-gradient(135deg,#F0D795,#C9A24B 52%,#A88232)!important;color:#0F1E35!important;font-weight:600!important}" +
     G + ">button#aaOpen .ap-ic{color:#0F1E35!important}" +
@@ -2609,6 +2611,7 @@
       var want = M.ids.map(function (i) { return document.getElementById(i); }).filter(Boolean);
       var have = [].slice.call(g.querySelectorAll(":scope>button"));
       if (want.length !== have.length || want.some(function (x, i) { return have[i] !== x; })) want.forEach(function (x) { g.appendChild(x); });
+      want.forEach(function (x) { [].forEach.call(x.querySelectorAll(":scope>span:not(.ap-ic):not(.smn-lbl)"), function (sp) { if (/[a-z]{3}/i.test(sp.textContent)) sp.className = (sp.className ? sp.className + " " : "") + "smn-lbl"; }); });
     });
   }
   setInterval(tick, 700); tick();
