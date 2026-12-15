@@ -2622,10 +2622,13 @@
   ];
   var css = document.createElement("style"); css.id = "aikmMergeCss";
   css.textContent = "html body #bblTab,html body #omiTab{display:none!important}" +
-    ".mg-sw{display:inline-flex;gap:2px;padding:3px;margin:0 0 12px;border-radius:11px;background:#F4EEDF;border:1px solid #E8DCC0}" +
-    ".mg-sw button{all:unset;cursor:pointer;padding:7px 14px;border-radius:8px;font:600 12.5px Inter,sans-serif;color:#6B6455;white-space:nowrap;display:inline-flex;gap:6px;align-items:center}" +
-    ".mg-sw button:hover{color:#0F1E35}.mg-sw button.on{background:#0F1E35;color:#fff;box-shadow:0 1px 2px rgba(15,30,53,.25)}" +
-    ".mg-sw button i{font-style:normal;font-size:11px;padding:0 7px;border-radius:9px;background:rgba(201,162,75,.25);color:inherit}";
+    ".mg-sw{display:flex;gap:6px;align-items:center;margin:0 0 14px;padding:0}" +
+    ".mg-sw button{all:unset;box-sizing:border-box;cursor:pointer;height:36px;min-width:190px;padding:0 16px;border-radius:9px;background:#fff;border:1.33px solid #E7E1D3;" +
+      "font:600 12.5px Inter,sans-serif;color:#0F1E35;white-space:nowrap;display:inline-flex;gap:8px;align-items:center;justify-content:center;box-shadow:0 1px 2px rgba(15,30,53,.04);transition:background .15s,border-color .15s}" +
+    ".mg-sw button:hover{border-color:#C9A24B;background:#FFFCF5}" +
+    ".mg-sw button.on{background:#0F1E35;border-color:#0F1E35;color:#fff;box-shadow:0 2px 6px rgba(15,30,53,.18)}" +
+    ".mg-sw button i{font-style:normal;font:700 11px Inter,sans-serif;min-width:20px;height:20px;padding:0 7px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;background:#F4EEDF;color:#0F1E35;box-sizing:border-box}" +
+    ".mg-sw button.on i{background:#C9A24B;color:#0F1E35}";
   function tabBtn(r) { return document.querySelector('#spapiRtabbar [data-spapi-r="' + r + '"]'); }
   function panel(r) { return document.getElementById("spapiRpanel-" + r); }
   function cnt(btn) { var m = btn && btn.textContent.match(/(\d[\d,]*)\s*$/); return m ? m[1] : ""; }
