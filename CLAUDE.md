@@ -703,6 +703,9 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   -> main brandApproval `amz.<acct>` = JSON [[brand, listings, in stock]] + `amzAt.<acct>` (written only when changed). Pop-up section "Brands live on
   Amazon" (approved = green, else click to approve) + "Approve all N" / "Approve N with stock". Nothing is approved automatically. Env BRAND_SYNC=off stops it.
   Firebase: +1 SP-API read + 1 main read per full run, writes only on change.
+  REQUEST LIST CHECK (owner 15 Dec 2026, "brand approved here"): `brandChips()` in brand-approval.js puts a chip under every WAITING row of the Add ASIN
+  request list: green "Brand X approved" / red "Brand X not approved · will not be listed" + Approve / grey "no approved list on this account" + Set up.
+  Brand = LOTS product brand by the row's barcode / ASIN. 0 extra Firebase reads.
 - **Auto map** (owner 15 Dec 2026, "auto map with LOTS and vendor which has exact match, and suggested match where applicable"):
   ROBOT `autoMapExact()` (spapi-sync.js, end of `syncAmazonBrands`, FULL runs): unmapped listings -> LOTS product carrying the ASIN, or Amazon
   barcode = ONE LOTS barcode; skipped when the Amazon title or the LOTS name is a pack (page "check pack"). Saved in spapiAsinLotsMap (overflow

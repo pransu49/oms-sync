@@ -227,6 +227,53 @@
   function open() { var o = overlay(); cur = acct(); o.style.display = "flex"; draw(); load(true); }
 
   /* ---- Add ASIN request list: robot status "brand_not_approved" -> clear label + one-click approve & retry ---- */
+  /* Brand check on EVERY waiting row of the Add ASIN request list (owner 15 Dec 2026, "I want brand approved here, so a listing
+     whose brand is not approved on this account is not pushed"). Brand = robot's Amazon brand (doc field, after it read Amazon)
+     else the LOTS product's brand (by barcode / ASIN). Chip: green approved / red NOT approved (robot will not list) + Approve /
+     grey "No approved list on this account - every brand is listed" + Set up. 0 extra Firebase reads. */
+  var BMAP = null, BMAPn = -1;
+  function brandMap() {
+    var ps = lotsProducts(); if (BMAP && BMAPn === ps.length) return BMAP;
+    BMAP = {}; BMAPn = ps.length;
+    ps.forEach(function (p) { var br = String(p.brand || "").trim(); if (!br) return;
+      String((p.barcode || "") + " " + (p.asin || "")).toUpperCase().split(/[^A-Z0-9]+/).forEach(function (c) { if (c.length >= 8 && !BMAP[c]) BMAP[c] = br; }); });
+    return BMAP;
+  }
+  var ROWBR = {};   // doc id -> brand the robot saved (filled from the row's own text / the brand_not_approved retry)
+  function brandChips() {
+    var list = $("aaList"); if (!list) return;
+    var a = acct(), l = listOf(a), stamp = a + "|" + at + "|" + l.map(function (x) { return x.k; }).join(","), m = brandMap();
+    list.querySelectorAll("tr").forEach(function (tr) {
+      var del = tr.querySelector('[data-aa="del"]'), id = del && del.dataset.asin; if (!id) return;
+      var pill = tr.querySelector(".pill"), st = pill ? pill.textContent.trim().toLowerCase() : "";
+      if (/listed|live|done|brand not approved|brand_not_approved/.test(st) && !/waiting/.test(st)) { var old = tr.querySelector(".ba-rc"); if (old) old.remove(); return; }
+      var cell = tr.cells && tr.cells[1]; if (!cell) return;
+      var ex = cell.querySelector(".ba-rc"); if (ex && ex.dataset.s === stamp) return;
+      var code = String(id).replace(/^[^_]*_/, "").toUpperCase(), txt = (tr.textContent || "").toUpperCase();
+      var br = ROWBR[id] || m[code] || "";
+      if (!br) { var mm = txt.match(/\b(\d{8,14}|B0[A-Z0-9]{8})\b/g) || []; for (var i = 0; i < mm.length && !br; i++) br = m[mm[i]] || ""; }
+      var okv = l.length ? (br ? ok(a, br) : false) : null, h;
+      if (okv === null) h = '<span class="ba-rc n" title="This account has no approved-brand list yet, so the robot lists every brand. Open Approved brands to set one up.">Brand ' + esc(br || "?") + ' · no approved list on this account <button data-ba-setup>Set up</button></span>';
+      else if (okv) h = '<span class="ba-rc y">✓ Brand ' + esc(br) + ' approved</span>';
+      else h = '<span class="ba-rc x" title="The robot will NOT list this product on this account">✕ Brand ' + esc(br || "unknown") + ' not approved · will not be listed' + (br ? ' <button data-ba-rowok="' + esc(br) + '">Approve</button>' : '') + '</span>';
+      if (ex) ex.remove();
+      var d = document.createElement("div"); d.className = "ba-rcw"; d.innerHTML = h; d.firstChild.dataset.s = stamp; cell.appendChild(d.firstChild);
+    });
+  }
+  var rcCss = document.createElement("style");
+  rcCss.textContent = ".ba-rc{display:inline-flex;align-items:center;gap:6px;margin-top:5px;padding:2px 9px;border-radius:20px;font:600 11.5px Inter,sans-serif;line-height:18px}" +
+    ".ba-rc.y{background:#E7F6EC;color:#1E7A4B}.ba-rc.x{background:#FCECEA;color:#B42318}.ba-rc.n{background:#F3EEE3;color:#6B6252}" +
+    ".ba-rc button{all:unset;cursor:pointer;padding:0 8px;border-radius:10px;background:#fff;border:1px solid currentColor;font:600 11px Inter,sans-serif}.ba-rc button:hover{background:#0F1E35;color:#fff;border-color:#0F1E35}";
+  document.head.appendChild(rcCss);
+  document.addEventListener("click", function (e) {
+    var s = e.target.closest && e.target.closest("[data-ba-setup]");
+    if (s) { e.stopPropagation(); e.preventDefault(); return open(); }
+    var b = e.target.closest && e.target.closest("[data-ba-rowok]"); if (!b) return; e.stopPropagation(); e.preventDefault();
+    var br = b.dataset.baRowok, a = acct();
+    if (!confirm("Approve brand \"" + br + "\" on " + nameOf(a) + "? The robot will then list its products on this account.")) return;
+    approve(a, [br]).then(function () { toast("✓ " + br + " approved on " + nameOf(a)); brandChips(); }).catch(function (err) { toast("⚠ Not saved: " + (err.message || err), true); });
+  }, true);
+
   function markList() {
     var list = $("aaList"); if (!list) return;
     list.querySelectorAll("tr").forEach(function (tr) {
@@ -257,7 +304,7 @@
   (function loop() {
     try {
       btn(); if (lastAcct !== acct()) { lastAcct = acct(); badge(); drawnAt = -1; }
-      markList(); rerenderOnce();
+      markList(); brandChips(); rerenderOnce();
     } catch (e) {}
     setTimeout(loop, 700);
   })();
