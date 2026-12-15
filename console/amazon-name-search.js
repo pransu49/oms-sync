@@ -2664,12 +2664,12 @@
         }
         if (M.d[id] && !x.querySelector(".smn-t")) {
           /* wrap the label text in title + description (keeps icon + badge elements) */
-          var txt = [].slice.call(x.childNodes).filter(function (n) { return n.nodeType === 3 && n.textContent.trim(); });
+          var txt = [].slice.call(x.childNodes).filter(function (n) { return (n.nodeType === 3 && n.textContent.trim()) || (n.nodeType === 1 && n.tagName === "SPAN" && !n.className && /[a-z]/i.test(n.textContent)); });
           if (txt.length) {
             var s = document.createElement("span"); s.className = "smn-t";
             s.innerHTML = '<span class="smn-n"></span><small></small>';
-            s.firstChild.textContent = txt[0].textContent.trim(); s.lastChild.textContent = M.d[id];
-            x.insertBefore(s, txt[0]); txt.forEach(function (n) { n.textContent = ""; });
+            s.firstChild.textContent = txt[0].textContent.replace(/^[^A-Za-z0-9₹]+/, "").trim(); s.lastChild.textContent = M.d[id];
+            x.insertBefore(s, txt[0]); txt.forEach(function (n) { if (n.nodeType === 1) n.remove(); else n.textContent = ""; });
           }
         }
       });
