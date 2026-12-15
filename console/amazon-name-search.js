@@ -2567,6 +2567,117 @@
   s.textContent = css; (document.head || document.documentElement).appendChild(s);
 } catch (e) { console.warn("inv premium", e); } })();
 
+/* ===== DO NOT REMOVE — SIMPLE HEADER MENUS (owner 15 Dec 2026, "menu too complicated for my employees - category wise, minimal").
+   The 11 header buttons are MOVED (by id, their own click handlers stay) into 3 drop-down menus:
+   "List product" (Add ASIN, New listing, Approved brands) · "To fix" (Needs attention, Fix costs, In loss, Auto map, No orders)
+   · "Prices & robot" (Price suggestions, Robot changes, Robot status). Red number on a menu = waiting items of its urgent buttons.
+   API pill + top search stay as they are. New header buttons: add their id to MENUS below (else they stay visible in the row).
+   Design only, 0 Firebase. Keep this block BEFORE the ultra skin. ===== */
+(function () {
+  if (window.__aikmSimpleMenu) return; window.__aikmSimpleMenu = 1;
+  var MENUS = [
+    { k: "list", t: "List product", gold: 1, ic: '<path d="M12 5v14M5 12h14"/>', ids: ["aaOpen", "nlOpen", "baOpen"], cnt: [] ,
+      d: { aaOpen: "List an ASIN that is already on Amazon", nlOpen: "Create a brand-new product on Amazon", baOpen: "Brands allowed per account" } },
+    { k: "fix", t: "To fix", ic: '<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>',
+      ids: ["atOpen", "cfOpen", "llOpen", "amOpen", "noOpen"], cnt: ["cfOpen", "llOpen"],
+      d: { atOpen: "Listings the robot can't price / no live offer", cfOpen: "Sold products with wrong or missing cost", llOpen: "Listings losing money at today's price", amOpen: "Map listings to LOTS / vendor products", noOpen: "In stock but no order recently" } },
+    { k: "price", t: "Prices & robot", ic: '<path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><path d="M7.5 7.5h.01"/>',
+      ids: ["psOpen", "rlOpen", "rsOpen"], cnt: ["psOpen"],
+      d: { psOpen: "Price changes the robot suggests - you decide", rlOpen: "What the robot changed on Amazon", rsOpen: "Every request you sent and where it stands" } }
+  ];
+  var SV = function (p) { return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + p + '</svg>'; };
+  var css = document.createElement("style"); css.id = "aikmSmnCss";
+  var P = "html body .smn-p";
+  css.textContent =
+    "html body .ap-act .ap-act-in>button.smn-b{gap:8px!important}" +
+    "html body .ap-act .ap-act-in>button.smn-b .smn-c{all:unset;margin-left:2px;min-width:18px;height:18px;padding:0 6px;border-radius:9px;background:#E5484D;color:#fff;font:700 11px Inter,sans-serif;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}" +
+    "html body .ap-act .ap-act-in>button.smn-b .smn-c:empty{display:none}" +
+    "html body .ap-act .ap-act-in>button.smn-b .smn-v{opacity:.6;font-size:10px;margin-left:2px}" +
+    "html body .ap-act .ap-act-in>button.smn-b.on{background:rgba(255,255,255,.12)!important;color:#fff!important}" +
+    "html body .ap-act .ap-act-in>button.smn-gold{background:linear-gradient(135deg,#F0D795,#C9A24B 52%,#A88232)!important;color:#0F1E35!important;font-weight:600}" +
+    P + "{position:fixed;z-index:3000;min-width:320px;background:#fff;border:1px solid #E7E1D3;border-radius:14px;box-shadow:0 18px 48px rgba(15,30,53,.22);padding:8px;display:none;font-family:Inter,sans-serif}" +
+    P + ".on{display:block}" +
+    P + " .smn-h{font:600 11px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#9A8F78;padding:6px 10px 8px}" +
+    P + ">button{all:unset!important;box-sizing:border-box!important;display:flex!important;align-items:center!important;gap:10px!important;width:100%!important;padding:9px 10px!important;border-radius:9px!important;cursor:pointer!important;color:#0F1E35!important;font:500 14px Inter,sans-serif!important;height:auto!important;margin:0!important;background:transparent!important;border:0!important;box-shadow:none!important;transform:none!important;position:relative!important}" +
+    P + ">button::before,"+P+">button::after{display:none!important}" +
+    P + ">button:hover{background:#F6F1E6!important}" +
+    P + ">button .ap-ic{color:#A88232!important;display:inline-flex!important;width:28px;height:28px;border-radius:8px;background:#FBF4E4;align-items:center;justify-content:center;flex:none}" +
+    P + ">button .smn-t{display:flex;flex-direction:column;gap:1px;flex:1;min-width:0}" +
+    P + ">button .smn-t small{font:400 12px Inter,sans-serif;color:#7A7160;white-space:normal}" +
+    P + ">button b,"+P+">button span:not(.ap-ic):not(.smn-t):not(.smn-n){all:unset!important;margin-left:auto!important;min-width:20px;height:20px;padding:0 7px!important;border-radius:10px!important;background:#F3EEE3!important;color:#0F1E35!important;font:700 11px Inter,sans-serif!important;display:inline-flex!important;align-items:center;justify-content:center;box-sizing:border-box}" +
+    P + ">button#cfOpen b,"+P+">button#llOpen b,"+P+">button#cfOpen span:not(.ap-ic):not(.smn-t):not(.smn-n),"+P+">button#llOpen span:not(.ap-ic):not(.smn-t):not(.smn-n){background:#E5484D!important;color:#fff!important}" +
+    P + ">button#aaOpen .ap-ic{background:#C9A24B;color:#0F1E35!important}";
+  var built = false, open = null;
+  function num(id) {
+    var b = document.getElementById(id); if (!b) return 0;
+    var t = (b.textContent || "").replace(/\d+\s*d\b/g, " ").replace(/[,\s]/g, " ");
+    var m = t.match(/(\d+)\s*$/); return m ? +m[1] : 0;
+  }
+  function build(row) {
+    if (!document.getElementById("aikmSmnCss")) document.head.appendChild(css);
+    var first = row.firstChild;
+    MENUS.forEach(function (M) {
+      var b = document.createElement("button"); b.type = "button"; b.className = "smn-b" + (M.gold ? " smn-gold" : ""); b.id = "smn_" + M.k;
+      b.innerHTML = '<span class="ap-ic">' + SV(M.ic) + '</span>' + M.t + '<span class="smn-c"></span><span class="smn-v">▾</span>';
+      b.title = M.t;
+      row.insertBefore(b, first);
+      var p = document.createElement("div"); p.className = "smn-p"; p.id = "smnp_" + M.k;
+      p.innerHTML = '<div class="smn-h">' + M.t + '</div>';
+      document.body.appendChild(p);
+      b.addEventListener("click", function (e) { e.stopPropagation(); toggle(M.k); });
+      p.addEventListener("click", function (e) { if (e.target.closest("button")) setTimeout(function () { toggle(null); }, 0); });
+    });
+    document.addEventListener("click", function (e) { if (open && !e.target.closest(".smn-p")) toggle(null); });
+    window.addEventListener("resize", function () { if (open) place(open); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") toggle(null); });
+    built = true;
+  }
+  function place(k) {
+    var b = document.getElementById("smn_" + k), p = document.getElementById("smnp_" + k); if (!b || !p) return;
+    var r = b.getBoundingClientRect(), w = Math.max(320, p.offsetWidth);
+    p.style.top = (r.bottom + 8) + "px"; p.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + "px";
+  }
+  function toggle(k) {
+    if (open === k) k = null;
+    MENUS.forEach(function (M) {
+      var on = M.k === k;
+      var p = document.getElementById("smnp_" + M.k), b = document.getElementById("smn_" + M.k);
+      if (p) p.classList.toggle("on", on); if (b) b.classList.toggle("on", on);
+    });
+    open = k; if (k) place(k);
+  }
+  function tick() {
+    var row = document.querySelector(".ap-act-in"); if (!row) return;
+    if (!built || !document.getElementById("smn_list")) { built = false; build(row); }
+    MENUS.forEach(function (M) {
+      var p = document.getElementById("smnp_" + M.k); if (!p) return;
+      M.ids.forEach(function (id) {
+        var x = document.getElementById(id); if (!x) return;
+        if (x.parentNode !== p) p.appendChild(x);
+        else if (p.lastChild !== x && M.ids.indexOf(id) > -1) { /* keep order */
+          var want = M.ids.filter(function (i) { return document.getElementById(i); });
+          var have = [].slice.call(p.querySelectorAll(":scope>button")).map(function (n) { return n.id; });
+          if (want.join() !== have.join()) want.forEach(function (i) { p.appendChild(document.getElementById(i)); });
+        }
+        if (M.d[id] && !x.querySelector(".smn-t")) {
+          /* wrap the label text in title + description (keeps icon + badge elements) */
+          var txt = [].slice.call(x.childNodes).filter(function (n) { return n.nodeType === 3 && n.textContent.trim(); });
+          if (txt.length) {
+            var s = document.createElement("span"); s.className = "smn-t";
+            s.innerHTML = '<span class="smn-n"></span><small></small>';
+            s.firstChild.textContent = txt[0].textContent.trim(); s.lastChild.textContent = M.d[id];
+            x.insertBefore(s, txt[0]); txt.forEach(function (n) { n.textContent = ""; });
+          }
+        }
+      });
+      var c = 0; M.cnt.forEach(function (id) { c += num(id); });
+      var el = document.querySelector("#smn_" + M.k + " .smn-c"), v = c ? (c > 999 ? "999+" : String(c)) : "";
+      if (el && el.textContent !== v) el.textContent = v;
+    });
+  }
+  setInterval(tick, 700); tick();
+})();
+
 /* ===== ULTRA PREMIUM SKIN (owner 4-5 Dec 2026, "ultra premium like a big-brand SaaS" - owner picked look B). Design layer only:
    header (brand · account switch · sync), tool menu row, KPI cards and tab bar. Loaded LAST so it wins over older styles.
    Also swaps the emoji on "In loss" / "No orders" for line icons. 0 Firebase. Keep this block at the end of the file. ===== */

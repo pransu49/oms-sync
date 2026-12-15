@@ -730,3 +730,8 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   Layout (owner 13 Dec 2026 "more categorised, too unorganised"): ONE white header bar `#pcTop` = view switch (rn-sw is mounted INTO it) | accounts | sync | ? How to use | SAFE-T window | Refresh;
   How-to guide hidden by default (`#pcGuide`, toggle saved in localStorage `aikm_pc_help`); section labels "Money overview" / "Orders by status"; status tiles grouped
   Total | Needs your action (claim, late, short) | In progress (due, filed) | Done (paid, won, back, missed) (`GROUPS`); table card header = selected status name + count.
+- **Simple header menus** (owner 15 Dec 2026, "too complicated for my employees, category wise, minimal menus"): block "SIMPLE HEADER MENUS" in
+  `amazon-name-search.js` (just before the ultra skin - keep it). The header buttons are MOVED by id into 3 drop-downs: List product (aaOpen,
+  nlOpen, baOpen) · To fix (atOpen, cfOpen, llOpen, amOpen, noOpen; red number = Fix costs + In loss) · Prices & robot (psOpen, rlOpen, rsOpen;
+  number = Price suggestions). Each item gets a one-line description. API pill + top search stay. A NEW header button must be added to MENUS there. 0 Firebase.
+
