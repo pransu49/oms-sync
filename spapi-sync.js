@@ -3711,7 +3711,7 @@ async function publishListingIndex() {
     orders[o.orderId] = (o.items || []).map((it) => ({ s: it.sku || '', a: it.asin || '', t: String(it.title || '').slice(0, 70) })); // Firestore allows no nested arrays
   });
   // owner 9 Dec 2026 (Add ASIN search, "show buy box held / lost / not selling / our other account + sales 7/14/21/30 days, helps relisting"):
-  // ONE string field `ax` = JSON {ASIN:[bb, u7, u14, u21, u30, stock, price]}. bb: H held, L lost, O our other account holds it,
+  // ONE string field `ax` = JSON {ASIN:[bb, u7, u14, u21, u30, stock, price, lowest landed, buy box landed]}. bb: H held, L lost, O our other account holds it,
   // N not selling (in stock, no offer), B blocked by Amazon, S out of stock, '' unknown. Units = shipped/unshipped orders, cancelled left out.
   const ax = {}, nowD = Date.now(), sold = {};
   myOrders().forEach((o) => {
@@ -3730,6 +3730,11 @@ async function publishListingIndex() {
     ax[a][0] = !(ax[a][5] > 0) ? 'S' : p.buyBoxStatus === 'held' ? 'H' : p.buyBoxStatus === 'lost' ? (bw && OUR_SELLER_IDS.has(bw) ? 'O' : 'L')
       : p.buyBoxStatus === 'no_buyable' ? 'B' : p.buyBoxStatus === 'no_offer' ? 'N' : '';
     ax[a][1] = u[0]; ax[a][2] = u[1]; ax[a][3] = u[2]; ax[a][4] = u[3];
+    // owner 18 Dec 2026 (Add ASIN search): [7] lowest price of ALL sellers incl. shipping (landed), [8] Buy Box landed price - from the last offers read
+    const lp = (p.offers || []).map((o) => Number(o.landedPrice) || ((Number(o.price) || 0) + (Number(o.shipping) || 0))).filter((x) => x > 0);
+    const bbo = (p.offers || []).find((o) => o.isBuyBoxWinner);
+    ax[a][7] = lp.length ? Math.round(Math.min(...lp) * 100) / 100 : null;
+    ax[a][8] = bbo ? (Math.round((Number(bbo.landedPrice) || ((Number(bbo.price) || 0) + (Number(bbo.shipping) || 0))) * 100) / 100 || null) : null;
   });
   const ref = dbMain.collection('listingIndex').doc(ACCOUNT_LABEL);
   const prev = await ref.get();

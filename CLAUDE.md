@@ -691,6 +691,10 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   with singles - one price per product) and a status pill for THIS account first ("Listed · Buy Box ✓ / lost / ..." or "Not listed here"), then
   the other accounts' chips. Bar button "Select all ASINs not listed here" (#aaSelAs) ticks every shown Pack-of-1 ASIN this account doesn't list.
   List selected = one spapiAddAsin request per ticked ASIN (pickedAsin true); no ASIN ticked = barcode request as before. 0 extra Firebase.
+- **Lowest price in Add ASIN search** (owner 18 Dec 2026, "show price of lowest selling across all sellers including shipping"): `ax` rows now
+  [bb, u7, u14, u21, u30, stock, price, LOWEST landed (all offers incl. ours, price + shipping), BUY BOX landed] from the account's last offers
+  read. `statusHtml()` adds a navy pill per ASIN "Lowest ₹X incl. ship · BB ₹Y" (lowest across our 5 accounts' data); red when below the row's
+  safe minimum (single packs only); grey "Lowest price: not known" when none of our accounts lists the ASIN. 0 extra reads; listingIndex ~+15 KB.
 - **Add ASIN window big + clean** (owner 18 Dec 2026): CSS in the Add ASIN style list (`amazon-name-search.js`, comment "BIG + CLEAN window"): window
   min(1440px, 96vw); while the name search has 2+ letters `.aa-box.aa-srch-on` (set in `search()`) = 92vh, results fill it, everything after #aaRes
   (request list) hidden until the search is cleared. Roomier rows / 60 px photos / dividers. Design only, 0 Firebase.

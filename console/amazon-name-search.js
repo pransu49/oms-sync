@@ -73,6 +73,8 @@
       ".aa-sa:hover{border-color:var(--gold);color:var(--ink)}.aa-sa.on{border:1px solid var(--navy);background:var(--navy);color:#fff}",
       ".aa-sa .aa-cb{display:inline-flex;width:12px;height:12px;margin-right:5px;border-radius:3px;border:1.5px solid #B8B2A3;vertical-align:-2px;box-sizing:border-box;align-items:center;justify-content:center;font-size:9px;line-height:1}",
       ".aa-sa.on .aa-cb{border-color:#C9A24B;background:#C9A24B;color:#0F1E35}",
+      ".aa-lp{display:inline-flex;align-items:center;gap:4px;font:700 11.5px 'Inter',sans-serif;padding:4px 10px;border-radius:8px;background:#0F1E35;color:#F0D795;white-space:nowrap}.aa-lp i{font:500 10.5px 'Inter',sans-serif;color:#C9C3B2;font-style:normal}",
+      ".aa-lp.bad{background:#B42318;color:#fff}.aa-lp.bad i{color:#FDD}.aa-lp.na{background:#F1F0EC;color:#8B909B;font-weight:500}",
       ".aa-here{display:inline-flex;align-items:center;font:700 11px 'Inter',sans-serif;padding:2px 8px;border-radius:6px;white-space:nowrap}",
       ".aa-here.h{background:#137A47;color:#fff}.aa-here.l{background:#B42318;color:#fff}.aa-here.n,.aa-here.o,.aa-here.b,.aa-here.s{background:#8A5A00;color:#fff}.aa-here.no{background:#fff;color:#0F1E35;border:1px solid #0F1E35}",
       ".aa-pk{font:500 11px 'Inter',sans-serif;color:#8B909B}.aa-pk.on{color:var(--navy)}.aa-rn .aa-pk b{display:inline;font:700 11px ui-monospace,Menlo,monospace;margin:0;color:inherit}",
@@ -325,6 +327,14 @@
           return '<span class="aa-sc ' + b[1] + '" title="' + esc(ST_NM[v[0]] || v[0]) + " · " + b[0] + " · stock " + (v[6] || 0) + (v[7] ? " · our price ₹" + v[7] : "") + '"><b>' + esc(ST_NM[v[0]] || v[0]) + "</b> " + b[0] +
             '<i>' + u.map(function (n, k) { return '<u class="' + (n ? "y" : "") + '">' + [7, 14, 21, 30][k] + "d " + n + "</u>"; }).join("") + "</i></span>"; }).join("") + "</div>"; });
       var na = sel && sel.asins ? sel.asins.length : 0;
+      // owner 18 Dec 2026: lowest price of ALL sellers incl. shipping (+ Buy Box), from any of our accounts that lists the ASIN
+      var P0 = h.P || pricing(p);
+      rows = rows.map(function (r, k) { var x = list[k], all = stIdx[x[0]] || [], lo = null, bb = null, at = "";
+        all.forEach(function (v) { var l = +v[8], b = +v[9]; if (l > 0 && (lo == null || l < lo)) { lo = l; at = ST_NM[v[0]] || v[0]; } if (b > 0 && bb == null) bb = b; });
+        if (lo == null) return r.replace(/<\/div>$/, '<span class="aa-lp na" title="No offer data - none of our accounts lists this ASIN">Lowest price: not known</span></div>');
+        var min = x[1] > 1 || P0.min == null ? null : P0.min, bad = min != null && lo < min;
+        var t = "Lowest price of all sellers incl. shipping (from " + at + "'s last offers read)" + (bb ? " · Buy Box ₹" + bb : "") + (min != null ? " · your safe minimum ₹" + min : "");
+        return r.replace(/<\/div>$/, '<span class="aa-lp' + (bad ? " bad" : "") + '" title="' + esc(t) + '">Lowest ₹' + lo + ' <i>incl. ship</i>' + (bb && bb !== lo ? " · BB ₹" + bb : "") + (bad ? " · below your min ₹" + min : "") + "</span></div>"); });
       var note = sel ? (na ? '<div class="aa-pk on">Will list ' + (na > 1 ? na + " ASINs: " : "ASIN ") + "<b>" + sel.asins.map(esc).join(", ") + "</b></div>" : (many ? '<div class="aa-pk">Tick the ASINs to list · none ticked = the robot picks by barcode</div>' : "")) : "";
       return '<div class="aa-sts">' + rows.join("") + note + "</div>";
     }
