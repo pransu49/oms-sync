@@ -686,6 +686,11 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
 - **Pick the ASIN to list** (owner 9 Dec 2026): in the Add ASIN name search each ASIN under a product (`statusHtml()`) is a button (`data-pa`); click =
   product selected + `sel.asin` -> "List selected" saves the request by THAT ASIN (`spapiAddAsin/<acct>_<ASIN>`, barcode null, `lotsBarcode`,
   `pickedAsin:true`) instead of the barcode lookup (which takes the ASIN already listed on the account, else Amazon's first match). Click again = undo.
+- **Add ASIN search: tick ASINs + list all** (owner 18 Dec 2026, "option to select ASIN, show which ASIN has buy box / listed / not listed, list all
+  visible ASINs"): `statusHtml()` shows up to 6 ASINs per product, each with a tick box (`sel.asins` array, `sel.pk` pack size; packs can't mix
+  with singles - one price per product) and a status pill for THIS account first ("Listed · Buy Box ✓ / lost / ..." or "Not listed here"), then
+  the other accounts' chips. Bar button "Select all ASINs not listed here" (#aaSelAs) ticks every shown Pack-of-1 ASIN this account doesn't list.
+  List selected = one spapiAddAsin request per ticked ASIN (pickedAsin true); no ASIN ticked = barcode request as before. 0 extra Firebase.
 - **Approved brands REMOVED** (owner 15 Dec 2026, later the same day, "remove brand approved option from tool"): loader block deleted from
   `amazon-name-search.js` (brandOk() returns null), robot `brandApproved()` returns true, syncAmazonBrands no longer writes brandApproval (still reads
   brands for Auto map barcodes). `brand_not_approved` requests are put back to pending until 18 Dec 2026. `console/brand-approval.js` kept, NOT loaded.

@@ -71,6 +71,10 @@
       ".aa-st{display:flex;flex-wrap:wrap;gap:5px;align-items:center}",
       ".aa-sa{all:unset;cursor:pointer;font:600 10.5px ui-monospace,Menlo,monospace;color:var(--muted);margin-right:2px;padding:2px 6px;border-radius:6px;border:1px dashed #D6D1C4;background:#fff}",
       ".aa-sa:hover{border-color:var(--gold);color:var(--ink)}.aa-sa.on{border:1px solid var(--navy);background:var(--navy);color:#fff}",
+      ".aa-sa .aa-cb{display:inline-flex;width:12px;height:12px;margin-right:5px;border-radius:3px;border:1.5px solid #B8B2A3;vertical-align:-2px;box-sizing:border-box;align-items:center;justify-content:center;font-size:9px;line-height:1}",
+      ".aa-sa.on .aa-cb{border-color:#C9A24B;background:#C9A24B;color:#0F1E35}",
+      ".aa-here{display:inline-flex;align-items:center;font:700 11px 'Inter',sans-serif;padding:2px 8px;border-radius:6px;white-space:nowrap}",
+      ".aa-here.h{background:#137A47;color:#fff}.aa-here.l{background:#B42318;color:#fff}.aa-here.n,.aa-here.o,.aa-here.b,.aa-here.s{background:#8A5A00;color:#fff}.aa-here.no{background:#fff;color:#0F1E35;border:1px solid #0F1E35}",
       ".aa-pk{font:500 11px 'Inter',sans-serif;color:#8B909B}.aa-pk.on{color:var(--navy)}.aa-rn .aa-pk b{display:inline;font:700 11px ui-monospace,Menlo,monospace;margin:0;color:inherit}",
       ".aa-sc{display:inline-flex;align-items:center;gap:6px;font:500 11px 'Inter',sans-serif;padding:2px 8px;border-radius:6px;border:1px solid transparent;white-space:nowrap}",
       ".aa-rn .aa-sc b{display:inline;font:700 11px 'Inter',sans-serif;margin:0;color:inherit;overflow:visible}.aa-sc i{font-style:normal;display:inline-flex;gap:5px;padding-left:6px;border-left:1px solid rgba(0,0,0,.12)}",
@@ -148,12 +152,23 @@
       if (P.cost != null) { var pf = profitAt(P.cost, Math.floor(v), P.gst); sel.note = "Profit ₹" + pf + "/order"; if (!okAt(P.cost, Math.floor(v), P.gst)) { sel.bad = true; sel.note = (Math.floor(v) < P.cost ? "Below cost" : "Only ₹" + pf + "/order") + " — min ₹" + P.min; } }
     }
 
+    function nAs() { var n = 0; pick.forEach(function (v) { n += (v.asins || []).length; }); return n; }
+    // Pack-of-1 ASINs of a product that this account does NOT list yet (stIdx from listingIndex ax)
+    function freeAsins(h) { if (!stIdx) return []; var me = acct(); return asinsOf(h.p).filter(function (x) { return x[1] === 1 && !(stIdx[x[0]] || []).some(function (v) { return v[0] === me; }); }).map(function (x) { return x[0]; }); }
+    function selAllAsins() {
+      var all = hits.filter(function (h) { return h.ok && freeAsins(h).length; }), n = 0;
+      all.forEach(function (h) { var f = freeAsins(h), s = pick.get(h.k) || { p: h.p, price: "" }; s.asins = s.asins || []; s.pk = s.pk || {};
+        if (s.asins.some(function (a) { return (s.pk[a] || 1) !== 1; })) s.asins = [];
+        f.forEach(function (a) { if (s.asins.indexOf(a) < 0) { s.asins.push(a); s.pk[a] = 1; n++; } }); pick.set(h.k, s); });
+      redrawRows(); bulkBtn(); toast(n ? "✓ " + n + " ASIN" + (n > 1 ? "s" : "") + " ticked - type the ₹ price on each product, then List selected" : "All of them are already ticked");
+    }
     function bulkBtn() { $("aaCnt").textContent = pick.size; $("aaBulk").classList.toggle("dim", !pick.size); drawBar(); }
     function drawBar() {
       var bar = $("aaBar"); if (!bar || !hits.length) return;
       var ok = hits.filter(function (h) { return h.ok; }), all = ok.length && ok.every(function (h) { return pick.has(h.k); });
       bar.innerHTML = "<span><b>" + hits.length + "</b> result" + (hits.length > 1 ? "s" : "") + ((hits.total || 0) > hits.length ? " of " + hits.total + " — type more to narrow" : "") + "</span>" +
-        (pick.size ? "<span><b>" + pick.size + "</b> selected</span>" : "") +
+        (pick.size ? "<span><b>" + pick.size + "</b> selected" + (nAs() ? " · " + nAs() + " ASIN" + (nAs() > 1 ? "s" : "") : "") + "</span>" : "") +
+        (hits.some(function (h) { return h.ok && freeAsins(h).length; }) ? '<button type="button" class="aa-lnk" id="aaSelAs" title="Ticks every shown ASIN (Pack of 1) that is NOT listed on this account yet">Select all ASINs not listed here</button>' : "") +
         (ok.length ? '<button type="button" class="aa-lnk" id="aaSelAll">' + (all ? "Unselect all" : "Select all") + "</button>" : "") +
         (pick.size ? '<button type="button" class="aa-lnk" id="aaClr">Clear</button>' : "") +
         '<span class="aa-keys"><span>' + K("↑") + K("↓") + " move</span><span>" + K("Space") + "/" + K("Enter") + " select</span><span>" + K("Tab") + " price</span><span>" + K(isMac ? "⌘" : "Ctrl") + K("A") + " all</span><span>" +
@@ -265,7 +280,7 @@
         if (parts.length === 1 && parts[0].code) (rev[parts[0].code] = rev[parts[0].code] || []).push([asin.toUpperCase(), +parts[0].qty || 1]); }); }
       if (p.asin) out.push([String(p.asin).toUpperCase(), 1]);
       (rev[p.code] || []).forEach(function (x) { if (!out.some(function (y) { return y[0] === x[0]; })) out.push(x); });
-      return out.slice(0, 3);
+      return out.slice(0, 6);
     }
     /* Pick the ASIN to list (owner 9 Dec 2026, "yes do it"): a product can carry several ASINs (its own + saved mappings). Click one ->
        the product is selected and the robot lists EXACTLY that ASIN (request saved by ASIN, not by barcode). Click it again = back to
@@ -275,14 +290,19 @@
       if (!stIdx) return "";
       var list = asinsOf(p); if (!list.length) return "";
       var many = list.length > 1;
-      var rows = list.map(function (x) { var l = stIdx[x[0]], on = sel && sel.asin === x[0];
-        var head = '<button type="button" class="aa-sa' + (on ? " on" : "") + '" data-pa="' + esc(x[0]) + '" title="' + (on ? "The robot will list THIS ASIN - click again to undo" : "List this exact ASIN") + '">' +
-          (on ? "✓ " : "") + esc(x[0]) + (x[1] > 1 ? " · Pack of " + x[1] : "") + "</button>";
-        if (!l || !l.length) return '<div class="aa-st">' + head + '<span class="aa-sc s">Not listed on our accounts</span></div>';
-        return '<div class="aa-st">' + head + l.map(function (v) { var b = ST_BB[v[1]] || ST_BB[""], u = v.slice(2, 6);
+      var me = acct(), HERE = { H: "Listed · Buy Box ✓", L: "Listed · Buy Box lost", O: "Listed · our other account has Buy Box", N: "Listed · not selling", B: "Listed · Amazon blocked", S: "Listed · out of stock", "": "Listed" };
+      var rows = list.map(function (x) { var l = stIdx[x[0]] || [], on = !!(sel && sel.asins && sel.asins.indexOf(x[0]) >= 0);
+        var head = '<button type="button" class="aa-sa' + (on ? " on" : "") + '" data-pa="' + esc(x[0]) + '" data-pk="' + x[1] + '" title="' + (on ? "Selected - the robot lists THIS ASIN (click to remove)" : "Select this ASIN to list") + '">' +
+          '<span class="aa-cb">' + (on ? "✓" : "") + "</span>" + esc(x[0]) + (x[1] > 1 ? " · Pack of " + x[1] : "") + "</button>";
+        var mine = l.filter(function (v) { return v[0] === me; })[0];
+        var here = mine ? '<span class="aa-here ' + ((ST_BB[mine[1]] || ST_BB[""])[1] === "h" ? "h" : (ST_BB[mine[1]] || ST_BB[""])[1]) + '">' + (HERE[mine[1]] || "Listed") + "</span>" : '<span class="aa-here no">Not listed here</span>';
+        l = l.filter(function (v) { return v[0] !== me; });
+        if (!l.length) return '<div class="aa-st">' + head + here + (mine ? "" : '<span class="aa-sc s">Not on other accounts</span>') + "</div>";
+        return '<div class="aa-st">' + head + here + l.map(function (v) { var b = ST_BB[v[1]] || ST_BB[""], u = v.slice(2, 6);
           return '<span class="aa-sc ' + b[1] + '" title="' + esc(ST_NM[v[0]] || v[0]) + " · " + b[0] + " · stock " + (v[6] || 0) + (v[7] ? " · our price ₹" + v[7] : "") + '"><b>' + esc(ST_NM[v[0]] || v[0]) + "</b> " + b[0] +
             '<i>' + u.map(function (n, k) { return '<u class="' + (n ? "y" : "") + '">' + [7, 14, 21, 30][k] + "d " + n + "</u>"; }).join("") + "</i></span>"; }).join("") + "</div>"; });
-      var note = sel ? (sel.asin ? '<div class="aa-pk on">Will list ASIN <b>' + esc(sel.asin) + "</b></div>" : (many ? '<div class="aa-pk">Click an ASIN to choose which one to list · else the robot picks by barcode</div>' : "")) : "";
+      var na = sel && sel.asins ? sel.asins.length : 0;
+      var note = sel ? (na ? '<div class="aa-pk on">Will list ' + (na > 1 ? na + " ASINs: " : "ASIN ") + "<b>" + sel.asins.map(esc).join(", ") + "</b></div>" : (many ? '<div class="aa-pk">Tick the ASINs to list · none ticked = the robot picks by barcode</div>' : "")) : "";
       return '<div class="aa-sts">' + rows.join("") + note + "</div>";
     }
     // Draw rows in chunks of 30: the first chunk at once, more when you scroll / arrow near the end (keeps typing smooth)
@@ -347,7 +367,11 @@
       var pa = e.target.closest("[data-pa]");
       if (pa) { e.stopPropagation(); var r0 = pa.closest(".aa-ri"), i0 = r0 ? +r0.dataset.i : -1, h0 = hits[i0]; if (!h0 || !h0.ok) return;
         if (!pick.has(h0.k)) { pick.set(h0.k, { p: h0.p, price: "" }); }
-        var s0 = pick.get(h0.k); s0.asin = s0.asin === pa.dataset.pa ? null : pa.dataset.pa;
+        var s0 = pick.get(h0.k), A0 = pa.dataset.pa, pk0 = +pa.dataset.pk || 1; s0.asins = s0.asins || []; s0.pk = s0.pk || {};
+        var at = s0.asins.indexOf(A0);
+        if (at >= 0) s0.asins.splice(at, 1);
+        else { if (s0.asins.some(function (a) { return (s0.pk[a] || 1) !== pk0; })) { s0.asins = []; toast("Pack sizes differ - one price can't fit both, so only this ASIN is ticked now"); } s0.asins.push(A0); s0.pk[A0] = pk0; }
+        if (!s0.asins.length && !s0.price) { pick.delete(h0.k); updateRow(i0); bulkBtn(); return; }
         r0.classList.add("on"); if (!r0.querySelector(".aa-yp")) r0.insertAdjacentHTML("beforeend", ypHtml(i0, s0));
         var st0 = r0.querySelector(".aa-sts"); if (st0) st0.outerHTML = statusHtml(h0) || "";
         var pr0 = r0.querySelector(".aa-pr"); pr0 && (pr0.innerHTML = priceHtml(h0, s0));
@@ -369,6 +393,7 @@
     });
     $("aaBar").addEventListener("click", function (e) {
       if (e.target.id === "aaSelAll") { selectAll(); inp.focus(); }
+      if (e.target.id === "aaSelAs") { selAllAsins(); inp.focus(); }
       if (e.target.id === "aaClr") { pick.clear(); redrawRows(); bulkBtn(); inp.focus(); }
     });
     $("aaBulk").onclick = async function () {
@@ -385,16 +410,20 @@
       try {
         for (var i = 0; i < items.length; i += 400) {
           var batch = db.batch();
-          items.slice(i, i + 400).forEach(function (e) {
+          items.slice(i, i + 400).forEach(function (e0) {
+            var list = (e0[1].asins && e0[1].asins.length) ? e0[1].asins : [null];   // owner 18 Dec 2026: several ASINs per product -> one request each
+            list.forEach(function (one) { var e = [e0[0], { p: e0[1].p, price: e0[1].price, asin: one }];
             var k = e[0], p = e[1].p, wp = parseFloat(e[1].price), ch = e[1].asin || null, bc = !ch && isBc(k);
             if (ch) k = ch;   // owner picked the exact ASIN -> list that one (no barcode lookup)
             batch.set(db.collection("spapiAddAsin").doc(acct() + "_" + (bc ? "bc_" : "") + k), { account: acct(), asin: bc ? "" : k, barcode: bc ? k : null, name: p.name || null,
               lotsBarcode: ch && isBc(e[0]) ? e[0] : null, pickedAsin: !!ch,
               qty: qty, cost: null, mrp: null, gst: null, wantPrice: wp > 0 ? wp : null, status: "pending", requestedAt: Date.now(), error: null, price: null, profit: null });
+            });
           });
           await batch.commit();
         }
-        toast("✓ " + items.length + " product" + (items.length > 1 ? "s" : "") + " queued — the robot lists " + (items.length > 1 ? "them" : "it") + " at the next sync");
+        var nq = items.reduce(function (t, e) { return t + Math.max(1, (e[1].asins || []).length); }, 0);
+        toast("✓ " + nq + " listing" + (nq > 1 ? "s" : "") + " queued — the robot lists " + (items.length > 1 ? "them" : "it") + " at the next sync");
         pick.clear(); bulkBtn(); inp.value = ""; search(); inp.focus();
       } catch (e) { toast("⚠ Not saved: " + (e.message || e), true); } finally { b.classList.remove("busy"); }
     };
