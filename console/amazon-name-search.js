@@ -83,6 +83,28 @@
       ".aa-sc.n{background:#FFF4DF;color:#8A5A00}.aa-sc.b{background:#F2E8F7;color:#6B2C91}.aa-sc.s{background:#F1F0EC;color:#6B6B63}",
       ".aa-help{all:unset;cursor:pointer;font:600 12px 'Inter',sans-serif;color:var(--navy);padding:10px 22px;display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line-2)}",
       ".aa-help:hover{background:#FAF8F3}",
+      /* BIG + CLEAN window (owner 18 Dec 2026, "make this Add ASIN window more big and cleaner"): wider window; while searching the results
+         fill the whole window (request list hidden until the search box is cleared - Esc); roomier rows, bigger photos, soft row dividers. */
+      ".aa-box{width:min(1440px,96vw)!important;max-width:96vw!important}",
+      ".aa-box.aa-srch-on:not(.aap-on){height:92vh!important;max-height:92vh!important;display:flex!important;flex-direction:column!important;overflow:hidden!important}",
+      ".aa-box.aa-srch-on:not(.aap-on)>#aaRes~*{display:none!important}",
+      ".aa-box.aa-srch-on:not(.aap-on)>#aaRes{display:flex!important;flex-direction:column;flex:1;min-height:0}",
+      ".aa-box.aa-srch-on:not(.aap-on) .aa-rl{max-height:none;flex:1;min-height:0}",
+      ".aa-srch{padding-top:18px!important;padding-bottom:18px!important}",
+      ".aa-sbox input{height:50px!important;font-size:15px!important;border-radius:14px!important}.aa-bulk{height:50px!important;padding:0 22px!important;font-size:14px!important;border-radius:14px!important}",
+      ".aa-rbar{padding:11px 26px!important;font-size:12.5px!important}",
+      ".aa-rl{padding:8px 16px 16px!important}",
+      ".aa-ri{padding:16px 16px!important;margin:0!important;border-radius:14px!important;gap:18px!important;border-bottom:1px solid #F0ECE3!important}",
+      ".aa-ri.on,.aa-ri.hi{border-bottom-color:transparent!important}",
+      ".aa-ri .aa-im{width:60px!important;height:60px!important;border-radius:12px!important}",
+      ".aa-rn b{font-size:15px!important;margin-bottom:6px!important}",
+      ".aa-meta{font-size:12.5px!important;gap:6px 16px!important}",
+      ".aa-sts{margin-top:8px;display:flex;flex-direction:column;gap:6px}",
+      ".aa-st{gap:6px!important}",
+      ".aa-sa{font-size:11.5px!important;padding:4px 9px!important;border-radius:8px!important}",
+      ".aa-here,.aa-sc{padding:4px 10px!important;border-radius:8px!important;font-size:11.5px!important}",
+      ".aa-pr{font-size:12.5px!important;line-height:1.7!important}",
+      ".aa-yp{height:44px!important;border-radius:12px!important}",
       "@media(max-width:860px){.aa-ri{flex-wrap:wrap}.aa-pr{min-width:0;text-align:left;flex:1;padding-left:34px}.aa-srch{flex-wrap:wrap}.aa-sbox{flex-basis:100%}.aa-bulk{flex:1;justify-content:center}.aa-keys,.aa-sbox .aa-kbd{display:none}}"
     ].join("");
     document.head.appendChild(css);
@@ -232,6 +254,7 @@
     async function search() {
       var q = $("aaName").value.trim().toLowerCase(), box = $("aaRes"), rl = $("aaRl");
       rowEls = [];
+      var bxW = box.closest(".aa-box"); bxW && bxW.classList.toggle("aa-srch-on", q.length >= 2);   // owner 18 Dec 2026: results fill the big window
       if (q.length < 2) { box.style.display = "none"; rl.innerHTML = ""; hits = []; hi = -1; lastQ = ""; return; }
       box.style.display = "block";
       var lv = G.lots();

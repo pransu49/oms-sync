@@ -691,6 +691,9 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   with singles - one price per product) and a status pill for THIS account first ("Listed · Buy Box ✓ / lost / ..." or "Not listed here"), then
   the other accounts' chips. Bar button "Select all ASINs not listed here" (#aaSelAs) ticks every shown Pack-of-1 ASIN this account doesn't list.
   List selected = one spapiAddAsin request per ticked ASIN (pickedAsin true); no ASIN ticked = barcode request as before. 0 extra Firebase.
+- **Add ASIN window big + clean** (owner 18 Dec 2026): CSS in the Add ASIN style list (`amazon-name-search.js`, comment "BIG + CLEAN window"): window
+  min(1440px, 96vw); while the name search has 2+ letters `.aa-box.aa-srch-on` (set in `search()`) = 92vh, results fill it, everything after #aaRes
+  (request list) hidden until the search is cleared. Roomier rows / 60 px photos / dividers. Design only, 0 Firebase.
 - **Approved brands REMOVED** (owner 15 Dec 2026, later the same day, "remove brand approved option from tool"): loader block deleted from
   `amazon-name-search.js` (brandOk() returns null), robot `brandApproved()` returns true, syncAmazonBrands no longer writes brandApproval (still reads
   brands for Auto map barcodes). `brand_not_approved` requests are put back to pending until 18 Dec 2026. `console/brand-approval.js` kept, NOT loaded.
