@@ -752,12 +752,15 @@
       
       renderDates();
     }
+    function recentCut() { var c = new Date(); c.setDate(c.getDate() - 6); return ymd(c.toDateString()); }
     function niceDay(k) {
       var t = todayYmd(), p = k.split("-"), d = new Date(+p[0], +p[1] - 1, +p[2]);
       var tm = new Date(); tm.setDate(tm.getDate() + 1);
       var label = d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
       if (k === t) return "Today \u00b7 " + label;
       if (k === ymd(tm.toDateString())) return "Tomorrow \u00b7 " + label;
+      var yd = new Date(); yd.setDate(yd.getDate() - 1);
+      if (k === ymd(yd.toDateString())) return "Yesterday \u00b7 " + label;
       return d.toLocaleDateString("en-IN", { weekday: "short" }) + " \u00b7 " + label;
     }
     function viewBase() {
@@ -780,12 +783,18 @@
       $("hubDateLbl").textContent = poolView() ? "SLA" : "SLA \u00b7 labels";
       
       var t = todayYmd(), counts = {}, over = 0, tot = 0;
-      viewBase().forEach(function (r) { if (selAcct && acctOf(r) !== selAcct) return; tot++; if (r.sla && r.sla < t) over++; else counts[r.sla || "none"] = (counts[r.sla || "none"] || 0) + 1; });
-      var keys = Object.keys(counts).sort();
-      var opts = (tot ? [["all", "All orders", tot]] : []).concat(over ? [["overdue", "Overdue", over]] : []).concat(keys.map(function (k) { return [k, k === "none" ? "No SLA date" : niceDay(k), counts[k]]; }));
+      /* shipped / delivered / RTO tabs (owner 18 Dec 2026: "no option for yesterday labels"): the last 7 days get their own
+         date chip (Today, Yesterday, ...) so their labels can be downloaded; older dates are grouped under "Older" */
+      var ship = !poolView(), cut = recentCut();
+      viewBase().forEach(function (r) { if (selAcct && acctOf(r) !== selAcct) return; tot++; if (r.sla && r.sla < (ship ? cut : t)) over++; else counts[r.sla || "none"] = (counts[r.sla || "none"] || 0) + 1; });
+      var keys = Object.keys(counts).sort(), dk = keys.filter(function (k) { return k !== "none"; });
+      var dOpt = function (k) { return [k, niceDay(k), counts[k]]; }, noneOpt = counts.none ? [["none", "No SLA date", counts.none]] : [];
+      var opts = (tot ? [["all", "All orders", tot]] : []).concat(ship
+        ? dk.reverse().map(dOpt).concat(over ? [["overdue", "Older", over]] : []).concat(noneOpt)
+        : (over ? [["overdue", "Overdue", over]] : []).concat(dk.map(dOpt)).concat(noneOpt));
       if (!opts.some(function (o) { return o[0] === selDate; })) selDate = "all";
       $("psDates").innerHTML = opts.length ? opts.map(function (o) {
-        return '<button type="button" class="nb-chip' + (o[0] === selDate ? " on" : "") + (o[0] === "overdue" ? " over" : "") + '" data-k="' + o[0] + '">' + esc(o[1]) + " <span>" + o[2] + "</span></button>";
+        return '<button type="button" class="nb-chip' + (o[0] === selDate ? " on" : "") + (o[0] === "overdue" && !ship ? " over" : "") + '" data-k="' + o[0] + '">' + esc(o[1]) + " <span>" + o[2] + "</span></button>";
       }).join("") : '<span class="nb-muted">Nothing here right now.</span>';
       document.querySelectorAll("#psDates .nb-chip").forEach(function (b) { b.addEventListener("click", function () { selDate = b.dataset.k; renderDates(); }); });
       pickRows();
@@ -830,7 +839,7 @@
           if (hay.indexOf(q) < 0) return false;
         }
         if (selDate === "all") return true;
-        if (selDate === "overdue") return r.sla && r.sla < t;
+        if (selDate === "overdue") return r.sla && r.sla < recentCut();
         if (selDate === "none") return !r.sla;
         return r.sla === selDate;
       }).sort(function (a, b) { return (b.v.t || 0) - (a.v.t || 0); });
