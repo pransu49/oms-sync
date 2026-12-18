@@ -103,6 +103,10 @@ function acctOf(ch) { const n = String(ch || '').replace(/\s*-\s*(Amazon).*$/i, 
       our += price * q + num(x.shippingCharge) * q - L.c * q - (L.fp != null ? L.fp : 2) * q;
       est = Math.max(est, (L.k || 0) * (1 + 0.25 * (q - 1)));
     });
+    // Sasta Store's listingIndex courier k is its SELF-SHIP courier (~Rs 40); an Easy Ship order there pays Amazon's
+    // Easy Ship fee (Rs 55+ at 0.5 kg) -> add the gap to the cost and to the Rs 20 price (owner 18 Dec 2026). Other accounts' k is already the Easy Ship fee.
+    const esGap = (!self && a === 'sastastore' && L0) ? Math.max(15, 55 - (L0.k || 0)) : 0;
+    est += esGap;
     let ourP = null;
     if (ok && L0) { const p = px[k] || px['#' + k]; const fr = self ? (p && p.r > 0 ? p.r : (frAvg(O.ch) != null ? frAvg(O.ch) : est)) : est; ourP = r2(our - fr); }
     const lossOur = ourP != null && ourP < limit, lossOms = omsP != null && omsP < limit;
@@ -115,7 +119,7 @@ function acctOf(ch) { const n = String(ch || '').replace(/\s*-\s*(Amazon).*$/i, 
     if (!L0) { if (retry) { seen[k] = -Math.abs(seen[k]); return; }   // still not mapped - no new row
       newLog.push(row('no cost mapped - map the product', null, null, x0.sku, x0.asin)); seen[k] = -Date.now(); return; }
     if (retry) { remapped++; log.forEach((x) => { if (x[2] === k && /^no cost mapped/.test(x[12])) x[12] = 'mapped - re-checked (see newer row)'; }); }
-    const cur = num(L0.p), t = num(L0.t), mrp = num(L0.m), asin = String(L0.a || '').toUpperCase();
+    const cur = num(L0.p), t = num(L0.t) > 0 ? num(L0.t) + esGap : 0, mrp = num(L0.m), asin = String(L0.a || '').toUpperCase();
     if (!(t > 0)) { newLog.push(row('no target price yet', null, cur, L0.sku, asin)); return; }
     if (mrp > 0 && t > mrp) { newLog.push(row(`₹20 profit needs ₹${t}, above MRP ₹${mrp}`, t, cur, L0.sku, asin)); return; }
     if (cur > 0 && t <= cur) { newLog.push(row('price already at / above the ₹20 profit price', t, cur, L0.sku, asin)); return; }
