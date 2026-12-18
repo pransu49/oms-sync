@@ -459,6 +459,13 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   order -> label -> track -> cancel, prints ProShip's real answers, touches no Firebase. Never send real buyer data to the sandbox (shared test login);
   every other mode is refused on the sandbox so fake AWBs can't reach proshipIndex / OMS / Amazon.
 
+- **Lorrigo (app.lorrigo.com) = 2nd aggregator** (owner 18 Dec 2026, "integrate Lorrigo like ProShip"): STEP 1 = `lorrigo.js` + `lorrigo.yml`
+  (on command only), mode `check`: pickup addresses (proves the key) + live `/shipments/serviceable-couriers` rates for the SAME routes/weights as
+  ProShip's check, compared with `aikm_admin/proshipCheck` -> main `aikm_admin/lorrigoCheck` {ok, from, hub, rates[{city,to,g,c,nick,p,tat,ps,psc}], wins}.
+  Books nothing. Secret `LORRIGO_API_KEY` (Bearer, lor_sk_...). API = Postman "Lorrigo Public API (v2)", base https://app.lorrigo.com/api/v2, LIVE
+  account only (One Click debits the wallet; cancel refunds). Courier nickname AMZ = Amazon. STEP 2 (not built yet): One Click booking (retry with the
+  SAME orderId), labels/manifest by AWB, status via List Orders every 30 min (webhooks need a server - not used), cancel; Self-Ship "Ship via:
+  ProShip / Lorrigo / Cheapest". Firebase: 1 read + 1 write per check run.
 - **NimbusPost + Zippy switched OFF** (owner 13 Nov 2026 — ProShip ships everything): `nimbus-sync.yml` runs only by hand (no schedule / workflow_run);
   `oms-push-tracking.yml` now follows ProShip's scheduled status refresh (workflow_run on 'ProShip', gate = upstream event `schedule`);
   NimbusPost / Zippy pills, panels and the "Upload NimbusPost export" button are hidden by CSS in `console/proship-tab.js` (`aikm-ship-off-css`).

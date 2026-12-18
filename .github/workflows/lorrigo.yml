@@ -1,0 +1,42 @@
+name: Lorrigo
+
+# Lorrigo (app.lorrigo.com) — 2nd courier aggregator next to ProShip (owner 18 Dec 2026). On command only, no schedule.
+#   check = connect + list pickup addresses + live rates vs ProShip's last check. Books NOTHING, debits nothing.
+# Secret: LORRIGO_API_KEY (Lorrigo -> Settings -> API -> Create Key).
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'check (only mode in step 1 — reads rates, books nothing)'
+        required: false
+        default: 'check'
+      from_pin:
+        description: 'pickup pincode to test rates from (blank = the one saved in Self-Ship settings, else 201301)'
+        required: false
+        default: ''
+
+concurrency:
+  group: lorrigo
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  lorrigo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm install --no-save firebase-admin@12
+      - id: run
+        shell: bash
+        run: set -o pipefail; node lorrigo.js 2>&1 | tee run.log
+        env:
+          MODE: ${{ inputs.mode || 'check' }}
+          FROM_PIN: ${{ inputs.from_pin }}
+          LORRIGO_API_KEY: ${{ secrets.LORRIGO_API_KEY }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
