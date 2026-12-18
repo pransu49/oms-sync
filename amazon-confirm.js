@@ -1,7 +1,7 @@
 try { require('./fb-meter'); } catch (e) {} // Firebase usage meter (counts only)
 // amazon-confirm.js
 // Confirms self-ship orders on Amazon (Orders API: confirmShipment) with the NimbusPost or Zippy AWB.
-// Accounts: the ones with an SP-API refresh token (Praso, Sasta Store).
+// Accounts: every Amazon account in refund-accounts.js with an SP-API refresh token (all 5 since 18 Dec 2026).
 //
 // An order is confirmed when ALL are true:
 //   - Amazon self-ship order of that account in OMS Guru (has buyer phone)
@@ -16,10 +16,11 @@ const admin = require('firebase-admin');
 const DRY = String(process.env.DRY_RUN || '').toLowerCase() === 'true';
 const PROBE = String(process.env.PROBE || '').toLowerCase() === 'true';
 const MARKETPLACE_ID = 'A21TJRUUN4KGV';
-const ACCOUNTS = [
-  { key: 'praso', channel: 'PRASO ENTERPRISES - Amazon', token: process.env.SPAPI_REFRESH_TOKEN_PRASO },
-  { key: 'sastastore', channel: 'SASTA STORE - Amazon', token: process.env.SPAPI_REFRESH_TOKEN_SASTASTORE },
-].filter((a) => a.token);
+// ALL Amazon accounts with a saved key (owner 18 Dec 2026: AIKM Pharma orders shipped from the tool were never confirmed on Amazon -
+// this list had only Praso + Sasta Store). OMS channel names differ in spelling, so match by name like refund-accounts.js.
+const { LIST: ACCT_LIST } = require('./refund-accounts');
+const ACCOUNTS = ACCT_LIST.map((a) => ({ key: a.key, re: a.re, token: String(process.env[a.env] || '').trim() })).filter((a) => a.token);
+const isAcct = (a, ch) => /amazon/i.test(ch || '') && a.re.test(ch || '');
 
 const omsApp = admin.initializeApp({ credential: admin.credential.cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_OMS)) }, 'oms');
 const mainApp = admin.initializeApp({ credential: admin.credential.cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)) }, 'main');
@@ -122,7 +123,7 @@ async function main() {
 
   for (const a of ACCOUNTS) {
     const byOrder = {};
-    oms.forEach((o) => { if (String(o.channel || '').trim() !== a.channel) return; const id = nid(o.channelOrderId); if (id) (byOrder[id] = byOrder[id] || []).push(o); });
+    oms.forEach((o) => { if (!isAcct(a, String(o.channel || '').trim())) return; const id = nid(o.channelOrderId); if (id) (byOrder[id] = byOrder[id] || []).push(o); });
     const picks = [];
     for (const [id, lines] of Object.entries(byOrder)) {
       const live = lines.filter((o) => !/cancel/i.test(o.status || ''));
