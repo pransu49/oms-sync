@@ -691,6 +691,17 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   with singles - one price per product) and a status pill for THIS account first ("Listed · Buy Box ✓ / lost / ..." or "Not listed here"), then
   the other accounts' chips. Bar button "Select all ASINs not listed here" (#aaSelAs) ticks every shown Pack-of-1 ASIN this account doesn't list.
   List selected = one spapiAddAsin request per ticked ASIN (pickedAsin true); no ASIN ticked = barcode request as before. 0 extra Firebase.
+- **Loss orders -> price raised** (owner 18 Dec 2026, "any order loss making -> increase the sale price of that ASIN, show details on the tool,
+  loss from OMS and our tool both"; limits: self-ship profit < Rs 40, Easy Ship / other < Rs 15; new price = Rs 20 profit price): robot
+  `tools/loss-raise.js` = step in `overdue-check.yml` (same cached OMS chunks + snapshot copies; script runs only in the :10-:19 UTC slot = hourly).
+  Orders of the last 2 days, not judged before (`aikm_admin/lossRaiseSeen` {s: JSON {orderId: t}}): OMS profit (sum of line `profit`) + our profit
+  (Self-Ship lineProfit maths with listingIndex c/fp, courier = ProShip r / account average / k). Loss = BOTH below the limit (one known -> that one).
+  Single-product, non-FBA orders only. New price = listingIndex `t`, only if > current price `p` and <= MRP `m`; same SKU max once per 24 h; max 60/run.
+  Queue: SP-API spapiPriceUpdates/<acct>_<sku %2F> source `loss-raise`. Log main `aikm_admin/lossRaise` {j: JSON [[t, acct, order, sku, asin, title,
+  our, oms, limit, self|easy, from, to, status]], at, limits} 7 days / 800. Page: header button "Loss → price up" (#lrOpen, PRICES & ROBOT group,
+  `console/loss-raise.js`, loader block `aikmLossRaiseJs` in amazon-name-search.js - keep it). Hand run of overdue-check: input loss_write=on to save.
+  First dry run 18 Dec 2026: 896 orders / 21 below limit / 3 raises (most self-ship ones earn Rs 20-40 = already at the Rs 20 price).
+  Firebase: ~10 main reads per hourly run (listingIndex x5 ~1.1 MB, proshipIndex, state) + writes only on new rows; page 1 read per open.
 - **Lowest price in Add ASIN search** (owner 18 Dec 2026, "show price of lowest selling across all sellers including shipping"): `ax` rows now
   [bb, u7, u14, u21, u30, stock, price, LOWEST landed (all offers incl. ours, price + shipping), BUY BOX landed] from the account's last offers
   read. `statusHtml()` adds a navy pill per ASIN "Lowest ₹X incl. ship · BB ₹Y" (lowest across our 5 accounts' data); red when below the row's

@@ -1942,6 +1942,17 @@
     .catch(function () { if (!done) { done = true; clearTimeout(t); add("main"); } });
 } catch (e) {} })();
 
+/* ===== DO NOT REMOVE — loads "Loss → price up" (console/loss-raise.js, owner 18 Dec 2026) ===== */
+(function () { try { if (document.getElementById("aikmLossRaiseJs")) return;
+  function add(ref) { if (document.getElementById("aikmLossRaiseJs")) return; var s = document.createElement("script"); s.id = "aikmLossRaiseJs"; s.defer = true;
+    var __u = "https://cdn.jsdelivr.net/gh/pransu49/oms-sync@" + ref + "/console/loss-raise.js" + (ref === "main" ? "?v=" + Math.floor(Date.now() / 6e5) : ""); if (ref === "main") { /* jsDelivr @main can lag hours behind (owner 20 Nov 2026): take the file straight from GitHub (5-min cache), CDN if that fails */ fetch("https://raw.githubusercontent.com/pransu49/oms-sync/main/console/loss-raise.js?t=" + Math.floor(Date.now() / 6e4)).then(function (r) { if (!r.ok) throw 0; return r.text(); }).then(function (t) { s.src = URL.createObjectURL(new Blob([t], { type: "text/javascript" })); }).catch(function () { s.src = __u; }); } else s.src = __u; s.onerror = function () { if (ref !== "main") { s.remove(); add("main"); } }; /* brand-new version not on the CDN yet -> latest saved copy */ document.head.appendChild(s); }
+  var done = false, t = setTimeout(function () { if (!done) { done = true; add("main"); } }, 4000);
+  fetch("https://api.github.com/repos/pransu49/oms-sync/commits?path=console/loss-raise.js&per_page=1")
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (j) { if (done) return; done = true; clearTimeout(t); add(j && j[0] && j[0].sha ? j[0].sha : "main"); })
+    .catch(function () { if (!done) { done = true; clearTimeout(t); add("main"); } });
+} catch (e) {} })();
+
 /* ===== Competitor Pricing "Buy Box" column: split "You're not selling" (owner 28 Nov 2026: column filter showed 225, the
    "Not selling" KPI 27). The KPI counts only IN-STOCK ASINs with no active offer; the column also listed out-of-stock listings
    (Amazon hides an offer with 0 stock). Now: "Not selling · in stock" (= the KPI) and "Out of stock". 0 Firebase. ===== */
@@ -2739,7 +2750,7 @@
   var MENUS = [
     { k: "list", t: "List", ids: ["aaOpen", "nlOpen"] },
     { k: "fix", t: "Fix", ids: ["cfOpen", "llOpen", "amOpen", "noOpen"] },
-    { k: "price", t: "Prices & robot", ids: ["psOpen", "rsOpen"] }
+    { k: "price", t: "Prices & robot", ids: ["psOpen", "lrOpen", "rsOpen"] }
   ];
   var G = "html body .ap-top .ap-act .smn-p";
   var css = document.createElement("style"); css.id = "aikmSmnCss";
