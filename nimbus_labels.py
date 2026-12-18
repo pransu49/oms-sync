@@ -406,8 +406,13 @@ def stamp(page, items, seq, total, dd=''):
         if ok and hh <= band_h:
             break
     else:
-        blocks, size = [([e[0][:60]], e[1]) for e in entries[:3]], 5
-    y = top + (band_h - hh) / 2 + size * 0.85 if ok else top + size
+        # Too many products for one column even at 5 pt (owner 18 Dec 2026: 10+ products printed only the first 3).
+        # Two columns, one line per product (name cut to fit, QTY always shown); anything that still does not fit
+        # ends with "+N more - see picklist" so the packer knows the label is incomplete.
+        stamp_cols(page, entries, top, band_h, x0, x1)
+        _seq(page, W, seq, total)
+        return
+    y = top + (band_h - hh) / 2 + size * 0.85
     for ln, q in blocks:
         for li, t in enumerate(ln):
             page.insert_text((x0, y), t, fontname='hebo', fontsize=size, color=(0, 0, 0))
@@ -416,8 +421,44 @@ def stamp(page, items, seq, total, dd=''):
                 page.insert_text((x1 - w2 + 3, y), qt, fontname='hebo', fontsize=s2, color=(0, 0, 0))
             y += size * 1.15
         y += size * 0.3
+    _seq(page, W, seq, total)
+
+
+def _seq(page, W, seq, total):
     t = f'Label {seq} of {total}'
     page.insert_text((W - pymupdf.get_text_length(t, 'helv', 5.5) - 4, 8), t, fontname='helv', fontsize=5.5, color=(0.4, 0.4, 0.4))
+
+
+def _cut(text, size, maxw):
+    if pymupdf.get_text_length(text, 'hebo', size) <= maxw:
+        return text
+    while text and pymupdf.get_text_length(text + '..', 'hebo', size) > maxw:
+        text = text[:-1]
+    return text.rstrip() + '..'
+
+
+def stamp_cols(page, entries, top, band_h, x0, x1):
+    n, gap = len(entries), 6
+    colw = (x1 - x0 - gap) / 2
+    for size in [x / 2 for x in range(12, 7, -1)]:  # 6 .. 4 pt
+        rows = int(band_h // (size * 1.2))
+        if rows * 2 >= n or size == 4:
+            break
+    rows = max(1, int(band_h // (size * 1.2)))
+    cap = rows * 2
+    show = entries if n <= cap else entries[:cap - 1]
+    qs = size * 0.85
+    for i, (name, q) in enumerate(show):
+        c, r = divmod(i, rows)
+        cx = x0 + c * (colw + gap)
+        y = top + size + r * size * 1.2
+        qt = f'x{q}'
+        qw = pymupdf.get_text_length(qt, 'hebo', qs) + 3
+        page.insert_text((cx, y), _cut(name, size, colw - qw - 2), fontname='hebo', fontsize=size, color=(0, 0, 0))
+        page.insert_text((cx + colw - qw, y), qt, fontname='hebo', fontsize=qs, color=(0, 0, 0))
+    if n > cap:
+        i = cap - 1; c, r = divmod(i, rows)
+        page.insert_text((x0 + c * (colw + gap), top + size + r * size * 1.2), f'+{n - cap + 1} more - see picklist', fontname='hebo', fontsize=size, color=(0, 0, 0))
 
 
 # ---------------------------------------------------------------- main

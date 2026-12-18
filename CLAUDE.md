@@ -449,6 +449,9 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   TITLE WITHOUT SIZE (owner 18 Dec 2026, written agreement with ProShip; couriers raised weight disputes from "1 L" / "1 kg" in titles):
   `noSize()` in proship.js strips weight/volume words (g, kg, ml, L, ltr ...) from item_name sent to ProShip; the product itself stays named
   (e.g. "Harpic Power Plus Toilet Cleaner"). Packers are unaffected: nimbus_labels.py stamps the FULL OMS name + qty on the label.
+  LABEL STAMP WITH MANY PRODUCTS (owner 18 Dec 2026): up to ~8 products fit the normal stamp; when they don't fit even at 5 pt
+  (10+ products used to print ONLY the first 3), `stamp_cols()` in nimbus_labels.py prints 2 columns, one line per product (name cut
+  with "..", "xN" always shown); still too many -> last line "+N more - see picklist". Tested with 3/5/8/10/12/16 products.
   ATS weight rule (owner 13 Nov 2026): before each create the robot asks ProShip's rates with the real weight; cheapest courier = ATS / Amazon
   -> order sent at 450 g, else the real weight. If ProShip then assigns a different courier the job result gets a `warn` (shown on the row).
   (NimbusPost / Zippy files: courier is picked inside those apps after upload, so the rule can't be applied there before the file is made.)
