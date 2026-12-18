@@ -71,7 +71,7 @@ async function amazonStatus(sp, ids) {
   }
   return out;
 }
-const MAX_PER_RUN = 120;       // ~2.5 min of Amazon calls — the rest go in the next run (every 10 min)
+const MAX_PER_RUN = 300;       // ~4 min of Amazon calls per account (owner 18 Dec 2026: 287 Sasta orders took 3 runs at 120) - rest in the next run
 const errText = (e) => String((e && (e.message || e.code)) || e).replace(/\s+/g, ' ').slice(0, 200);
 
 async function main() {

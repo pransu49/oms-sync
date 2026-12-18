@@ -438,7 +438,7 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   updated last 6 days, up to 20,000 rows, stops once all open AWBs are seen; 0 ProShip calls when nothing is live). Sync has its OWN concurrency
   queue (`proship-sync`) so it can never push a waiting ship job out. ProShip's order list sometimes answers 502/503 for a moment (27 Nov 2026) -> `getWithBody` retries 4x (2/4/8 s, re-sign-in on 401). ALL index writes go through `mergeIndex()` (Firestore transaction on the
   fresh doc): ship adds only its own new AWBs, sync changes only statuses (never un-cancels), cancel marks only its AWBs — never write the
-  whole in-memory index back. Firebase: ~50 reads + ~100 writes/day (index + syncHealth), console re-reads proshipIndex once per change. amazon-confirm still confirms 120 per account per run (every 10 min).
+  whole in-memory index back. Firebase: ~50 reads + ~100 writes/day (index + syncHealth), console re-reads proshipIndex once per change. amazon-confirm confirms up to 300 per account per run (every 10 min; was 120 until 18 Dec 2026), workflow timeout 40 min.
   Firebase: +1 read per oms-push-tracking / amazon-confirm run (~190/day); per ship job ~4 reads + OMS chunks, ~3 + N/10 writes; console
   1 read per load (proshipIndex) + ~5 when the panel is opened. First real `check` run (13 Nov 2026): `/api/auth/signin` answered 200 "MFA required. OTP sent to registered email" — the user in the secrets has MFA on,
   so no robot login until ProShip switches MFA off for the API user (or the owner adds a user without it). Sandbox practice run (13 Nov 2026): login (no OTP there), pricing, create (awb_number + courier_id + label_url in the answer), find-by-reference,
