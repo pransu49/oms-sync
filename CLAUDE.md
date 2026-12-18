@@ -452,6 +452,10 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   LABEL STAMP WITH MANY PRODUCTS (owner 18 Dec 2026): up to ~8 products fit the normal stamp; when they don't fit even at 5 pt
   (10+ products used to print ONLY the first 3), `stamp_cols()` in nimbus_labels.py prints 2 columns, one line per product (name cut
   with "..", "xN" always shown); still too many -> last line "+N more - see picklist". Tested with 3/5/8/10/12/16 products.
+  CONFIRM ALL 5 ACCOUNTS (owner 18 Dec 2026, "shipped all AIKM Pharma orders from the tool, tracking not on Amazon"): amazon-confirm.js had only
+  Praso + Sasta Store hard-coded; it now takes every account from refund-accounts.js (channel matched by name regex) and amazon-confirm.yml passes
+  the VISHAL / MUNDA / AIKM tokens. First run confirmed the 9 waiting AIKM orders. Read-only check `confirm-gap.yml`: per account, self-ship orders
+  with a live ProShip AWB still Unshipped on Amazon + where each is stuck (not in OMS / AWB not in OMS / OMS status / Amazon rejected).
   ATS weight rule (owner 13 Nov 2026): before each create the robot asks ProShip's rates with the real weight; cheapest courier = ATS / Amazon
   -> order sent at 450 g, else the real weight. If ProShip then assigns a different courier the job result gets a `warn` (shown on the row).
   (NimbusPost / Zippy files: courier is picked inside those apps after upload, so the rule can't be applied there before the file is made.)
