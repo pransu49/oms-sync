@@ -12,6 +12,7 @@ on:
     inputs:
       write: { description: 'on = save verdicts for the console', required: false, default: 'off' }
       days: { description: 'SLA days back', required: false, default: '10' }
+      loss_write: { description: 'on = loss-raise robot really queues price rises (hand run)', required: false, default: 'off' }
 concurrency:
   group: overdue-check
   cancel-in-progress: false
@@ -50,6 +51,17 @@ jobs:
         env:
           WRITE: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_run') && 'on' || inputs.write }}
           DAYS: ${{ inputs.days || '10' }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_SERVICE_ACCOUNT_OMS: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_OMS }}
+          FIREBASE_SERVICE_ACCOUNT_SPAPI: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SPAPI }}
+
+      # Loss order -> raise price (owner 18 Dec 2026): uses the same cached OMS chunks + snapshot copies; runs once an hour (script gate)
+      - name: Loss orders - raise price
+        continue-on-error: true
+        run: node tools/loss-raise.js
+        env:
+          WRITE: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_run') && 'on' || inputs.loss_write || 'off' }}
+          FORCE: ${{ github.event_name == 'workflow_dispatch' && 'on' || 'off' }}
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           FIREBASE_SERVICE_ACCOUNT_OMS: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_OMS }}
           FIREBASE_SERVICE_ACCOUNT_SPAPI: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SPAPI }}
