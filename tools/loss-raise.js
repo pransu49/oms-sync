@@ -6,7 +6,8 @@
 // For every Amazon order of the last 2 days (OMS Guru, all 5 accounts):
 //   OMS profit  = sum of OMS line "profit"
 //   our profit  = same maths as Self-Ship (console/proship-tab.js lineProfit): price x qty + buyer shipping x qty - cost - Amazon fees,
-//                 minus courier once per order (ProShip charge of the order, else the account's average ProShip charge, else estimate)
+//                 minus shipping once per order (owner 18 Dec 2026): SELF-SHIP = Rs 40 per shipment (average);
+//                 EASY SHIP = the fee Amazon really charged (Finance API events on the order), else Amazon's Easy Ship fee estimate
 //   loss        = BOTH below the limit (40 self-ship, 15 Easy Ship / other); if only one can be worked out, that one decides.
 // Single-product orders only (in a mixed order we can't say which product lost). FBA orders skipped.
 // New price = listingIndex t (price that earns Rs 20, robot maths), only if HIGHER than the current price and not above MRP.
@@ -64,15 +65,15 @@ function acctOf(ch) { const n = String(ch || '').replace(/\s*-\s*(Amazon).*$/i, 
 
   const LIX = {};
   for (const a of ACCTS) { const d = await main.collection('listingIndex').doc(a).get(); if (d.exists) LIX[a] = d.data(); }
-  let px = {}; try { const d = await main.collection('aikm_admin').doc('proshipIndex').get(); px = JSON.parse((d.data() || {}).data || '{}') || {}; } catch (e) { px = {}; }
-  const frBy = {}; Object.values(px).forEach((v) => { if (v && v.r > 0 && v.s !== 'cancelled') (frBy[v.ac || ''] = frBy[v.ac || ''] || []).push(v.r); });
-  const frAvg = (ch) => { const l = frBy[String(ch || '').replace(/\s*-\s*Amazon.*$/i, '').trim()] || []; return l.length >= 5 ? l.reduce((s, x) => s + x, 0) / l.length : null; };
 
   // Amazon's own order data: Easy Ship / FBA (only for the orders we look at)
   const amz = {};
   for (const a of ACCTS) {
     const md = await sp.collection('spapiSnapshots').doc(a + '_meta').get(); if (!md.exists) continue;
-    (await require('../snap-cache').readSnapKind(sp, a, 'orders', md.data())).forEach((o) => { if (o && orders[o.orderId]) amz[o.orderId] = { acct: a, es: !!o.isEasyShip, fba: /afn|amazon/i.test(o.fulfillmentChannel || '') }; });
+    (await require('../snap-cache').readSnapKind(sp, a, 'orders', md.data())).forEach((o) => { if (o && orders[o.orderId]) {
+      // Easy Ship fee Amazon really charged (Finance events, incl. GST): column 2 of every non-refund event = shipping fees (negative)
+      let esf = 0; const ev = (o.fees && o.fees.ev) || {}; Object.keys(ev).forEach((n) => { if (n.charAt(0) !== 'R') esf -= Number((ev[n] || [])[2]) || 0; });
+      amz[o.orderId] = { acct: a, es: !!o.isEasyShip, fba: /afn|amazon/i.test(o.fulfillmentChannel || ''), esf: esf > 0 ? Math.round(esf * 100) / 100 : null }; } });
   }
 
   // 3. judge every order not judged before
@@ -92,7 +93,7 @@ function acctOf(ch) { const n = String(ch || '').replace(/\s*-\s*(Amazon).*$/i, 
     const omsHas = lines.some((x) => String(x.profit == null ? '' : x.profit).trim() !== '');
     const omsP = omsHas ? r2(lines.reduce((s, x) => s + num(x.profit), 0)) : null;
     // our profit
-    let our = 0, ok = true, est = 0, L0 = null;
+    let our = 0, ok = true, L0 = null;
     lines.forEach((x) => {
       let sku = x.sku; if (!skus[sku]) { const ol = (ix.orders || {})[k] || []; if (ol.length === 1) sku = ol[0].s; }
       let L = skus[sku]; const asin = String((L && L.a) || x.asin || '').toUpperCase();
@@ -101,25 +102,27 @@ function acctOf(ch) { const n = String(ch || '').replace(/\s*-\s*(Amazon).*$/i, 
       if (!L0) L0 = Object.assign({ sku }, L);
       const price = num(x.price), q = Math.max(1, num(x.qty) || 1);
       our += price * q + num(x.shippingCharge) * q - L.c * q - (L.fp != null ? L.fp : 2) * q;
-      est = Math.max(est, (L.k || 0) * (1 + 0.25 * (q - 1)));
     });
-    // Sasta Store's listingIndex courier k is its SELF-SHIP courier (~Rs 40); an Easy Ship order there pays Amazon's
-    // Easy Ship fee (Rs 55+ at 0.5 kg) -> add the gap to the cost and to the Rs 20 price (owner 18 Dec 2026). Other accounts' k is already the Easy Ship fee.
-    const esGap = (!self && a === 'sastastore' && L0) ? Math.max(15, 55 - (L0.k || 0)) : 0;
-    est += esGap;
+    // Shipping per order (owner 18 Dec 2026): self-ship = Rs 40 per shipment; Easy Ship = Amazon's real charge, else estimate
+    // (listingIndex k = Easy Ship fee estimate on every account except Sasta Store, whose k is its self-ship courier -> + the gap).
+    const SELF_SHIP_RS = 40, kk = L0 ? num(L0.k) : 0, real = amz[k] && amz[k].esf;
+    const ship = self ? SELF_SHIP_RS : (real != null ? real : (a === 'sastastore' ? Math.max(kk + 15, 55) : Math.max(kk, 45)));
+    const shipTxt = self ? 'ship ₹40' : (real != null ? 'Easy Ship fee ₹' + real + ' (Amazon)' : 'Easy Ship fee ≈₹' + ship);
+    // the Rs 20 price t was worked out with k -> move it by the same difference
+    const esGap = L0 ? ship - kk : 0;
     let ourP = null;
-    if (ok && L0) { const p = px[k] || px['#' + k]; const fr = self ? (p && p.r > 0 ? p.r : (frAvg(O.ch) != null ? frAvg(O.ch) : est)) : est; ourP = r2(our - fr); }
+    if (ok && L0) ourP = r2(our - ship);
     const lossOur = ourP != null && ourP < limit, lossOms = omsP != null && omsP < limit;
     const loss = ourP != null && omsP != null ? (lossOur && lossOms) : (lossOur || lossOms);
     if (!loss) { if (retry && L0) { remapped++; log.forEach((x) => { if (x[2] === k && /^no cost mapped/.test(x[12])) x[12] = `mapped - profit now ₹${ourP}, no rise needed`; }); } return; }
     losses++;
     const x0 = lines[0], title = String(x0.productName || '').slice(0, 70);
-    const row = (status, to, from2, sku, asin) => [Date.now(), a, k, sku || x0.sku || '', asin || '', title, ourP, omsP, limit, self ? 'self' : 'easy', from2 == null ? null : from2, to == null ? null : to, status];
+    const row = (status, to, from2, sku, asin) => [Date.now(), a, k, sku || x0.sku || '', asin || '', title, ourP, omsP, limit, self ? 'self' : 'easy', from2 == null ? null : from2, to == null ? null : to, status, shipTxt];
     if (skuSet.size > 1) { newLog.push(row('mixed order - not raised')); return; }
     if (!L0) { if (retry) { seen[k] = -Math.abs(seen[k]); return; }   // still not mapped - no new row
       newLog.push(row('no cost mapped - map the product', null, null, x0.sku, x0.asin)); seen[k] = -Date.now(); return; }
     if (retry) { remapped++; log.forEach((x) => { if (x[2] === k && /^no cost mapped/.test(x[12])) x[12] = 'mapped - re-checked (see newer row)'; }); }
-    const cur = num(L0.p), t = num(L0.t) > 0 ? num(L0.t) + esGap : 0, mrp = num(L0.m), asin = String(L0.a || '').toUpperCase();
+    const cur = num(L0.p), t = num(L0.t) > 0 ? Math.ceil(num(L0.t) + esGap) : 0, mrp = num(L0.m), asin = String(L0.a || '').toUpperCase();
     if (!(t > 0)) { newLog.push(row('no target price yet', null, cur, L0.sku, asin)); return; }
     if (mrp > 0 && t > mrp) { newLog.push(row(`₹20 profit needs ₹${t}, above MRP ₹${mrp}`, t, cur, L0.sku, asin)); return; }
     if (cur > 0 && t <= cur) { newLog.push(row('price already at / above the ₹20 profit price', t, cur, L0.sku, asin)); return; }

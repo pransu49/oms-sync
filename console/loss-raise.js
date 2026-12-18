@@ -92,7 +92,7 @@
         var neg = function (v) { return v == null ? '<span class="lr-s">not known</span>' : '<span class="' + (v < 0 ? "lr-neg" : "lr-pos") + '">' + money(v) + "</span>"; };
         return "<tr><td>" + when + "</td><td><b>" + esc(ACC[r[1]] || r[1]) + '</b><div class="lr-s"><a href="https://sellercentral.amazon.in/orders-v3/order/' + esc(r[2]) + '" target="_blank" rel="noopener">' + esc(r[2]) + "</a></div></td>" +
           '<td><div class="lr-nm">' + esc(r[5] || r[3]) + '</div><div class="lr-s">' + esc(r[3]) + (r[4] ? ' · <a href="https://www.amazon.in/dp/' + esc(r[4]) + '" target="_blank" rel="noopener">' + esc(r[4]) + "</a>" : "") + "</div></td>" +
-          '<td class="r">' + neg(r[6]) + '</td><td class="r">' + neg(r[7]) + '</td><td><span class="lr-ty">' + (r[9] === "self" ? "Self-ship" : "Easy Ship / other") + " · ₹" + r[8] + "</span></td>" +
+          '<td class="r">' + neg(r[6]) + '</td><td class="r">' + neg(r[7]) + '</td><td><span class="lr-ty">' + (r[9] === "self" ? "Self-ship" : "Easy Ship / other") + " · ₹" + r[8] + "</span>" + (r[13] ? '<div class="lr-s">' + esc(r[13]) + "</div>" : "") + "</td>" +
           '<td class="r"><span class="lr-pr">' + pr + '</span></td><td><span class="lr-st ' + kind(r[12]) + '">' + (r[12] === "raised" ? "↑ Price raised to ₹20 profit price" : esc(r[12])) + "</span>" + mapCell(r) + "</td></tr>";
       }).join("") + "</tbody></table>";
   }
@@ -119,6 +119,7 @@
     ov.style.display = "flex"; $("lrBody").innerHTML = '<div class="lr-empty">Loading…</div>';
     load(true).then(function (D) {
       $("lrSub").innerHTML = "Every hour the robot checks new Amazon orders. An order is a loss when <b>our profit and OMS profit</b> are both below the limit " +
+        "(our profit takes off <b>₹40 per self-ship shipment</b> and <b>Amazon's real Easy Ship fee</b>) " +
         "(<b>self-ship ₹" + D.lim.self + "</b>, <b>Easy Ship / other ₹" + D.lim.other + "</b>; if only one can be worked out, that one decides). " +
         "It then raises that SKU's price to the <b>₹20 profit price</b> (never above MRP, max once a day). Robot status shows when Amazon takes it." +
         (D.at ? " · Last check " + new Date(D.at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "");
