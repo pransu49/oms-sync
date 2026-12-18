@@ -446,6 +446,9 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   (`/api/order/external/details`, a GET with the filters in the BODY; a date range is required). LIVE login works since 13 Nov 2026 ~13:50 IST (ProShip switched OTP off for the API user); first live `check` gave NO rates from 206001:
   "No Serviceable Courier Found as per RuleMapping". Pickup pincode is 201301 (Noida); couriers mapped 13 Nov 2026 ~15:00 IST — live rates come back
   (ATS named "ATS", plus Xpressbees, Delhivery). Shipping still untested — first live order is the test.
+  TITLE WITHOUT SIZE (owner 18 Dec 2026, written agreement with ProShip; couriers raised weight disputes from "1 L" / "1 kg" in titles):
+  `noSize()` in proship.js strips weight/volume words (g, kg, ml, L, ltr ...) from item_name sent to ProShip; the product itself stays named
+  (e.g. "Harpic Power Plus Toilet Cleaner"). Packers are unaffected: nimbus_labels.py stamps the FULL OMS name + qty on the label.
   ATS weight rule (owner 13 Nov 2026): before each create the robot asks ProShip's rates with the real weight; cheapest courier = ATS / Amazon
   -> order sent at 450 g, else the real weight. If ProShip then assigns a different courier the job result gets a `warn` (shown on the row).
   (NimbusPost / Zippy files: courier is picked inside those apps after upload, so the rule can't be applied there before the file is made.)

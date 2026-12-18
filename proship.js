@@ -194,6 +194,16 @@ async function readJsonDoc(col, id) {
 function out(k, v) { try { if (process.env.GITHUB_OUTPUT) require('fs').appendFileSync(process.env.GITHUB_OUTPUT, `${k}=${v}\n`); } catch (e) {} }
 
 /* ---------------------------------------------------------------- order -> ProShip request */
+// Product title sent to ProShip WITHOUT weight / volume words (owner 18 Dec 2026, written agreement with ProShip: couriers raised
+// weight disputes by reading "1 L" / "1 kg" in the title). The product itself is still named (e.g. "Harpic Toilet Cleaner").
+// Our own label stamp (nimbus_labels.py) keeps the FULL OMS name + qty for the packers - it does not use this.
+const SIZE_UNIT = '(?:kgs?|kilo(?:gram)?s?|g|gms?|grams?|gm|mg|ml|mls|l|ltrs?|lit(?:er|re)s?|lt|ltr)';
+function noSize(name) {
+  let t = String(name || '');
+  t = t.replace(new RegExp('\\(?\\s*\\d+(?:[.,]\\d+)?\\s*(?:x|\\*)?\\s*\\d*(?:[.,]\\d+)?\\s*' + SIZE_UNIT + '\\b\\.?\\s*\\)?', 'gi'), ' ');
+  t = t.replace(/\s*\+\s*(?=$|[,|)])/g, " ").replace(/\(\s*[,-]?\s*\)/g, ' ').replace(/\s*[,|/-]\s*(?=[,|/-]|$)/g, ' ').replace(/\s{2,}/g, ' ').replace(/^[\s,|/-]+|[\s,|/-]+$/g, '').trim();
+  return t || 'Item';
+}
 function buildOrder(id, lines, weightKg, box, pk) {
   const o = lines[0], items = {}, order = [];
   lines.forEach((x) => {
@@ -219,7 +229,7 @@ function buildOrder(id, lines, weightKg, box, pk) {
     reverse: false, is_reverse: false,
     order_type: 'Forward Shipment',
     item_list: list.map((it) => {
-      const row = { units: it.qty, tax: it.tax, item_name: clip(it.name, 180), sku_id: clip(it.sku || it.name, 100), item_url: 'NA', selling_price: r2(it.price) };
+      const row = { units: it.qty, tax: it.tax, item_name: clip(noSize(it.name), 180), sku_id: clip(it.sku || noSize(it.name), 100), item_url: 'NA', selling_price: r2(it.price) };
       if (it.hsn) row.hsn = it.hsn;
       return row;
     }),
