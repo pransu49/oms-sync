@@ -700,6 +700,7 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   Queue: SP-API spapiPriceUpdates/<acct>_<sku %2F> source `loss-raise`. Log main `aikm_admin/lossRaise` {j: JSON [[t, acct, order, sku, asin, title,
   our, oms, limit, self|easy, from, to, status]], at, limits} 7 days / 800. Page: header button "Loss → price up" (#lrOpen, PRICES & ROBOT group,
   `console/loss-raise.js`, loader block `aikmLossRaiseJs` in amazon-name-search.js - keep it). Hand run of overdue-check: input loss_write=on to save.
+  MAP BUTTON (owner 18 Dec 2026): "Needs your fix" rows get "Map product" / "Check mapping" = the page's openSpapiMatchModal(asin) (z 1700, pop-up hidden while open, search pre-filled with the title); saved = "✓ Mapped". Robot: a 'no cost mapped' order is kept as seen[k] < 0 and re-checked every hourly run (no new row while still unmapped); once mapped it is judged again (old row -> 'mapped - re-checked' / 'mapped - profit now ₹x, no rise needed').
   First dry run 18 Dec 2026: 896 orders / 21 below limit / 3 raises (most self-ship ones earn Rs 20-40 = already at the Rs 20 price).
   Firebase: ~10 main reads per hourly run (listingIndex x5 ~1.1 MB, proshipIndex, state) + writes only on new rows; page 1 read per open.
 - **Lowest price in Add ASIN search** (owner 18 Dec 2026, "show price of lowest selling across all sellers including shipping"): `ax` rows now

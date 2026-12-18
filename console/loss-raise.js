@@ -13,6 +13,10 @@
   var css = document.createElement("style");
   css.textContent =
     "#lrOpen b{margin-left:6px;background:#B42318;color:#fff;border-radius:10px;padding:0 7px;font-size:11.5px}" +
+    ".lr-map{display:inline-block;margin-top:6px;height:26px;padding:0 11px;border-radius:7px;border:1.33px solid #E7E1D3;background:#fff;color:#0F1E35;font:600 11.5px Inter,sans-serif;cursor:pointer}" +
+    ".lr-map.on{background:#0F1E35;border-color:#0F1E35;color:#fff}.lr-map.on:hover{background:#1B2F4F}.lr-map:hover{border-color:#C9A24A}" +
+    ".lr-ok{margin-top:5px;font:600 11px Inter,sans-serif;color:#1E7A4B}" +
+    ".lr-toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#0F1E35;color:#fff;padding:10px 16px;border-radius:9px;font:600 13px Inter,sans-serif;z-index:2000;box-shadow:0 8px 24px rgba(0,0,0,.2)}.lr-toast.bad{background:#B42318}" +
     ".lr-ov{position:fixed;inset:0;background:rgba(15,30,53,.5);z-index:1500;display:none;align-items:center;justify-content:center;padding:16px}" +
     ".lr-box{background:#fff;border-radius:16px;width:min(1360px,97vw);height:min(900px,94vh);display:flex;flex-direction:column;overflow:hidden;border-top:3px solid #C9A24B;box-shadow:0 24px 70px rgba(15,30,53,.3);font-family:Inter,sans-serif}" +
     ".lr-head{display:flex;align-items:flex-start;gap:14px;padding:18px 24px 12px}.lr-head h3{font:600 19px Lexend,sans-serif;margin:4px 0 0;color:#0F1E35}" +
@@ -46,6 +50,31 @@
   function badge() { var b = $("lrOpen"); if (!b || !DATA) return; var day = Date.now() - 864e5, n = DATA.rows.filter(function (r) { return r[12] === "raised" && r[0] >= day; }).length;
     var el = b.querySelector("b"); if (n) { if (!el) { el = document.createElement("b"); b.appendChild(el); } el.textContent = n; } else if (el) el.remove(); }
   function money(v) { return v == null ? "—" : (v < 0 ? "−₹" + Math.abs(Math.round(v)) : "₹" + Math.round(v)); }
+  // ---- Map button (owner 18 Dec 2026): opens the Amazon page's own mapping window ----
+  var done = {};
+  function mapped(asin) { try { return !!(asin && STORE.asinLotsMap && STORE.asinLotsMap[asin]); } catch (e) { return false; } }
+  function mapCell(r) {
+    var asin = String(r[4] || "").toUpperCase(), fix = /no cost|MRP|target/i.test(r[12] || "");
+    if (!asin || !fix) return "";
+    if (done[asin] || (/no cost/i.test(r[12]) && mapped(asin))) return '<div class="lr-ok">✓ Mapped · robot re-checks next hour</div>' +
+      '<button class="lr-map" data-lrm="' + esc(asin) + '" data-lrn="' + esc(r[5] || r[3]) + '">Change mapping</button>';
+    return '<button class="lr-map on" data-lrm="' + esc(asin) + '" data-lrn="' + esc(r[5] || r[3]) + '">' + (/no cost/i.test(r[12]) ? "Map product" : "Check mapping") + "</button>";
+  }
+  function toast(t, bad) { var d = document.createElement("div"); d.className = "lr-toast" + (bad ? " bad" : ""); d.textContent = t; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 4200); }
+  function openMap(asin, name) {
+    if (typeof openSpapiMatchModal !== "function") return toast("Mapping window not loaded yet — refresh the page", true);
+    var ov = $("lrOv"), before = JSON.stringify((STORE.asinLotsMap || {})[asin] || null);
+    ov.style.display = "none";
+    try { openSpapiMatchModal(asin); } catch (e) { ov.style.display = "flex"; return toast("Could not open mapping: " + e.message, true); }
+    var mm = $("spapiMatchModal"); if (!mm) { ov.style.display = "flex"; return; }
+    mm.style.zIndex = 1700;
+    setTimeout(function () { var inp = $("spapiMatchModalInput"); if (inp && !inp.value && name && !/unmapped/i.test(name)) { inp.value = name.split(/[|,(]/)[0].trim().slice(0, 60); inp.dispatchEvent(new Event("input", { bubbles: true })); } }, 200);
+    var ob = new MutationObserver(function () { if (mm.style.display !== "none") return; ob.disconnect();
+      if (JSON.stringify((STORE.asinLotsMap || {})[asin] || null) !== before) { done[asin] = 1; toast("✓ Mapping saved — the robot re-checks this order at the next hourly run"); }
+      else toast("Not saved — mapping unchanged", true);
+      ov.style.display = "flex"; draw(); });
+    ob.observe(mm, { attributes: true, attributeFilter: ["style"] });
+  }
   function draw() {
     var box = $("lrBody"); if (!box || !DATA) return;
     var rows = DATA.rows.filter(function (r) { return (accF === "all" || r[1] === accF) && (view === "all" || kind(r[12]) === view); });
@@ -64,7 +93,7 @@
         return "<tr><td>" + when + "</td><td><b>" + esc(ACC[r[1]] || r[1]) + '</b><div class="lr-s"><a href="https://sellercentral.amazon.in/orders-v3/order/' + esc(r[2]) + '" target="_blank" rel="noopener">' + esc(r[2]) + "</a></div></td>" +
           '<td><div class="lr-nm">' + esc(r[5] || r[3]) + '</div><div class="lr-s">' + esc(r[3]) + (r[4] ? ' · <a href="https://www.amazon.in/dp/' + esc(r[4]) + '" target="_blank" rel="noopener">' + esc(r[4]) + "</a>" : "") + "</div></td>" +
           '<td class="r">' + neg(r[6]) + '</td><td class="r">' + neg(r[7]) + '</td><td><span class="lr-ty">' + (r[9] === "self" ? "Self-ship" : "Easy Ship / other") + " · ₹" + r[8] + "</span></td>" +
-          '<td class="r"><span class="lr-pr">' + pr + '</span></td><td><span class="lr-st ' + kind(r[12]) + '">' + (r[12] === "raised" ? "↑ Price raised to ₹20 profit price" : esc(r[12])) + "</span></td></tr>";
+          '<td class="r"><span class="lr-pr">' + pr + '</span></td><td><span class="lr-st ' + kind(r[12]) + '">' + (r[12] === "raised" ? "↑ Price raised to ₹20 profit price" : esc(r[12])) + "</span>" + mapCell(r) + "</td></tr>";
       }).join("") + "</tbody></table>";
   }
   function open() {
@@ -82,6 +111,7 @@
         if (e.target === ov || e.target.closest("#lrX")) { ov.style.display = "none"; return; }
         var v = e.target.closest("[data-lrv]"); if (v) { view = v.dataset.lrv; draw(); }
         var a = e.target.closest("[data-lra]"); if (a) { accF = a.dataset.lra; draw(); }
+        var m = e.target.closest("[data-lrm]"); if (m) openMap(m.dataset.lrm, m.dataset.lrn);
       });
       $("lrQ").addEventListener("input", function () { q = this.value.trim(); draw(); });
       document.addEventListener("keydown", function (e) { if (e.key === "Escape" && ov.style.display === "flex") ov.style.display = "none"; });

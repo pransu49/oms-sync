@@ -56,8 +56,10 @@ function acctOf(ch) { const n = String(ch || '').replace(/\s*-\s*(Amazon).*$/i, 
   let log = []; try { log = JSON.parse(st.j || '[]') || []; } catch (e) { log = []; }
   let seen = {}; try { seen = JSON.parse(((await sref.get()).data() || {}).s || '{}') || {}; } catch (e) { seen = {}; }
   const cutT = Date.now() - KEEP_DAYS * 864e5, cutS = Date.now() - (DAYS + 2) * 864e5;
-  Object.keys(seen).forEach((k) => { if (seen[k] < cutS) delete seen[k]; });
+  // seen[k] < 0 = 'no cost mapped' - re-checked every run until it is mapped (or 4 days old)
+  Object.keys(seen).forEach((k) => { if (Math.abs(seen[k]) < cutS) delete seen[k]; });
   log = log.filter((x) => x[0] >= cutT);
+  log.forEach((x) => { if (/^no cost mapped/.test(x[12]) && seen[x[2]] > 0) seen[x[2]] = -seen[x[2]]; });   // older rows wait for mapping too
   const lastRaise = {}; log.forEach((x) => { if (x[12] === 'raised') lastRaise[x[1] + '|' + x[3]] = Math.max(lastRaise[x[1] + '|' + x[3]] || 0, x[0]); });
 
   const LIX = {};
@@ -75,14 +77,15 @@ function acctOf(ch) { const n = String(ch || '').replace(/\s*-\s*(Amazon).*$/i, 
 
   // 3. judge every order not judged before
   const raises = [], newLog = [];
-  let judged = 0, losses = 0;
+  let judged = 0, losses = 0, remapped = 0;
   ids.forEach((k) => {
-    if (seen[k]) return;
+    if (seen[k] > 0) return;
+    const retry = seen[k] < 0;
     const O = orders[k], a = (amz[k] && amz[k].acct) || acctOf(O.ch); if (!a || !LIX[a]) return;
     if (amz[k] && amz[k].fba) { seen[k] = Date.now(); return; }
     const ix = LIX[a], skus = ix.skus || {};
     const lines = O.lines, skuSet = new Set(lines.map((x) => x.sku || x.productName));
-    judged++; seen[k] = Date.now();
+    if (!retry) judged++; seen[k] = Date.now();
     const self = !(amz[k] && amz[k].es) && !/easy/i.test(String(O.lines[0].orderType || ''));
     const limit = self ? SELF_LIMIT : OTHER_LIMIT;
     // OMS profit
@@ -104,12 +107,14 @@ function acctOf(ch) { const n = String(ch || '').replace(/\s*-\s*(Amazon).*$/i, 
     if (ok && L0) { const p = px[k] || px['#' + k]; const fr = self ? (p && p.r > 0 ? p.r : (frAvg(O.ch) != null ? frAvg(O.ch) : est)) : est; ourP = r2(our - fr); }
     const lossOur = ourP != null && ourP < limit, lossOms = omsP != null && omsP < limit;
     const loss = ourP != null && omsP != null ? (lossOur && lossOms) : (lossOur || lossOms);
-    if (!loss) return;
+    if (!loss) { if (retry && L0) { remapped++; log.forEach((x) => { if (x[2] === k && /^no cost mapped/.test(x[12])) x[12] = `mapped - profit now ₹${ourP}, no rise needed`; }); } return; }
     losses++;
     const x0 = lines[0], title = String(x0.productName || '').slice(0, 70);
     const row = (status, to, from2, sku, asin) => [Date.now(), a, k, sku || x0.sku || '', asin || '', title, ourP, omsP, limit, self ? 'self' : 'easy', from2 == null ? null : from2, to == null ? null : to, status];
     if (skuSet.size > 1) { newLog.push(row('mixed order - not raised')); return; }
-    if (!L0) { newLog.push(row('no cost mapped - map the product', null, null, x0.sku, x0.asin)); return; }
+    if (!L0) { if (retry) { seen[k] = -Math.abs(seen[k]); return; }   // still not mapped - no new row
+      newLog.push(row('no cost mapped - map the product', null, null, x0.sku, x0.asin)); seen[k] = -Date.now(); return; }
+    if (retry) { remapped++; log.forEach((x) => { if (x[2] === k && /^no cost mapped/.test(x[12])) x[12] = 'mapped - re-checked (see newer row)'; }); }
     const cur = num(L0.p), t = num(L0.t), mrp = num(L0.m), asin = String(L0.a || '').toUpperCase();
     if (!(t > 0)) { newLog.push(row('no target price yet', null, cur, L0.sku, asin)); return; }
     if (mrp > 0 && t > mrp) { newLog.push(row(`₹20 profit needs ₹${t}, above MRP ₹${mrp}`, t, cur, L0.sku, asin)); return; }
@@ -133,10 +138,10 @@ function acctOf(ch) { const n = String(ch || '').replace(/\s*-\s*(Amazon).*$/i, 
       note: `Loss order ${r.k}`, requestedAt: admin.firestore.FieldValue.serverTimestamp() }));
     await b.commit();
   }
-  if (judged || newLog.length) {
+  if (judged || newLog.length || remapped) {
     log = log.concat(newLog).slice(-800);
     await sref.set({ s: JSON.stringify(seen), at: Date.now() });
-    if (newLog.length || !st.at) await ref.set({ j: JSON.stringify(log), at: Date.now(), limits: { self: SELF_LIMIT, other: OTHER_LIMIT } });
+    if (newLog.length || remapped || !st.at) await ref.set({ j: JSON.stringify(log), at: Date.now(), limits: { self: SELF_LIMIT, other: OTHER_LIMIT } });
     console.log('saved aikm_admin/lossRaise');
   }
   process.exit(0);
