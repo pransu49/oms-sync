@@ -283,6 +283,13 @@
   = payClaims c.<order>.st filed / won / rejected / back (found). Telegram line in the daily Payments message. Firebase: main +~150 reads/day (sync.js
   1 read per run) + writes only when an OMS return status changes; pay-recon +3 main reads per account per day; page +2 main reads per open (5 min cache).
 
+- **Payment not received · Delivered** (owner 19 Dec 2026, "payment not received orders for all accounts, delivered orders"): 3rd switch in the
+  Payments & Claims tab (`?tab=paycl&view=pnr`), `console/pay-not-received.js`, loaded by the block at the END of `console/return-not-received.js`
+  (`aikmPnrJs`) - keep it. Rows = pay-recon rows of all 5 accounts (via window.aikmPayApi, 0 extra reads): delivered (`dv`: ProShip / Easy Ship
+  delivered, else Amazon's delivery date passed - chip "Confirmed delivered only" hides the assumed ones), no settlement money (`am`), not refunded /
+  returned / Easy Ship return (`et`) / COD / claim. Groups Late (lateDays, default 14 after delivery = DD+7 hold + payout) / Waiting / Case raised
+  (payClaims c.<order>.case, same field as the main view). Bulk: copy order IDs, Excel, "Copy case text + mark raised" (one Seller Support text per account).
+
 ## Firebase free quota — check BEFORE deploying any new tool or robot (owner rule, 27 Oct 2026)
 Every Firebase project must stay inside the free daily quota: **50,000 reads · 20,000 writes · 20,000 deletes**.
 Current daily use is on the console's Firebase usage card (aikm_admin/firebaseUsage). Keep each project **under ~35,000 reads/day**.
