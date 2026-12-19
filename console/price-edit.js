@@ -28,6 +28,11 @@
     ".pe-hint{margin-top:4px;font-size:11px;color:#8B909B;white-space:nowrap}" +
     ".pe-hint button{all:unset;cursor:pointer;color:#B08A36;font-weight:600}.pe-hint button:hover{text-decoration:underline}" +
     ".pe-q{margin-top:5px;font-size:11px;font-weight:600;color:#1E7A4B;white-space:nowrap}" +
+    ".bb-s{display:flex;flex-direction:column;gap:4px;min-width:170px;font-size:12px;color:#14213D}" +
+    ".bb-s .ln{display:flex;justify-content:space-between;gap:10px;white-space:nowrap}.bb-s .ln span{color:#8B909B}.bb-s .ln b{font-variant-numeric:tabular-nums}" +
+    ".bb-s .hi{color:#B42318}.bb-s .ok{color:#1E7A4B}" +
+    ".bb-go{all:unset;cursor:pointer;margin-top:3px;text-align:center;height:28px;line-height:28px;border-radius:8px;background:#0F1E35;color:#fff;font:600 12px Inter,sans-serif}.bb-go:hover{background:#243A5E}.bb-go.no{background:#F1F0EC;color:#8B909B;pointer-events:none}" +
+    ".bb-tag{display:inline-block;align-self:flex-start;border-radius:20px;padding:3px 10px;font:700 11.5px Inter,sans-serif}.bb-tag.ok{background:#E6F3EC;color:#1E7A4B}.bb-tag.na{background:#F1F0EC;color:#8B909B}" +
     ".pe-warn{margin-top:4px;font-size:11px;font-weight:600;color:#B42318;white-space:normal;max-width:200px;line-height:1.35}";
   document.head.appendChild(css);
 
@@ -65,9 +70,35 @@
       '<div class="pe-pf">' + (x.e == null ? '<span class="pe-pill na">No cost</span><span class="pe-now">map the product to see profit</span>'
         : 'Profit <span class="pe-pill ' + cls(pf) + '">' + money(pf) + "</span>" + (changed ? '<span class="pe-now">now ' + money(now) + "</span>" : '<span class="pe-now">/ order</span>')) + "</div>" +
       (over ? '<div class="pe-warn">Above MRP ₹' + esc(x.m) + " — Amazon will refuse it</div>" : "") +
-      (x.f || x.t ? '<div class="pe-hint">' + (x.f ? 'Safe <button type="button" data-pe-use="' + esc(x.f) + '">₹' + esc(x.f) + "</button>" : "") + (x.f && x.t ? " · " : "") + (x.t ? '₹20 profit <button type="button" data-pe-use="' + esc(x.t) + '">₹' + esc(x.t) + "</button>" : "") + "</div>" : "") +
       (q ? '<div class="pe-q">✓ ₹' + esc(q.p) + " queued · profit " + money(q.pf) + " · next sync</div>" : "") + "</div>";
   }
+
+  /* SIMPLE BUY BOX (owner 19 Dec 2026, "too complicated - just how much higher we are, suggested price for Buy Box, and profit") */
+  var prBy = null, prSrc = null;
+  function pr(asin) { var raw = typeof spapiPricingRaw !== "undefined" ? spapiPricingRaw : null; if (raw !== prSrc) { prSrc = raw; prBy = {}; (raw || []).forEach(function (p) { if (p.asin) prBy[p.asin] = p; }); } return prBy[asin]; }
+  var mineO = function (o) { try { return isMineOfferKpi(o); } catch (e) { return false; } };
+  var L = function (o) { return (+o.price || 0) + (+o.shipping || 0); };
+  function bbData(asin, x) {
+    var p = pr(asin), offs = (p && p.offers) || [], mine = offs.find(mineO), win = offs.find(function (o) { return o.isBuyBoxWinner; });
+    if (win && mineO(win)) return { st: "held" };
+    if (!win) return { st: "none" };
+    if (!mine && !(x && x.p > 0)) return { st: "none" };
+    var ship = mine ? (+mine.shipping || 0) : 0, myL = mine ? L(mine) : x.p + ship, bbL = L(win);
+    var gap = Math.round(myL - bbL), winP = Math.floor(bbL - 1 - ship);
+    return { st: gap > 0 ? "high" : "cheap", gap: gap, bbL: Math.round(bbL), winP: winP, pf: x ? profitAt(x, winP) : null, ok: !x || !x.m || winP <= x.m };
+  }
+  function bbHtml(asin, x) {
+    var d = bbData(asin, x);
+    if (d.st === "held") return '<div class="bb-s"><span class="bb-tag ok">✓ You have the Buy Box</span></div>';
+    if (d.st === "none") return '<div class="bb-s"><span class="bb-tag na">No Buy Box right now</span></div>';
+    if (d.st === "cheap") return '<div class="bb-s"><div class="ln"><span>Buy Box</span><b>₹' + d.bbL + '</b></div><div class="ln"><span>You are</span><b class="ok">' + (d.gap === 0 ? "same price" : "₹" + -d.gap + " cheaper") + '</b></div><div class="pe-now" style="white-space:normal;max-width:190px">Price is fine — lost on delivery speed. Set handling time to 1 day.</div></div>';
+    var can = x && d.pf != null && d.pf >= 0 && d.ok && d.winP > 0;
+    return '<div class="bb-s" data-bb="' + esc(asin) + '"><div class="ln"><span>You are higher by</span><b class="hi">₹' + d.gap + '</b></div>' +
+      '<div class="ln"><span>Buy Box price</span><b>₹' + d.winP + '</b></div>' +
+      '<div class="ln"><span>Profit at that price</span>' + (d.pf == null ? '<b style="color:#8B909B">no cost</b>' : '<span class="pe-pill ' + cls(d.pf) + '">' + money(d.pf) + "</span>") + "</div>" +
+      (can ? '<button type="button" class="bb-go" data-bb-go="' + d.winP + '">Set ₹' + d.winP + "</button>" : '<span class="bb-go no">' + (!x ? "Not listed here" : d.pf == null ? "Map product first" : !d.ok ? "Above MRP" : "Loss — don't match") + "</span>") + "</div>";
+  }
+  function bbCol(tbl) { var ths = tbl.querySelectorAll("thead th"); for (var i = 0; i < ths.length; i++) if (ths[i].getAttribute("data-cm-k") === "bb") return i; return -1; }
   function colIndex(tbl) { var ths = tbl.querySelectorAll("thead th"); for (var i = 0; i < ths.length; i++) if (ths[i].getAttribute("data-cm-k") === "mine" || /your price/i.test(ths[i].textContent)) return i; return -1; }
   function asinOf(tr) { var b = tr.querySelector("[data-act=openMatch][data-asin]"); if (b && b.dataset.asin) return b.dataset.asin;
     var a = tr.querySelector('a[href*="/dp/"]'); var m = a && /\/dp\/([A-Z0-9]{10})/.exec(a.href); return m ? m[1] : ""; }
@@ -81,6 +112,12 @@
       if (have && have.getAttribute("data-pe") === asin && td.dataset.peAcct === acct()) return;
       if (have) have.remove(); td.dataset.peAcct = acct(); td.style.verticalAlign = "top";
       td.insertAdjacentHTML("beforeend", boxHtml(asin, c.by[asin]));
+    });
+    var bi = bbCol(tbl); if (bi < 0) return;
+    tbl.querySelectorAll("tbody > tr").forEach(function (tr) {
+      var td = tr.children[bi], asin = asinOf(tr); if (!td || !asin) return;
+      var key = acct() + "|" + asin + "|" + (cache[acct()].at); if (td.dataset.peBb === key && td.querySelector(".bb-s")) return;
+      td.dataset.peBb = key; td.style.verticalAlign = "top"; td.innerHTML = bbHtml(asin, c.by[asin]);
     });
   }
   function redraw(box) { var asin = box.getAttribute("data-pe"), c = cache[acct()], x = c && c.by[asin]; if (!x) return;
@@ -109,6 +146,8 @@
   document.addEventListener("click", function (e) {
     var u = e.target.closest && e.target.closest("[data-pe-use]"); if (u) { var b = u.closest(".pe-box"); typed[b.getAttribute("data-pe")] = u.getAttribute("data-pe-use"); redraw(b); return; }
     var s = e.target.closest && e.target.closest("[data-pe-set]"); if (s) setPrice(s.closest(".pe-box"));
+    var g = e.target.closest && e.target.closest("[data-bb-go]"); if (g) { var asin = g.closest("[data-bb]").getAttribute("data-bb"), bx = document.querySelector('.pe-box[data-pe="' + CSS.escape(asin) + '"]');
+      if (!bx) return toast("Price box not ready - try again", true); typed[asin] = g.getAttribute("data-bb-go"); redraw(bx); setPrice(document.querySelector('.pe-box[data-pe="' + CSS.escape(asin) + '"]')); }
   }, true);
   var lastA = null;
   setInterval(function () { var a = acct(); if (a !== lastA) { lastA = a; typed = {}; } paint(); }, 1200);

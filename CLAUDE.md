@@ -872,6 +872,9 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   `e` + slope x (new - p), slope from the robot's own t (20 - e)/(t - p), else fee slabs. SKU = the ASIN's in-stock SKU with most stock on the open account.
   Set = confirm (warns loss / below safe) -> SP-API spapiPriceUpdates/<acct>_<sku %2F> source `competitor-pricing`; row shows "✓ ₹x queued · profit ₹y".
   Firebase: 1 main read per account per open (5 min cache), 1 write per price.
+  SIMPLE BUY BOX (owner 19 Dec 2026, "too complicated - just how much higher, suggested Buy Box price, profit"): same file REPLACES the Buy Box column
+  (th data-cm-k "bb") with 3 lines: You are higher by ₹gap · Buy Box price ₹(winner landed - 1 - our shipping) · Profit at that price + "Set ₹Y"
+  (same confirm/queue as the price box; disabled for loss / above MRP / no cost). Held = "✓ You have the Buy Box"; cheaper but lost = handling-time hint.
 - **MOQ file** (owner 19 Dec 2026, sent Amazon India's "minimum order quantity" template; NO API - Seller Support applies it): `console/moq-file.js`,
   loader block `aikmMoqJs` in amazon-name-search.js (before Competitor sellers - keep it); header button "MOQ file" (#moqOpen, LIST group in MENUS).
   Pop-up: in-stock self-ship listings of the open account (main listingIndex skus p/q/c/fp/e + nx title), suggested MOQ = fewest units (1-12) whose
