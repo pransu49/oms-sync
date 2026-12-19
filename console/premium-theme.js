@@ -89,6 +89,26 @@
     P + " .tabpanel :is(input[type=text],input[type=search],input[type=number],input[type=date],select){border-radius:11px !important;border-color:var(--x-line-2) !important;background-color:var(--x-surface-2) !important;}",
     P + " .tabpanel :is(input[type=text],input[type=search],input[type=number],select):focus{border-color:var(--x-gold) !important;box-shadow:0 0 0 3px var(--x-gold-soft) !important;outline:0 !important;}",
 
+    /* ---------- GLASS (owner 19 Dec 2026, "dashboard with glass effects") ----------
+       soft colour glows behind everything + frosted, see-through cards. Only page boxes,
+       never pop-ups / menus (those stay solid so they are always readable). */
+    P + "{--g-bg:rgba(16,25,42,.52);--g-bg2:rgba(255,255,255,.035);--g-line:rgba(255,255,255,.09);--g-hi:rgba(255,255,255,.07);--g-shadow:0 24px 48px -28px rgba(0,0,0,.75);--g-side:rgba(6,11,20,.62);" +
+      "--g-glow1:rgba(231,200,102,.24);--g-glow2:rgba(64,110,210,.34);--g-glow3:rgba(46,170,140,.20);--g-base:#060B14;}",
+    P + "[data-theme=\"light\"]{--g-bg:rgba(255,255,255,.58);--g-bg2:rgba(255,255,255,.45);--g-line:rgba(255,255,255,.85);--g-hi:rgba(255,255,255,.9);--g-shadow:0 18px 40px -26px rgba(30,40,70,.35);--g-side:rgba(13,24,40,.93);" +
+      "--g-glow1:rgba(231,200,102,.42);--g-glow2:rgba(120,150,235,.30);--g-glow3:rgba(240,160,130,.28);--g-base:#F1EEE7;}",
+    "html#aikm.aikm-prem, html#aikm.aikm-prem body{background:radial-gradient(760px 520px at 86% 4%,var(--g-glow1),transparent 62%),radial-gradient(820px 700px at 18% 38%,var(--g-glow2),transparent 62%),radial-gradient(900px 620px at 62% 104%,var(--g-glow3),transparent 62%),radial-gradient(520px 420px at 52% 46%,var(--g-glow1),transparent 70%),var(--g-base) !important;background-attachment:fixed !important;}",
+    P + " .app-shell, " + P + " .app-main, " + P + " .app-content, " + P + " .tabpanel, " + P + " #tab-selfship > .wrap, " + P + " #tab-selfship{background:transparent !important;}",
+    P + " :is(.app-header){background:color-mix(in srgb,var(--g-base) 45%,transparent) !important;-webkit-backdrop-filter:blur(22px) saturate(1.5);backdrop-filter:blur(22px) saturate(1.5);border-bottom:1px solid var(--g-line) !important;}",
+    "@media screen and (min-width:901px){" + P + " .app-shell > .app-sidebar{background:var(--g-side) !important;-webkit-backdrop-filter:blur(24px) saturate(1.4);backdrop-filter:blur(24px) saturate(1.4);border-right:1px solid rgba(255,255,255,.06) !important;}}",
+    P + " .tabpanel :is(.panel,.nb-card,.cx-kpi,.nb-kpi,.esx-card,.lx-kc,.rf-kpis > div){background:var(--g-bg) !important;-webkit-backdrop-filter:blur(18px) saturate(1.45);backdrop-filter:blur(18px) saturate(1.45);border:1px solid var(--g-line) !important;box-shadow:inset 0 1px 0 var(--g-hi),var(--g-shadow) !important;}",
+    P + " .tabpanel :is(.panel,.nb-card,.esx-card) :is(.panel,.nb-card,.cx-kpi,.nb-kpi,.esx-card,.lx-kc){-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--g-bg2) !important;box-shadow:inset 0 1px 0 var(--g-hi) !important;}",
+    P + " .tabpanel table thead th{background:var(--g-bg2) !important;}",
+    P + " .tabpanel .table-scroll{background:transparent !important;}",
+    P + " .tabpanel :is(input[type=text],input[type=search],input[type=number],input[type=date],select,textarea){background-color:var(--g-bg2) !important;border-color:var(--g-line) !important;}",
+    P + " .app-content .subtabbar :is(button,.sn-btn,.pe-btn), html#aikm.aikm-prem body #subtab-selfship :is(button,.sn-btn,.pe-btn){-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);}",
+    P + " .hub-tabs{background:var(--g-bg2) !important;border-color:var(--g-line) !important;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);}",
+    "@media (prefers-reduced-transparency:reduce){" + P + " .tabpanel :is(.panel,.nb-card,.cx-kpi,.nb-kpi,.esx-card,.lx-kc){background:var(--x-surface) !important;-webkit-backdrop-filter:none;backdrop-filter:none;}}",
+
     /* ---------- look switch (bottom of the sidebar) ---------- */
     "#aikmLook{position:static;margin:10px 4px 0;flex:none;display:none;align-items:center;justify-content:center;gap:8px;height:30px;padding:0 12px;border-radius:10px;border:1px solid #1C2A40;background:#0F1B2D;color:#9AA6BA;font:600 11.5px/1 Inter,system-ui,sans-serif;cursor:pointer;}",
     "#aikmLook:hover{color:#fff;}",
