@@ -232,7 +232,7 @@
     if (x.k === "chk") x.left = x.dl ? Math.max(0, Math.ceil((x.dl - Date.now()) / DAY)) : null;
     if (k === "cod") x.k = "due";
     /* Easy Ship / shipping charges are normal fees, not "extra" (owner 19 Dec 2026) - fixes old robot rows until its next run */
-    if (x.k === "short" && (r.xd || []).length && (r.xd || []).every(function (d) { return /easy\s*ship|weight\s*handling|shipping|postage/i.test(d) && !/adjust|charge\s*back|penalt/i.test(d); })) x.k = "paid";
+    if (x.k === "short" && (r.xd || []).length && (r.xd || []).every(function (d) { return /easy\s*ship|weight\s*handling|shipping|postage|closing|commission|referral|base\s*fee|tax\s*on\s*fee|[ics]gst/i.test(d) && !/adjust|charge\s*back|penalt/i.test(d); })) x.k = "paid";
     return x;
   }
   function build() {

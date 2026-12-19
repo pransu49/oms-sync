@@ -27,7 +27,7 @@
 const IST = 5.5 * 3600e3, DAY = 864e5;
 const WINDOW_DAYS = Number(process.env.SAFE_T_DAYS || 30);        // SAFE-T filing window (owner can change it on the page too)
 const AUTO_REIMB_DAYS = Number(process.env.AUTO_REIMB_DAYS || 50);   // Amazon proactive reimbursement window after a refund
-const NORMAL_FEE = /easy\s*ship|weight\s*handling|shipping\s*(services|charges?|fee)|shippingservices|delivery\s*services|postage|closing\s*fee|commission|referral|technology\s*fee|fixed\s*closing/i;
+const NORMAL_FEE = /easy\s*ship|weight\s*handling|shipping\s*(services|charges?|fee)|shippingservices|delivery\s*services|postage|closing\s*fee|commission|referral|technology\s*fee|fixed\s*closing|base\s*fee|tax\s*on\s*fee|[ics]gst|fee\s*tax/i;   // 'Base fee' + 'Tax on fee - IGST' = Easy Ship fee lines (owner 19 Dec 2026)
 const EXTRA_FEE = /adjust|charge\s*back|chargeback|reversal|penalt|claim|a-?to-?z|guarantee/i;
 const PAY_LATE_DAYS = Number(process.env.PAY_LATE_DAYS || 14);    // delivery + 7 days hold + up to 7 days payout cycle
 const RETURN_WAIT_DAYS = 14;                                      // refund given, no item back after this -> claim

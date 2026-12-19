@@ -295,6 +295,8 @@
   parseSettlement() lines matching NORMAL_FEE (Easy Ship / weight handling / shipping / postage / closing / commission ...) and not EXTRA_FEE
   (adjustment / chargeback / reversal / penalty / claim / A-to-z) go to `fee`, not `x`. Old settlement memory with only-normal reasons is cleared
   on load; page finalOf turns old `short` rows whose reasons are all normal into `paid`. Robot meta v9.
+  Easy Ship fee lines in Amazon India settlements are named "Base fee" + "Tax on fee - IGST/CGST/SGST" (owner 19 Dec 2026, Praso Keo Karpin rows
+  still "Less money · ₹65 extra") - both are in NORMAL_FEE (robot) and the page's normal-fee regex.
   AUTOMATIC (owner 13 Dec 2026, "I want that automatic, I don't want to upload it daily"): `saveAutoReturnLog()` in `sync.js` (runs inside
   saveReturnStatus: every 10-min OMS sync = 15-day export, and the 60-day archive run 2x a day) adds every Amazon order whose OMS status is a
   RECEIVED return to the same omsReturnLog as [return date, qty, 0, Return Reason, '', RTO flag, 1 = auto]. The order export has NO good / bad
