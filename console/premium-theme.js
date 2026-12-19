@@ -95,11 +95,11 @@
     /* Real glass needs SHAPES behind it (a blur over a smooth gradient looks like nothing), so coloured orbs sit fixed
        behind the page and every card is a see-through frosted pane with a bright edge. */
     P + "{--g-card:linear-gradient(135deg,rgba(255,255,255,.11),rgba(255,255,255,.035));--g-in:rgba(255,255,255,.05);--g-line:rgba(255,255,255,.16);--g-hi:rgba(255,255,255,.22);" +
-      "--g-shadow:0 24px 60px -24px rgba(0,0,0,.65);--g-side:rgba(9,14,28,.42);--g-head:rgba(9,14,28,.30);--g-base:#070C18;" +
-      "--o1:rgba(231,190,80,.60);--o2:rgba(79,70,229,.62);--o3:rgba(20,184,166,.50);--o4:rgba(192,38,211,.40);--o5:rgba(37,99,235,.55);}",
+      "--g-shadow:0 24px 60px -24px rgba(0,0,0,.65);--g-side:rgba(9,14,28,.42);--g-head:rgba(9,14,28,.30);--g-base:#080D19;" +
+      "--o1:rgba(201,168,92,.30);--o2:rgba(38,64,118,.75);--o3:rgba(64,98,112,.38);--o4:rgba(150,120,70,.22);--o5:rgba(30,52,96,.70);}",
     P + "[data-theme=\"light\"]{--g-card:linear-gradient(135deg,rgba(255,255,255,.50),rgba(255,255,255,.16));--g-in:rgba(255,255,255,.38);--g-line:rgba(255,255,255,.80);--g-hi:rgba(255,255,255,.95);" +
-      "--g-shadow:0 20px 50px -24px rgba(40,50,90,.35);--g-side:rgba(13,24,40,.62);--g-head:rgba(255,255,255,.35);--g-base:#EEF0F7;" +
-      "--o1:rgba(245,196,70,.60);--o2:rgba(129,140,248,.55);--o3:rgba(45,212,191,.45);--o4:rgba(244,114,182,.42);--o5:rgba(96,165,250,.50);}",
+      "--g-shadow:0 20px 50px -24px rgba(40,50,90,.35);--g-side:rgba(11,20,36,.94);--g-head:rgba(255,255,255,.35);--g-base:#F4F1EA;" +
+      "--o1:rgba(212,178,104,.34);--o2:rgba(150,168,196,.34);--o3:rgba(186,198,190,.36);--o4:rgba(222,196,150,.30);--o5:rgba(120,140,175,.30);}",
     "html#aikm.aikm-prem{background:#070C18 !important;}",
     P + " .rf-kpis{background:transparent !important;box-shadow:none !important;border:0 !important;}",
     "html#aikm.aikm-prem body{background-attachment:fixed !important;background:" +
