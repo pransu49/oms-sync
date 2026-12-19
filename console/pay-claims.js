@@ -213,11 +213,12 @@
     /* 3-DAY SAFE-T CHECK (owner 19 Dec 2026): some refunded-not-returned orders ARE eligible for SAFE-T and must be filed within 3 days of the
        refund; others show Amazon's "reimbursement within 50 days" message. Staff check the SAFE-T page (checkWizard) and mark c.sf elig / auto. */
     if (r.rf && r.rd && !acc && !(lg && lg.claim) && (k === "claim" || k === "auto" || (k === "back" && r.bw && c.st !== "back"))) {
-      if (c.sf === "elig") { k = "claim"; x.cw = "SAFE-T eligible (checked on the SAFE-T page) · file within 3 days of refund"; x.cb = r.rd; x.dl3 = r.rd + 3 * DAY; }
+      if (c.sf === "elig") { k = "claim"; x.cw = "SAFE-T eligible (checked on the SAFE-T page) · file within 3 days of refund"; x.cb = r.rd; x.dl3 = Math.max(r.rd + 3 * DAY, (c.sfAt || 0) + 3 * DAY); }
       else if (c.sf === "auto") { if (k !== "claim" || !r.na) { k = "auto"; x.au = r.rd + 50 * DAY; } }
-      else if (Date.now() < r.rd + 3 * DAY) { k = "chk"; x.dl = r.rd + 3 * DAY; }
+      /* NEVER GUESS auto (owner 19 Dec 2026, 402-1410245-8759515: refund 13 Nov, SAFE-T page still offers the claim form): only the SAFE-T page
+         knows, so every unchecked refunded-not-returned order = "Check SAFE-T" until staff mark it eligible / 50-day message */
+      else { k = "chk"; x.dl = Date.now() < r.rd + 3 * DAY ? r.rd + 3 * DAY : 0; }
     }
-    if (k === "claim" && r.rf && !c.sf && !(lg && lg.claim) && !r.na && Date.now() < (r.rd || x.cb || Date.now()) + 50 * DAY) { k = "auto"; x.au = (r.rd || x.cb) + 50 * DAY; }
     if (k === "auto") x.au = x.au || r.au;
     if (c.st === "won" || k === "won") x.k = "won";
     else if (c.st === "dmg" && r.rf && (k === "back" || k === "paid" || k === "short")) { x.k = "claim"; x.cw = "Damaged / wrong item returned"; x.cb = c.cb || c.at || r.rd || Date.now(); }
@@ -225,7 +226,7 @@
     else x.k = k;
     if (x.k === "claim" && (c.st === "filed" || c.st === "rejected" || c.st === "dmgfiled")) x.k = "filed";
     if (x.k === "claim") { x.left = x.dl3 ? Math.ceil((x.dl3 - Date.now()) / DAY) : CL.win - Math.floor((Date.now() - x.cb) / DAY); if (x.left <= 0) x.k = "missed"; }
-    if (x.k === "chk") x.left = Math.max(0, Math.ceil((x.dl - Date.now()) / DAY));
+    if (x.k === "chk") x.left = x.dl ? Math.max(0, Math.ceil((x.dl - Date.now()) / DAY)) : null;
     if (k === "cod") x.k = "due";
     /* Easy Ship / shipping charges are normal fees, not "extra" (owner 19 Dec 2026) - fixes old robot rows until its next run */
     if (x.k === "short" && (r.xd || []).length && (r.xd || []).every(function (d) { return /easy\s*ship|weight\s*handling|shipping|postage/i.test(d) && !/adjust|charge\s*back|penalt/i.test(d); })) x.k = "paid";
@@ -308,7 +309,7 @@
     else if (f.k === "short") why = "Amazon took " + rs(-(r.x || 0)) + " extra: " + esc((r.xd || []).join(", ") || "adjustment");
     else if (f.k === "back" && f.cn && !f.rcv) why = "<b style='color:#A86A12'>" + esc(f.cn) + "</b>";
     else if (f.k === "back") why = f.rcv ? "Refund " + rs(r.rf || 0) + " · <b style='color:#1E7A4B'>" + esc(f.rcv) + "</b>" : r.bw && c.st !== "back" ? "Refund " + rs(r.rf) + " · return on the way" : "Refund " + rs(r.rf || 0) + " · item came back";
-    else if (f.k === "chk") why = "Refund " + rs(r.rf || 0) + " on " + fmtD(r.rd) + " · item not back · <b style='color:#B42318'>check the SAFE-T page by " + fmtD(f.dl) + "</b> (eligible = file within 3 days)";
+    else if (f.k === "chk") why = "Refund " + rs(r.rf || 0) + " on " + fmtD(r.rd) + " · item not back · <b style='color:#B42318'>" + (f.dl ? "check the SAFE-T page by " + fmtD(f.dl) : "check the SAFE-T page now") + "</b> (claim form shown = file it)";
     else if (f.k === "auto") why = "Refund " + rs(r.rf || 0) + " on " + fmtD(r.rd) + " · Amazon reimburses by itself by <b>" + fmtD(f.au) + "</b> — no claim needed";
     else if (r.k === "cod") why = "COD · money comes from the courier, not Amazon";
     else if (f.k === "due" && r.rel) why = "<b style='color:#1E7A4B'>Released by Amazon</b> · goes to the bank in the next payout";
@@ -332,7 +333,7 @@
       short: ['<button class="pc-btn sec" data-a="case">✉ Dispute deduction</button>', "Copy case text"],
       filed: ['<button class="pc-btn sec" data-a="open">Update result</button>', c.st === "rejected" ? "Appeal if you have proof" : "Check in Seller Central"],
       back: [r.bw && c.st !== "back" && !r.f.rcv ? "" : '<button class="pc-btn sec" data-a="dmg">Item damaged?</button>', r.bw && c.st !== "back" && !r.f.rcv ? "Wait for the parcel" : "Only if wrong / used"],
-      chk: ['<button class="pc-btn pri" data-a="chk">🔎 Check SAFE-T</button>', '<b style="color:#B42318">' + (r.f.left || 0) + " day(s) left</b>"],
+      chk: ['<button class="pc-btn pri" data-a="chk">🔎 Check SAFE-T</button>', '<b style="color:#B42318">' + (r.f.left == null ? "Claim form may still be open" : r.f.left + " day(s) left") + "</b>"],
       auto: ['<button class="pc-btn sec" data-a="chk">Re-check</button>', "Amazon pays by " + fmtD(r.f.au)],
       missed: ["", "Too late to claim"], due: ["", '<span style="color:#1E7A4B">✓ Nothing to do</span>'], won: ["", '<span style="color:#1E7A4B">✓ Done</span>'], paid: ["", '<span style="color:#1E7A4B">✓ Done</span>']
     }[k];

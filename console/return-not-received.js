@@ -95,7 +95,7 @@
         var age = Math.floor((now - r.ea) / DAY), left = win - age, g;
         if (RAISED.test(c.st || "")) g = "raised";
         else if (r.et === "way") g = "way";
-        else if (r.et === "ret" && r.rf && now < (r.rd || r.ea) + 50 * DAY) g = "auto";   // Amazon's proactive reimbursement (owner 19 Dec 2026)
+        else if (r.et === "ret" && r.rf && c.sf === "auto" && now < (r.rd || r.ea) + 50 * DAY) g = "auto";   // only when staff SAW the 50-day message on SAFE-T (owner 19 Dec 2026)
         else if (left <= 0) g = "missed";
         else if (age < wait) g = "wait";
         else if (left <= 3) g = "urgent";
