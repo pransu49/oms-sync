@@ -300,7 +300,10 @@ async function pushToFirestore(orders, docName = 'omsOrders') {
   // rewrote several 200 KB docs - which every open Console tab then downloaded again, every 10 minutes.
   // Now each order goes into a FIXED bucket of its day (`d_<YYYYMMDD>_<bucket>`, bucket = hash of the order key % DAY_BUCKETS), so
   // one changed order rewrites exactly ONE small doc (~50 KB) and nothing else moves. Consumers just flatten all chunk docs.
-  const DAY_BUCKETS = 12;
+  // 19 Dec 2026: 12 buckets x 16 days = ~192 docs, and every robot/tab that loads the orders reads them all,
+  // which pushed the OMS project over its 50,000 free READS a day (billed 15-19 Dec). 6 buckets keeps most of
+  // the download saving (one changed order rewrites ~90 KB, not 200 KB) at half the read count.
+  const DAY_BUCKETS = 6;
   const chunkList = [];
   if (docName === 'omsOrders') {
     const key = (o) => `${o.channelOrderId || ''}|${o.channelSubOrderId || ''}|${o.sku || ''}|${o.invoiceNumber || ''}`;
