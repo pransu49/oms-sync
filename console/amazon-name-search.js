@@ -2834,17 +2834,31 @@
         var pn = panel(r); if (!pn) return;
         var sw = pn.querySelector(":scope>.mg-sw");
         if (!sw) { sw = document.createElement("div"); sw.className = "mg-sw"; pn.insertBefore(sw, pn.firstChild);
-          sw.addEventListener("click", function (e) { var x = e.target.closest("button[data-go]"); if (!x) return;
+          sw.addEventListener("click", function (e) { if (e.target.closest("button[data-cs]")) { if (typeof window.aikmCompSellers === "function") window.aikmCompSellers(); return; }
+            var x = e.target.closest("button[data-go]"); if (!x) return;
             var t = tabBtn(x.dataset.go); if (t) { t.click(); if (x.dataset.go === P.main) bs.classList.remove("active"); setTimeout(tick, 50); } }); }
         if (pn.firstChild !== sw) pn.insertBefore(sw, pn.firstChild);
         var c = cnt(bs), h = '<button type="button" data-go="' + P.main + '"' + (subOn ? "" : ' class="on"') + ">" + P.a + "</button>" +
-          '<button type="button" data-go="' + P.sub + '"' + (subOn ? ' class="on"' : "") + ">" + P.b + (c ? " <i>" + c + "</i>" : "") + "</button>";
+          '<button type="button" data-go="' + P.sub + '"' + (subOn ? ' class="on"' : "") + ">" + P.b + (c ? " <i>" + c + "</i>" : "") + "</button>" +
+          (P.main === "pricing" ? '<button type="button" data-cs="1">Competitor sellers' + (window.__csN ? " <i>" + window.__csN + "</i>" : "") + "</button>" : "");   /* owner 19 Dec 2026 - console/competitor-sellers.js */
         if (sw.innerHTML !== h) sw.innerHTML = h;
       });
     });
   }
   setInterval(tick, 600); tick();
+  setInterval(function () { try { if (typeof window.aikmCompSellersCount === "function") window.__csN = window.aikmCompSellersCount() || ""; } catch (e) {} }, 15000);
 })();
+
+/* ===== DO NOT REMOVE — loads "Competitor sellers" (console/competitor-sellers.js, owner 19 Dec 2026) ===== */
+(function () { try { if (document.getElementById("aikmCompSellersJs")) return;
+  function add(ref) { if (document.getElementById("aikmCompSellersJs")) return; var s = document.createElement("script"); s.id = "aikmCompSellersJs"; s.defer = true;
+    var __u = "https://cdn.jsdelivr.net/gh/pransu49/oms-sync@" + ref + "/console/competitor-sellers.js" + (ref === "main" ? "?v=" + Math.floor(Date.now() / 6e5) : ""); if (ref === "main") { fetch("https://raw.githubusercontent.com/pransu49/oms-sync/main/console/competitor-sellers.js?t=" + Math.floor(Date.now() / 6e4)).then(function (r) { if (!r.ok) throw 0; return r.text(); }).then(function (t) { s.src = URL.createObjectURL(new Blob([t], { type: "text/javascript" })); }).catch(function () { s.src = __u; }); } else s.src = __u; s.onerror = function () { if (ref !== "main") { s.remove(); add("main"); } }; document.head.appendChild(s); }
+  var done = false, t = setTimeout(function () { if (!done) { done = true; add("main"); } }, 4000);
+  fetch("https://api.github.com/repos/pransu49/oms-sync/commits?path=console/competitor-sellers.js&per_page=1")
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (j) { if (done) return; done = true; clearTimeout(t); add(j && j[0] && j[0].sha ? j[0].sha : "main"); })
+    .catch(function () { if (!done) { done = true; clearTimeout(t); add("main"); } });
+} catch (e) {} })();
 
 /* ===== ULTRA PREMIUM SKIN (owner 4-5 Dec 2026, "ultra premium like a big-brand SaaS" - owner picked look B). Design layer only:
    header (brand · account switch · sync), tool menu row, KPI cards and tab bar. Loaded LAST so it wins over older styles.

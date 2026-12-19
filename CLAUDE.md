@@ -860,4 +860,10 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   still-pending deletions (status `cancelled`); 503 were already applied, of which 86 had sales (599 units) -> `dup-restore.yml` queued them back to
   their own account via spapiAddAsin source `safe-restore` (wantPrice = deleted price from spapiDeletedListings; exempt from the `other_account` block).
   Only no-sale duplicates (135 pending + the rest applied) are removed. Read-only check `dup-impact.yml`.
+- **Competitor sellers** (owner 19 Dec 2026, "show which seller is selling the same products from our inventory - identify competitor sellers"):
+  `console/competitor-sellers.js`, loader block `aikmCompSellersJs` in amazon-name-search.js (after MERGED TABS - keep it). 3rd button "Competitor sellers"
+  in the Competitor Pricing switch row (`.mg-sw`, data-cs, added inside MERGED TABS; count window.__csN every 15 s) -> pop-up: per seller ID (our 5
+  accounts left out via isMineOfferKpi / MY_SELLER_IDS) products shared, Buy Boxes held, cheaper than us, avg landed gap, FBA/Prime %, rating;
+  row click = product list (their vs our landed price); storefront link amazon.in/sp?seller=ID; "Save name" = page's editSpapiSellerName
+  (aikm_admin/spapiSellerNames); CSV. Data = open account's spapiPricingRaw. 0 Firebase reads (1 write per name saved).
 
