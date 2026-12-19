@@ -552,7 +552,17 @@
       var out = [], seen = {}, bad = [];
       String(ta.value || "").toUpperCase().split(/\r?\n/).forEach(function (line) {
         var last = null;
+        /* owner 19 Dec 2026: "Not an ASIN ... B07D6T3BSMB0052Q3KYK" - two scanned/pasted ASINs stuck together, or an Amazon link.
+           Split joined ASINs (B0 + 8) and pull the ASIN out of /dp/ links before checking. */
+        var toks = [];
         line.replace(/₹|\bRS\b\.?/g, " ").split(/[\s,;\t]+/).filter(Boolean).forEach(function (t) {
+          if (isId(t) || isPr(t)) return toks.push(t);
+          var dp = t.match(/\/(?:DP|GP\/PRODUCT|PRODUCT)\/([A-Z0-9]{10})/); if (dp) return toks.push(dp[1]);
+          var parts = t.match(/B0[A-Z0-9]{8}/g);
+          if (parts && parts.join("") === t) return parts.forEach(function (x) { toks.push(x); });
+          toks.push(t);
+        });
+        toks.forEach(function (t) {
           if (isId(t)) { if (!seen[t]) { seen[t] = { id: t, price: null }; out.push(seen[t]); } last = seen[t]; }
           else if (isPr(t) && last && last.price == null) last.price = parseFloat(t);
           else bad.push(t);

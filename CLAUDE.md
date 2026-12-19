@@ -845,3 +845,5 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   "SIMPLE HEADER MENUS" in `amazon-name-search.js` (just before the ultra skin - keep it). Header buttons are MOVED by id into 3 VISIBLE labelled
   groups (`.smn-p`): LIST (aaOpen, nlOpen, baOpen) · FIX (atOpen, cfOpen, llOpen, amOpen, noOpen) · PRICES & ROBOT (psOpen, rlOpen, rsOpen). NO dropdowns.
   API pill + top search stay. A NEW header button must be added to MENUS there. 0 Firebase.
+- **Add ASIN box: joined ASINs + links** (owner 19 Dec 2026, toast "Not an ASIN, barcode or price: B07D6T3BSMB0052Q3KYK"): `parse()` in the Add ASIN
+  per-ASIN price block splits a token made only of joined ASINs (B0 + 8 chars each) into separate ASINs and takes the ASIN out of Amazon /dp/ links. 0 Firebase.
