@@ -135,7 +135,7 @@ async function runPaymentRecon(ctx) {
   const now = Date.now(), ist = new Date(now + IST), day = ist.toISOString().slice(0, 10), hr = ist.getUTCHours();
   const metaRef = db.collection(col).doc(`${acct}_payMeta`);
   const m0 = await metaRef.get(), meta = m0.exists ? m0.data() : {};
-  const force = String(process.env.PAY_RECON || '') === 'now' || (m0.exists && meta.v !== 6);   // v5 (19 Dec 2026): SAFE-T only when a refund was debited from us   // manual run, or once after an upgrade (v3: OMS-accepted returns are never claims)
+  const force = String(process.env.PAY_RECON || '') === 'now' || (m0.exists && meta.v !== 7);   // v5 (19 Dec 2026): SAFE-T only when a refund was debited from us   // manual run, or once after an upgrade (v3: OMS-accepted returns are never claims)
   if (!force && meta.day === day && !meta.backlog) return;        // done today, nothing waiting
   if (!force && meta.day !== day && hr < 5 && !meta.backlog) return;   // daily run after 5 AM IST
   if (apiGuard && apiGuard.isBlocked && apiGuard.isBlocked('reports', 'getReports')) { console.log('Payments: Reports API paused by the guard - skipped.'); return; }
@@ -220,6 +220,13 @@ async function runPaymentRecon(ctx) {
       if (et) {
         row.et = et; row.ea = et === 'ret' ? (rd || at || base) : (at || rd || base);
       }
+    } else {                                                             // Return not received · SELF-SHIP (owner 19 Dec 2026, Sasta Store)
+      let et = '';
+      if (ps && ps.s === 'rto_delivered') et = 'rto';                    // courier says delivered back to us
+      else if (ps && ps.s === 'lost') et = 'lost';
+      else if (ps && ps.s === 'rto') et = 'way';                         // RTO on the way back
+      else if (rf) et = 'ret';                                           // buyer refunded, item should come back
+      if (et) { row.et = et; row.ea = et === 'ret' ? (rd || (ps && ps.u) || base) : ((ps && ps.u) || rd || base); }
     }
     // Item accepted back in OMS Guru / RTO Check (ANY order, not only Easy Ship - owner 13 Dec 2026, 408-1491716-3057130 was flagged
     // "raise claim" while OMS said Return Received). Such an order is never a claim.
@@ -275,7 +282,7 @@ async function runPaymentRecon(ctx) {
   const claims = out.filter((r) => r.k === 'claim'), urgent = claims.filter((r) => WINDOW_DAYS - Math.floor((now - r.cb) / DAY) <= 5 && WINDOW_DAYS - Math.floor((now - r.cb) / DAY) > 0);
   const stats = { ...cnt, n: out.length, claimAmt: r2(claims.reduce((a, r) => a + (r.rf || r.v), 0)), urgent: urgent.length,
     lateAmt: r2(out.filter((r) => r.k === 'late').reduce((a, r) => a + r.v, 0)) };
-  await metaRef.set({ v: 6, run, n, at: now, day, backlog, done: [...done].slice(-400), stats, window: WINDOW_DAYS, lateDays: PAY_LATE_DAYS });
+  await metaRef.set({ v: 7, run, n, at: now, day, backlog, done: [...done].slice(-400), stats, window: WINDOW_DAYS, lateDays: PAY_LATE_DAYS });
   if (meta.run && meta.run !== run) {
     await Promise.all(Array.from({ length: meta.n || 0 }, (_, i) => db.collection(col).doc(`${acct}_pay_${meta.run}_${i}`).delete().catch(() => {})));
   }

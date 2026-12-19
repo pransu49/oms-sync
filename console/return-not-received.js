@@ -19,7 +19,7 @@
   };
   var TILES = ["all", "urgent", "now", "wait", "way", "raised", "missed"];
   var ET = { rto: ["RTO · returned to seller", "bad"], lost: ["Lost / damaged in transit", "bad"], way: ["On the way back", "nv"], ret: ["Refunded · customer return", "nv"] };
-  var S = { on: false, acct: "all", tile: "all", q: "", sel: new Set(), list: [], rows: [], shown: 0 }, LIVE = { at: 0, oms: {}, rec: {} };
+  var S = { on: false, kind: "all", acct: "all", tile: "all", q: "", sel: new Set(), list: [], rows: [], shown: 0 }, LIVE = { at: 0, oms: {}, rec: {} };
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
   var rs = function (v) { return "₹" + Math.round(Number(v) || 0).toLocaleString("en-IN"); };
@@ -75,7 +75,7 @@
   function accts() { var A = api().ACC.map(function (a) { return a[0]; }); return S.acct === "all" ? A : [S.acct]; }
   function load(force) {
     var P = api(); if (!P) return Promise.resolve();
-    $("rnRows").innerHTML = '<tr><td colspan="9"><div class="rn-more">Loading Easy Ship returns…</div></td></tr>';
+    $("rnRows").innerHTML = '<tr><td colspan="9"><div class="rn-more">Loading returns…</div></td></tr>';
     return Promise.all([P.loadClaims(force), loadLive(force)].concat(api().ACC.map(function (a) { return P.loadAcct(a[0], force); }))).then(function (res) {
       var data = {}; res.slice(2).forEach(function (d, i) { data[api().ACC[i][0]] = d; }); S.data = data; build(); render();
     });
@@ -86,7 +86,8 @@
     S.accepted = 0; S.cleared = 0;
     accts().forEach(function (a) {
       ((S.data && S.data[a] && S.data[a].rows) || []).forEach(function (r) {
-        if (!r.e || !r.et) return;
+        if (!r.et) return;
+        if (S.kind === "es" && !r.e || S.kind === "ss" && r.e) return;
         var om = LIVE.oms[r.o], rec = LIVE.rec[r.o] || {}, omS = om ? om[0] : r.om || "";
         if (r.ok || OMS_OK.test(omS) || rec.r || (rec.oms && rec.oms.s === "done")) { S.accepted++; return; }
         var c = CL.c[r.o] || {}; if (CLEARED.test(c.st || "")) { S.cleared++; return; }
@@ -125,7 +126,7 @@
       '<td><div class="mono">' + esc(r.o) + '</div><div class="sub">' + esc(a[1]) + "</div></td>" +
       '<td><div class="nm">' + esc(r.n || "—") + '</div><div class="sub">' + (r.q > 1 ? "Qty " + r.q + " · " : "") + (r.a ? esc(r.a) : "") + "</div></td>" +
       '<td class="r"><b>' + rs(x.amt) + "</b>" + (r.rf ? '<div class="sub">refund</div>' : "") + "</td>" +
-      '<td><span class="pill p-' + et[1] + '">' + et[0] + "</span></td>" +
+      '<td><span class="pill p-' + et[1] + '">' + (!r.e && r.et === "rto" ? "RTO · courier says back" : !r.e && r.et === "lost" ? "Lost by courier" : et[0]) + '</span><div class="sub">' + (r.e ? "Easy Ship · claim on SAFE-T" : viaCourier(r) ? "Self-ship · claim with " + esc(r.cr || "ProShip") + (r.aw ? " · AWB " + esc(r.aw) : "") : "Self-ship · claim on SAFE-T") + "</div></td>" +
       "<td>" + fmtD(r.ea) + '<div class="sub">' + x.age + " day" + (x.age === 1 ? "" : "s") + " ago</div></td>" +
       '<td><span class="pill p-warn">Not accepted</span><div class="sub">' + (x.om ? "OMS: " + esc(x.om) : "OMS status not known") + "</div></td>" +
       '<td class="win">' + winCell(x) + "</td><td>" + act + "</td></tr>";
@@ -140,7 +141,7 @@
   function drawHero() {
     var open = S.rows.filter(function (x) { return /urgent|now|wait/.test(x.g); }), amt = open.reduce(function (a, x) { return a + x.amt; }, 0);
     var ats = accts().map(function (a) { return S.data && S.data[a] && S.data[a].meta && S.data[a].meta.at; }).filter(Boolean), at = ats.length ? Math.min.apply(null, ats) : 0;
-    $("rnHeroSub").textContent = "Easy Ship orders Amazon marked RTO / returned / lost / refunded, not yet accepted in OMS Guru · " + (S.acct === "all" ? "all 5 accounts" : acctOf(S.acct)[1]) +
+    $("rnHeroSub").textContent = "Easy Ship + self-ship orders marked RTO / returned / lost / refunded, not yet accepted in OMS Guru · " + (S.acct === "all" ? "all 5 accounts" : acctOf(S.acct)[1]) +
       (at ? " · Amazon checked " + new Date(at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "") +
       (LIVE.omsAt ? " · OMS checked " + new Date(LIVE.omsAt).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }) : "") +
       (S.accepted ? " · " + S.accepted + " already accepted in OMS" : "");
@@ -148,7 +149,7 @@
     var sw = $("rnSwCnt"); if (sw) { var u = S.rows.filter(function (x) { return x.g === "urgent" || x.g === "now"; }).length; sw.textContent = u; sw.style.display = u ? "" : "none"; }
   }
   function drawAcct() {
-    $("rnAcct").innerHTML = [["all", "All accounts"]].concat(api().ACC.map(function (a) { return [a[0], a[1]]; })).map(function (a) { return '<button class="rn-chip' + (S.acct === a[0] ? " on" : "") + '" data-acct="' + a[0] + '">' + esc(a[1]) + "</button>"; }).join("");
+    $("rnAcct").innerHTML = [["all", "All"], ["es", "Easy Ship"], ["ss", "Self-ship"]].map(function (k) { return '<button class="rn-chip' + (S.kind === k[0] ? " on" : "") + '" data-kind="' + k[0] + '">' + k[1] + "</button>"; }).join("") + '<span style="width:1px;background:#E7E1D3;margin:0 4px"></span>' + [["all", "All accounts"]].concat(api().ACC.map(function (a) { return [a[0], a[1]]; })).map(function (a) { return '<button class="rn-chip' + (S.acct === a[0] ? " on" : "") + '" data-acct="' + a[0] + '">' + esc(a[1]) + "</button>"; }).join("");
   }
   function more() {
     var next = S.list.slice(S.shown, S.shown + PAGE); if (!next.length) return;
@@ -162,7 +163,7 @@
     if (!S.list.length) {
       var none = !S.rows.length;
       $("rnRows").innerHTML = '<tr><td colspan="9"><div class="rn-empty"><b>' + (none ? "Nothing missing 🎉" : "No orders here") + "</b>" +
-        (none ? "Every Easy Ship return Amazon marked is accepted in OMS Guru" + (S.accepted ? " (" + S.accepted + " orders)" : "") + ". The Amazon list is refreshed once a day; new returns show here the next morning." : "Try another tile or clear the search.") + "</div></td></tr>";
+        (none ? "Every return is accepted in OMS Guru" + (S.accepted ? " (" + S.accepted + " orders)" : "") + ". The Amazon list is refreshed once a day; new returns show here the next morning." : "Try another tile or clear the search.") + "</div></td></tr>";
     } else more();
     syncSel();
   }
@@ -175,9 +176,15 @@
   function selRows() { return S.rows.filter(function (x) { return S.sel.has(x.r.o); }); }
 
   /* ───── actions ───── */
+  function viaCourier(r) { return !r.e && r.et !== "ret"; }   // self-ship RTO / lost = courier's problem (ProShip), not SAFE-T
   function claimText(x) {
     var r = x.r;
-    return "Order ID: " + r.o + "\nEasy Ship order. " +
+    if (viaCourier(r)) return "AWB: " + (r.aw || "-") + " (" + (r.cr || "courier") + ")\nAmazon order: " + r.o + "\n" +
+      (r.et === "rto" ? "Tracking shows this RTO as delivered back to us on " + fmtD(r.ea) + ", but the parcel has NOT reached our warehouse." :
+       r.et === "lost" ? "Tracking shows this shipment as lost since " + fmtD(r.ea) + "." :
+       "This RTO has been on its way back since " + fmtD(r.ea) + " and has not arrived.") +
+      "\nProduct: " + (r.n || "") + (r.q > 1 ? " (qty " + r.q + ")" : "") + "\nPlease trace the parcel or reimburse " + rs(r.v || x.amt) + ".";
+    return "Order ID: " + r.o + "\n" + (r.e ? "Easy Ship" : "Self-ship") + " order. " +
       (r.et === "rto" ? "Amazon marked this shipment Returned to Seller on " + fmtD(r.ea) + ", but the parcel has not reached our warehouse." :
        r.et === "lost" ? "Amazon marked this shipment Lost / Damaged on " + fmtD(r.ea) + "." :
        r.et === "way" ? "The shipment has been on its way back to us since " + fmtD(r.ea) + " and has not arrived." :
@@ -202,12 +209,12 @@
     if (c.st && RAISED.test(c.st)) steps.push([c.st === "won" ? "Claim won" : c.st === "rejected" ? "Claim rejected" : "SAFE-T claim raised", fmtD(c.at) + (c.id ? " · ID " + c.id : "") + (c.by ? " · by " + c.by : "")]);
     var top = x.g === "urgent" || x.g === "now" ? '<div class="sec"><span class="pc-cd ' + (x.left <= 3 ? "red" : "amb") + '" style="font-size:13px;padding:8px 12px">⏰ ' + x.left + " day" + (x.left > 1 ? "s" : "") + " left · claim by " + fmtD(r.ea + S.win * DAY) + "</span></div>" :
       x.g === "wait" ? '<div class="sec"><span class="pc-cd ok" style="font-size:13px;padding:8px 12px">Check the warehouse first — claim opens in ' + (S.wait - x.age) + " day(s)</span></div>" : "";
-    dr.innerHTML = '<div class="dh"><div><div class="k">' + esc(a[1]) + ' · Easy Ship · return not received</div><h3>' + esc(r.n || "Order") + '</h3><span style="font:11.5px ui-monospace,Menlo,monospace;color:#4A5468">' + esc(r.o) + '</span></div><button class="dx" data-d="close">×</button></div><div class="db">' + top +
+    dr.innerHTML = '<div class="dh"><div><div class="k">' + esc(a[1]) + ' · ' + (r.e ? 'Easy Ship' : 'Self-ship' + (r.aw ? ' · AWB ' + esc(r.aw) : '')) + ' · return not received</div><h3>' + esc(r.n || "Order") + '</h3><span style="font:11.5px ui-monospace,Menlo,monospace;color:#4A5468">' + esc(r.o) + '</span></div><button class="dx" data-d="close">×</button></div><div class="db">' + top +
       '<div class="sec"><h4>What happened</h4><div class="tl">' + steps.map(function (s, i) { return '<div style="--c:' + (i === 2 ? "#A86A12" : i === 1 ? "#B42318" : "#8B909B") + '">' + esc(s[0]) + "<small>" + esc(s[1]) + "</small></div>"; }).join("") + "</div></div>" +
-      '<div class="sec"><h4>Before you claim</h4><div class="chk"><div><i class="no">!</i>Check the warehouse / returns shelf for AWB or order ' + esc(r.o) + '</div><div><i class="no">!</i>If it is there: accept it in OMS Guru (or RTO Check) — it leaves this list by itself</div><div><i class="y">✓</i>If not: copy the text below and file it in Manage SAFE-T claims</div></div></div>' +
+      '<div class="sec"><h4>Before you claim</h4><div class="chk"><div><i class="no">!</i>Check the warehouse / returns shelf for AWB or order ' + esc(r.o) + '</div><div><i class="no">!</i>If it is there: accept it in OMS Guru (or RTO Check) — it leaves this list by itself</div><div><i class="y">✓</i>If not: copy the text below and ' + (viaCourier(r) ? 'send it to ' + esc(r.cr || 'the courier') + ' / ProShip support' : 'file it in Manage SAFE-T claims') + '</div></div></div>' +
       '<div class="sec"><h4>Claim text · copy and paste</h4><div class="ct">' + esc(claimText(x)) + "</div></div>" +
       '<div class="sec"><h4>Claim ID (after filing)</h4><input class="f" id="rnClaimId" placeholder="e.g. 78530-23252-3350252" value="' + esc(c.id || "") + '"></div></div>' +
-      '<div class="df">' + btn("copy", "📋 Copy claim text", "gold") + btn("safet", "Open SAFE-T ↗") + btn("order", "Open order ↗") +
+      '<div class="df">' + btn("copy", "📋 Copy claim text", "gold") + (viaCourier(r) ? btn("awb", "Copy AWB") : btn("safet", "Open SAFE-T ↗")) + btn("order", "Open order ↗") +
       (x.g === "raised" ? btn("won", "✓ Claim won") + btn("rejected", "Rejected") : btn("filed", "✓ Mark claim raised", "pri")) + btn("back", "Found / received") + btn("close", "Close") + "</div>";
     ov.classList.add("on"); dr.classList.add("on");
     dr.onclick = function (e) {
@@ -215,6 +222,7 @@
       if (k === "close") { ov.classList.remove("on"); dr.classList.remove("on"); return; }
       if (k === "copy") return copy(claimText(x), "✓ Claim text copied");
       if (k === "safet") return window.open("https://sellercentral.amazon.in/safet-claims", "_blank");
+      if (k === "awb") return copy(r.aw || "", "✓ AWB copied");
       if (k === "order") return window.open("https://sellercentral.amazon.in/orders-v3/order/" + r.o, "_blank");
       var p = {}; p[r.o] = { st: k === "back" ? "back" : k, at: Date.now(), by: me() }; if (id != null && id.trim()) p[r.o].id = id.trim();
       ov.classList.remove("on"); dr.classList.remove("on");
@@ -227,9 +235,9 @@
     var root = $("pcRoot"); if (!root || $("rnRoot")) return !!$("rnRoot");
     var st = document.createElement("style"); st.id = "rnCss"; st.textContent = css; document.head.appendChild(st);
     var top = $("pcTop");
-    (top || root).insertAdjacentHTML("afterbegin", '<div class="rn-sw"><button data-sw="pay" class="on"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"2\"/><path d=\"M3 10h18M7 15h3\"/></svg>Payments &amp; claims</button><button data-sw="rn"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3\"/><path d=\"M12 12l8-4.5M12 12v9M12 12L4 7.5\"/></svg>Return not received · Easy Ship <span class="c" id="rnSwCnt" style="display:none"></span></button></div>');
+    (top || root).insertAdjacentHTML("afterbegin", '<div class="rn-sw"><button data-sw="pay" class="on"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"2\"/><path d=\"M3 10h18M7 15h3\"/></svg>Payments &amp; claims</button><button data-sw="rn"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3\"/><path d=\"M12 12l8-4.5M12 12v9M12 12L4 7.5\"/></svg>Return not received <span class="c" id="rnSwCnt" style="display:none"></span></button></div>');
     root.insertAdjacentHTML("beforeend", '<div id="rnRoot"><div class="rn-card">' +
-      '<div class="rn-hero"><div><b>Amazon says it came back — OMS Guru says it didn\'t</b><p id="rnHeroSub">Loading…</p></div><div class="rn-amt" id="rnHeroAmt"></div></div>' +
+      '<div class="rn-hero"><div><b>Marked returned — not received in OMS Guru</b><p id="rnHeroSub">Loading…</p></div><div class="rn-amt" id="rnHeroAmt"></div></div>' +
       '<div class="rn-tiles" id="rnTiles"></div>' +
       '<div class="rn-tools"><label class="ap-search" style="flex:0 1 260px"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="rnQ" placeholder="Search order ID, product, ASIN…"></label>' +
       '<span id="rnAcct" style="display:flex;gap:6px;flex-wrap:wrap"></span><span style="margin-left:auto;display:flex;gap:8px"><button class="rn-btn" id="rnSet">⚙ Claim window</button><button class="rn-btn" id="rnRef">↻ Refresh</button><button class="rn-btn gold" id="rnXl">⬇ Download claim list</button></span></div>' +
@@ -244,7 +252,7 @@
       if (S.on) load(); else api().refresh();
     };
     $("rnTiles").onclick = function (e) { var t = e.target.closest("[data-t]"); if (t) { S.tile = t.dataset.t; render(); } };
-    $("rnAcct").onclick = function (e) { var t = e.target.closest("[data-acct]"); if (t) { S.acct = t.dataset.acct; S.sel.clear(); build(); render(); } };
+    $("rnAcct").onclick = function (e) { var kd = e.target.closest("[data-kind]"); if (kd) { S.kind = kd.dataset.kind; S.sel.clear(); build(); render(); return; } var t = e.target.closest("[data-acct]"); if (t) { S.acct = t.dataset.acct; S.sel.clear(); build(); render(); } };
     $("rnQ").oninput = function (e) { S.q = e.target.value.trim().toLowerCase(); render(); };
     $("rnRef").onclick = function () { load(true); };
     $("rnXl").onclick = function () { csv(S.list); };
@@ -277,7 +285,7 @@
   }
   function rules() {
     var CL = api().cl(), w = CL.rnWin || 15, wt = CL.rnWait != null ? CL.rnWait : 5;
-    $("rnRules").innerHTML = "<b>How it works:</b> once a day the Amazon robot reads Easy Ship orders (last 60 days) that Amazon marked <b>RTO / returned to seller, undeliverable, lost, damaged or refunded</b>. " +
+    $("rnRules").innerHTML = "<b>How it works:</b> once a day the Amazon robot reads <b>Easy Ship</b> orders Amazon marked RTO / returned / lost / refunded, and <b>self-ship</b> orders the courier (ProShip) marked RTO delivered / lost / returning, or refunded to the buyer (last 60 days). <b>Who to claim from:</b> Easy Ship and refunded buyer returns = <b>SAFE-T</b>; self-ship RTO / lost = the <b>courier (ProShip)</b>. " +
       "Every OMS Guru sync (~10 min) tells it which returns were <b>accepted in OMS Guru</b> — accepted ones (also via RTO Check) leave this list by themselves. Not accepted for <b>" + wt + "+ days</b> → <b>Claim now</b>. " +
       "The <b>" + w + "-day claim window</b> counts from the day Amazon marked it. A Telegram message goes out each morning with the count and ₹ at risk.";
   }

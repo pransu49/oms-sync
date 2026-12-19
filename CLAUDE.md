@@ -287,6 +287,9 @@
   received|rto complete/ or RTO Check rtoReceived). OMS status comes from main `aikm_admin/omsReturnStatus` {s: JSON {orderId:[status, day]}} written by
   `sync.js` saveReturnStatus() every OMS sync + the 60-day archive run (needs env FIREBASE_SERVICE_ACCOUNT_MAIN = main secret, added to sync-workflow.yml
   + oms-archive.yml). Groups on the page: claim deadline close (<=3 days) / claim now / waiting (< rnWait days) / on the way back / claim raised /
+  SELF-SHIP TOO (owner 19 Dec 2026, "Sasta Store return missing"): pay-recon also gives self-ship rows `et` (ProShip rto_delivered -> rto,
+  lost -> lost, rto -> way, else refunded -> ret; `ea` = ProShip status time / refund date; robot meta v7). Page: chips All / Easy Ship / Self-ship,
+  "Who to claim": Easy Ship + refunded buyer returns = SAFE-T; self-ship RTO / lost = the courier (claim text with AWB, "Copy AWB" button).
   missed (OMS "RTO Delivered" = accepted on this view too, owner 19 Dec 2026 - it used an older, narrower rule); settings `rnWin` (default 15 - seller forum reports, not an official Amazon page) + `rnWait` (5) in main `aikm_admin/payClaims`; staff marks
   = payClaims c.<order>.st filed / won / rejected / back (found). Telegram line in the daily Payments message. Firebase: main +~150 reads/day (sync.js
   1 read per run) + writes only when an OMS return status changes; pay-recon +3 main reads per account per day; page +2 main reads per open (5 min cache).
