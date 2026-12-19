@@ -853,4 +853,7 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   account got them). Now: relist robot skips an ASIN when another of OUR sellers (OUR_SELLER_IDS) has an offer on it (`otherOurs`, 0 reads, log
   "NOT relisted - same ASIN live on another of our accounts"); Add ASIN robot refuses an ASIN in stock on another account -> status `other_account`
   (`otherAccountsWith()`, main listingIndex x4 with fieldMask skus, once per run only when requests wait). Cleanup of existing duplicates = owner decision.
+  CLEANUP DONE 19 Dec 2026 (owner "delete which one is not getting sale or old listed"): `tools/dup-clean.js` + `dup-clean.yml` (dry run unless write=on)
+  queued 678 deletions (608 cross-account, 70 same-account; sasta 254, praso 149, vishal 154, munda 121), source `one-asin-one-account`.
+  Keep rule: most units sold 30 d (listingIndex ax u30), tie -> newest listing; same account -> newest in-stock SKU. FBA never touched.
 
