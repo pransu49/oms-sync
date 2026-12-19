@@ -271,6 +271,12 @@
   ("Amazon auto-reimburses", In progress, `au` = refund + AUTO_REIMB_DAYS 50) until then; after 50 days without a reimbursement it becomes a claim
   with `na` 1 (red "NOT AUTO-REIMBURSED" tag, cb = refund + 50 d). Settlement rows with "reimburs" (positive) count as reimbursed (`st`, won).
   Page applies the same rule live; Return-not-received view has the same `auto` group for refunded returns. Robot meta v8.
+  3-DAY SAFE-T CHECK (owner 19 Dec 2026, "some cases are eligible for SAFE-T, must be filed within 3 days from refund"): there is no API for the
+  SAFE-T page's message, so staff read it: refunded + item not back + refund < 3 days (and no staff mark) = status `chk` "Check SAFE-T now"
+  (Needs your action). `checkWizard()` in pay-claims.js (header "🔎 Check N refunds on SAFE-T", row "Check SAFE-T" / "Re-check" on auto rows):
+  ① copy order ID + open SAFE-T page, ② "ELIGIBLE" -> payClaims c.<o>.sf 'elig' -> claim with deadline refund + 3 days (claim text + Filed in
+  the same panel) or "50-day message" -> sf 'auto' -> `auto`. Not checked within 3 days -> the 50-day auto rule. Robot Telegram line counts
+  them (robot runs once a day, so a refund shows up to ~1 day late). 1 write per order checked, 0 reads.
   AUTOMATIC (owner 13 Dec 2026, "I want that automatic, I don't want to upload it daily"): `saveAutoReturnLog()` in `sync.js` (runs inside
   saveReturnStatus: every 10-min OMS sync = 15-day export, and the 60-day archive run 2x a day) adds every Amazon order whose OMS status is a
   RECEIVED return to the same omsReturnLog as [return date, qty, 0, Return Reason, '', RTO flag, 1 = auto]. The order export has NO good / bad

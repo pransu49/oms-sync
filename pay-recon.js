@@ -305,11 +305,14 @@ async function runPaymentRecon(ctx) {
   console.log(`Return not received (Easy Ship): ${rnOpen.length} open · ${rnUrg.length} with 3 days or less · ${rs0(rnAmt)} · ${out.filter((r) => r.et && r.ok).length} accepted in OMS.`);
 
   // 5. Telegram once a day
-  if (meta.day !== day && (urgent.length || cnt.late || rnOpen.length)) {
+  // refunded, item not back, refund within 3 days = staff must check the SAFE-T page (some are eligible, file within 3 days of refund)
+  const chk3 = out.filter((r) => r.rf && r.rd && !r.ok && now - r.rd < 3 * DAY && !/^(filed|back|skip|won)$/.test(((pcl.c || {})[r.o] || {}).st || '') && !((pcl.c || {})[r.o] || {}).sf);
+  if (meta.day !== day && (urgent.length || cnt.late || rnOpen.length || chk3.length)) {
     try {
       const { notify } = require('./telegram'), nm = process.env.ACCOUNT_NAME || acct, rs = (v) => '₹' + Math.round(v).toLocaleString('en-IN');
       const lines = [`<b>💰 Payments & Claims · ${nm}</b>`];
       if (urgent.length) lines.push(`🛡 <b>${urgent.length} SAFE-T claim${urgent.length > 1 ? 's' : ''} expire within 5 days</b> (${rs(urgent.reduce((a, r) => a + (r.rf || r.v), 0))})`);
+      if (chk3.length) lines.push(`🔎 <b>${chk3.length} refund${chk3.length > 1 ? 's' : ''} to check on SAFE-T</b> (item not back · eligible ones must be filed within 3 days of the refund)`);
       if (claims.length) lines.push(`Claims to raise: ${claims.length} · ${rs(stats.claimAmt)}`);
       if (rnOpen.length) lines.push(`📦 <b>Easy Ship returns not received: ${rnOpen.length}</b> · ${rs(rnAmt)}${rnUrg.length ? ` — <b>${rnUrg.length} with 3 days or less to claim</b>` : ''}`);
       if (cnt.late) lines.push(`⏳ Late payments: ${cnt.late} orders · ${rs(stats.lateAmt)} — raise a Seller Support case`);

@@ -11,6 +11,7 @@
     claim: { l: "Claim money (SAFE-T)", s: "Claim money", c: "cl", d: "#B42318", sub: "refund given, item not back" },
     late: { l: "Late payment", c: "lt", d: "#A86A12", sub: "no money after 14+ days" },
     short: { l: "Less money received", s: "Less money", c: "sh", d: "#C9A24B", sub: "extra deduction by Amazon" },
+    chk: { l: "Check SAFE-T now", s: "Check SAFE-T", c: "cl", d: "#B42318", sub: "refunded · item not back · 3 days" },
     auto: { l: "Amazon auto-reimburses", s: "Auto-reimburse", c: "du", d: "#1F4E8C", sub: "within 50 days of refund" },
     due: { l: "Waiting for payment", s: "Waiting", c: "du", d: "#1F4E8C", sub: "normal, no action" },
     filed: { l: "Claim filed", c: "fi", d: "#5B3E9E", sub: "waiting for Amazon" },
@@ -209,14 +210,22 @@
     if (k === "claim" && !r.rf) { k = "back"; x.cn = r.cn || (r.e ? "No refund debited - not a SAFE-T claim" : "No refund debited - not a SAFE-T claim; courier loss goes to ProShip"); }
     if (r.cn) x.cn = r.cn;
     /* Amazon's proactive reimbursement: refunded + item not back = Amazon pays itself within 50 days of the refund (owner 19 Dec 2026) */
-    if (k === "claim" && r.rf && !(lg && lg.claim) && !r.na && Date.now() < (r.rd || x.cb || Date.now()) + 50 * DAY) { k = "auto"; x.au = (r.rd || x.cb) + 50 * DAY; }
+    /* 3-DAY SAFE-T CHECK (owner 19 Dec 2026): some refunded-not-returned orders ARE eligible for SAFE-T and must be filed within 3 days of the
+       refund; others show Amazon's "reimbursement within 50 days" message. Staff check the SAFE-T page (checkWizard) and mark c.sf elig / auto. */
+    if (r.rf && r.rd && !acc && !(lg && lg.claim) && (k === "claim" || k === "auto" || (k === "back" && r.bw && c.st !== "back"))) {
+      if (c.sf === "elig") { k = "claim"; x.cw = "SAFE-T eligible (checked on the SAFE-T page) · file within 3 days of refund"; x.cb = r.rd; x.dl3 = r.rd + 3 * DAY; }
+      else if (c.sf === "auto") { if (k !== "claim" || !r.na) { k = "auto"; x.au = r.rd + 50 * DAY; } }
+      else if (Date.now() < r.rd + 3 * DAY) { k = "chk"; x.dl = r.rd + 3 * DAY; }
+    }
+    if (k === "claim" && r.rf && !c.sf && !(lg && lg.claim) && !r.na && Date.now() < (r.rd || x.cb || Date.now()) + 50 * DAY) { k = "auto"; x.au = (r.rd || x.cb) + 50 * DAY; }
     if (k === "auto") x.au = x.au || r.au;
     if (c.st === "won" || k === "won") x.k = "won";
     else if (c.st === "dmg" && r.rf && (k === "back" || k === "paid" || k === "short")) { x.k = "claim"; x.cw = "Damaged / wrong item returned"; x.cb = c.cb || c.at || r.rd || Date.now(); }
     else if (k === "claim" && (c.st === "back" || c.st === "skip")) x.k = "back";
     else x.k = k;
     if (x.k === "claim" && (c.st === "filed" || c.st === "rejected" || c.st === "dmgfiled")) x.k = "filed";
-    if (x.k === "claim") { x.left = CL.win - Math.floor((Date.now() - x.cb) / DAY); if (x.left <= 0) x.k = "missed"; }
+    if (x.k === "claim") { x.left = x.dl3 ? Math.ceil((x.dl3 - Date.now()) / DAY) : CL.win - Math.floor((Date.now() - x.cb) / DAY); if (x.left <= 0) x.k = "missed"; }
+    if (x.k === "chk") x.left = Math.max(0, Math.ceil((x.dl - Date.now()) / DAY));
     if (k === "cod") x.k = "due";
     return x;
   }
@@ -257,7 +266,7 @@
     $("pcMoney").querySelectorAll(".v").forEach(function (el) { var to = +el.dataset.v, t0 = performance.now(); (function f(t) { var k = Math.min(1, (t - t0) / 700); el.textContent = rs(to * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(f); })(t0); });
     requestAnimationFrame(function () { $("pcMoney").querySelectorAll(".bar i").forEach(function (i) { i.style.width = i.dataset.w + "%"; }); });
   }
-  var GROUPS = [["Needs your action", "#B42318", ["claim", "late", "short"]], ["In progress", "#1F4E8C", ["due", "auto", "filed"]], ["Done", "#1E7A4B", ["paid", "won", "back", "missed"]]];
+  var GROUPS = [["Needs your action", "#B42318", ["chk", "claim", "late", "short"]], ["In progress", "#1F4E8C", ["due", "auto", "filed"]], ["Done", "#1E7A4B", ["paid", "won", "back", "missed"]]];
   function drawTiles() {
     var b = base(), c = function (k) { return k === "all" ? b.length : b.filter(function (r) { return r.f.k === k; }).length; }, urg = b.filter(function (r) { return r.f.k === "claim" && r.f.left <= ALERT; }).length;
     var tile = function (k) {
@@ -270,6 +279,7 @@
         var n = ks.reduce(function (a, k) { return a + c(k); }, 0);
         return '<div class="pc-g" style="--c:' + g[1] + ';flex:' + ks.length + '"><div class="gl" style="--c:' + g[1] + '">' + g[0] + "<em>" + n.toLocaleString("en-IN") + '</em></div><div class="gt" style="grid-template-columns:repeat(' + ks.length + ',1fr)">' + ks.map(tile).join("") + "</div></div>";
       }).join("");
+    var ca = $("pcChkAll"), nCk = (S.rows || S.list).filter(function (r) { return r.f.k === "chk"; }).length; if (ca) { ca.style.display = nCk ? "" : "none"; ca.textContent = "🔎 Check " + nCk + " refund" + (nCk > 1 ? "s" : "") + " on SAFE-T"; }
     var fa = $("pcFileAll"), nCl = S.list.filter(function (r) { return r.f.k === "claim"; }).length; if (fa) { fa.style.display = nCl ? "" : "none"; fa.textContent = "🛡 File " + nCl + " claim" + (nCl > 1 ? "s" : "") + " one by one"; }
     var cur = ST[S.tile]; $("pcTblT").textContent = cur ? cur.l : "All orders"; $("pcTblS").textContent = cur ? cur.sub : "last " + S.date + " days";
   }
@@ -296,6 +306,7 @@
     else if (f.k === "short") why = "Amazon took " + rs(-(r.x || 0)) + " extra: " + esc((r.xd || []).join(", ") || "adjustment");
     else if (f.k === "back" && f.cn && !f.rcv) why = "<b style='color:#A86A12'>" + esc(f.cn) + "</b>";
     else if (f.k === "back") why = f.rcv ? "Refund " + rs(r.rf || 0) + " · <b style='color:#1E7A4B'>" + esc(f.rcv) + "</b>" : r.bw && c.st !== "back" ? "Refund " + rs(r.rf) + " · return on the way" : "Refund " + rs(r.rf || 0) + " · item came back";
+    else if (f.k === "chk") why = "Refund " + rs(r.rf || 0) + " on " + fmtD(r.rd) + " · item not back · <b style='color:#B42318'>check the SAFE-T page by " + fmtD(f.dl) + "</b> (eligible = file within 3 days)";
     else if (f.k === "auto") why = "Refund " + rs(r.rf || 0) + " on " + fmtD(r.rd) + " · Amazon reimburses by itself by <b>" + fmtD(f.au) + "</b> — no claim needed";
     else if (r.k === "cod") why = "COD · money comes from the courier, not Amazon";
     else if (f.k === "due" && r.rel) why = "<b style='color:#1E7A4B'>Released by Amazon</b> · goes to the bank in the next payout";
@@ -319,6 +330,8 @@
       short: ['<button class="pc-btn sec" data-a="case">✉ Dispute deduction</button>', "Copy case text"],
       filed: ['<button class="pc-btn sec" data-a="open">Update result</button>', c.st === "rejected" ? "Appeal if you have proof" : "Check in Seller Central"],
       back: [r.bw && c.st !== "back" && !r.f.rcv ? "" : '<button class="pc-btn sec" data-a="dmg">Item damaged?</button>', r.bw && c.st !== "back" && !r.f.rcv ? "Wait for the parcel" : "Only if wrong / used"],
+      chk: ['<button class="pc-btn pri" data-a="chk">🔎 Check SAFE-T</button>', '<b style="color:#B42318">' + (r.f.left || 0) + " day(s) left</b>"],
+      auto: ['<button class="pc-btn sec" data-a="chk">Re-check</button>', "Amazon pays by " + fmtD(r.f.au)],
       missed: ["", "Too late to claim"], due: ["", '<span style="color:#1E7A4B">✓ Nothing to do</span>'], won: ["", '<span style="color:#1E7A4B">✓ Done</span>'], paid: ["", '<span style="color:#1E7A4B">✓ Done</span>']
     }[k];
     return '<div class="todo">' + t[0] + '<span class="tt">' + t[1] + (c.who ? " · 👤 " + esc(c.who) : "") + "</span></div>";
@@ -496,6 +509,50 @@
       W.i++; step();
     };
   }
+  /* 3-DAY SAFE-T CHECK (owner 19 Dec 2026): one order at a time - open the SAFE-T page, read Amazon's message, press what it says.
+     "Eligible" -> c.sf elig (claim, file within 3 days of refund; the claim text + Filed button follow right here);
+     "50-day message" -> c.sf auto (Amazon reimburses by itself; a claim comes back only if nothing is paid after 50 days). 1 write per order. */
+  function checkWizard(list) {
+    list = list.slice().sort(function (a, b) { return String(a.acct).localeCompare(String(b.acct)) || ((a.f.dl || 0) - (b.f.dl || 0)); });
+    var W = { i: 0, el: false, n: { elig: 0, auto: 0, skip: 0 } };
+    function save(o, p) { var db = dbM(); CL.c[o] = Object.assign({}, CL.c[o] || {}, p); db && db.collection("aikm_admin").doc("payClaims").set({ c: mk(o, p), savedAt: new Date().toISOString() }, { merge: true }).catch(function (er) { toast("⚠ Not saved — " + (er.message || er), true); }); }
+    function step() {
+      if (W.i >= list.length) {
+        $("pcDr").innerHTML = '<div class="dh"><div><div class="k">Check SAFE-T</div><h3>All checked 🎉</h3></div><button class="dx" data-w="close">×</button></div><div class="db"><div class="pw-end"><b>' + W.n.elig + '</b> eligible (filed) · <b>' + W.n.auto + '</b> Amazon auto-reimburses · <b>' + W.n.skip + '</b> skipped</div></div><div class="df"><button class="pc-btn pri" data-w="close">Close</button></div>';
+        return;
+      }
+      var r = list[W.i], a = acctOf(r.acct), prev = list[W.i - 1], newAcct = !prev || prev.acct !== r.acct, pct = Math.round(W.i / list.length * 100);
+      var dl = r.rd ? r.rd + 3 * DAY : 0, left = dl ? Math.ceil((dl - Date.now()) / DAY) : 0;
+      $("pcDr").innerHTML = '<div class="dh"><div style="flex:1"><div class="k">Check SAFE-T · ' + (W.i + 1) + ' of ' + list.length + '</div><div class="pw-bar"><i style="width:' + pct + '%"></i></div></div><button class="dx" data-w="close" title="Stop (continue later)">×</button></div>' +
+        '<div class="db">' +
+        (newAcct ? '<div class="pw-acct"><span class="ac"><i style="background:' + a[2] + '">' + a[1][0] + '</i></span><div><b>Log in to Seller Central as ' + esc(a[1]) + '</b><small>' + list.filter(function (x) { return x.acct === r.acct; }).length + ' order(s) to check for this account</small></div></div>' : '') +
+        '<div class="pw-ord"><div class="pw-id">' + r.o + '</div><div class="pw-nm">' + esc(r.n || "") + '</div><div class="pw-meta"><b class="pc-neg">Refund ' + rs(r.rf || 0) + '</b> on ' + fmtD(r.rd) + ' · <span class="pc-cd ' + (left <= 1 ? 'red' : 'amb') + '">' + Math.max(0, left) + ' day(s) left to file</span></div></div>' +
+        '<button class="pw-step" data-w="a"><span>1</span><div><b>Copy order ID &amp; open SAFE-T page</b><small>File new claim → paste the order ID → look at the product box</small></div></button>' +
+        (W.el ?
+          '<button class="pw-step ok" data-w="b"><span>2</span><div><b>Copy claim text</b><small>Paste it in the claim description · no photos needed</small></div></button>' +
+          '<div class="ct" style="margin:8px 0 12px">' + esc(claimText(r)) + '</div>' +
+          '<label class="pw-lbl">Claim ID from Amazon <i>(optional)</i><input class="f" id="pwId" placeholder="e.g. 78530-23252-3350252"></label></div>' +
+          '<div class="df"><button class="pc-btn gold pw-big" data-w="filed">③ Filed ✓ — next</button><button class="pc-btn sec" data-w="back">Back</button></div>'
+        :
+          '<div style="font:600 13px Lexend,sans-serif;margin:14px 0 8px">2 · What does Amazon show for this order?</div>' +
+          '<button class="pw-step" data-w="elig" style="border-color:#1E7A4B"><span style="background:#1E7A4B">✓</span><div><b>I can tick the product — it is ELIGIBLE</b><small>File the claim now (within 3 days of the refund)</small></div></button>' +
+          '<button class="pw-step" data-w="auto"><span style="background:#1F4E8C">50</span><div><b>Red message: "reimbursement within 50 days of refund date"</b><small>Amazon pays by itself · no claim needed</small></div></button></div>' +
+          '<div class="df"><button class="pc-btn sec" data-w="skip">Skip for now</button></div>');
+    }
+    $("pcOv").classList.add("on"); $("pcDr").classList.add("on", "pw"); step();
+    $("pcDr").onclick = function (e) {
+      var b = e.target.closest("[data-w]"); if (!b) return; var k = b.dataset.w, r = list[W.i];
+      if (k === "close") { $("pcDr").classList.remove("pw"); closeDrawer(); build(); render(); return; }
+      if (k === "a") { copy(r.o, "✓ Order ID copied — paste it in Seller Central"); window.open(SAFET_URL, "aikm_safet"); return; }
+      if (k === "b") return copy(claimText(r), "✓ Claim text copied — paste it as the description");
+      if (k === "elig") { save(r.o, { sf: "elig", sfAt: Date.now(), by: me() }); W.el = true; return step(); }
+      if (k === "back") { W.el = false; return step(); }
+      if (k === "auto") { save(r.o, { sf: "auto", sfAt: Date.now(), by: me() }); W.n.auto++; }
+      else if (k === "filed") { var id = (($("pwId") || {}).value || "").trim(), p = { st: "filed", at: Date.now(), by: me() }; if (id) p.id = id; save(r.o, p); W.n.elig++; }
+      else W.n.skip++;
+      W.el = false; W.i++; step();
+    };
+  }
   function bulkTexts(list) { return fileWizard(list); }
   /* ───── page ───── */
   function isOpen() { var p = $("spapiRpanel-" + ID); return !!(p && p.classList.contains("active")); }
@@ -524,7 +581,7 @@
       '<section class="pc-money" id="pcMoney"></section>' +
       '<div class="pc-sh"><span>Orders by status</span><i></i></div>' +
       '<section class="pc-tiles" id="pcTiles"></section>' +
-      '<section class="pc-card"><div class="pc-th"><div><b id="pcTblT">Orders</b><span id="pcTblS"></span></div><span style="display:flex;gap:10px;align-items:center"><button class="pc-btn gold" id="pcFileAll" style="display:none">🛡 File claims one by one</button><span class="pc-cnt" id="pcCount"></span></span></div>' +
+      '<section class="pc-card"><div class="pc-th"><div><b id="pcTblT">Orders</b><span id="pcTblS"></span></div><span style="display:flex;gap:10px;align-items:center"><button class="pc-btn pri" id="pcChkAll" style="display:none">🔎 Check SAFE-T</button><button class="pc-btn gold" id="pcFileAll" style="display:none">🛡 File claims one by one</button><span class="pc-cnt" id="pcCount"></span></span></div>' +
       '<div class="pc-fbar ap-tools"><label class="ap-search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="pcQ" placeholder="Search order ID, product, AWB…"></label>' +
       '<select class="pc-sel" id="pcShip"><option value="">All shipping</option><option value="S">Self-ship</option><option value="E">Easy Ship</option></select>' +
       '<select class="pc-sel" id="pcDate"><option value="60">Last 60 days</option><option value="30">Last 30 days</option><option value="7">Last 7 days</option></select>' +
@@ -553,6 +610,7 @@
     $("pcClear").onclick = function () { Object.assign(S, { tile: "all", q: "", ship: "", amt: 0, date: 60, who: "" }); ["pcQ", "pcShip", "pcWhoF"].forEach(function (i) { $(i).value = ""; }); $("pcAmt").value = "0"; $("pcDate").value = "60"; render(); };
     $("pcXl").onclick = function () { csv(S.list, "Payments_" + (S.acct === "all" ? "all" : acctOf(S.acct)[1].replace(/\s+/g, "_"))); };
     $("pcRef").onclick = function () { load(true); };
+    $("pcChkAll").onclick = function () { var l = (S.rows || S.list).filter(function (r) { return r.f.k === "chk"; }); if (l.length) checkWizard(l); };
     $("pcFileAll").onclick = function () { var l = S.list.filter(function (r) { return r.f.k === "claim"; }); if (l.length) fileWizard(l); };
     $("pcRetUp").onclick = function () { $("pcRetFile").value = ""; $("pcRetFile").click(); };
     $("pcRetFile").onchange = function (e) { var f = e.target.files && e.target.files[0]; if (f) uploadReturnLog(f); };
@@ -575,6 +633,7 @@
       if (a && a.dataset.a === "case" && r) { copy(caseText([r]), "✓ Case text copied"); return saveClaims(mk(id, { case: Date.now(), by: me() }), "✓ Case text copied · marked as raised"); }
       if (a && a.dataset.a === "dmg" && r && !confirm("Item came back damaged, used or wrong?\nIt moves to \"Claim money\" so you can raise a SAFE-T claim.")) return;
       if (a && a.dataset.a === "open" && r && r.f.k === "claim") return fileWizard([r]);
+      if (a && a.dataset.a === "chk" && r) return checkWizard([r]);
       if (a && a.dataset.a === "dmg") return saveClaims(mk(id, { st: "dmg", at: Date.now(), cb: Date.now(), by: me() }), "✓ Added to claims");
       openDrawer(id);
     };
