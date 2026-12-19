@@ -203,9 +203,12 @@
     var c = CL.c[r.o] || {}, k = r.k, x = { k: k, cw: r.cw, cb: r.cb, left: null }, acc = accepted(r), lg = logOf(r);
     if (acc) x.rcv = acc;
     if (acc && (k === "claim" || k === "late")) k = "back";
-    if (lg && lg.claim && k !== "won") { k = "claim"; x.cw = lg.why; x.cb = lg.at; }
+    if (lg && lg.claim && r.rf && k !== "won") { k = "claim"; x.cw = lg.why; x.cb = lg.at; }
+    /* SAFE-T only when a refund was DEBITED from us (owner 19 Dec 2026, 407-6901982-8209109: Amazon rejected "seller not debited") */
+    if (k === "claim" && !r.rf) { k = "back"; x.cn = r.cn || (r.e ? "No refund debited - not a SAFE-T claim" : "No refund debited - not a SAFE-T claim; courier loss goes to ProShip"); }
+    if (r.cn) x.cn = r.cn;
     if (c.st === "won" || k === "won") x.k = "won";
-    else if (c.st === "dmg" && (k === "back" || k === "paid" || k === "short")) { x.k = "claim"; x.cw = "Damaged / wrong item returned"; x.cb = c.cb || c.at || r.rd || Date.now(); }
+    else if (c.st === "dmg" && r.rf && (k === "back" || k === "paid" || k === "short")) { x.k = "claim"; x.cw = "Damaged / wrong item returned"; x.cb = c.cb || c.at || r.rd || Date.now(); }
     else if (k === "claim" && (c.st === "back" || c.st === "skip")) x.k = "back";
     else x.k = k;
     if (x.k === "claim" && (c.st === "filed" || c.st === "rejected" || c.st === "dmgfiled")) x.k = "filed";
@@ -287,6 +290,7 @@
     else if (f.k === "filed") why = (c.st === "rejected" ? "<b style='color:#B42318'>Rejected by Amazon</b>" : "Filed " + fmtD(c.at)) + (c.id ? " · ID " + esc(c.id) : "");
     else if (f.k === "late") why = (r.dv ? "Delivered " + fmtD(r.dv) : "Shipped, delivery date unknown") + ". Amazon pays ~7 days after delivery.";
     else if (f.k === "short") why = "Amazon took " + rs(-(r.x || 0)) + " extra: " + esc((r.xd || []).join(", ") || "adjustment");
+    else if (f.k === "back" && f.cn && !f.rcv) why = "<b style='color:#A86A12'>" + esc(f.cn) + "</b>";
     else if (f.k === "back") why = f.rcv ? "Refund " + rs(r.rf || 0) + " · <b style='color:#1E7A4B'>" + esc(f.rcv) + "</b>" : r.bw && c.st !== "back" ? "Refund " + rs(r.rf) + " · return on the way" : "Refund " + rs(r.rf || 0) + " · item came back";
     else if (r.k === "cod") why = "COD · money comes from the courier, not Amazon";
     else if (f.k === "due" && r.dep) why = "Released by Amazon · reaches bank " + fmtD(r.dep);

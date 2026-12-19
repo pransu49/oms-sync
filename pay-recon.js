@@ -108,7 +108,7 @@ async function runPaymentRecon(ctx) {
   const now = Date.now(), ist = new Date(now + IST), day = ist.toISOString().slice(0, 10), hr = ist.getUTCHours();
   const metaRef = db.collection(col).doc(`${acct}_payMeta`);
   const m0 = await metaRef.get(), meta = m0.exists ? m0.data() : {};
-  const force = String(process.env.PAY_RECON || '') === 'now' || (m0.exists && meta.v !== 4);   // manual run, or once after an upgrade (v3: OMS-accepted returns are never claims)
+  const force = String(process.env.PAY_RECON || '') === 'now' || (m0.exists && meta.v !== 5);   // v5 (19 Dec 2026): SAFE-T only when a refund was debited from us   // manual run, or once after an upgrade (v3: OMS-accepted returns are never claims)
   if (!force && meta.day === day && !meta.backlog) return;        // done today, nothing waiting
   if (!force && meta.day !== day && hr < 5 && !meta.backlog) return;   // daily run after 5 AM IST
   if (apiGuard && apiGuard.isBlocked && apiGuard.isBlocked('reports', 'getReports')) { console.log('Payments: Reports API paused by the guard - skipped.'); return; }
@@ -212,8 +212,10 @@ async function runPaymentRecon(ctx) {
     const itemBack = accepted || (ps && ps.s === 'rto_delivered') || (es && /returnedtoseller/i.test(o.esSt || ''));
     const lost = !accepted && ((ps && ps.s === 'lost') || (es && /^(lost|damaged)$/i.test(o.esSt || '')));
     if (s && s.st > 0) { k = 'won'; row.am = r2(s.st); row.dep = s.dep || row.dep; }
-    else if (logClaim) { k = 'claim'; row.cw = logClaim; row.cb = Date.parse(L[4] || L[0]) || base; }
-    else if (lost) { k = 'claim'; row.cw = 'Lost / damaged by courier'; row.cb = (ps && ps.u) || rd || base; }
+    // SAFE-T pays back only money Amazon DEBITED from us (owner 19 Dec 2026, 407-6901982-8209109: Amazon rejected "seller not debited").
+    // No refund on the order = nothing to claim on SAFE-T: a courier loss goes to the courier (ProShip), the order's money follows the normal payment rules.
+    else if (logClaim && rf) { k = 'claim'; row.cw = logClaim; row.cb = Date.parse(L[4] || L[0]) || base; }
+    else if (lost && rf) { k = 'claim'; row.cw = 'Lost / damaged by courier · refund debited'; row.cb = (ps && ps.u) || rd || base; }
     else if (rf) {
       const since = rd ? Math.floor((now - rd) / DAY) : daysSince;
       if (itemBack) k = 'back';
@@ -222,7 +224,8 @@ async function runPaymentRecon(ctx) {
       else k = 'back';
       if (k === 'back' && !itemBack) row.bw = 'Return on the way';      // shown as "Waiting for return"
     }
-    else if (accepted && !(s && s.amt > 0)) k = 'back';                // RTO came back, no money expected - not a late payment
+    else if (accepted && !(s && s.amt > 0)) k = 'back';
+    else if (lost && !(s && s.amt > 0)) { k = 'back'; row.cn = es ? 'Lost by Easy Ship - no refund debited, not a SAFE-T claim' : 'Lost by courier - no refund debited: raise a claim with the courier (ProShip), not SAFE-T'; }                // RTO came back, no money expected - not a late payment
     else if (o.pay === 'COD' && !es) k = 'cod';
     else if (s && s.amt > 0 && s.dep && s.dep <= now) k = s.x < -5 ? 'short' : 'paid';
     else if (s && s.amt > 0) k = 'due';                                   // released, deposit date still ahead
@@ -242,7 +245,7 @@ async function runPaymentRecon(ctx) {
   const claims = out.filter((r) => r.k === 'claim'), urgent = claims.filter((r) => WINDOW_DAYS - Math.floor((now - r.cb) / DAY) <= 5 && WINDOW_DAYS - Math.floor((now - r.cb) / DAY) > 0);
   const stats = { ...cnt, n: out.length, claimAmt: r2(claims.reduce((a, r) => a + (r.rf || r.v), 0)), urgent: urgent.length,
     lateAmt: r2(out.filter((r) => r.k === 'late').reduce((a, r) => a + r.v, 0)) };
-  await metaRef.set({ v: 4, run, n, at: now, day, backlog, done: [...done].slice(-400), stats, window: WINDOW_DAYS, lateDays: PAY_LATE_DAYS });
+  await metaRef.set({ v: 5, run, n, at: now, day, backlog, done: [...done].slice(-400), stats, window: WINDOW_DAYS, lateDays: PAY_LATE_DAYS });
   if (meta.run && meta.run !== run) {
     await Promise.all(Array.from({ length: meta.n || 0 }, (_, i) => db.collection(col).doc(`${acct}_pay_${meta.run}_${i}`).delete().catch(() => {})));
   }

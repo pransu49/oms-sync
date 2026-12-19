@@ -258,6 +258,9 @@
   return with bad qty / CR-SWITCHEROO / MISSING_PARTS / DEFECTIVE / DAMAGED_BY_CARRIER (deadline from channel return delivered day), or an Easy
   Ship RTO with bad qty; self-ship RTO damaged = courier (ProShip) claim note, not SAFE-T. First file: 1,283 Amazon returns 16 Oct-11 Dec 2026.
   Firebase: +1 read per page open and per robot run (main), 1 write per upload. Robot meta v4.
+  SAFE-T ONLY WHEN A REFUND WAS DEBITED (owner 19 Dec 2026, 407-6901982-8209109: Amazon rejected the claim "seller not debited"): every SAFE-T claim
+  (lost by courier, damaged / wrong return, refund + item not back) now needs a refund on the order (`rf`). Lost with no refund -> `back` + note `cn`
+  ("raise with the courier (ProShip), not SAFE-T"); page finalOf applies the same rule live (also to already-filed rows). Robot meta v5.
   AUTOMATIC (owner 13 Dec 2026, "I want that automatic, I don't want to upload it daily"): `saveAutoReturnLog()` in `sync.js` (runs inside
   saveReturnStatus: every 10-min OMS sync = 15-day export, and the 60-day archive run 2x a day) adds every Amazon order whose OMS status is a
   RECEIVED return to the same omsReturnLog as [return date, qty, 0, Return Reason, '', RTO flag, 1 = auto]. The order export has NO good / bad
