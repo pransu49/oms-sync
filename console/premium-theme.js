@@ -7,6 +7,16 @@
   if (window.__aikmPremTheme) return; window.__aikmPremTheme = 1;
   var AIKM_PREMIUM_DEFAULT = true;
   var KEY = "aikm_theme", root = document.documentElement;
+  /* owner 19 Dec 2026 picked glass option 7 "Arctic pearl" (a LIGHT look): switch every browser to light mode ONCE;
+     the console's own sun/moon button (localStorage dalbhaat_theme) still works after that. */
+  try {
+    if (localStorage.getItem("aikm_glass_pick") !== "arctic") {
+      localStorage.setItem("aikm_glass_pick", "arctic");
+      localStorage.setItem("dalbhaat_theme", "light");
+      var setL = function () { if (document.body) document.body.setAttribute("data-theme", "light"); };
+      setL(); document.addEventListener("DOMContentLoaded", setL); setTimeout(setL, 600); setTimeout(setL, 2000);
+    }
+  } catch (e) {}
   function getPref() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
   function setPref(v) { try { localStorage.setItem(KEY, v); } catch (e) {} }
   try {
@@ -98,8 +108,8 @@
       "--g-shadow:0 24px 60px -24px rgba(0,0,0,.65);--g-side:rgba(9,14,28,.42);--g-head:rgba(9,14,28,.30);--g-base:#080D19;" +
       "--o1:rgba(201,168,92,.30);--o2:rgba(38,64,118,.75);--o3:rgba(64,98,112,.38);--o4:rgba(150,120,70,.22);--o5:rgba(30,52,96,.70);}",
     P + "[data-theme=\"light\"]{--g-card:linear-gradient(135deg,rgba(255,255,255,.50),rgba(255,255,255,.16));--g-in:rgba(255,255,255,.38);--g-line:rgba(255,255,255,.80);--g-hi:rgba(255,255,255,.95);" +
-      "--g-shadow:0 20px 50px -24px rgba(40,50,90,.35);--g-side:rgba(11,20,36,.94);--g-head:rgba(255,255,255,.35);--g-base:#F4F1EA;" +
-      "--o1:rgba(212,178,104,.34);--o2:rgba(150,168,196,.34);--o3:rgba(186,198,190,.36);--o4:rgba(222,196,150,.30);--o5:rgba(120,140,175,.30);}",
+      "--g-shadow:0 20px 50px -24px rgba(40,50,90,.35);--g-side:rgba(11,20,36,.94);--g-head:rgba(255,255,255,.35);--g-base:#EEF2F7;" +
+      "--o1:rgba(222,192,130,.40);--o2:rgba(120,152,196,.48);--o3:rgba(196,208,226,.75);--o4:rgba(150,176,214,.38);--o5:rgba(120,152,196,.42);}",
     "html#aikm.aikm-prem{background:#070C18 !important;}",
     P + " .rf-kpis{background:transparent !important;box-shadow:none !important;border:0 !important;}",
     "html#aikm.aikm-prem body{background-attachment:fixed !important;background:" +
