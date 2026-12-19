@@ -261,6 +261,11 @@
   SAFE-T ONLY WHEN A REFUND WAS DEBITED (owner 19 Dec 2026, 407-6901982-8209109: Amazon rejected the claim "seller not debited"): every SAFE-T claim
   (lost by courier, damaged / wrong return, refund + item not back) now needs a refund on the order (`rf`). Lost with no refund -> `back` + note `cn`
   ("raise with the courier (ProShip), not SAFE-T"); page finalOf applies the same rule live (also to already-filed rows). Robot meta v5.
+  RELEASED = PAID (owner 19 Dec 2026, same order: Seller Central "Released ₹269.89 Order Payment", tool said not received - settlement reports
+  only arrive when the payout period closes): `readDeferredIds()` in pay-recon.js reads Finances 2024-06-19 listTransactions DEFERRED (max 80 pages,
+  order ids from relatedIdentifiers) once per recon run; an order with a posted charge (fees.ev "S" event), no refund, NOT in that list = released
+  -> k `due` + `rel` 1 + am = order total ("Released by Amazon · goes to the bank in the next payout"), so it leaves Payment not received. List
+  incomplete / no order ids -> check skipped (never marks everything released). 0 Firebase; SP-API ~5-80 calls per account per day. Robot meta v6.
   AUTOMATIC (owner 13 Dec 2026, "I want that automatic, I don't want to upload it daily"): `saveAutoReturnLog()` in `sync.js` (runs inside
   saveReturnStatus: every 10-min OMS sync = 15-day export, and the 60-day archive run 2x a day) adds every Amazon order whose OMS status is a
   RECEIVED return to the same omsReturnLog as [return date, qty, 0, Return Reason, '', RTO flag, 1 = auto]. The order export has NO good / bad

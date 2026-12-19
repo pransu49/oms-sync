@@ -293,6 +293,7 @@
     else if (f.k === "back" && f.cn && !f.rcv) why = "<b style='color:#A86A12'>" + esc(f.cn) + "</b>";
     else if (f.k === "back") why = f.rcv ? "Refund " + rs(r.rf || 0) + " · <b style='color:#1E7A4B'>" + esc(f.rcv) + "</b>" : r.bw && c.st !== "back" ? "Refund " + rs(r.rf) + " · return on the way" : "Refund " + rs(r.rf || 0) + " · item came back";
     else if (r.k === "cod") why = "COD · money comes from the courier, not Amazon";
+    else if (f.k === "due" && r.rel) why = "<b style='color:#1E7A4B'>Released by Amazon</b> · goes to the bank in the next payout";
     else if (f.k === "due" && r.dep) why = "Released by Amazon · reaches bank " + fmtD(r.dep);
     if (c.case && (f.k === "late" || f.k === "short")) why += "<br><span style='color:#5B3E9E'>Case raised " + fmtD(c.case) + "</span>";
     var lbl = f.k === "filed" && c.st === "rejected" ? "Claim rejected" : s.l;

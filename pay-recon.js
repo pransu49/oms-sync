@@ -102,13 +102,40 @@ async function readPieces(db, col, acct, meta) {
   try { return JSON.parse(docs.map((d) => d.data().d || '').join('')); } catch (e) { return null; }
 }
 
+// Orders whose money Amazon still HOLDS (DD+7 deferral). An order with a posted charge (fees.ev "S" event) that is NOT in this
+// list has been RELEASED by Amazon (owner 19 Dec 2026, 407-6901982-8209109: Seller Central "Released ₹269.89", tool said not received -
+// the settlement report only comes when the payout period closes). null = list not complete -> not used.
+async function readDeferredIds(spClient, apiGuard, marketplaceId) {
+  if (apiGuard && apiGuard.isBlocked && apiGuard.isBlocked('finances', 'listTransactions')) return null;
+  const ids = new Set(); let nt = null, pages = 0, tx = 0;
+  try {
+    do {
+      const q = nt ? { nextToken: nt } : { postedAfter: new Date(Date.now() - 90 * 864e5).toISOString(), marketplaceId, transactionStatus: 'DEFERRED' };
+      const res = await spClient.callAPI({ operation: 'listTransactions', endpoint: 'finances', query: q, options: { version: '2024-06-19' } });
+      const p = res.payload || res;
+      (p.transactions || []).forEach((x) => {
+        tx++;
+        const add = (L) => (L || []).forEach((r) => { if (/order/i.test(r.relatedIdentifierName || '') && r.relatedIdentifierValue) ids.add(String(r.relatedIdentifierValue)); });
+        add(x.relatedIdentifiers); (x.items || []).forEach((it) => add(it.relatedIdentifiers));
+      });
+      nt = p.nextToken || null; pages++;
+      if (nt) await new Promise((r) => setTimeout(r, 2100));
+    } while (nt && pages < 80);
+    // safety: if Amazon's answer carries no order ids, a missing id would look 'released' for every order -> don't use it
+    if (tx > 20 && ids.size < tx * 0.3) { console.log(`Payments: deferred list has ${tx} transactions but only ${ids.size} order ids - released check skipped`); return null; }
+    if (nt) { console.log(`Payments: deferred list not complete after ${pages} pages - released check skipped`); return null; }
+    console.log(`Payments: ${ids.size} orders still held by Amazon (DD+7), ${pages} page(s)`);
+    return ids;
+  } catch (e) { console.log('Payments: deferred list not read:', e.message || e); return null; }
+}
+
 async function runPaymentRecon(ctx) {
   const { spClient, db, dbMain, SNAP, ACCOUNT_LABEL: acct, SNAP_COL: col, SYNC_MODE, apiGuard } = ctx;
   if (SYNC_MODE !== 'full' || String(process.env.PAY_RECON || 'on') === 'off') return;
   const now = Date.now(), ist = new Date(now + IST), day = ist.toISOString().slice(0, 10), hr = ist.getUTCHours();
   const metaRef = db.collection(col).doc(`${acct}_payMeta`);
   const m0 = await metaRef.get(), meta = m0.exists ? m0.data() : {};
-  const force = String(process.env.PAY_RECON || '') === 'now' || (m0.exists && meta.v !== 5);   // v5 (19 Dec 2026): SAFE-T only when a refund was debited from us   // manual run, or once after an upgrade (v3: OMS-accepted returns are never claims)
+  const force = String(process.env.PAY_RECON || '') === 'now' || (m0.exists && meta.v !== 6);   // v5 (19 Dec 2026): SAFE-T only when a refund was debited from us   // manual run, or once after an upgrade (v3: OMS-accepted returns are never claims)
   if (!force && meta.day === day && !meta.backlog) return;        // done today, nothing waiting
   if (!force && meta.day !== day && hr < 5 && !meta.backlog) return;   // daily run after 5 AM IST
   if (apiGuard && apiGuard.isBlocked && apiGuard.isBlocked('reports', 'getReports')) { console.log('Payments: Reports API paused by the guard - skipped.'); return; }
@@ -160,6 +187,7 @@ async function runPaymentRecon(ctx) {
   } catch (e) { console.log('Payments: OMS return status not read:', e.message || e); }
   const rnWin = +pcl.rnWin || RN_WIN, rnWait = pcl.rnWait != null ? +pcl.rnWait : RN_WAIT;
 
+  const heldIds = await readDeferredIds(spClient, apiGuard, process.env.MARKETPLACE_ID || 'A21TJRUUN4KGV');
   // 3. one status per order
   const from = now - ORDER_DAYS * DAY, out = [], cnt = {};
   Object.values(SNAP.orders || {}).forEach((o) => {
@@ -211,6 +239,7 @@ async function runPaymentRecon(ctx) {
     let k;
     const itemBack = accepted || (ps && ps.s === 'rto_delivered') || (es && /returnedtoseller/i.test(o.esSt || ''));
     const lost = !accepted && ((ps && ps.s === 'lost') || (es && /^(lost|damaged)$/i.test(o.esSt || '')));
+    const released = !!heldIds && !rf && Object.keys((o.fees && o.fees.ev) || {}).some((x) => x[0] === 'S') && !heldIds.has(id);
     if (s && s.st > 0) { k = 'won'; row.am = r2(s.st); row.dep = s.dep || row.dep; }
     // SAFE-T pays back only money Amazon DEBITED from us (owner 19 Dec 2026, 407-6901982-8209109: Amazon rejected "seller not debited").
     // No refund on the order = nothing to claim on SAFE-T: a courier loss goes to the courier (ProShip), the order's money follows the normal payment rules.
@@ -228,7 +257,8 @@ async function runPaymentRecon(ctx) {
     else if (lost && !(s && s.amt > 0)) { k = 'back'; row.cn = es ? 'Lost by Easy Ship - no refund debited, not a SAFE-T claim' : 'Lost by courier - no refund debited: raise a claim with the courier (ProShip), not SAFE-T'; }                // RTO came back, no money expected - not a late payment
     else if (o.pay === 'COD' && !es) k = 'cod';
     else if (s && s.amt > 0 && s.dep && s.dep <= now) k = s.x < -5 ? 'short' : 'paid';
-    else if (s && s.amt > 0) k = 'due';                                   // released, deposit date still ahead
+    else if (s && s.amt > 0) k = 'due';
+    else if (released) { k = 'due'; row.rel = 1; row.am = r2(o.total); }   // released by Amazon, not yet in a closed settlement                                   // released, deposit date still ahead
     else k = daysSince >= PAY_LATE_DAYS && (dv || daysSince >= PAY_LATE_DAYS + 7) ? 'late' : 'due';
     if (k === 'paid' || k === 'short') row.d = Math.max(0, Math.round((row.dep - base) / DAY));
     else row.d = daysSince;
@@ -245,7 +275,7 @@ async function runPaymentRecon(ctx) {
   const claims = out.filter((r) => r.k === 'claim'), urgent = claims.filter((r) => WINDOW_DAYS - Math.floor((now - r.cb) / DAY) <= 5 && WINDOW_DAYS - Math.floor((now - r.cb) / DAY) > 0);
   const stats = { ...cnt, n: out.length, claimAmt: r2(claims.reduce((a, r) => a + (r.rf || r.v), 0)), urgent: urgent.length,
     lateAmt: r2(out.filter((r) => r.k === 'late').reduce((a, r) => a + r.v, 0)) };
-  await metaRef.set({ v: 5, run, n, at: now, day, backlog, done: [...done].slice(-400), stats, window: WINDOW_DAYS, lateDays: PAY_LATE_DAYS });
+  await metaRef.set({ v: 6, run, n, at: now, day, backlog, done: [...done].slice(-400), stats, window: WINDOW_DAYS, lateDays: PAY_LATE_DAYS });
   if (meta.run && meta.run !== run) {
     await Promise.all(Array.from({ length: meta.n || 0 }, (_, i) => db.collection(col).doc(`${acct}_pay_${meta.run}_${i}`).delete().catch(() => {})));
   }
