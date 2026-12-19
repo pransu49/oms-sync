@@ -866,6 +866,12 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   accounts left out via isMineOfferKpi / MY_SELLER_IDS) products shared, Buy Boxes held, cheaper than us, avg landed gap, FBA/Prime %, rating;
   row click = product list (their vs our landed price; Buy Box holders, then biggest undercut first); every column header sorts, highest first (owner 19 Dec 2026 "highest on top for all"; default = products shared, click again = lowest first); storefront link amazon.in/sp?seller=ID; LOOK (owner 19 Dec 2026 "more clear and premium, properly aligned"): fixed column widths (colgroup), centred numbers, open seller row gold-edged, its products = own sub-table (Product / Their price / Our price / Difference / Buy Box); "Save name" = page's editSpapiSellerName
   (aikm_admin/spapiSellerNames); CSV. Data = open account's spapiPricingRaw. 0 Firebase reads (1 write per name saved).
+- **Price box on Competitor Pricing** (owner 19 Dec 2026, "option for price update and profit should be visible after price change"): `console/price-edit.js`,
+  loader block `aikmPriceEditJs` in amazon-name-search.js (after Competitor sellers - keep it). Adds to every row's "Your price" cell (th data-cm-k "mine"):
+  price box + Set, LIVE profit per order while typing ("now ₹x" beside it), Safe ₹f / ₹20-profit ₹t click-to-fill, red above MRP (blocked). Profit = listingIndex
+  `e` + slope x (new - p), slope from the robot's own t (20 - e)/(t - p), else fee slabs. SKU = the ASIN's in-stock SKU with most stock on the open account.
+  Set = confirm (warns loss / below safe) -> SP-API spapiPriceUpdates/<acct>_<sku %2F> source `competitor-pricing`; row shows "✓ ₹x queued · profit ₹y".
+  Firebase: 1 main read per account per open (5 min cache), 1 write per price.
 - **MOQ file** (owner 19 Dec 2026, sent Amazon India's "minimum order quantity" template; NO API - Seller Support applies it): `console/moq-file.js`,
   loader block `aikmMoqJs` in amazon-name-search.js (before Competitor sellers - keep it); header button "MOQ file" (#moqOpen, LIST group in MENUS).
   Pop-up: in-stock self-ship listings of the open account (main listingIndex skus p/q/c/fp/e + nx title), suggested MOQ = fewest units (1-12) whose

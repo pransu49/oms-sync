@@ -1,0 +1,115 @@
+/* ===== AIKM PRICE BOX ON COMPETITOR PRICING (owner 19 Dec 2026: "deploy option for price update and profit should be visible after make price change") =====
+   Adds to the "Your price" cell of every Competitor Pricing row: a price box + "Set" button and the profit per order,
+   worked out LIVE while you type (robot maths from listingIndex/<acct>: profit at today's price `e`, moved by the price change
+   and the change in Amazon fees). Shows the safe price (₹15 or 10%) and the ₹20-profit price. Set = confirm box, then
+   SP-API spapiPriceUpdates/<acct>_<sku %2F> (source competitor-pricing) - the robot sends it at the next sync.
+   Firebase: 1 main read per account per page open (listingIndex/<acct>, cached 5 min); 1 write per price set.
+   Loaded by the block "aikmPriceEditJs" in console/amazon-name-search.js. ===== */
+(function () {
+  if (window.__aikmPriceEdit) return; window.__aikmPriceEdit = true;
+  var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+  var toast = function (m, b) { try { spToast(m, b); } catch (e) { alert(m); } };
+  var acct = function () { return typeof spapiCurrentAccount !== "undefined" ? spapiCurrentAccount : "praso"; };
+  var cache = {}, loading = {}, typed = {}, queued = {};
+
+  var css = document.createElement("style");
+  css.textContent =
+    ".pe-box{margin-top:7px;min-width:168px}" +
+    ".pe-row{display:flex;align-items:stretch}" +
+    ".pe-in{width:74px;height:30px;box-sizing:border-box;border:1px solid #E7E1D3;border-right:0;border-radius:8px 0 0 8px;padding:0 8px;font:600 12.5px Inter,sans-serif;color:#14213D;text-align:right;outline:none;background:#fff;-moz-appearance:textfield}" +
+    ".pe-in::-webkit-inner-spin-button{-webkit-appearance:none}.pe-in:focus{border-color:#C9A24B;box-shadow:0 0 0 3px rgba(201,162,75,.15)}" +
+    ".pe-in.bad{border-color:#F3B8B1;background:#FEF6F5}" +
+    ".pe-set{all:unset;cursor:pointer;height:30px;padding:0 12px;border-radius:0 8px 8px 0;background:#0F1E35;color:#fff;font:600 12px Inter,sans-serif;display:flex;align-items:center}" +
+    ".pe-set:hover{background:#243A5E}.pe-set.dim{opacity:.35;pointer-events:none}" +
+    ".pe-pf{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:11.5px;color:#4A5468;white-space:nowrap}" +
+    ".pe-pill{display:inline-block;border-radius:20px;padding:2px 9px;font:700 11.5px Inter,sans-serif;font-variant-numeric:tabular-nums}" +
+    ".pe-pill.ok{background:#E6F3EC;color:#1E7A4B}.pe-pill.warn{background:#FBF1DF;color:#A86A12}.pe-pill.bad{background:#FEE4E2;color:#B42318}.pe-pill.na{background:#F1F0EC;color:#8B909B}" +
+    ".pe-now{color:#8B909B;font-size:11px}" +
+    ".pe-hint{margin-top:4px;font-size:11px;color:#8B909B;white-space:nowrap}" +
+    ".pe-hint button{all:unset;cursor:pointer;color:#B08A36;font-weight:600}.pe-hint button:hover{text-decoration:underline}" +
+    ".pe-q{margin-top:5px;font-size:11px;font-weight:600;color:#1E7A4B;white-space:nowrap}" +
+    ".pe-warn{margin-top:4px;font-size:11px;font-weight:600;color:#B42318;white-space:normal;max-width:200px;line-height:1.35}";
+  document.head.appendChild(css);
+
+  function load() {
+    var a = acct(), c = cache[a];
+    if (c && Date.now() - c.at < 5 * 60e3) return Promise.resolve(c);
+    if (loading[a]) return loading[a];
+    if (typeof fbDb === "undefined" || !fbDb) return Promise.reject(new Error("not connected"));
+    loading[a] = fbDb.collection("listingIndex").doc(a).get().then(function (d) {
+      var skus = (d.exists && d.data().skus) || {}, by = {};
+      Object.keys(skus).forEach(function (k) { var x = skus[k]; if (!x || !x.a) return; x.sku = k;
+        var o = by[x.a]; // keep the in-stock, priced SKU (most stock first)
+        if (!o || (x.q || 0) > (o.q || 0)) by[x.a] = x; });
+      cache[a] = { at: Date.now(), by: by }; loading[a] = null; return cache[a];
+    }).catch(function (e) { loading[a] = null; throw e; });
+    return loading[a];
+  }
+  // Amazon fee per order at price p (same slabs as the robot; incl. 18% GST on the fee)
+  function fee(p) { var self = acct() === "sastastore";
+    return ((p > 1000 ? p * 0.08 : 0) + (self ? (p <= 250 ? 20 : p <= 500 ? 26 : p <= 1000 ? 51 : 61) : (p <= 300 ? 2 : p <= 500 ? 23 : p <= 1000 ? 48 : 79))) * 1.18; }
+  // the robot's own ₹20-profit price t gives the real slope (referral %, GST etc.); else the fee slabs
+  function profitAt(x, n) { if (x.e == null || !(x.p > 0)) return null;
+    if (x.t > 0 && Math.abs(x.t - x.p) >= 3) { var k = (20 - x.e) / (x.t - x.p); if (k > 0.5 && k <= 1.05) return Math.round(x.e + k * (n - x.p)); }
+    return Math.round(x.e + (n - x.p) - (fee(n) - fee(x.p))); }
+  function cls(v) { return v == null ? "na" : v < 0 ? "bad" : v < 15 ? "warn" : "ok"; }
+  function money(v) { return v == null ? "—" : (v < 0 ? "-₹" + Math.abs(v) : "₹" + v); }
+
+  function boxHtml(asin, x) {
+    if (!x) return '<div class="pe-box"><div class="pe-hint">Not listed on this account</div></div>';
+    var v = typed[asin] != null ? typed[asin] : x.p, n = parseFloat(v), pf = n > 0 ? profitAt(x, n) : null, now = profitAt(x, x.p);
+    var changed = n > 0 && Math.round(n) !== Math.round(x.p), over = x.m && n > x.m;
+    var q = queued[x.sku];
+    return '<div class="pe-box" data-pe="' + esc(asin) + '">' +
+      '<div class="pe-row"><input class="pe-in' + (over ? " bad" : "") + '" type="number" min="1" step="1" value="' + esc(v) + '" data-pe-in title="New selling price (₹)"><button type="button" class="pe-set' + (changed && !over ? "" : " dim") + '" data-pe-set>Set</button></div>' +
+      '<div class="pe-pf">' + (x.e == null ? '<span class="pe-pill na">No cost</span><span class="pe-now">map the product to see profit</span>'
+        : 'Profit <span class="pe-pill ' + cls(pf) + '">' + money(pf) + "</span>" + (changed ? '<span class="pe-now">now ' + money(now) + "</span>" : '<span class="pe-now">/ order</span>')) + "</div>" +
+      (over ? '<div class="pe-warn">Above MRP ₹' + esc(x.m) + " — Amazon will refuse it</div>" : "") +
+      (x.f || x.t ? '<div class="pe-hint">' + (x.f ? 'Safe <button type="button" data-pe-use="' + esc(x.f) + '">₹' + esc(x.f) + "</button>" : "") + (x.f && x.t ? " · " : "") + (x.t ? '₹20 profit <button type="button" data-pe-use="' + esc(x.t) + '">₹' + esc(x.t) + "</button>" : "") + "</div>" : "") +
+      (q ? '<div class="pe-q">✓ ₹' + esc(q.p) + " queued · profit " + money(q.pf) + " · next sync</div>" : "") + "</div>";
+  }
+  function colIndex(tbl) { var ths = tbl.querySelectorAll("thead th"); for (var i = 0; i < ths.length; i++) if (ths[i].getAttribute("data-cm-k") === "mine" || /your price/i.test(ths[i].textContent)) return i; return -1; }
+  function asinOf(tr) { var b = tr.querySelector("[data-act=openMatch][data-asin]"); if (b && b.dataset.asin) return b.dataset.asin;
+    var a = tr.querySelector('a[href*="/dp/"]'); var m = a && /\/dp\/([A-Z0-9]{10})/.exec(a.href); return m ? m[1] : ""; }
+  function paint() {
+    var cont = document.getElementById("spapiPricingTable_cards"); if (!cont || !cont.offsetParent) return;
+    var tbl = cont.querySelector("table.sp-tbl"); if (!tbl) return; var ci = colIndex(tbl); if (ci < 0) return;
+    var c = cache[acct()]; if (!c) { load().then(paint).catch(function () {}); return; }
+    tbl.querySelectorAll("tbody > tr").forEach(function (tr) {
+      var td = tr.children[ci]; if (!td) return; var asin = asinOf(tr); if (!asin) return;
+      var have = td.querySelector(".pe-box");
+      if (have && have.getAttribute("data-pe") === asin && td.dataset.peAcct === acct()) return;
+      if (have) have.remove(); td.dataset.peAcct = acct(); td.style.verticalAlign = "top";
+      td.insertAdjacentHTML("beforeend", boxHtml(asin, c.by[asin]));
+    });
+  }
+  function redraw(box) { var asin = box.getAttribute("data-pe"), c = cache[acct()], x = c && c.by[asin]; if (!x) return;
+    var inp = box.querySelector("[data-pe-in]"), pos = inp && document.activeElement === inp; box.outerHTML = boxHtml(asin, x);
+    if (pos) { var nb = document.querySelector('.pe-box[data-pe="' + CSS.escape(asin) + '"] [data-pe-in]'); if (nb) { nb.focus(); var l = nb.value.length; try { nb.setSelectionRange(l, l); } catch (e) {} } } }
+  function setPrice(box) {
+    var asin = box.getAttribute("data-pe"), c = cache[acct()], x = c && c.by[asin]; if (!x) return;
+    var n = Math.round(parseFloat(typed[asin] != null ? typed[asin] : x.p)); if (!(n > 0)) return toast("Type a price first", true);
+    if (x.m && n > x.m) return toast("₹" + n + " is above the MRP ₹" + x.m, true);
+    var pf = profitAt(x, n), a = acct();
+    var go = function () {
+      var db = typeof fbDbSpapi !== "undefined" ? fbDbSpapi : null; if (!db) return toast("Not connected — reload the page", true);
+      db.collection("spapiPriceUpdates").doc(a + "_" + x.sku.replace(/\//g, "%2F")).set({ account: a, sku: x.sku, asin: asin, oldPrice: x.p, newPrice: n, status: "pending", source: "competitor-pricing", requestedAt: firebase.firestore.FieldValue.serverTimestamp() })
+        .then(function () { queued[x.sku] = { p: n, pf: pf }; delete typed[asin]; redraw(box); toast("✓ ₹" + x.p + " → ₹" + n + " queued" + (pf != null ? " · profit " + money(pf) + " per order" : "") + " — Amazon updates at the next sync (~15 min)"); })
+        .catch(function (e) { toast("⚠ Not queued: " + (e.message || e), true); });
+    };
+    var msg = "₹" + x.p + " → ₹" + n + (pf != null ? "\nProfit per order: " + money(profitAt(x, x.p)) + " → " + money(pf) : "\nNo cost mapped — profit unknown") +
+      (pf != null && pf < 0 ? "\n\n⚠ This price LOSES money on every order." : pf != null && x.f && n < x.f ? "\n\n⚠ Below the safe price ₹" + x.f + " (under ₹15 profit)." : "") + "\n\nAmazon is updated at the next sync.";
+    if (typeof askPremiumConfirm !== "function") return go();
+    askPremiumConfirm({ kicker: "Change price on Amazon", title: esc(x.sku), message: msg, confirmLabel: "Set ₹" + n }).then(function (ok) { ok && go(); });
+  }
+  document.addEventListener("input", function (e) { var inp = e.target.closest && e.target.closest("[data-pe-in]"); if (!inp) return;
+    var box = inp.closest(".pe-box"); typed[box.getAttribute("data-pe")] = inp.value; redraw(box); }, true);
+  document.addEventListener("keydown", function (e) { var inp = e.target.closest && e.target.closest("[data-pe-in]"); if (!inp || e.key !== "Enter") return;
+    e.preventDefault(); e.stopPropagation(); setPrice(inp.closest(".pe-box")); }, true);
+  document.addEventListener("click", function (e) {
+    var u = e.target.closest && e.target.closest("[data-pe-use]"); if (u) { var b = u.closest(".pe-box"); typed[b.getAttribute("data-pe")] = u.getAttribute("data-pe-use"); redraw(b); return; }
+    var s = e.target.closest && e.target.closest("[data-pe-set]"); if (s) setPrice(s.closest(".pe-box"));
+  }, true);
+  var lastA = null;
+  setInterval(function () { var a = acct(); if (a !== lastA) { lastA = a; typed = {}; } paint(); }, 1200);
+})();
