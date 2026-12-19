@@ -99,6 +99,39 @@ async function topDocs(db, col, label, max) {
     }
   }
 
+  // Is it worth compressing? (owner 19 Dec 2026) Two questions:
+  //  1. how small does a chunk get when gzipped (what we could save)
+  //  2. does Google ALREADY send it gzipped (then compressing it ourselves gains nothing)
+  if (sp && process.env.GZTEST === 'on') {
+    const zlib = require('zlib');
+    const metaD = await sp.collection('spapiSnapshots').doc('sastastore_meta').get();
+    const meta = metaD.exists ? metaD.data() : {};
+    const run = meta.rev || meta.run || 's';
+    for (const kind of ['orders', 'inventory', 'pricing']) {
+      const n = (meta.chunks || {})[kind] || 0;
+      let found = null;
+      for (let i = 0; i < n && !found; i++) {
+        const d = await sp.collection('spapiSnapshots').doc(`sastastore_${kind}_s_${i}`).get();
+        if (d.exists && size(d.data()) > 20000) found = d;
+      }
+      if (!found) { console.log(`GZTEST ${kind} | no chunk`); continue; }
+      const raw = JSON.stringify(found.data().items || []);
+      const gz = zlib.gzipSync(Buffer.from(raw, 'utf8'), { level: 6 });
+      const b64 = gz.toString('base64');
+      console.log(`GZTEST ${kind} | plain ${KB(Buffer.byteLength(raw))} | gzip ${KB(gz.length)} (${Math.round(gz.length / Buffer.byteLength(raw) * 100)}%) | gzip+base64 ${KB(b64.length)} (${Math.round(b64.length / Buffer.byteLength(raw) * 100)}%)`);
+    }
+    // 2. ask Firestore's REST API for a chunk and see what it actually sends on the wire
+    try {
+      const tok = await admin.app('spapi').options.credential.getAccessToken();
+      const url = `https://firestore.googleapis.com/v1/projects/${JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_SPAPI).project_id}/databases/(default)/documents/spapiSnapshots/sastastore_${'orders'}_s_0`;
+      for (const enc of ['gzip', 'identity']) {
+        const r = await fetch(url, { headers: { Authorization: 'Bearer ' + tok.access_token, 'Accept-Encoding': enc } });
+        const buf = Buffer.from(await r.arrayBuffer());
+        console.log(`GZTEST wire Accept-Encoding:${enc} | status ${r.status} | content-encoding: ${r.headers.get('content-encoding') || 'none'} | content-length: ${r.headers.get('content-length') || '?'} | body read ${KB(buf.length)}`);
+      }
+    } catch (e) { console.log('GZTEST wire check failed:', e.message || e); }
+  }
+
   if (main) {
     console.log('--- main project (aikm--order-file) ---');
     await topDocs(main, 'listingIndex', 'main:listingIndex', 8);

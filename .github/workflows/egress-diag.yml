@@ -2,6 +2,9 @@ name: Download (egress) diagnostic - read only
 on:
   workflow_dispatch:
     inputs:
+      gztest:
+        description: 'on = test how much smaller the data gets if compressed'
+        default: 'off'
       fields:
         description: 'on = also show which fields fill an orders chunk'
         default: 'off'
@@ -17,6 +20,7 @@ jobs:
       - run: node tools/egress-diag.js
         env:
           FIELDS: ${{ inputs.fields }}
+          GZTEST: ${{ inputs.gztest }}
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           FIREBASE_SERVICE_ACCOUNT_OMS: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_OMS }}
           FIREBASE_SERVICE_ACCOUNT_SPAPI: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SPAPI }}
