@@ -879,6 +879,8 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   loader block `aikmSideMenuJs` in amazon-name-search.js (after the price-box loader - keep it). The dark header `.ap-top` becomes a FIXED LEFT menu (250 px):
   brand, accounts (vertical), sync, search, "Views" = the MOVED tab bar #spapiRtabbar (own handlers kept), then the LIST / FIX / PRICES & ROBOT groups
   (`.smn-p`, still filled by SIMPLE HEADER MENUS), API pill; `.ap-main` gets margin-left 250 px. Body class `aks-on`; style #aikmSideCss kept LAST in head.
+  LOOK (owner 19 Dec 2026 "more premium, properly aligned"): one item style for every row (36 px, 12 px inset, 16 px icon slot - rows without an icon get a gold dot),
+  section labels ACCOUNT / VIEWS / LIST / FIX / PRICES & ROBOT, active = gold bar + tint, badges right-aligned, gold Add ASIN, sync card, 38 px search.
   "↑ Top menu" (foot of the menu) = localStorage aikm_side=off -> old top header + tab bar put back; "⇤ Side menu" button in the header switches back.
   Off under 900 px wide, in ?app=meesho and in the AIKM_EMBED frame. Design only, 0 Firebase.
 - **MOQ file** (owner 19 Dec 2026, sent Amazon India's "minimum order quantity" template; NO API - Seller Support applies it): `console/moq-file.js`,
