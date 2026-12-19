@@ -210,10 +210,12 @@
     /* SAFE-T only when a refund was DEBITED from us (owner 19 Dec 2026, 407-6901982-8209109: Amazon rejected "seller not debited") */
     if (k === "claim" && !r.rf) { k = "back"; x.cn = r.cn || (r.e ? "No refund debited - not a SAFE-T claim" : "No refund debited - not a SAFE-T claim; courier loss goes to ProShip"); }
     if (r.cn) x.cn = r.cn;
+    /* COURIER / AMAZON SAYS RTO DELIVERED = item back, never SAFE-T (owner 19 Dec 2026, 403-6006914-6190722). Damaged? staff press "Item damaged?". */
+    if ((r.ss === "rto_delivered" || /^returnedtoseller$/i.test(r.ss || "") || r.et === "rto") && !(lg && lg.claim) && (k === "claim" || k === "auto" || k === "chk" || (k === "back" && r.bw))) { k = "back"; x.rcv = x.rcv || (r.e ? "Amazon: returned to seller (RTO delivered)" : "Courier: RTO delivered back to us"); }
     /* Amazon's proactive reimbursement: refunded + item not back = Amazon pays itself within 50 days of the refund (owner 19 Dec 2026) */
     /* 3-DAY SAFE-T CHECK (owner 19 Dec 2026): some refunded-not-returned orders ARE eligible for SAFE-T and must be filed within 3 days of the
        refund; others show Amazon's "reimbursement within 50 days" message. Staff check the SAFE-T page (checkWizard) and mark c.sf elig / auto. */
-    if (r.rf && r.rd && !acc && !(lg && lg.claim) && (k === "claim" || k === "auto" || (k === "back" && r.bw && c.st !== "back"))) {
+    if (r.rf && r.rd && !acc && !x.rcv && !(lg && lg.claim) && (k === "claim" || k === "auto" || (k === "back" && r.bw && c.st !== "back"))) {
       if (c.sf === "elig") { k = "claim"; x.cw = "SAFE-T eligible (checked on the SAFE-T page) · file within 3 days of refund"; x.cb = r.rd; x.dl3 = Math.max(r.rd + 3 * DAY, (c.sfAt || 0) + 3 * DAY); }
       else if (c.sf === "auto") { if (k !== "claim" || !r.na) { k = "auto"; x.au = r.rd + 50 * DAY; } }
       /* NEVER GUESS auto (owner 19 Dec 2026, 402-1410245-8759515: refund 13 Nov, SAFE-T page still offers the claim form): only the SAFE-T page

@@ -141,7 +141,7 @@ async function runPaymentRecon(ctx) {
   const now = Date.now(), ist = new Date(now + IST), day = ist.toISOString().slice(0, 10), hr = ist.getUTCHours();
   const metaRef = db.collection(col).doc(`${acct}_payMeta`);
   const m0 = await metaRef.get(), meta = m0.exists ? m0.data() : {};
-  const force = String(process.env.PAY_RECON || '') === 'now' || (m0.exists && meta.v !== 9);   // v5 (19 Dec 2026): SAFE-T only when a refund was debited from us   // manual run, or once after an upgrade (v3: OMS-accepted returns are never claims)
+  const force = String(process.env.PAY_RECON || '') === 'now' || (m0.exists && meta.v !== 10);   // v5 (19 Dec 2026): SAFE-T only when a refund was debited from us   // manual run, or once after an upgrade (v3: OMS-accepted returns are never claims)
   if (!force && meta.day === day && !meta.backlog) return;        // done today, nothing waiting
   if (!force && meta.day !== day && hr < 5 && !meta.backlog) return;   // daily run after 5 AM IST
   if (apiGuard && apiGuard.isBlocked && apiGuard.isBlocked('reports', 'getReports')) { console.log('Payments: Reports API paused by the guard - skipped.'); return; }
@@ -198,11 +198,16 @@ async function runPaymentRecon(ctx) {
   const heldIds = await readDeferredIds(spClient, apiGuard, process.env.MARKETPLACE_ID || 'A21TJRUUN4KGV');
   // 3. one status per order
   const from = now - ORDER_DAYS * DAY, out = [], cnt = {};
+  // COURIER MEMORY (owner 19 Dec 2026, 403-6006914-6190722 "RTO delivered, not a SAFE-T case"): proshipIndex keeps finished shipments only
+  // 15 days, so an RTO delivered earlier dropped out and the order looked "refund + item not back". Keep the last known courier status from
+  // our previous rows when the index no longer has the order.
+  const prevPs = {};
+  (prev.rows || []).forEach((r) => { if (r && r.o && !r.e && r.ss && r.ss !== 'ok') prevPs[r.o] = { s: r.ss, a: r.aw || '', c: r.cr || '', u: r.ea || r.dv || 0, mem: 1 }; });
   Object.values(SNAP.orders || {}).forEach((o) => {
     if (!o || o.account !== acct || !o.orderId || o.isCanceled || o.fulfillmentChannel === 'AFN') return;
     const p = Date.parse(o.purchaseDate); if (!Number.isFinite(p) || p < from) return;
     if (!/shipped|delivered/i.test(o.status || '') || /unshipped|partially/i.test(o.status || '')) return;
-    const id = o.orderId, s = set[id], ps = idx[id] && idx[id].s !== 'cancelled' ? idx[id] : null, es = !!o.isEasyShip;
+    const id = o.orderId, s = set[id], ps = idx[id] ? (idx[id].s !== 'cancelled' ? idx[id] : null) : (prevPs[id] || null), es = !!o.isEasyShip;
     const items = o.items || [], it = items[0] || {};
     // refund: settlement first, else Finance events saved on the order (fees.ev keys "R<posted date>")
     let rf = s && s.ref ? s.ref : 0, rd = null;
@@ -298,7 +303,7 @@ async function runPaymentRecon(ctx) {
   const claims = out.filter((r) => r.k === 'claim'), urgent = claims.filter((r) => WINDOW_DAYS - Math.floor((now - r.cb) / DAY) <= 5 && WINDOW_DAYS - Math.floor((now - r.cb) / DAY) > 0);
   const stats = { ...cnt, n: out.length, claimAmt: r2(claims.reduce((a, r) => a + (r.rf || r.v), 0)), urgent: urgent.length,
     lateAmt: r2(out.filter((r) => r.k === 'late').reduce((a, r) => a + r.v, 0)) };
-  await metaRef.set({ v: 9, run, n, at: now, day, backlog, done: [...done].slice(-400), stats, window: WINDOW_DAYS, lateDays: PAY_LATE_DAYS });
+  await metaRef.set({ v: 10, run, n, at: now, day, backlog, done: [...done].slice(-400), stats, window: WINDOW_DAYS, lateDays: PAY_LATE_DAYS });
   if (meta.run && meta.run !== run) {
     await Promise.all(Array.from({ length: meta.n || 0 }, (_, i) => db.collection(col).doc(`${acct}_pay_${meta.run}_${i}`).delete().catch(() => {})));
   }

@@ -280,6 +280,10 @@
   ① open SAFE-T (order ID copied) ② "Claim form" -> claim text copied + "Filed" (c.sf elig + st filed) / "Red 50-day message" (sf auto) / Skip /
   Not a claim. The tab FOLLOWS the Amazon page account (spapiCurrentAccount, checked every 1.5 s) and tells the Return-not-received + Payment-
   not-received views by window event `aikm-pay-acct` (window.aikmPayAcct() for their first draw). "All accounts" chip still works. 0 Firebase.
+  RTO DELIVERED = NEVER SAFE-T (owner 19 Dec 2026, 403-6006914-6190722): proshipIndex drops finished shipments after 15 days, so an older
+  RTO-delivered order lost its courier status and became "refund + item not back". pay-recon now keeps the last known courier status from its
+  previous rows (`prevPs`, self-ship) when the index no longer has the order (robot meta v10). Page finalOf: ss rto_delivered / ReturnedToSeller /
+  et rto -> `back` ("RTO delivered back to us"), never chk/claim/auto; damaged item = staff "Item damaged?".
   3-DAY SAFE-T CHECK (owner 19 Dec 2026, "some cases are eligible for SAFE-T, must be filed within 3 days from refund"): there is no API for the
   SAFE-T page's message, so staff read it: refunded + item not back + refund < 3 days (and no staff mark) = status `chk` "Check SAFE-T now"
   (Needs your action). `checkWizard()` in pay-claims.js (header "🔎 Check N refunds on SAFE-T", row "Check SAFE-T" / "Re-check" on auto rows):
