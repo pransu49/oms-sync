@@ -7,7 +7,7 @@
    day Amazon marked it) + rnWait (days before "Claim now"). Loaded by the block at the end of console/pay-claims.js. */
 (function () {
   if (window.__aikmRnr) return; window.__aikmRnr = 1;
-  var DAY = 864e5, PAGE = 40, OMS_OK = /return(ed)? received|returned|return complete|rto received|rto complete/i;
+  var DAY = 864e5, PAGE = 40, OMS_OK = /(return|rto)\w*[\s_-]*(received|recieved|complete|completed|delivered|accepted|done)|^returned$|returned to (seller|warehouse|origin)/i;   // owner 19 Dec 2026: "RTO Delivered" = item back (same rule as pay-claims / robot)
   var RAISED = /^(filed|rejected|won|dmgfiled)$/, CLEARED = /^(back|skip)$/;
   var G = {
     urgent: ["Claim deadline close", "#B42318", "3 days or less left"],

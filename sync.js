@@ -585,7 +585,7 @@ async function saveReturnStatus(orders) {
 // An uploaded file's row (real good / bad qty, no [6]) always wins and is never overwritten. Buyer returns with a CR- reason
 // (switcheroo, missing parts, defective ...) still become SAFE-T claims from the reason alone. Read by pay-recon.js + console/pay-claims.js.
 // Firebase (main): 1 read per sync run (~150/day), 1 write only when a new return appears.
-const RECEIVED = /(return|rto)\w*[\s_-]*(received|recieved|complete|completed|delivered|accepted|done)|^returned$/i;
+const RECEIVED = /(return|rto)\w*[\s_-]*(received|recieved|complete|completed|delivered|accepted|done)|^returned$|returned to (seller|warehouse|origin)/i;
 async function saveAutoReturnLog(db, orders) {
   const ref = db.collection('aikm_admin').doc('omsReturnLog');
   const d = await ref.get(), cur = d.exists ? d.data() : {}, all = (() => { try { return JSON.parse(cur.s || '{}'); } catch (e) { return {}; } })();
