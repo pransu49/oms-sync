@@ -22,4 +22,16 @@ const ACCTS = ['sastastore', 'praso', 'vishal', 'munda', 'aikm'];
   console.log(`ASINs touched: ${asins.size} | LIVE in stock on >=1 account: ${ok} | listed but 0 stock: ${oos.length} | NO listing left: ${none.length}`);
   oos.slice(0, 40).forEach(([a, n, L]) => console.log(`  OOS  ${a} ${n.slice(0, 40)} | ${L.map((x) => x.a + ':' + x.sku + ' q' + x.q).join(', ')} | restore ${(rest[a] || []).join('; ') || '-'}`));
   none.forEach(([a, n]) => console.log(`  NONE ${a} ${n.slice(0, 40)} | restore ${(rest[a] || []).join('; ') || '-'}`));
+  if (process.env.FIX === 'on') {   // put back ONE listing for every ASIN left with none (newest deleted SKU, its last price)
+    for (const [asin] of none) { if ((rest[asin] || []).some((t) => /pending|listed/.test(t))) continue;
+      const c = []; del.forEach((d) => { const x = d.data(); if (x.asin === asin && x.status === 'applied') c.push(x); });
+      let best = null;
+      for (const x of c) { const dl = await sp.collection('spapiDeletedListings').where('account', '==', x.account).where('sku', '==', x.sku).limit(1).get();
+        const p = dl.empty ? null : Number(dl.docs[0].data().price) || null, q = dl.empty ? 0 : Number(dl.docs[0].data().quantity) || 0;
+        if (p && (!best || q > best.q)) best = { a: x.account, p, q }; }
+      if (!best) { console.log(`  FIX ${asin}: no old price found - add it by hand`); continue; }
+      await sp.collection('spapiAddAsin').doc(`${best.a}_${asin}`).set({ account: best.a, asin, barcode: null, qty: Math.max(1, Math.min(50, best.q || 10)), cost: null, mrp: null, gst: null,
+        wantPrice: best.p, status: 'pending', source: 'safe-restore', requestedAt: Date.now(), error: null, price: null, profit: null });
+      console.log(`  FIX ${asin}: queued on ${best.a} at Rs ${best.p}`); }
+  }
 })().catch((e) => { console.error(e); process.exit(1); });
