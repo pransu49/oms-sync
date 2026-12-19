@@ -875,6 +875,12 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   SIMPLE BUY BOX (owner 19 Dec 2026, "too complicated - just how much higher, suggested Buy Box price, profit"): same file REPLACES the Buy Box column
   (th data-cm-k "bb") with 3 lines: You are higher by ₹gap · Buy Box price ₹(winner landed - 1 - our shipping) · Profit at that price + "Set ₹Y"
   (same confirm/queue as the price box; disabled for loss / above MRP / no cost). Held = "✓ You have the Buy Box"; cheaper but lost = handling-time hint.
+- **Side menu on the Amazon page** (owner 19 Dec 2026, "window aligned with side menu like the console, data on full screen"): `console/side-menu.js`,
+  loader block `aikmSideMenuJs` in amazon-name-search.js (after the price-box loader - keep it). The dark header `.ap-top` becomes a FIXED LEFT menu (250 px):
+  brand, accounts (vertical), sync, search, "Views" = the MOVED tab bar #spapiRtabbar (own handlers kept), then the LIST / FIX / PRICES & ROBOT groups
+  (`.smn-p`, still filled by SIMPLE HEADER MENUS), API pill; `.ap-main` gets margin-left 250 px. Body class `aks-on`; style #aikmSideCss kept LAST in head.
+  "↑ Top menu" (foot of the menu) = localStorage aikm_side=off -> old top header + tab bar put back; "⇤ Side menu" button in the header switches back.
+  Off under 900 px wide, in ?app=meesho and in the AIKM_EMBED frame. Design only, 0 Firebase.
 - **MOQ file** (owner 19 Dec 2026, sent Amazon India's "minimum order quantity" template; NO API - Seller Support applies it): `console/moq-file.js`,
   loader block `aikmMoqJs` in amazon-name-search.js (before Competitor sellers - keep it); header button "MOQ file" (#moqOpen, LIST group in MENUS).
   Pop-up: in-stock self-ship listings of the open account (main listingIndex skus p/q/c/fp/e + nx title), suggested MOQ = fewest units (1-12) whose
