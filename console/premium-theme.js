@@ -92,22 +92,36 @@
     /* ---------- GLASS (owner 19 Dec 2026, "dashboard with glass effects") ----------
        soft colour glows behind everything + frosted, see-through cards. Only page boxes,
        never pop-ups / menus (those stay solid so they are always readable). */
-    P + "{--g-bg:rgba(16,25,42,.52);--g-bg2:rgba(255,255,255,.035);--g-line:rgba(255,255,255,.09);--g-hi:rgba(255,255,255,.07);--g-shadow:0 24px 48px -28px rgba(0,0,0,.75);--g-side:rgba(6,11,20,.62);" +
-      "--g-glow1:rgba(231,200,102,.24);--g-glow2:rgba(64,110,210,.34);--g-glow3:rgba(46,170,140,.20);--g-base:#060B14;}",
-    P + "[data-theme=\"light\"]{--g-bg:rgba(255,255,255,.58);--g-bg2:rgba(255,255,255,.45);--g-line:rgba(255,255,255,.85);--g-hi:rgba(255,255,255,.9);--g-shadow:0 18px 40px -26px rgba(30,40,70,.35);--g-side:rgba(13,24,40,.93);" +
-      "--g-glow1:rgba(231,200,102,.42);--g-glow2:rgba(120,150,235,.30);--g-glow3:rgba(240,160,130,.28);--g-base:#F1EEE7;}",
-    "html#aikm.aikm-prem, html#aikm.aikm-prem body{background:radial-gradient(760px 520px at 86% 4%,var(--g-glow1),transparent 62%),radial-gradient(820px 700px at 18% 38%,var(--g-glow2),transparent 62%),radial-gradient(900px 620px at 62% 104%,var(--g-glow3),transparent 62%),radial-gradient(520px 420px at 52% 46%,var(--g-glow1),transparent 70%),var(--g-base) !important;background-attachment:fixed !important;}",
+    /* Real glass needs SHAPES behind it (a blur over a smooth gradient looks like nothing), so coloured orbs sit fixed
+       behind the page and every card is a see-through frosted pane with a bright edge. */
+    P + "{--g-card:linear-gradient(135deg,rgba(255,255,255,.11),rgba(255,255,255,.035));--g-in:rgba(255,255,255,.05);--g-line:rgba(255,255,255,.16);--g-hi:rgba(255,255,255,.22);" +
+      "--g-shadow:0 24px 60px -24px rgba(0,0,0,.65);--g-side:rgba(9,14,28,.42);--g-head:rgba(9,14,28,.30);--g-base:#070C18;" +
+      "--o1:rgba(231,190,80,.60);--o2:rgba(79,70,229,.62);--o3:rgba(20,184,166,.50);--o4:rgba(192,38,211,.40);--o5:rgba(37,99,235,.55);}",
+    P + "[data-theme=\"light\"]{--g-card:linear-gradient(135deg,rgba(255,255,255,.50),rgba(255,255,255,.16));--g-in:rgba(255,255,255,.38);--g-line:rgba(255,255,255,.80);--g-hi:rgba(255,255,255,.95);" +
+      "--g-shadow:0 20px 50px -24px rgba(40,50,90,.35);--g-side:rgba(13,24,40,.62);--g-head:rgba(255,255,255,.35);--g-base:#EEF0F7;" +
+      "--o1:rgba(245,196,70,.60);--o2:rgba(129,140,248,.55);--o3:rgba(45,212,191,.45);--o4:rgba(244,114,182,.42);--o5:rgba(96,165,250,.50);}",
+    "html#aikm.aikm-prem{background:#070C18 !important;}",
+    P + " .rf-kpis{background:transparent !important;box-shadow:none !important;border:0 !important;}",
+    "html#aikm.aikm-prem body{background-attachment:fixed !important;background:" +
+      "radial-gradient(circle at 80% 18%,var(--o1) 0,var(--o1) 9%,transparent 21%)," +
+      "radial-gradient(circle at 34% 58%,var(--o2) 0,var(--o2) 11%,transparent 25%)," +
+      "radial-gradient(circle at 93% 80%,var(--o3) 0,var(--o3) 8%,transparent 19%)," +
+      "radial-gradient(circle at 58% 102%,var(--o4) 0,var(--o4) 10%,transparent 22%)," +
+      "radial-gradient(circle at 6% 22%,var(--o5) 0,var(--o5) 8%,transparent 18%)," +
+      "radial-gradient(circle at 60% 30%,var(--o3) 0,transparent 14%)," +
+      "var(--g-base) !important;}",
+    "html#aikm.aikm-prem body{background-attachment:fixed !important;}",
     P + " .app-shell, " + P + " .app-main, " + P + " .app-content, " + P + " .tabpanel, " + P + " #tab-selfship > .wrap, " + P + " #tab-selfship{background:transparent !important;}",
-    P + " :is(.app-header){background:color-mix(in srgb,var(--g-base) 45%,transparent) !important;-webkit-backdrop-filter:blur(22px) saturate(1.5);backdrop-filter:blur(22px) saturate(1.5);border-bottom:1px solid var(--g-line) !important;}",
-    "@media screen and (min-width:901px){" + P + " .app-shell > .app-sidebar{background:var(--g-side) !important;-webkit-backdrop-filter:blur(24px) saturate(1.4);backdrop-filter:blur(24px) saturate(1.4);border-right:1px solid rgba(255,255,255,.06) !important;}}",
-    P + " .tabpanel :is(.panel,.nb-card,.cx-kpi,.nb-kpi,.esx-card,.lx-kc,.rf-kpis > div){background:var(--g-bg) !important;-webkit-backdrop-filter:blur(18px) saturate(1.45);backdrop-filter:blur(18px) saturate(1.45);border:1px solid var(--g-line) !important;box-shadow:inset 0 1px 0 var(--g-hi),var(--g-shadow) !important;}",
-    P + " .tabpanel :is(.panel,.nb-card,.esx-card) :is(.panel,.nb-card,.cx-kpi,.nb-kpi,.esx-card,.lx-kc){-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--g-bg2) !important;box-shadow:inset 0 1px 0 var(--g-hi) !important;}",
-    P + " .tabpanel table thead th{background:var(--g-bg2) !important;}",
-    P + " .tabpanel .table-scroll{background:transparent !important;}",
-    P + " .tabpanel :is(input[type=text],input[type=search],input[type=number],input[type=date],select,textarea){background-color:var(--g-bg2) !important;border-color:var(--g-line) !important;}",
-    P + " .app-content .subtabbar :is(button,.sn-btn,.pe-btn), html#aikm.aikm-prem body #subtab-selfship :is(button,.sn-btn,.pe-btn){-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);}",
-    P + " .hub-tabs{background:var(--g-bg2) !important;border-color:var(--g-line) !important;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);}",
-    "@media (prefers-reduced-transparency:reduce){" + P + " .tabpanel :is(.panel,.nb-card,.cx-kpi,.nb-kpi,.esx-card,.lx-kc){background:var(--x-surface) !important;-webkit-backdrop-filter:none;backdrop-filter:none;}}",
+    P + " .app-header{background:var(--g-head) !important;-webkit-backdrop-filter:blur(26px) saturate(1.7);backdrop-filter:blur(26px) saturate(1.7);border-bottom:1px solid var(--g-line) !important;box-shadow:inset 0 -1px 0 rgba(255,255,255,.04) !important;}",
+    "@media screen and (min-width:901px){" + P + " .app-shell > .app-sidebar{background:var(--g-side) !important;-webkit-backdrop-filter:blur(30px) saturate(1.6);backdrop-filter:blur(30px) saturate(1.6);border-right:1px solid var(--g-line) !important;box-shadow:inset -1px 0 0 rgba(255,255,255,.05) !important;}}",
+    P + " .tabpanel :is(.panel,.nb-card,.cx-kpi,.nb-kpi,.esx-card,.lx-kc,.rf-kpis > div){background:var(--g-card) !important;-webkit-backdrop-filter:blur(24px) saturate(1.7);backdrop-filter:blur(24px) saturate(1.7);border:1px solid var(--g-line) !important;box-shadow:inset 0 1px 0 var(--g-hi),inset 1px 0 0 rgba(255,255,255,.06),var(--g-shadow) !important;}",
+    P + " .tabpanel :is(.panel,.nb-card,.esx-card) :is(.panel,.nb-card,.cx-kpi,.nb-kpi,.esx-card,.lx-kc,.table-scroll){-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--g-in) !important;border-color:var(--g-line) !important;box-shadow:inset 0 1px 0 rgba(255,255,255,.10) !important;}",
+    P + " .tabpanel table, " + P + " .tabpanel table tbody tr, " + P + " .tabpanel table td{background:transparent !important;}",
+    P + " .tabpanel table thead th{background:var(--g-in) !important;}",
+    P + " .tabpanel :is(input[type=text],input[type=search],input[type=number],input[type=date],select,textarea){background-color:var(--g-in) !important;border-color:var(--g-line) !important;}",
+    P + " .app-content .subtabbar :is(button,.sn-btn,.pe-btn), html#aikm.aikm-prem body #subtab-selfship :is(button,.sn-btn,.pe-btn){-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);}",
+    P + " .hub-tabs{background:var(--g-in) !important;border-color:var(--g-line) !important;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);}",
+    "@media (prefers-reduced-transparency:reduce){" + P + " .tabpanel :is(.panel,.nb-card,.cx-kpi,.nb-kpi,.esx-card,.lx-kc){background:var(--x-surface) !important;-webkit-backdrop-filter:none;backdrop-filter:none;}html#aikm.aikm-prem body{background:var(--g-base) !important;}}",
 
     /* ---------- look switch (bottom of the sidebar) ---------- */
     "#aikmLook{position:static;margin:10px 4px 0;flex:none;display:none;align-items:center;justify-content:center;gap:8px;height:30px;padding:0 12px;border-radius:10px;border:1px solid #1C2A40;background:#0F1B2D;color:#9AA6BA;font:600 11.5px/1 Inter,system-ui,sans-serif;cursor:pointer;}",

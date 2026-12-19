@@ -681,8 +681,8 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
 - **Premium console look** (owner 23 Nov 2026, "apply" the Self-Ship redesign): `console/premium-theme.js`, loader block `aikmPremThemeJs` at the end of
   `console/refund-tab.js` (keep it). Design layer only (CSS vars + sidebar groups Ship/Money/Stock/Files + page header, cards, tabs, tables). Opt-in per browser:
   `?theme=premium` / `?theme=classic` (localStorage `aikm_theme`); `AIKM_PREMIUM_DEFAULT` = true since 8 Dec 2026 (owner: "why old view") — on for everyone; ?theme=classic still switches back per browser. 0 Firebase.
-  GLASS layer (owner 19 Dec 2026, "glass effects"): colour glows behind the page (`--g-glow*`), frosted see-through cards / header / sidebar
-  (backdrop-filter blur, `--g-bg`), pop-ups stay solid; `prefers-reduced-transparency` falls back to solid. Same file, block "GLASS".
+  GLASS layer (owner 19 Dec 2026, "glass effects"; 2nd try "its not glass effect" - a blur over soft glows shows nothing): coloured ORBS (`--o1..5`, body background) behind the page, frosted see-through cards / header / sidebar
+  (backdrop-filter blur, `--g-card` gradient + bright edge `--g-line`), pop-ups stay solid; `prefers-reduced-transparency` falls back to solid. Same file, block "GLASS".
 - **Orders freeze fix** (owner 24-25 Nov 2026, "Page Unresponsive"): measured on the live Sasta page (21,000 orders) - every Orders redraw froze
   the page ~22-29 s because `proshipFreight()` in `order-fees.js` re-averaged all ~6,500 proshipIndex AWBs for EACH order without its own AWB.
   Now worked out once per index load + account (`avgFor`/`avgVal`): redraw 364 ms. Never loop over a whole index inside a per-order/per-row function.
