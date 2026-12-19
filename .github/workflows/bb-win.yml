@@ -1,0 +1,25 @@
+name: Buy Box win list
+on:
+  workflow_dispatch:
+    inputs:
+      top: { description: 'Products per account', required: false, default: '20' }
+      write: { description: 'on = queue the price changes in PICK', required: false, default: 'off' }
+      pick: { description: 'acct:ASIN,acct:ASIN or all-ok', required: false, default: '' }
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - run: npm install --no-save firebase-admin@12
+      - run: node tools/bb-win.js
+        env:
+          TOP: ${{ inputs.top }}
+          WRITE: ${{ inputs.write }}
+          PICK: ${{ inputs.pick }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_SERVICE_ACCOUNT_SPAPI: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SPAPI }}
