@@ -2887,7 +2887,8 @@ async function applyAddAsinRequests(sellerId) {
       }
       if (!/^[A-Z0-9]{10}$/.test(asin)) { await done({ status: 'failed', error: 'Not a valid ASIN (10 letters/digits) or barcode (8, 12, 13 or 14 digits).' }); continue; }
       // ONE ASIN = ONE ACCOUNT (owner 19 Dec 2026): never list an ASIN that is in stock on another of our accounts.
-      { const on = await otherAccountsWith(asin);
+      // 'safe-restore' (owner 19 Dec 2026 "safe"): a listing that SOLD, deleted by the duplicate cleanup, is put back on its own account.
+      if (r.source !== 'safe-restore') { const on = await otherAccountsWith(asin);
         if (on.length) { await done({ status: 'other_account', otherAccount: on.join(', '), error: `Already in stock on our ${on.join(' + ')} account - one ASIN is listed on one account only (stops our accounts chasing each other's price). Delete it there first if this account should sell it.` }); continue; } }
       // Already listed (self-ship)? Owner's rule: RELIST - create a fresh listing under a new SKU, then delete the old one(s).
       // FBA listings are never touched (Amazon holds that stock).
