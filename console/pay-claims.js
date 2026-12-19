@@ -11,6 +11,7 @@
     claim: { l: "Claim money (SAFE-T)", s: "Claim money", c: "cl", d: "#B42318", sub: "refund given, item not back" },
     late: { l: "Late payment", c: "lt", d: "#A86A12", sub: "no money after 14+ days" },
     short: { l: "Less money received", s: "Less money", c: "sh", d: "#C9A24B", sub: "extra deduction by Amazon" },
+    auto: { l: "Amazon auto-reimburses", s: "Auto-reimburse", c: "du", d: "#1F4E8C", sub: "within 50 days of refund" },
     due: { l: "Waiting for payment", s: "Waiting", c: "du", d: "#1F4E8C", sub: "normal, no action" },
     filed: { l: "Claim filed", c: "fi", d: "#5B3E9E", sub: "waiting for Amazon" },
     won: { l: "Claim won", c: "wo", d: "#1E7A4B", sub: "money reimbursed" },
@@ -207,6 +208,9 @@
     /* SAFE-T only when a refund was DEBITED from us (owner 19 Dec 2026, 407-6901982-8209109: Amazon rejected "seller not debited") */
     if (k === "claim" && !r.rf) { k = "back"; x.cn = r.cn || (r.e ? "No refund debited - not a SAFE-T claim" : "No refund debited - not a SAFE-T claim; courier loss goes to ProShip"); }
     if (r.cn) x.cn = r.cn;
+    /* Amazon's proactive reimbursement: refunded + item not back = Amazon pays itself within 50 days of the refund (owner 19 Dec 2026) */
+    if (k === "claim" && r.rf && !(lg && lg.claim) && !r.na && Date.now() < (r.rd || x.cb || Date.now()) + 50 * DAY) { k = "auto"; x.au = (r.rd || x.cb) + 50 * DAY; }
+    if (k === "auto") x.au = x.au || r.au;
     if (c.st === "won" || k === "won") x.k = "won";
     else if (c.st === "dmg" && r.rf && (k === "back" || k === "paid" || k === "short")) { x.k = "claim"; x.cw = "Damaged / wrong item returned"; x.cb = c.cb || c.at || r.rd || Date.now(); }
     else if (k === "claim" && (c.st === "back" || c.st === "skip")) x.k = "back";
@@ -253,7 +257,7 @@
     $("pcMoney").querySelectorAll(".v").forEach(function (el) { var to = +el.dataset.v, t0 = performance.now(); (function f(t) { var k = Math.min(1, (t - t0) / 700); el.textContent = rs(to * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(f); })(t0); });
     requestAnimationFrame(function () { $("pcMoney").querySelectorAll(".bar i").forEach(function (i) { i.style.width = i.dataset.w + "%"; }); });
   }
-  var GROUPS = [["Needs your action", "#B42318", ["claim", "late", "short"]], ["In progress", "#1F4E8C", ["due", "filed"]], ["Done", "#1E7A4B", ["paid", "won", "back", "missed"]]];
+  var GROUPS = [["Needs your action", "#B42318", ["claim", "late", "short"]], ["In progress", "#1F4E8C", ["due", "auto", "filed"]], ["Done", "#1E7A4B", ["paid", "won", "back", "missed"]]];
   function drawTiles() {
     var b = base(), c = function (k) { return k === "all" ? b.length : b.filter(function (r) { return r.f.k === k; }).length; }, urg = b.filter(function (r) { return r.f.k === "claim" && r.f.left <= ALERT; }).length;
     var tile = function (k) {
@@ -286,12 +290,13 @@
   }
   function statusCell(r) {
     var f = r.f, s = ST[f.k], c = CL.c[r.o] || {}, why = "";
-    if (f.k === "claim" || f.k === "missed") why = "<b>" + esc(f.cw || "") + "</b>" + (r.rd ? "<br>Refund " + rs(r.rf) + " on " + fmtD(r.rd) : "");
+    if (f.k === "claim" || f.k === "missed") why = (r.na ? "<span style='display:inline-block;background:#B42318;color:#fff;border-radius:6px;padding:1px 7px;font-size:10.5px;font-weight:700;margin-bottom:3px'>⚠ NOT AUTO-REIMBURSED</span><br>" : "") + "<b>" + esc(f.cw || "") + "</b>" + (r.rd ? "<br>Refund " + rs(r.rf) + " on " + fmtD(r.rd) : "");
     else if (f.k === "filed") why = (c.st === "rejected" ? "<b style='color:#B42318'>Rejected by Amazon</b>" : "Filed " + fmtD(c.at)) + (c.id ? " · ID " + esc(c.id) : "");
     else if (f.k === "late") why = (r.dv ? "Delivered " + fmtD(r.dv) : "Shipped, delivery date unknown") + ". Amazon pays ~7 days after delivery.";
     else if (f.k === "short") why = "Amazon took " + rs(-(r.x || 0)) + " extra: " + esc((r.xd || []).join(", ") || "adjustment");
     else if (f.k === "back" && f.cn && !f.rcv) why = "<b style='color:#A86A12'>" + esc(f.cn) + "</b>";
     else if (f.k === "back") why = f.rcv ? "Refund " + rs(r.rf || 0) + " · <b style='color:#1E7A4B'>" + esc(f.rcv) + "</b>" : r.bw && c.st !== "back" ? "Refund " + rs(r.rf) + " · return on the way" : "Refund " + rs(r.rf || 0) + " · item came back";
+    else if (f.k === "auto") why = "Refund " + rs(r.rf || 0) + " on " + fmtD(r.rd) + " · Amazon reimburses by itself by <b>" + fmtD(f.au) + "</b> — no claim needed";
     else if (r.k === "cod") why = "COD · money comes from the courier, not Amazon";
     else if (f.k === "due" && r.rel) why = "<b style='color:#1E7A4B'>Released by Amazon</b> · goes to the bank in the next payout";
     else if (f.k === "due" && r.dep) why = "Released by Amazon · reaches bank " + fmtD(r.dep);

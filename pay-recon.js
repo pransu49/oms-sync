@@ -26,6 +26,7 @@
 
 const IST = 5.5 * 3600e3, DAY = 864e5;
 const WINDOW_DAYS = Number(process.env.SAFE_T_DAYS || 30);        // SAFE-T filing window (owner can change it on the page too)
+const AUTO_REIMB_DAYS = Number(process.env.AUTO_REIMB_DAYS || 50);   // Amazon proactive reimbursement window after a refund
 const PAY_LATE_DAYS = Number(process.env.PAY_LATE_DAYS || 14);    // delivery + 7 days hold + up to 7 days payout cycle
 const RETURN_WAIT_DAYS = 14;                                      // refund given, no item back after this -> claim
 const ORDER_DAYS = 60, KEEP_SET_DAYS = 100, MAX_REPORTS = 12, PIECE = 900000;
@@ -82,7 +83,7 @@ function parseSettlement(text, set) {
     const oid = g('oid'); if (!oid || !/^\d{3}-\d{7}-\d{7}$/.test(oid)) continue;
     const type = g('type'), at = g('at'), ad = g('ad'), a = num(g('amt')), pd = parseDate(g('pdt') || g('pd'));
     const o = set[oid] || (set[oid] = { amt: 0, ref: 0, x: 0, xd: [], st: 0, dep: null, sid: null, pd: null });
-    if (/safe-?t/i.test(ad) || /safe-?t/i.test(type)) o.st = r2(o.st + a);
+    if (/safe-?t/i.test(ad) || /safe-?t/i.test(type) || (a > 0 && /reimburs/i.test(ad + ' ' + type))) o.st = r2(o.st + a);   // SAFE-T or Amazon's own (proactive) reimbursement
     else if (/refund/i.test(type)) o.ref = r2(o.ref + a);
     else if (/^order$/i.test(type)) o.amt = r2(o.amt + a);
     else { o.x = r2(o.x + a); const why = (ad || at || type).slice(0, 60); if (why && a < 0 && !o.xd.includes(why) && o.xd.length < 4) o.xd.push(why); }
@@ -135,7 +136,7 @@ async function runPaymentRecon(ctx) {
   const now = Date.now(), ist = new Date(now + IST), day = ist.toISOString().slice(0, 10), hr = ist.getUTCHours();
   const metaRef = db.collection(col).doc(`${acct}_payMeta`);
   const m0 = await metaRef.get(), meta = m0.exists ? m0.data() : {};
-  const force = String(process.env.PAY_RECON || '') === 'now' || (m0.exists && meta.v !== 7);   // v5 (19 Dec 2026): SAFE-T only when a refund was debited from us   // manual run, or once after an upgrade (v3: OMS-accepted returns are never claims)
+  const force = String(process.env.PAY_RECON || '') === 'now' || (m0.exists && meta.v !== 8);   // v5 (19 Dec 2026): SAFE-T only when a refund was debited from us   // manual run, or once after an upgrade (v3: OMS-accepted returns are never claims)
   if (!force && meta.day === day && !meta.backlog) return;        // done today, nothing waiting
   if (!force && meta.day !== day && hr < 5 && !meta.backlog) return;   // daily run after 5 AM IST
   if (apiGuard && apiGuard.isBlocked && apiGuard.isBlocked('reports', 'getReports')) { console.log('Payments: Reports API paused by the guard - skipped.'); return; }
@@ -267,6 +268,14 @@ async function runPaymentRecon(ctx) {
     else if (s && s.amt > 0) k = 'due';
     else if (released) { k = 'due'; row.rel = 1; row.am = r2(o.total); }   // released by Amazon, not yet in a closed settlement                                   // released, deposit date still ahead
     else k = daysSince >= PAY_LATE_DAYS && (dv || daysSince >= PAY_LATE_DAYS + 7) ? 'late' : 'due';
+    // Amazon's PROACTIVE REIMBURSEMENT (owner 19 Dec 2026, Seller Central: "you will receive a reimbursement within 50 days of refund date ...
+    // not eligible for SAFE-T"): a refunded order whose item never came back is paid by Amazon itself within 50 days. Not a claim until then;
+    // only if no reimbursement arrived after 50 days it becomes a claim (highlighted, `na`). Returned-but-damaged/wrong items (logClaim) are not covered.
+    if (k === 'claim' && rf && row.cw !== logClaim) {
+      const au = (rd || row.cb || base) + AUTO_REIMB_DAYS * DAY;
+      if (now < au) { k = 'auto'; row.au = au; }
+      else { row.cb = au; row.na = 1; row.cw = 'Not auto-reimbursed by Amazon in ' + AUTO_REIMB_DAYS + ' days · ' + row.cw; }
+    }
     if (k === 'paid' || k === 'short') row.d = Math.max(0, Math.round((row.dep - base) / DAY));
     else row.d = daysSince;
     row.k = k; cnt[k] = (cnt[k] || 0) + 1; out.push(row);
@@ -282,7 +291,7 @@ async function runPaymentRecon(ctx) {
   const claims = out.filter((r) => r.k === 'claim'), urgent = claims.filter((r) => WINDOW_DAYS - Math.floor((now - r.cb) / DAY) <= 5 && WINDOW_DAYS - Math.floor((now - r.cb) / DAY) > 0);
   const stats = { ...cnt, n: out.length, claimAmt: r2(claims.reduce((a, r) => a + (r.rf || r.v), 0)), urgent: urgent.length,
     lateAmt: r2(out.filter((r) => r.k === 'late').reduce((a, r) => a + r.v, 0)) };
-  await metaRef.set({ v: 7, run, n, at: now, day, backlog, done: [...done].slice(-400), stats, window: WINDOW_DAYS, lateDays: PAY_LATE_DAYS });
+  await metaRef.set({ v: 8, run, n, at: now, day, backlog, done: [...done].slice(-400), stats, window: WINDOW_DAYS, lateDays: PAY_LATE_DAYS });
   if (meta.run && meta.run !== run) {
     await Promise.all(Array.from({ length: meta.n || 0 }, (_, i) => db.collection(col).doc(`${acct}_pay_${meta.run}_${i}`).delete().catch(() => {})));
   }

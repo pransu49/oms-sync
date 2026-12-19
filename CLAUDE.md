@@ -266,6 +266,11 @@
   order ids from relatedIdentifiers) once per recon run; an order with a posted charge (fees.ev "S" event), no refund, NOT in that list = released
   -> k `due` + `rel` 1 + am = order total ("Released by Amazon · goes to the bank in the next payout"), so it leaves Payment not received. List
   incomplete / no order ids -> check skipped (never marks everything released). 0 Firebase; SP-API ~5-80 calls per account per day. Robot meta v6.
+  PROACTIVE REIMBURSEMENT (owner 19 Dec 2026, Seller Central: "reimbursement within 50 days of refund date - not eligible for SAFE-T"): a refunded
+  order whose item never came back (refund + not returned / RTO not back / lost + refund; NOT logClaim damaged/wrong returns) is status `auto`
+  ("Amazon auto-reimburses", In progress, `au` = refund + AUTO_REIMB_DAYS 50) until then; after 50 days without a reimbursement it becomes a claim
+  with `na` 1 (red "NOT AUTO-REIMBURSED" tag, cb = refund + 50 d). Settlement rows with "reimburs" (positive) count as reimbursed (`st`, won).
+  Page applies the same rule live; Return-not-received view has the same `auto` group for refunded returns. Robot meta v8.
   AUTOMATIC (owner 13 Dec 2026, "I want that automatic, I don't want to upload it daily"): `saveAutoReturnLog()` in `sync.js` (runs inside
   saveReturnStatus: every 10-min OMS sync = 15-day export, and the 60-day archive run 2x a day) adds every Amazon order whose OMS status is a
   RECEIVED return to the same omsReturnLog as [return date, qty, 0, Return Reason, '', RTO flag, 1 = auto]. The order export has NO good / bad

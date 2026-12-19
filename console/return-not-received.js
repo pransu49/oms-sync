@@ -13,11 +13,12 @@
     urgent: ["Claim deadline close", "#B42318", "3 days or less left"],
     now: ["Claim now", "#1E7A4B", "waited long enough"],
     wait: ["Waiting", "#C9A24B", "may still reach warehouse"],
+    auto: ["Amazon auto-reimburses", "#1F4E8C", "within 50 days of refund"],
     way: ["On the way back", "#1F4E8C", "Amazon: returning / undeliverable"],
     raised: ["Claim raised", "#5B3E9E", "waiting for Amazon"],
     missed: ["Claim window missed", "#8B909B", "too late for SAFE-T"]
   };
-  var TILES = ["all", "urgent", "now", "wait", "way", "raised", "missed"];
+  var TILES = ["all", "urgent", "now", "wait", "auto", "way", "raised", "missed"];
   var ET = { rto: ["RTO · returned to seller", "bad"], lost: ["Lost / damaged in transit", "bad"], way: ["On the way back", "nv"], ret: ["Refunded · customer return", "nv"] };
   var S = { on: false, kind: "all", acct: "all", tile: "all", q: "", sel: new Set(), list: [], rows: [], shown: 0 }, LIVE = { at: 0, oms: {}, rec: {} };
   var $ = function (id) { return document.getElementById(id); };
@@ -42,7 +43,7 @@
     "#rnRoot .rn-card{background:#fff;border:1px solid #E7E1D3;border-radius:16px;overflow:hidden}" +
     "#rnRoot .rn-hero{display:flex;align-items:center;gap:14px;padding:14px 16px;background:linear-gradient(90deg,#0F1E35,#1A2C4A);color:#fff}#rnRoot .rn-hero b{font:600 14px Lexend,sans-serif}#rnRoot .rn-hero p{margin:2px 0 0;font-size:11.5px;opacity:.82}" +
     "#rnRoot .rn-amt{margin-left:auto;text-align:right}#rnRoot .rn-amt div{font:600 22px Lexend,sans-serif;color:#F3DFA9}#rnRoot .rn-amt small{font-size:11px;opacity:.75}" +
-    "#rnRoot .rn-tiles{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;padding:12px 16px;border-bottom:1px solid #F0ECE2}" +
+    "#rnRoot .rn-tiles{display:grid;grid-template-columns:repeat(8,1fr);gap:8px;padding:12px 16px;border-bottom:1px solid #F0ECE2}" +
     "#rnRoot .rn-t{all:unset;cursor:pointer;border:1px solid #F0ECE2;background:#FBF9F4;border-radius:10px;padding:9px 11px}#rnRoot .rn-t.on{border-color:#C9A24B;background:#F6EEDB;box-shadow:0 0 0 3px rgba(201,162,75,.15)}" +
     "#rnRoot .rn-t .l{display:flex;align-items:center;gap:6px;font-size:11.5px;color:#4A5468;font-weight:500;white-space:nowrap}#rnRoot .rn-t .d{width:6px;height:6px;border-radius:50%}#rnRoot .rn-t .n{font:600 21px Lexend,sans-serif;margin-top:4px}#rnRoot .rn-t .s{font-size:10.5px;color:#8B909B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
     "#rnRoot .rn-tools{display:flex;align-items:center;gap:8px;padding:11px 16px;border-bottom:1px solid #F0ECE2;flex-wrap:wrap}" +
@@ -94,6 +95,7 @@
         var age = Math.floor((now - r.ea) / DAY), left = win - age, g;
         if (RAISED.test(c.st || "")) g = "raised";
         else if (r.et === "way") g = "way";
+        else if (r.et === "ret" && r.rf && now < (r.rd || r.ea) + 50 * DAY) g = "auto";   // Amazon's proactive reimbursement (owner 19 Dec 2026)
         else if (left <= 0) g = "missed";
         else if (age < wait) g = "wait";
         else if (left <= 3) g = "urgent";
@@ -104,7 +106,7 @@
     S.rows = rows; S.win = win; S.wait = wait;
   }
   function filtered() {
-    var q = S.q, pr = { urgent: 0, now: 1, wait: 2, way: 3, raised: 4, missed: 5 };
+    var q = S.q, pr = { urgent: 0, now: 1, wait: 2, auto: 3, way: 4, raised: 5, missed: 6 };
     return S.rows.filter(function (x) {
       return (S.tile === "all" || x.g === S.tile) && (!q || (x.r.o + " " + x.r.n + " " + x.r.a + " " + acctOf(x.acct)[1]).toLowerCase().indexOf(q) >= 0);
     }).sort(function (a, b) { return (pr[a.g] - pr[b.g]) || (a.left - b.left) || (b.amt - a.amt); });
@@ -114,6 +116,7 @@
   function winCell(x) {
     if (x.g === "raised") { var st = x.c.st; return '<span class="pill ' + (st === "won" ? "p-ok" : st === "rejected" ? "p-bad" : "p-pu") + '">' + (st === "won" ? "✓ Claim won" : st === "rejected" ? "Claim rejected" : "✓ Claim raised " + fmtD(x.c.at)) + "</span>" + (x.c.id ? '<div class="sub">ID ' + esc(x.c.id) + "</div>" : ""); }
     if (x.g === "way") return '<span class="pill p-nv">On the way back</span><div class="sub">' + (x.age >= 21 ? '<b style="color:#B42318">stuck ' + x.age + " days</b>" : "since " + fmtD(x.r.ea)) + "</div>";
+    if (x.g === "auto") return '<span class="pill p-nv">Amazon pays by ' + fmtD((x.r.rd || x.r.ea) + 50 * DAY) + '</span><div class="sub">proactive reimbursement · no claim</div>';
     if (x.g === "missed") return '<span class="pill p-na">Window missed</span><div class="sub">raise a Seller Support case</div>';
     if (x.g === "wait") return '<span class="pill p-na">Wait ' + (S.wait - x.age) + " more day" + (S.wait - x.age > 1 ? "s" : "") + '</span><div class="sub">may still reach warehouse</div>';
     var col = x.left <= 3 ? "#B42318" : x.left <= 7 ? "#A86A12" : "#1E7A4B", pct = Math.min(100, Math.max(4, x.age / S.win * 100));
