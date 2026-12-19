@@ -150,7 +150,7 @@
 - **Buy Box column split** (owner 28 Nov 2026, "Not selling 225 in the column, KPI 27"): block at the end of `amazon-name-search.js` wraps `cmApply` for
   "pricing": "You're not selling" becomes "Not selling · in stock" (= the KPI: in stock, no active offer) or "Out of stock" (Amazon hides 0-stock offers). Keep it.
 - **Max order quantity** (owner 1 Dec 2026, "min and max order quantity", both Add ASIN + existing listings): Amazon has only a MAXIMUM per
-  buyer order (offer attribute `max_order_quantity`); NO minimum exists on Amazon (= list a Pack of N). Add ASIN table: "Max / order" column + header
+  buyer order (offer attribute `max_order_quantity`); there is no MINIMUM in the API (correction 19 Dec 2026: Amazon India sets MOQ 1-12 per SKU via a Seller Support Excel template - see MOQ file below). Add ASIN table: "Max / order" column + header
   "Max per order for all" (localStorage `aikm_aa_maxq`) -> doc field `maxQty` -> `applyAddAsinRequests` adds the attribute. Existing listings:
   Inventory tab Price cell "MAX [ ] Set" (block at the end of `amazon-name-search.js`) -> SP-API `spapiMaxQtyUpdates/<acct>_<sku %2F>` {maxQty, 0 = remove}
   -> `applyPendingMaxQty()` (Step 0b, patch replace/delete, VALIDATION_PREVIEW first) -> summary `spapiSnapshots/<acct>_maxQty` {m:{sku:n}}.
@@ -866,4 +866,12 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   accounts left out via isMineOfferKpi / MY_SELLER_IDS) products shared, Buy Boxes held, cheaper than us, avg landed gap, FBA/Prime %, rating;
   row click = product list (their vs our landed price; Buy Box holders, then biggest undercut first); every column header sorts, highest first (owner 19 Dec 2026 "highest on top for all"; default = products shared, click again = lowest first); storefront link amazon.in/sp?seller=ID; LOOK (owner 19 Dec 2026 "more clear and premium, properly aligned"): fixed column widths (colgroup), centred numbers, open seller row gold-edged, its products = own sub-table (Product / Their price / Our price / Difference / Buy Box); "Save name" = page's editSpapiSellerName
   (aikm_admin/spapiSellerNames); CSV. Data = open account's spapiPricingRaw. 0 Firebase reads (1 write per name saved).
+- **MOQ file** (owner 19 Dec 2026, sent Amazon India's "minimum order quantity" template; NO API - Seller Support applies it): `console/moq-file.js`,
+  loader block `aikmMoqJs` in amazon-name-search.js (before Competitor sellers - keep it); header button "MOQ file" (#moqOpen, LIST group in MENUS).
+  Pop-up: in-stock self-ship listings of the open account (main listingIndex skus p/q/c/fp/e + nx title), suggested MOQ = fewest units (1-12) whose
+  order earns Rs 20: profit(q) = e + (q-1) x (p - c - fp) (estimate: courier + buyer shipping once per order), capped by Amazon's rule price x MOQ <= Rs 1,000.
+  Chips MOQ suggested / All / No cost / Ticked, editable MOQ per row (red when > 12 or > Rs 1,000; download blocked), "Tick all suggested".
+  Download = Amazon's template `console/assets/moq-template.xlsx` (raw GitHub, jsDelivr fallback) filled via xlsx-js-style, sheet "Template" rows 2+:
+  A merchant token (SP-API spapiSnapshots/ourSellers ids[acct]) / B title / C Merchant / E ASIN / F SKU / G price / H recommended / I MOQ.
+  File "MOQ <account> <date>.xlsx". Firebase: 1 main + 1 SP-API read per open (5 min cache), 0 writes.
 
