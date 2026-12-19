@@ -27,7 +27,8 @@ const ACCTS = String(process.env.ACCTS || 'sastastore,praso,vishal,munda,aikm').
       if (w && (w.isMine || who[w.sellerId] === A)) return 'HELD';
       if (w && who[w.sellerId]) return `our ${who[w.sellerId]} holds it`;
       if (!mine) return w ? `NOT SELLING (BB ₹${w.price})` : 'no offer at all';
-      return w ? `LOST ₹${mine.price} vs ₹${w.price}` : 'no Buy Box winner'; };
+      const L = (x) => Math.round((+x.price || 0) + (+x.shipping || 0)), tag = (x) => (x.fba ? 'FBA' : x.prime ? 'Prime' : 'MFN') + (x.shipH != null ? ' ' + x.shipH + 'h' : '');
+      return w ? `LOST ₹${mine.price}+${Math.round(+mine.shipping || 0)}=${L(mine)} ${tag(mine)} vs ₹${w.price}+${Math.round(+w.shipping || 0)}=${L(w)} ${tag(w)}` : 'no Buy Box winner'; };
     const all = Object.keys({ ...ua, ...ub }).sort((x, y) => (ua[y] || 0) - (ua[x] || 0));
     let held = 0, heldSold = 0; Object.values(pr).forEach((it) => { const w = (it.offers || []).find((x) => x.isBuyBoxWinner); if (w && (w.isMine || who[w.sellerId] === A)) { held++; if (ua[it.asin] || ub[it.asin]) heldSold++; } });
     const sumA = Object.values(ua).reduce((a, b) => a + b, 0), sumB = Object.values(ub).reduce((a, b) => a + b, 0);
