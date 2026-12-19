@@ -10,7 +10,7 @@
   var esc = function (x) { return String(x == null ? "" : x).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
   var rs = function (v) { return v == null ? "—" : "₹" + Math.round(v).toLocaleString("en-IN"); };
   var L = function (o) { return (+o.price || 0) + (+o.shipping || 0); };
-  var flt = "all", q = "", open = {};
+  var flt = "all", q = "", open = {}, sk = "n", sd = -1;   /* owner 19 Dec 2026 "arrange data highest on top for all": every column sorts, highest first */
 
   function ours(o) {
     if (!o) return false;
@@ -44,7 +44,6 @@
       });
     });
     var rows = Object.values(S).map(function (s) { s.n = s.list.length; s.avg = s.gapN ? s.gap / s.gapN : null; s.fastP = Math.round(s.fast / s.n * 100); s.name = nameOf(s.id); return s; });
-    rows.sort(function (a, b) { return b.bb - a.bb || b.n - a.n || b.cheaper - a.cheaper; });
     return { rows: rows, nAsin: nAsin, nP: P.length };
   }
   window.aikmCompSellersCount = function () { try { return build().rows.length; } catch (e) { return 0; } };
@@ -70,6 +69,7 @@
     "#csBox table{width:100%;border-collapse:separate;border-spacing:0;background:#fff;border:1px solid #E7E1D3;border-radius:12px;overflow:hidden}" +
     "#csBox th{position:sticky;top:0;background:#F7F3EA;text-align:left;font:600 11px Inter,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:#6B7280;padding:10px 12px;border-bottom:1px solid #E7E1D3}" +
     "#csBox td{padding:11px 12px;border-bottom:1px solid #F1ECE0;vertical-align:top}" +
+    "#csBox th.srt{cursor:pointer;user-select:none}#csBox th.srt:hover{color:" + NV + "}#csBox th.srt.on{color:" + NV + ";background:#F1E8D2}" +
     "#csBox tr.sr{cursor:pointer}#csBox tr.sr:hover td{background:#FFFCF5}" +
     "#csBox .nm{font-weight:600}#csBox .id{font:11.5px ui-monospace,monospace;color:#8B909B}" +
     "#csBox .lk{color:#1D4ED8;text-decoration:none;font-size:12px;margin-right:10px}#csBox .ed{all:unset;cursor:pointer;font-size:12px;color:#8B6B22}" +
@@ -88,6 +88,7 @@
     m.addEventListener("click", function (e) {
       if (e.target === m || e.target.closest("#csX")) { m.classList.remove("on"); return; }
       var c = e.target.closest("[data-f]"); if (c) { flt = c.dataset.f; draw(); return; }
+      var hh = e.target.closest("th[data-sk]"); if (hh) { if (sk === hh.dataset.sk) sd = -sd; else { sk = hh.dataset.sk; sd = -1; } draw(); return; }
       if (e.target.closest("#csDl")) { dl(); return; }
       var ed = e.target.closest("[data-ed]"); if (ed) { e.stopPropagation(); if (typeof editSpapiSellerName === "function") Promise.resolve(editSpapiSellerName(ed.dataset.ed)).then(function () { setTimeout(draw, 300); }); return; }
       if (e.target.closest("a")) return;
@@ -101,7 +102,10 @@
     if (flt === "cheap") list = list.filter(function (s) { return s.cheaper > 0; });
     if (flt === "fast") list = list.filter(function (s) { return s.fast > 0; });
     if (q) list = list.filter(function (s) { return (s.id + " " + s.name + " " + s.list.map(function (x) { return x.asin + " " + x.name; }).join(" ")).toLowerCase().indexOf(q) >= 0; });
-    return list;
+    var val = function (s) { return sk === "gap" ? (s.avg == null ? -1e9 : -s.avg) : sk === "fast" ? s.fastP : sk === "fb" ? (s.fb == null ? -1 : s.fb) : sk === "name" ? 0 : s[sk] || 0; };
+    return list.slice().sort(function (a, b) {
+      if (sk === "name") return sd * String(b.name || b.id).localeCompare(String(a.name || a.id));
+      return sd * (val(a) - val(b)) || b.n - a.n || b.bb - a.bb; });
   }
   function draw() {
     var D = build(), list = filtered(D), R = D.rows;
@@ -125,7 +129,7 @@
         '<td class="num">' + (s.fast ? '<span class="pl gld">' + s.fastP + "%</span>" : '<span class="pl gry">0%</span>') + "</td>" +
         '<td class="num">' + (s.fb != null ? s.fb + "%" : "—") + "</td></tr>";
       if (open[s.id]) {
-        h += '<tr class="sub"><td colspan="7"><table class="il">' + s.list.slice().sort(function (a, b) { return (b.bb - a.bb) || ((a.their - (a.ours || a.their)) - (b.their - (b.ours || b.their))); }).map(function (x) {
+        h += '<tr class="sub"><td colspan="7"><table class="il">' + s.list.slice().sort(function (a, b) { var ga = a.ours == null ? -1e9 : a.ours - a.their, gb = b.ours == null ? -1e9 : b.ours - b.their; return (b.bb - a.bb) || (gb - ga); }).map(function (x) {
           var d = x.ours == null ? "" : x.their < x.ours - 0.5 ? '<span class="pl red">₹' + Math.round(x.ours - x.their) + " below us</span>" : x.their > x.ours + 0.5 ? '<span class="pl grn">₹' + Math.round(x.their - x.ours) + " above us</span>" : '<span class="pl gry">same price</span>';
           return "<tr><td>" + esc((x.name || "").slice(0, 80) || x.asin) + '<div class="id"><a class="lk" target="_blank" rel="noopener" href="https://www.amazon.in/dp/' + esc(x.asin) + '">' + esc(x.asin) + "</a></div></td>" +
             '<td class="num">Them ' + rs(x.their) + (x.fba ? ' <span class="pl gld">FBA</span>' : x.prime ? ' <span class="pl gld">Prime</span>' : "") + (x.h ? ' <span class="id">' + Math.round(x.h / 24) + "d</span>" : "") + "</td>" +
@@ -135,8 +139,9 @@
       }
       return h;
     }).join("");
-    $("csS").innerHTML = '<table><thead><tr><th>Seller</th><th class="num">Our products they sell</th><th class="num">Buy Boxes they hold</th><th class="num">Cheaper than us on</th>' +
-      '<th class="num">Avg price vs us (incl. ship)</th><th class="num">FBA / Prime</th><th class="num">Rating</th></tr></thead><tbody>' +
+    var th = function (k, t, cl) { return '<th class="' + (cl || "") + ' srt' + (sk === k ? " on" : "") + '" data-sk="' + k + '" title="Click to sort">' + t + (sk === k ? (sd < 0 ? " ▼" : " ▲") : "") + "</th>"; };
+    $("csS").innerHTML = '<table><thead><tr>' + th("name", "Seller") + th("n", "Our products they sell", "num") + th("bb", "Buy Boxes they hold", "num") + th("cheaper", "Cheaper than us on", "num") +
+      th("gap", "Avg price vs us (incl. ship)", "num") + th("fast", "FBA / Prime", "num") + th("fb", "Rating", "num") + '</tr></thead><tbody>' +
       (body || '<tr><td colspan="7" class="empty">No seller in this filter.</td></tr>') + "</tbody></table>" +
       (list.length > 300 ? '<div class="sub" style="padding:10px;color:#8B909B">Showing top 300 of ' + list.length + " — use search.</div>" : "");
   }
