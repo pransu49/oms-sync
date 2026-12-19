@@ -69,7 +69,7 @@
         var c = CL.c[r.o] || {};
         if (/^(back|skip|won)$/.test(c.st || "")) return;
         var conf = /^delivered$/i.test(r.ss || "");
-        var age = Math.floor((now - r.dv) / DAY); if (age < ld) return;   // owner 19 Dec 2026: only orders whose payment date has PASSED
+        var age = Math.floor((now - r.dv) / DAY); if (age <= ld || !(r.v > 0)) return;   // strictly past the payment date (0 days overdue = due today, not late); ₹0 orders skipped   // owner 19 Dec 2026: only orders whose payment date has PASSED
         var g = c.case ? "raised" : "late";
         rows.push({ r: r, acct: a, c: c, age: age, ld: ld, g: g, conf: conf, amt: r.v || 0 });
       });
