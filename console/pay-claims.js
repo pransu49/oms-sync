@@ -227,6 +227,8 @@
     if (x.k === "claim") { x.left = x.dl3 ? Math.ceil((x.dl3 - Date.now()) / DAY) : CL.win - Math.floor((Date.now() - x.cb) / DAY); if (x.left <= 0) x.k = "missed"; }
     if (x.k === "chk") x.left = Math.max(0, Math.ceil((x.dl - Date.now()) / DAY));
     if (k === "cod") x.k = "due";
+    /* Easy Ship / shipping charges are normal fees, not "extra" (owner 19 Dec 2026) - fixes old robot rows until its next run */
+    if (x.k === "short" && (r.xd || []).length && (r.xd || []).every(function (d) { return /easy\s*ship|weight\s*handling|shipping|postage/i.test(d) && !/adjust|charge\s*back|penalt/i.test(d); })) x.k = "paid";
     return x;
   }
   function build() {

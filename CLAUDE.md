@@ -277,6 +277,10 @@
   ① copy order ID + open SAFE-T page, ② "ELIGIBLE" -> payClaims c.<o>.sf 'elig' -> claim with deadline refund + 3 days (claim text + Filed in
   the same panel) or "50-day message" -> sf 'auto' -> `auto`. Not checked within 3 days -> the 50-day auto rule. Robot Telegram line counts
   them (robot runs once a day, so a refund shows up to ~1 day late). 1 write per order checked, 0 reads.
+  NORMAL FEES ARE NOT "EXTRA" (owner 19 Dec 2026, 407-7981649-6579533: "Amazon Easy Ship Charges -64.90" is correct, tool said Less money): in
+  parseSettlement() lines matching NORMAL_FEE (Easy Ship / weight handling / shipping / postage / closing / commission ...) and not EXTRA_FEE
+  (adjustment / chargeback / reversal / penalty / claim / A-to-z) go to `fee`, not `x`. Old settlement memory with only-normal reasons is cleared
+  on load; page finalOf turns old `short` rows whose reasons are all normal into `paid`. Robot meta v9.
   AUTOMATIC (owner 13 Dec 2026, "I want that automatic, I don't want to upload it daily"): `saveAutoReturnLog()` in `sync.js` (runs inside
   saveReturnStatus: every 10-min OMS sync = 15-day export, and the 60-day archive run 2x a day) adds every Amazon order whose OMS status is a
   RECEIVED return to the same omsReturnLog as [return date, qty, 0, Return Reason, '', RTO flag, 1 = auto]. The order export has NO good / bad

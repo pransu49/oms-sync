@@ -27,6 +27,8 @@
 const IST = 5.5 * 3600e3, DAY = 864e5;
 const WINDOW_DAYS = Number(process.env.SAFE_T_DAYS || 30);        // SAFE-T filing window (owner can change it on the page too)
 const AUTO_REIMB_DAYS = Number(process.env.AUTO_REIMB_DAYS || 50);   // Amazon proactive reimbursement window after a refund
+const NORMAL_FEE = /easy\s*ship|weight\s*handling|shipping\s*(services|charges?|fee)|shippingservices|delivery\s*services|postage|closing\s*fee|commission|referral|technology\s*fee|fixed\s*closing/i;
+const EXTRA_FEE = /adjust|charge\s*back|chargeback|reversal|penalt|claim|a-?to-?z|guarantee/i;
 const PAY_LATE_DAYS = Number(process.env.PAY_LATE_DAYS || 14);    // delivery + 7 days hold + up to 7 days payout cycle
 const RETURN_WAIT_DAYS = 14;                                      // refund given, no item back after this -> claim
 const ORDER_DAYS = 60, KEEP_SET_DAYS = 100, MAX_REPORTS = 12, PIECE = 900000;
@@ -86,6 +88,9 @@ function parseSettlement(text, set) {
     if (/safe-?t/i.test(ad) || /safe-?t/i.test(type) || (a > 0 && /reimburs/i.test(ad + ' ' + type))) o.st = r2(o.st + a);   // SAFE-T or Amazon's own (proactive) reimbursement
     else if (/refund/i.test(type)) o.ref = r2(o.ref + a);
     else if (/^order$/i.test(type)) o.amt = r2(o.amt + a);
+    // Easy Ship / shipping charges are the NORMAL cost of the order (owner 19 Dec 2026, 407-7981649-6579533: "Amazon Easy Ship Charges -64.90"
+    // is correct, tool said "extra deduction"). Only adjustments / chargebacks / penalties count as extra.
+    else if (NORMAL_FEE.test(ad + ' ' + at + ' ' + type) && !EXTRA_FEE.test(ad + ' ' + at + ' ' + type)) o.fee = r2((o.fee || 0) + a);
     else { o.x = r2(o.x + a); const why = (ad || at || type).slice(0, 60); if (why && a < 0 && !o.xd.includes(why) && o.xd.length < 4) o.xd.push(why); }
     if (/^order$/i.test(type) || /safe-?t/i.test(ad)) { o.sid = sid; o.dep = dep; }
     if (pd && (!o.pd || pd > o.pd)) o.pd = pd;
@@ -136,7 +141,7 @@ async function runPaymentRecon(ctx) {
   const now = Date.now(), ist = new Date(now + IST), day = ist.toISOString().slice(0, 10), hr = ist.getUTCHours();
   const metaRef = db.collection(col).doc(`${acct}_payMeta`);
   const m0 = await metaRef.get(), meta = m0.exists ? m0.data() : {};
-  const force = String(process.env.PAY_RECON || '') === 'now' || (m0.exists && meta.v !== 8);   // v5 (19 Dec 2026): SAFE-T only when a refund was debited from us   // manual run, or once after an upgrade (v3: OMS-accepted returns are never claims)
+  const force = String(process.env.PAY_RECON || '') === 'now' || (m0.exists && meta.v !== 9);   // v5 (19 Dec 2026): SAFE-T only when a refund was debited from us   // manual run, or once after an upgrade (v3: OMS-accepted returns are never claims)
   if (!force && meta.day === day && !meta.backlog) return;        // done today, nothing waiting
   if (!force && meta.day !== day && hr < 5 && !meta.backlog) return;   // daily run after 5 AM IST
   if (apiGuard && apiGuard.isBlocked && apiGuard.isBlocked('reports', 'getReports')) { console.log('Payments: Reports API paused by the guard - skipped.'); return; }
@@ -145,6 +150,8 @@ async function runPaymentRecon(ctx) {
   const prev = (await readPieces(db, col, acct, meta)) || {};
   const set = prev.set || {};                                      // orderId -> compact settlement data [amt, ref, x, xd, st, dep, sid, pd]
   Object.keys(set).forEach((k) => { const a = set[k]; set[k] = { amt: a[0], ref: a[1], x: a[2], xd: a[3] || [], st: a[4], dep: a[5], sid: a[6], pd: a[7] }; });
+  // settlements read before v9 counted Easy Ship / shipping charges as "extra": clear those (only when every reason is a normal fee)
+  Object.values(set).forEach((o) => { if (o.x && o.xd.length && o.xd.every((d) => NORMAL_FEE.test(d) && !EXTRA_FEE.test(d))) { o.x = 0; o.xd = []; } });
   const done = new Set(meta.done || []);
 
   // 1. settlement reports of the last 90 days
@@ -291,7 +298,7 @@ async function runPaymentRecon(ctx) {
   const claims = out.filter((r) => r.k === 'claim'), urgent = claims.filter((r) => WINDOW_DAYS - Math.floor((now - r.cb) / DAY) <= 5 && WINDOW_DAYS - Math.floor((now - r.cb) / DAY) > 0);
   const stats = { ...cnt, n: out.length, claimAmt: r2(claims.reduce((a, r) => a + (r.rf || r.v), 0)), urgent: urgent.length,
     lateAmt: r2(out.filter((r) => r.k === 'late').reduce((a, r) => a + r.v, 0)) };
-  await metaRef.set({ v: 8, run, n, at: now, day, backlog, done: [...done].slice(-400), stats, window: WINDOW_DAYS, lateDays: PAY_LATE_DAYS });
+  await metaRef.set({ v: 9, run, n, at: now, day, backlog, done: [...done].slice(-400), stats, window: WINDOW_DAYS, lateDays: PAY_LATE_DAYS });
   if (meta.run && meta.run !== run) {
     await Promise.all(Array.from({ length: meta.n || 0 }, (_, i) => db.collection(col).doc(`${acct}_pay_${meta.run}_${i}`).delete().catch(() => {})));
   }
