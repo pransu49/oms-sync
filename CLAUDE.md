@@ -885,6 +885,11 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   section labels ACCOUNT / VIEWS / LIST / FIX / PRICES & ROBOT, active = gold bar + tint, badges right-aligned, gold Add ASIN, sync card, 38 px search.
   "↑ Top menu" (foot of the menu) = localStorage aikm_side=off -> old top header + tab bar put back; "⇤ Side menu" button in the header switches back.
   Off under 900 px wide, in ?app=meesho and in the AIKM_EMBED frame. Design only, 0 Firebase.
+- **List on which account** (owner 19 Dec 2026, "select in which account to list; not selected = default account like now"): block "LIST ON WHICH ACCOUNT"
+  in amazon-name-search.js (just before the ultra skin - keep it). Chip row `#aaAcctRow` ("List on") under the Add ASIN window head; nothing picked =
+  the open account. Both Add ASIN write paths (name search List selected, ASIN/barcode box) use `window.aikmListAcct()` for the spapiAddAsin doc id +
+  `account`; toasts say "queued on <account>". Pick resets when the window closes or the page account changes; amber note when it differs from the open
+  account (that request shows in the other account's Add ASIN list). Robot's other_account rule still applies. 0 extra Firebase.
 - **MOQ file** (owner 19 Dec 2026, sent Amazon India's "minimum order quantity" template; NO API - Seller Support applies it): `console/moq-file.js`,
   loader block `aikmMoqJs` in amazon-name-search.js (before Competitor sellers - keep it); header button "MOQ file" (#moqOpen, LIST group in MENUS).
   Pop-up: in-stock self-ship listings of the open account (main listingIndex skus p/q/c/fp/e + nx title), suggested MOQ = fewest units (1-12) whose

@@ -448,7 +448,7 @@
             list.forEach(function (one) { var e = [e0[0], { p: e0[1].p, price: e0[1].price, asin: one }];
             var k = e[0], p = e[1].p, wp = parseFloat(e[1].price), ch = e[1].asin || null, bc = !ch && isBc(k);
             if (ch) k = ch;   // owner picked the exact ASIN -> list that one (no barcode lookup)
-            batch.set(db.collection("spapiAddAsin").doc(acct() + "_" + (bc ? "bc_" : "") + k), { account: acct(), asin: bc ? "" : k, barcode: bc ? k : null, name: p.name || null,
+            batch.set(db.collection("spapiAddAsin").doc((window.aikmListAcct ? window.aikmListAcct() : acct()) + "_" + (bc ? "bc_" : "") + k), { account: (window.aikmListAcct ? window.aikmListAcct() : acct()), asin: bc ? "" : k, barcode: bc ? k : null, name: p.name || null,
               lotsBarcode: ch && isBc(e[0]) ? e[0] : null, pickedAsin: !!ch,
               qty: qty, cost: null, mrp: null, gst: null, wantPrice: wp > 0 ? wp : null, status: "pending", requestedAt: Date.now(), error: null, price: null, profit: null });
             });
@@ -456,7 +456,7 @@
           await batch.commit();
         }
         var nq = items.reduce(function (t, e) { return t + Math.max(1, (e[1].asins || []).length); }, 0);
-        toast("✓ " + nq + " listing" + (nq > 1 ? "s" : "") + " queued — the robot lists " + (items.length > 1 ? "them" : "it") + " at the next sync");
+        toast("✓ " + nq + " listing" + (nq > 1 ? "s" : "") + " queued" + " on " + (window.aikmListAcctName ? window.aikmListAcctName() : "") + " — the robot lists " + (items.length > 1 ? "them" : "it") + " at the next sync");
         pick.clear(); bulkBtn(); inp.value = ""; search(); inp.focus();
       } catch (e) { toast("⚠ Not saved: " + (e.message || e), true); } finally { b.classList.remove("busy"); }
     };
@@ -689,11 +689,11 @@
       try {
         for (var i = 0; i < rows.length; i += 400) { var b = db.batch();
           rows.slice(i, i + 400).forEach(function (d) { var bc = isBc(d.id);
-            b.set(db.collection("spapiAddAsin").doc(acct() + "_" + (bc ? "bc_" : "") + d.id), { account: acct(), asin: bc ? "" : d.id, barcode: bc ? d.id : null,
+            b.set(db.collection("spapiAddAsin").doc((window.aikmListAcct ? window.aikmListAcct() : acct()) + "_" + (bc ? "bc_" : "") + d.id), { account: (window.aikmListAcct ? window.aikmListAcct() : acct()), asin: bc ? "" : d.id, barcode: bc ? d.id : null,
               qty: qty, cost: d.typedCost, mrp: d.typedMrp, gst: gst, wantPrice: d.price, maxQty: d.maxq > 0 ? Math.min(999, Math.floor(d.maxq)) : null, status: "pending", requestedAt: Date.now(), error: null, price: null, profit: null }); });
           await b.commit(); }
         ta.value = ""; edits = {}; $("aaGst").value = ""; draw();
-        toast("✓ " + rows.length + " item" + (rows.length > 1 ? "s" : "") + " queued, each at its own price — listed at the next sync");
+        toast("✓ " + rows.length + " item" + (rows.length > 1 ? "s" : "") + " queued" + " on " + (window.aikmListAcctName ? window.aikmListAcctName() : "") + ", each at its own price — listed at the next sync");
       } catch (e) { toast("⚠ Not saved: " + (e.message || e), true); } finally { go.classList.remove("busy"); }
     }
     box.addEventListener("input", function (e) {
@@ -2892,6 +2892,49 @@
     .then(function (j) { if (done) return; done = true; clearTimeout(t); add(j && j[0] && j[0].sha ? j[0].sha : "main"); })
     .catch(function () { if (!done) { done = true; clearTimeout(t); add("main"); } });
 } catch (e) {} })();
+
+/* ===== DO NOT REMOVE — LIST ON WHICH ACCOUNT (owner 19 Dec 2026, "option to select in which account we need to list it; if not selected,
+   list to the default account like now"). A row of account chips at the top of the Add ASIN window. Nothing picked = the account open on the
+   page (old behaviour). Both Add ASIN write paths (name search "List selected" + the ASIN / barcode box) use window.aikmListAcct() for the
+   doc id + `account`. The pick resets when the window closes or the page account changes. Design + 1 field, 0 extra Firebase. ===== */
+(function () {
+  if (window.__aikmListAcct) return; window.__aikmListAcct = 1;
+  var sel = "", lastPage = null;
+  var cur = function () { try { return spapiCurrentAccount; } catch (e) { return ""; } };
+  var accts = function () { try { return (SPAPI_ACCOUNTS || []).map(function (a) { return { l: a.label, n: a.name }; }); } catch (e) { return []; } };
+  var nameOf = function (l) { var a = accts().find(function (x) { return x.l === l; }); return a ? a.n : l; };
+  window.aikmListAcct = function () { return sel || cur(); };
+  window.aikmListAcctName = function () { return nameOf(window.aikmListAcct()); };
+  var css = document.createElement("style"); css.id = "aikmListAcctCss";
+  css.textContent =
+    "#aaAcctRow{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:10px 22px;border-bottom:1px solid #F0ECE2;background:#fff}" +
+    "#aaAcctRow .la-l{font:600 10.5px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#8B909B;margin-right:4px}" +
+    "#aaAcctRow button{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:15px;border:1px solid #E7E1D3;background:#FBF9F4;font:600 12px Inter,sans-serif;color:#4A5468}" +
+    "#aaAcctRow button:hover{border-color:#C9A24B}" +
+    "#aaAcctRow button.on{background:#0F1E35;border-color:#0F1E35;color:#fff}" +
+    "#aaAcctRow button .d{width:7px;height:7px;border-radius:50%;background:#C4C7CE}#aaAcctRow button.on .d{background:#4ADE80}" +
+    "#aaAcctRow button .t{font-weight:500;opacity:.7;font-size:11px}" +
+    "#aaAcctRow .la-w{flex-basis:100%;margin-top:4px;font:600 12px Inter,sans-serif;color:#A86A12;background:#FBF1DF;border:1px solid #F1D9A8;border-radius:8px;padding:6px 10px}";
+  function draw(row) {
+    var c = cur(), now = window.aikmListAcct();
+    row.innerHTML = '<span class="la-l">List on</span>' + accts().map(function (a) {
+      return '<button type="button" data-la="' + a.l + '" class="' + (a.l === now ? "on" : "") + '"><span class="d"></span>' + a.n + (a.l === c ? ' <span class="t">(open)</span>' : "") + "</button>"; }).join("") +
+      (sel && sel !== c ? '<div class="la-w">⚠ Will be listed on <b>' + nameOf(sel) + "</b>, not on the open account (" + nameOf(c) + "). Its request shows in that account's Add ASIN list.</div>" : "");
+  }
+  function tick() {
+    var ov = document.getElementById("aaOv"), box = ov && ov.querySelector(".aa-box"), head = box && box.querySelector(".aa-head");
+    if (!head) return;
+    if (!document.getElementById("aikmListAcctCss")) document.head.appendChild(css);
+    var open = ov.style.display === "flex" || getComputedStyle(ov).display !== "none";
+    if (cur() !== lastPage || !open) { if (sel) sel = ""; lastPage = cur(); }
+    var row = document.getElementById("aaAcctRow");
+    if (!row) { row = document.createElement("div"); row.id = "aaAcctRow";
+      row.addEventListener("click", function (e) { var b = e.target.closest("[data-la]"); if (!b) return; sel = b.getAttribute("data-la") === cur() ? "" : b.getAttribute("data-la"); draw(row); }); }
+    if (row.previousElementSibling !== head) head.parentNode.insertBefore(row, head.nextSibling);
+    var key = cur() + "|" + sel + "|" + accts().length; if (row.dataset.k !== key) { row.dataset.k = key; draw(row); }
+  }
+  setInterval(tick, 800);
+})();
 
 /* ===== ULTRA PREMIUM SKIN (owner 4-5 Dec 2026, "ultra premium like a big-brand SaaS" - owner picked look B). Design layer only:
    header (brand · account switch · sync), tool menu row, KPI cards and tab bar. Loaded LAST so it wins over older styles.
