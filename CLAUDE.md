@@ -856,4 +856,8 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   CLEANUP DONE 19 Dec 2026 (owner "delete which one is not getting sale or old listed"): `tools/dup-clean.js` + `dup-clean.yml` (dry run unless write=on)
   queued 678 deletions (608 cross-account, 70 same-account; sasta 254, praso 149, vishal 154, munda 121), source `one-asin-one-account`.
   Keep rule: most units sold 30 d (listingIndex ax u30), tie -> newest listing; same account -> newest in-stock SKU. FBA never touched.
+  SAFE MODE (owner 19 Dec 2026 "safe", after "hope my sale will not be impacted"): any listing that SOLD in 30 d is kept. `dup-safe.yml` cancelled 40
+  still-pending deletions (status `cancelled`); 503 were already applied, of which 86 had sales (599 units) -> `dup-restore.yml` queued them back to
+  their own account via spapiAddAsin source `safe-restore` (wantPrice = deleted price from spapiDeletedListings; exempt from the `other_account` block).
+  Only no-sale duplicates (135 pending + the rest applied) are removed. Read-only check `dup-impact.yml`.
 
