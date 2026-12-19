@@ -2,7 +2,7 @@
    "deploy payment not received orders as well, for all accounts, for delivered orders").
    Rows = robot pay-recon.js rows (all 5 accounts, shared through window.aikmPayApi, 0 extra reads): order DELIVERED (r.dv), no money in
    Amazon's settlement reports yet (no r.am > 0), not refunded, not a return / claim / COD. Groups:
-   late (delivered lateDays+ ago, default 14 = delivery + 7 days hold + payout cycle) / waiting (inside that time) / case raised.
+   ONLY orders whose payment date has passed (delivered lateDays+ ago, default 14 = DD+7 hold + payout; owner 19 Dec 2026): late / case raised.
    Staff mark "case raised" = main aikm_admin/payClaims c.<order>.case (same field the main view uses), 1 write per action.
    Loaded by the block at the end of console/return-not-received.js (aikmPnrJs) - keep it. */
 (function () {
@@ -10,10 +10,9 @@
   var DAY = 864e5, PAGE = 40;
   var G = {
     late: ["Late · raise a case", "#B42318", "no money after delivery"],
-    wait: ["Waiting · Amazon hold", "#C9A24B", "inside normal payout time"],
     raised: ["Case raised", "#5B3E9E", "waiting for Seller Support"]
   };
-  var TILES = ["all", "late", "wait", "raised"];
+  var TILES = ["all", "late", "raised"];
   var S = { on: false, acct: "all", tile: "all", q: "", conf: false, sel: new Set(), list: [], rows: [], shown: 0, data: {} };
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
@@ -29,7 +28,7 @@
     "#pnrRoot .pn-card{background:#fff;border:1px solid #E7E1D3;border-radius:16px;overflow:hidden;font:13px/1.45 Inter,sans-serif;color:#14213D}" +
     "#pnrRoot .pn-hero{display:flex;align-items:center;gap:14px;padding:14px 16px;background:linear-gradient(90deg,#0F1E35,#1A2C4A);color:#fff}#pnrRoot .pn-hero b{font:600 14px Lexend,sans-serif}#pnrRoot .pn-hero p{margin:2px 0 0;font-size:11.5px;opacity:.82}" +
     "#pnrRoot .pn-amt{margin-left:auto;text-align:right}#pnrRoot .pn-amt div{font:600 22px Lexend,sans-serif;color:#F3DFA9}#pnrRoot .pn-amt small{font-size:11px;opacity:.75}" +
-    "#pnrRoot .pn-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:12px 16px;border-bottom:1px solid #F0ECE2}" +
+    "#pnrRoot .pn-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:12px 16px;border-bottom:1px solid #F0ECE2}" +
     "#pnrRoot .pn-t{all:unset;cursor:pointer;border:1px solid #F0ECE2;background:#FBF9F4;border-radius:10px;padding:9px 11px}#pnrRoot .pn-t.on{border-color:#C9A24B;background:#F6EEDB;box-shadow:0 0 0 3px rgba(201,162,75,.15)}" +
     "#pnrRoot .pn-t .l{display:flex;align-items:center;gap:6px;font-size:11.5px;color:#4A5468;font-weight:500;white-space:nowrap}#pnrRoot .pn-t .d{width:6px;height:6px;border-radius:50%}#pnrRoot .pn-t .n{font:600 21px Lexend,sans-serif;margin-top:4px}#pnrRoot .pn-t .s{font-size:10.5px;color:#8B909B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
     "#pnrRoot .pn-tools{display:flex;align-items:center;gap:8px;padding:11px 16px;border-bottom:1px solid #F0ECE2;flex-wrap:wrap}" +
@@ -70,7 +69,8 @@
         var c = CL.c[r.o] || {};
         if (/^(back|skip|won)$/.test(c.st || "")) return;
         var conf = /^delivered$/i.test(r.ss || "");
-        var age = Math.floor((now - r.dv) / DAY), g = c.case ? "raised" : age >= ld ? "late" : "wait";
+        var age = Math.floor((now - r.dv) / DAY); if (age < ld) return;   // owner 19 Dec 2026: only orders whose payment date has PASSED
+        var g = c.case ? "raised" : "late";
         rows.push({ r: r, acct: a, c: c, age: age, ld: ld, g: g, conf: conf, amt: r.v || 0 });
       });
     });
@@ -78,7 +78,7 @@
   }
   function shownRows() { return S.rows.filter(function (x) { return !S.conf || x.conf; }); }
   function filtered() {
-    var q = S.q, pr = { late: 0, raised: 1, wait: 2 };
+    var q = S.q, pr = { late: 0, raised: 1 };
     return shownRows().filter(function (x) {
       return (S.tile === "all" || x.g === S.tile) && (!q || (x.r.o + " " + x.r.n + " " + x.r.a + " " + acctOf(x.acct)[1]).toLowerCase().indexOf(q) >= 0);
     }).sort(function (a, b) { return (pr[a.g] - pr[b.g]) || (b.age - a.age) || (b.amt - a.amt); });
@@ -100,13 +100,13 @@
       "<td>" + fmtD(r.dv) + '<div class="sub">' + (x.conf ? '<span style="color:#1E7A4B">✓ delivered' + (r.cr ? " · " + esc(r.cr) : "") + "</span>" : "Amazon's delivery date passed") + "</div></td>" +
       '<td><b style="font:600 14px Lexend,sans-serif">' + x.age + '</b><div class="sub">days since delivery</div></td>' +
       "<td>" + stCell(x) + "</td>" +
-      '<td><button class="pn-act' + (x.g === "late" ? " p" : "") + '" data-a="case">' + (x.g === "raised" ? "Case text" : x.g === "late" ? "Raise case" : "Open order") + "</button></td></tr>";
+      '<td><button class="pn-act' + (x.g === "late" ? " p" : "") + '" data-a="case">' + (x.g === "raised" ? "Case text" : "Raise case") + "</button></td></tr>";
   }
   function drawTiles() {
     var R = shownRows(), c = function (k) { return k === "all" ? R.length : R.filter(function (x) { return x.g === k; }).length; };
     var amt = function (k) { return rs(R.filter(function (x) { return k === "all" || x.g === k; }).reduce(function (s, x) { return s + x.amt; }, 0)); };
     $("pnrTiles").innerHTML = TILES.map(function (k) {
-      var g = k === "all" ? ["All not received", "#14213D"] : G[k];
+      var g = k === "all" ? ["All overdue", "#14213D"] : G[k];
       return '<button class="pn-t' + (S.tile === k ? " on" : "") + '" data-t="' + k + '"><div class="l"><span class="d" style="background:' + g[1] + '"></span>' + g[0] + '</div><div class="n"' + (k === "late" && c(k) ? ' style="color:#B42318"' : "") + ">" + c(k) + '</div><div class="s">' + amt(k) + (k === "all" ? "" : " · " + g[2]) + "</div></button>";
     }).join("");
   }
@@ -133,7 +133,7 @@
     if (!$("pnrRows")) return;
     drawAcct(); drawTiles(); drawHero();
     S.list = filtered(); S.shown = 0; $("pnrRows").innerHTML = ""; $("pnrMore").textContent = "";
-    if (!S.list.length) $("pnrRows").innerHTML = '<tr><td colspan="8"><div class="pn-empty"><b>' + (S.rows.length ? "No orders here" : "Every delivered order is paid 🎉") + "</b>" + (S.rows.length ? "Try another tile or clear the search." : "Amazon's settlement reports are checked once a day; new gaps show here the next morning.") + "</div></td></tr>";
+    if (!S.list.length) $("pnrRows").innerHTML = '<tr><td colspan="8"><div class="pn-empty"><b>' + (S.rows.length ? "No orders here" : "No overdue payments 🎉") + "</b>" + (S.rows.length ? "Try another tile or clear the search." : "Amazon's settlement reports are checked once a day; new gaps show here the next morning.") + "</div></td></tr>";
     else more();
     syncSel();
   }
@@ -184,7 +184,7 @@
       '<div class="pn-bulk" id="pnrBulk"><span id="pnrBN"></span><span style="margin-left:auto;display:flex;gap:8px"><button class="pn-btn" data-b="ids">📋 Copy order IDs</button><button class="pn-btn" data-b="xl">⬇ Excel</button><button class="pn-btn pri" data-b="case">✉ Copy case text + mark raised</button><button class="pn-btn" data-b="clear">×</button></span></div>' +
       '<div class="pn-scroll" id="pnrScroll"><table><thead><tr><th style="width:34px"><input type="checkbox" class="cb" id="pnrAll" title="Select all shown"></th><th>Order</th><th>Product</th><th class="r">Order value</th><th>Delivered</th><th>Days</th><th>Payment</th><th></th></tr></thead><tbody id="pnrRows"></tbody></table><div class="pn-more" id="pnrMore"></div></div>' +
       '<p class="pn-rules"><b>How it works:</b> once a day the Amazon robot reads every account\'s <b>settlement reports</b> (the money Amazon actually paid). A <b>delivered</b> order (courier / Easy Ship says delivered, or Amazon\'s delivery date has passed) with <b>no money</b> in them is listed here. ' +
-      'Amazon India holds the money until <b>7 days after delivery</b>, then pays it in the next payout — so an order is <b>Late</b> after <b>14 days</b> from delivery. Refunded, returned, claimed and COD (self-ship) orders are not listed. ' +
+      'Amazon India holds the money until <b>7 days after delivery</b>, then pays it in the next payout — so only orders <b>14+ days after delivery</b> (payment date passed) are shown; newer ones are still inside Amazon\'s normal payout time. Refunded, returned, claimed and COD (self-ship) orders are not listed. ' +
       '<b>To fix:</b> tick the Late orders → <b>Copy case text + mark raised</b> → paste in Seller Central → Help → Get support → Payments. Paid orders leave this list by themselves.</p></div></div>');
     sw.addEventListener("click", function (e) {
       var b = e.target.closest("[data-sw]"); if (!b) return; S.on = b.dataset.sw === "pnr";
@@ -204,7 +204,7 @@
     $("pnrRows").onclick = function (e) {
       var tr = e.target.closest("tr[data-id]"); if (!tr) return; var id = tr.dataset.id, x = S.rows.find(function (y) { return y.r.o === id; }); if (!x) return;
       if (e.target.matches("[data-cb]")) { e.target.checked ? S.sel.add(id) : S.sel.delete(id); tr.classList.toggle("sel", e.target.checked); return syncSel(); }
-      if (e.target.closest("[data-a]") && x.g !== "wait") { copy(caseText([x]), "✓ Case text copied"); if (x.g === "late") markCase([x], "✓ Case text copied · marked as raised"); return; }
+      if (e.target.closest("[data-a]")) { copy(caseText([x]), "✓ Case text copied"); if (x.g === "late") markCase([x], "✓ Case text copied · marked as raised"); return; }
       window.open("https://sellercentral.amazon.in/orders-v3/order/" + id, "_blank");
     };
     $("pnrBulk").onclick = function (e) {

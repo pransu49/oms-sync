@@ -287,7 +287,7 @@
   Payments & Claims tab (`?tab=paycl&view=pnr`), `console/pay-not-received.js`, loaded by the block at the END of `console/return-not-received.js`
   (`aikmPnrJs`) - keep it. Rows = pay-recon rows of all 5 accounts (via window.aikmPayApi, 0 extra reads): delivered (`dv`: ProShip / Easy Ship
   delivered, else Amazon's delivery date passed - chip "Confirmed delivered only" hides the assumed ones), no settlement money (`am`), not refunded /
-  returned / Easy Ship return (`et`) / COD / claim. Groups Late (lateDays, default 14 after delivery = DD+7 hold + payout) / Waiting / Case raised
+  returned / Easy Ship return (`et`) / COD / claim. ONLY payment date passed (lateDays, default 14 after delivery = DD+7 hold + payout; owner 19 Dec 2026 - no Waiting group). Groups Late / Case raised
   (payClaims c.<order>.case, same field as the main view). Bulk: copy order IDs, Excel, "Copy case text + mark raised" (one Seller Support text per account).
 
 ## Firebase free quota — check BEFORE deploying any new tool or robot (owner rule, 27 Oct 2026)
