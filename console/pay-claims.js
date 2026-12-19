@@ -12,6 +12,7 @@
     late: { l: "Late payment", c: "lt", d: "#A86A12", sub: "no money after 14+ days" },
     short: { l: "Less money received", s: "Less money", c: "sh", d: "#C9A24B", sub: "extra deduction by Amazon" },
     chk: { l: "Check SAFE-T now", s: "Check SAFE-T", c: "cl", d: "#B42318", sub: "refunded · item not back · 3 days" },
+    safet: { l: "SAFE-T claims", s: "SAFE-T claims", c: "cl", d: "#B42318", sub: "refund given · item not back" },
     auto: { l: "Amazon auto-reimburses", s: "Auto-reimburse", c: "du", d: "#1F4E8C", sub: "within 50 days of refund" },
     due: { l: "Waiting for payment", s: "Waiting", c: "du", d: "#1F4E8C", sub: "normal, no action" },
     filed: { l: "Claim filed", c: "fi", d: "#5B3E9E", sub: "waiting for Amazon" },
@@ -21,7 +22,7 @@
     missed: { l: "Claim deadline missed", s: "Missed", c: "ms", d: "#4A5468", sub: "too late to claim" }
   };
   var TILES = ["all", "claim", "late", "short", "due", "filed", "won", "paid", "back", "missed"];
-  var S = { acct: "all", tile: "claim", q: "", ship: "", date: 60, amt: 0, sort: "urgent", shown: 0, sel: new Set(), list: [], rows: [], who: "" };
+  var S = { acct: "all", tile: "safet", q: "", ship: "", date: 60, amt: 0, sort: "urgent", shown: 0, sel: new Set(), list: [], rows: [], who: "" };
   var DATA = {}, CL = { c: {}, win: 30 }, clLoaded = false, loading = null;
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
@@ -245,8 +246,8 @@
     });
   }
   function filtered() {
-    var l = base(); if (S.tile !== "all") l = l.filter(function (r) { return r.f.k === S.tile; });
-    var pr = { claim: 0, late: 1, short: 2, filed: 3, due: 4, missed: 5, back: 6, won: 7, paid: 8 };
+    var l = base(); if (S.tile !== "all") l = l.filter(function (r) { return S.tile === "safet" ? isSafe(r) : r.f.k === S.tile; });
+    var pr = { chk: 0, claim: 0, late: 1, short: 2, filed: 3, due: 4, missed: 5, back: 6, won: 7, paid: 8 };
     var srt = {
       urgent: function (a, b) { return (pr[a.f.k] - pr[b.f.k]) || ((a.f.left == null ? 99 : a.f.left) - (b.f.left == null ? 99 : b.f.left)) || (b.d - a.d); },
       new: function (a, b) { return b.p - a.p; }, old: function (a, b) { return a.p - b.p; }, amt: function (a, b) { return (b.rf || b.v) - (a.rf || a.v); }, days: function (a, b) { return b.d - a.d; }
@@ -254,27 +255,30 @@
     return l.sort(srt);
   }
 
+  /* SIMPLE SAFE-T (owner 19 Dec 2026, "too confusing"): "Check SAFE-T" + "Claim money" are ONE list + ONE button */
+  function isSafe(r) { return r.f.k === "chk" || r.f.k === "claim"; }
   /* ───── draw ───── */
   function drawMoney() {
     var b = base(), sum = function (ks, f) { return b.filter(function (r) { return ks.indexOf(r.f.k) >= 0; }).reduce(function (a, r) { return a + f(r); }, 0); }, cnt = function (ks) { return b.filter(function (r) { return ks.indexOf(r.f.k) >= 0; }).length; };
     var paid = b.filter(function (r) { return r.f.k === "paid"; }), avg = paid.length ? (paid.reduce(function (a, r) { return a + r.d; }, 0) / paid.length).toFixed(1) : "—";
     var urg = b.filter(function (r) { return r.f.k === "claim" && r.f.left <= ALERT; }).length, tot = Math.max(1, b.reduce(function (a, r) { return a + (r.v || 0); }, 0));
     var recv = sum(["paid", "won", "short"], function (r) { return r.am || 0; }), wait = sum(["due"], function (r) { return r.v || 0; }),
-      late = sum(["late"], function (r) { return r.v || 0; }) + sum(["short"], function (r) { return -(r.x || 0); }), claim = sum(["claim"], function (r) { return r.rf || r.v || 0; });
+      late = sum(["late"], function (r) { return r.v || 0; }) + sum(["short"], function (r) { return -(r.x || 0); }), claim = sum(["claim", "chk"], function (r) { return r.rf || r.v || 0; });
     var cards = [["#1E7A4B", "Money received", recv, cnt(["paid", "won", "short"]) + " orders · paid in <b>" + avg + " days</b> on average", recv / tot],
       ["#1F4E8C", "Waiting · normal", wait, cnt(["due"]) + " orders · no action needed", wait / tot],
       ["#A86A12", "Late or less paid", late, cnt(["late", "short"]) + " orders · raise a case", late / tot * 5],
-      ["#B42318", "Money to claim", claim, cnt(["claim"]) + " orders" + (urg ? " · <b style='color:#B42318'>" + urg + " due in " + ALERT + " days</b>" : ""), claim / tot * 5]];
+      ["#B42318", "Money to claim", claim, cnt(["claim", "chk"]) + " orders" + (urg ? " · <b style='color:#B42318'>" + urg + " due in " + ALERT + " days</b>" : ""), claim / tot * 5]];
     $("pcMoney").innerHTML = cards.map(function (c) { return '<div class="pc-m" style="--c:' + c[0] + '"><div class="l">' + c[1] + '</div><div class="v" data-v="' + Math.round(c[2]) + '">₹0</div><div class="s">' + c[3] + '</div><div class="bar"><i data-w="' + Math.min(100, Math.max(3, c[4] * 100)) + '"></i></div></div>'; }).join("");
     $("pcMoney").querySelectorAll(".v").forEach(function (el) { var to = +el.dataset.v, t0 = performance.now(); (function f(t) { var k = Math.min(1, (t - t0) / 700); el.textContent = rs(to * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(f); })(t0); });
     requestAnimationFrame(function () { $("pcMoney").querySelectorAll(".bar i").forEach(function (i) { i.style.width = i.dataset.w + "%"; }); });
   }
-  var GROUPS = [["Needs your action", "#B42318", ["chk", "claim", "late", "short"]], ["In progress", "#1F4E8C", ["due", "auto", "filed"]], ["Done", "#1E7A4B", ["paid", "won", "back", "missed"]]];
+  var GROUPS = [["Needs your action", "#B42318", ["safet", "late", "short"]], ["In progress", "#1F4E8C", ["due", "auto", "filed"]], ["Done", "#1E7A4B", ["paid", "won", "back", "missed"]]];
   function drawTiles() {
     var b = base(), c = function (k) { return k === "all" ? b.length : b.filter(function (r) { return r.f.k === k; }).length; }, urg = b.filter(function (r) { return r.f.k === "claim" && r.f.left <= ALERT; }).length;
+    c = (function (c0) { return function (k) { return k === "safet" ? b.filter(isSafe).length : c0(k); }; })(c);
     var tile = function (k) {
       var s = ST[k] || { l: "All orders", d: "#14213D", sub: "last " + S.date + " days" };
-      return '<button class="pc-t' + (S.tile === k ? " on" : "") + '" data-t="' + k + '">' + (k === "claim" && urg ? '<span class="u">' + urg + " urgent</span>" : "") + '<div class="l"><span class="d" style="background:' + s.d + '"></span>' + (s.s || s.l) + '</div><div class="n">' + c(k).toLocaleString("en-IN") + '</div><div class="s">' + s.sub + "</div></button>";
+      return '<button class="pc-t' + (S.tile === k ? " on" : "") + '" data-t="' + k + '">' + (k === "safet" && urg ? '<span class="u">' + urg + " urgent</span>" : "") + '<div class="l"><span class="d" style="background:' + s.d + '"></span>' + (s.s || s.l) + '</div><div class="n">' + c(k).toLocaleString("en-IN") + '</div><div class="s">' + s.sub + "</div></button>";
     };
     $("pcTiles").innerHTML = '<div class="pc-g pc-gall"><div class="gl" style="--c:#14213D">Total</div><div class="gt">' + tile("all") + "</div></div>" +
       GROUPS.map(function (g) {
@@ -282,8 +286,8 @@
         var n = ks.reduce(function (a, k) { return a + c(k); }, 0);
         return '<div class="pc-g" style="--c:' + g[1] + ';flex:' + ks.length + '"><div class="gl" style="--c:' + g[1] + '">' + g[0] + "<em>" + n.toLocaleString("en-IN") + '</em></div><div class="gt" style="grid-template-columns:repeat(' + ks.length + ',1fr)">' + ks.map(tile).join("") + "</div></div>";
       }).join("");
-    var ca = $("pcChkAll"), nCk = (S.rows || S.list).filter(function (r) { return r.f.k === "chk"; }).length; if (ca) { ca.style.display = nCk ? "" : "none"; ca.textContent = "🔎 Check " + nCk + " refund" + (nCk > 1 ? "s" : "") + " on SAFE-T"; }
-    var fa = $("pcFileAll"), nCl = S.list.filter(function (r) { return r.f.k === "claim"; }).length; if (fa) { fa.style.display = nCl ? "" : "none"; fa.textContent = "🛡 File " + nCl + " claim" + (nCl > 1 ? "s" : "") + " one by one"; }
+    var ca = $("pcChkAll"); if (ca) ca.style.display = "none";
+    var fa = $("pcFileAll"), nCl = base().filter(isSafe).length; if (fa) { fa.style.display = nCl ? "" : "none"; fa.textContent = "🛡 Do SAFE-T claims · " + nCl + (S.acct === "all" ? "" : " · " + acctOf(S.acct)[1]); }
     var cur = ST[S.tile]; $("pcTblT").textContent = cur ? cur.l : "All orders"; $("pcTblS").textContent = cur ? cur.sub : "last " + S.date + " days";
   }
   function drawChips() {
@@ -328,12 +332,12 @@
   }
   function todoCell(r) {
     var k = r.f.k, c = CL.c[r.o] || {}, t = {
-      claim: ['<button class="pc-btn pri" data-a="open">🛡 File claim</button>', "File within " + r.f.left + " days"],
+      claim: ['<button class="pc-btn pri" data-a="open">🛡 Do SAFE-T</button>', "File within " + r.f.left + " days"],
       late: ['<button class="pc-btn sec" data-a="case">✉ ' + (c.case ? "Case text again" : "Raise case") + "</button>", "Ask Seller Support"],
       short: ['<button class="pc-btn sec" data-a="case">✉ Dispute deduction</button>', "Copy case text"],
       filed: ['<button class="pc-btn sec" data-a="open">Update result</button>', c.st === "rejected" ? "Appeal if you have proof" : "Check in Seller Central"],
       back: [r.bw && c.st !== "back" && !r.f.rcv ? "" : '<button class="pc-btn sec" data-a="dmg">Item damaged?</button>', r.bw && c.st !== "back" && !r.f.rcv ? "Wait for the parcel" : "Only if wrong / used"],
-      chk: ['<button class="pc-btn pri" data-a="chk">🔎 Check SAFE-T</button>', '<b style="color:#B42318">' + (r.f.left == null ? "Claim form may still be open" : r.f.left + " day(s) left") + "</b>"],
+      chk: ['<button class="pc-btn pri" data-a="chk">🛡 Do SAFE-T</button>', '<b style="color:#B42318">' + (r.f.left == null ? "Claim form may still be open" : r.f.left + " day(s) left") + "</b>"],
       auto: ['<button class="pc-btn sec" data-a="chk">Re-check</button>', "Amazon pays by " + fmtD(r.f.au)],
       missed: ["", "Too late to claim"], due: ["", '<span style="color:#1E7A4B">✓ Nothing to do</span>'], won: ["", '<span style="color:#1E7A4B">✓ Done</span>'], paid: ["", '<span style="color:#1E7A4B">✓ Done</span>']
     }[k];
@@ -556,7 +560,54 @@
       W.el = false; W.i++; step();
     };
   }
-  function bulkTexts(list) { return fileWizard(list); }
+  function bulkTexts(list) { return safetWizard(list); }
+  /* ONE SAFE-T WIZARD (owner 19 Dec 2026): per order ① open SAFE-T (order ID copied) ② press what Amazon shows:
+     claim form -> claim text + Filed (c.sf elig + st filed) · red 50-day message -> c.sf auto · Skip / Not a claim (st skip). 1 write per order. */
+  function safetWizard(list) {
+    list = list.slice().sort(function (a, b) { return String(a.acct).localeCompare(String(b.acct)) || ((a.f.left == null ? 99 : a.f.left) - (b.f.left == null ? 99 : b.f.left)); });
+    var W = { i: 0, form: false, n: { filed: 0, auto: 0, skip: 0, no: 0 } };
+    function save(o, p) { var db = dbM(); CL.c[o] = Object.assign({}, CL.c[o] || {}, p); S.sel.delete(o); db && db.collection("aikm_admin").doc("payClaims").set({ c: mk(o, p), savedAt: new Date().toISOString() }, { merge: true }).catch(function (er) { toast("⚠ Not saved — " + (er.message || er), true); }); }
+    function step() {
+      var D = $("pcDr");
+      if (W.i >= list.length) {
+        D.innerHTML = '<div class="dh"><div><div class="k">SAFE-T claims</div><h3>All done 🎉</h3></div><button class="dx" data-w="close">×</button></div><div class="db"><div class="pw-end"><b>' + W.n.filed + '</b> filed · <b>' + W.n.auto + '</b> Amazon pays by itself · <b>' + W.n.skip + '</b> skipped · <b>' + W.n.no + '</b> not a claim</div><p class="pw-hint">Filed claims move to <b>Claim filed</b>. When Amazon replies, open the order and press Claim won / Rejected.</p></div><div class="df"><button class="pc-btn pri" data-w="close">Close</button></div>';
+        return;
+      }
+      var r = list[W.i], a = acctOf(r.acct), pct = Math.round(W.i / list.length * 100), left = r.f.left;
+      var dl = left == null ? "File as soon as possible" : left <= 0 ? "Deadline today" : left + " day(s) left to file";
+      D.innerHTML = '<div class="dh"><div style="flex:1"><div class="k">SAFE-T claims · ' + (W.i + 1) + ' of ' + list.length + '</div><div class="pw-bar"><i style="width:' + pct + '%"></i></div></div><button class="dx" data-w="close" title="Stop (continue later)">×</button></div>' +
+        '<div class="db">' +
+        '<div class="pw-acct"><span class="ac"><i style="background:' + a[2] + '">' + a[1][0] + '</i></span><div><b>Seller Central account: ' + esc(a[1]) + '</b><small>Make sure Seller Central is logged in to ' + esc(a[1]) + '</small></div></div>' +
+        '<div class="pw-ord"><div class="pw-id">' + r.o + '</div><div class="pw-nm">' + esc(r.n || "") + '</div><div class="pw-meta"><b class="pc-neg">Refund ' + rs(r.rf || r.v) + '</b>' + (r.rd ? ' on ' + fmtD(r.rd) : '') + ' · <span class="pc-cd ' + (left != null && left <= ALERT ? 'red' : 'amb') + '">' + dl + '</span></div></div>' +
+        '<button class="pw-step" data-w="a"><span>1</span><div><b>Open SAFE-T page</b><small>Order ID is copied · File new claim → paste it (Ctrl+V)</small></div></button>' +
+        (W.form ?
+          '<div style="font:600 13px Lexend,sans-serif;margin:14px 0 8px">2 · Tick the product, press Next, paste this text</div>' +
+          '<button class="pw-step ok" data-w="b"><span>⧉</span><div><b>Copy claim text again</b><small>Already copied once · no photos needed</small></div></button>' +
+          '<div class="ct" style="margin:8px 0 12px">' + esc(claimText(r)) + '</div>' +
+          '<label class="pw-lbl">Claim ID from Amazon <i>(optional)</i><input class="f" id="pwId" placeholder="e.g. 78530-23252-3350252"></label></div>' +
+          '<div class="df"><button class="pc-btn gold pw-big" data-w="filed">✓ Filed — next order</button><button class="pc-btn sec" data-w="back">Back</button></div>'
+        :
+          '<div style="font:600 13px Lexend,sans-serif;margin:14px 0 8px">2 · What does Amazon show?</div>' +
+          '<button class="pw-step" data-w="form" style="border-color:#1E7A4B"><span style="background:#1E7A4B">✓</span><div><b>Claim form — product with a tick box</b><small>You can file · next we give you the claim text</small></div></button>' +
+          '<button class="pw-step" data-w="auto"><span style="background:#1F4E8C">50</span><div><b>Red message — "reimbursement within 50 days"</b><small>Amazon pays by itself · nothing to file</small></div></button></div>' +
+          '<div class="df"><button class="pc-btn sec" data-w="skip">Skip for now</button><button class="pc-btn sec" data-w="no">Not a claim</button></div>');
+      setTimeout(function () { var x = $("pwId"); x && x.addEventListener("keydown", function (e) { if (e.key === "Enter") $("pcDr").querySelector('[data-w="filed"]').click(); }); }, 0);
+    }
+    $("pcOv").classList.add("on"); $("pcDr").classList.add("on", "pw"); step();
+    $("pcDr").onclick = function (e) {
+      var b = e.target.closest("[data-w]"); if (!b) return; var k = b.dataset.w, r = list[W.i];
+      if (k === "close") { $("pcDr").classList.remove("pw"); closeDrawer(); build(); render(); return; }
+      if (k === "a") { copy(r.o, "✓ Order ID copied — paste it in Seller Central"); window.open(SAFET_URL, "aikm_safet"); return; }
+      if (k === "b") return copy(claimText(r), "✓ Claim text copied");
+      if (k === "form") { W.form = true; copy(claimText(r), "✓ Claim text copied — paste it as the description"); return step(); }
+      if (k === "back") { W.form = false; return step(); }
+      if (k === "filed") { var id = (($("pwId") || {}).value || "").trim(), p = { st: "filed", sf: "elig", sfAt: Date.now(), at: Date.now(), by: me() }; if (id) p.id = id; save(r.o, p); W.n.filed++; }
+      else if (k === "auto") { save(r.o, { sf: "auto", sfAt: Date.now(), by: me() }); W.n.auto++; }
+      else if (k === "no") { save(r.o, { st: "skip", at: Date.now(), by: me() }); W.n.no++; }
+      else W.n.skip++;
+      W.form = false; W.i++; step();
+    };
+  }
   /* ───── page ───── */
   function isOpen() { var p = $("spapiRpanel-" + ID); return !!(p && p.classList.contains("active")); }
   function shell() {
@@ -567,8 +618,8 @@
     $("pcBulk").onclick = function (e) {
       var b = e.target.closest("[data-b]"); if (!b) return; var k = b.dataset.b, sel = selRows();
       if (k === "clear") return clearSel();
-      if (k === "safet") { var cl = sel.filter(function (r) { return r.f.k === "claim"; }); if (!cl.length) return toast("Pick orders in \"Claim money\" first", true); return bulkTexts(cl); }
-      if (k === "filed") { var c2 = sel.filter(function (r) { return r.f.k === "claim"; }); if (!c2.length) return toast("Pick orders in \"Claim money\" first", true); var p = {}, by = me(), now = Date.now(); c2.forEach(function (r) { p[r.o] = { st: "filed", at: now, by: by }; }); clearSel(); return saveClaims(p, "✓ " + c2.length + " marked as filed"); }
+      if (k === "safet") { var cl = sel.filter(isSafe); if (!cl.length) return toast("Pick orders in \"SAFE-T claims\" first", true); return safetWizard(cl); }
+      if (k === "filed") { var c2 = sel.filter(isSafe); if (!c2.length) return toast("Pick orders in \"SAFE-T claims\" first", true); var p = {}, by = me(), now = Date.now(); c2.forEach(function (r) { p[r.o] = { st: "filed", at: now, by: by }; }); clearSel(); return saveClaims(p, "✓ " + c2.length + " marked as filed"); }
       if (k === "case") { var c3 = sel.filter(function (r) { return r.f.k === "late" || r.f.k === "short"; }); if (!c3.length) return toast("Pick Late payment or Less money orders", true); copy(caseText(c3), "✓ Case text copied"); var p3 = {}, n3 = Date.now(); c3.forEach(function (r) { p3[r.o] = { case: n3, by: me() }; }); return saveClaims(p3, "✓ Case text copied for " + c3.length + " orders · marked as raised"); }
       if (k === "assign") { var who = prompt("Assign " + sel.length + " orders to which employee?", S.who || ""); if (!who) return; var p4 = {}; sel.forEach(function (r) { p4[r.o] = { who: who.trim() }; }); clearSel(); return saveClaims(p4, "✓ " + sel.length + " orders assigned to " + who.trim()); }
       if (k === "xl") return csv(sel, "Payments_selected");
@@ -577,8 +628,8 @@
     panel.innerHTML = '<div id="pcRoot">' +
       '<div class="pc-top" id="pcTop"><div class="pc-seg" id="pcAcct"></div><span class="pc-sync"><i></i><span id="pcSyncTxt">Loading…</span></span><button class="pc-gh2" id="pcHelp" title="How to use">? How to use</button><button class="pc-gh2" id="pcWin" title="SAFE-T filing window">⚙ SAFE-T window</button><button class="pc-gh2" id="pcRetUp" title="Upload the Return Logs export from OMS Guru (Returns → Return Logs → Export)">⬆ OMS return log</button><input type="file" id="pcRetFile" accept=".csv,text/csv" hidden><button class="pc-gh2" id="pcRef">↻ Refresh</button></div>' +
       '<section class="pc-guide" id="pcGuide"><div class="pc-gh"><b>How to use</b><span>3 steps · every morning</span></div>' +
-      '<div class="pc-step"><i>1</i><div><b>Open "Claim money" first</b><span>Red days = deadline close. Do these before anything else.</span></div></div>' +
-      '<div class="pc-step"><i>2</i><div><b>Tick orders → Prepare SAFE-T</b><span>Copy the ready text, file it in Seller Central, then press "Mark filed".</span></div></div>' +
+      '<div class="pc-step"><i>1</i><div><b>Pick the account at the top of the page</b><span>Log in to the SAME account in Seller Central.</span></div></div>' +
+      '<div class="pc-step"><i>2</i><div><b>Press "Do SAFE-T claims"</b><span>One order at a time: open SAFE-T → claim form? file it · red 50-day message? press that.</span></div></div>' +
       '<div class="pc-step"><i>3</i><div><b>Then "Late payment"</b><span>Tick all → "Raise case" copies one Seller Support text per account.</span></div></div></section>' +
       '<div class="pc-sh"><span>Money overview</span><i></i></div>' +
       '<section class="pc-money" id="pcMoney"></section>' +
@@ -597,7 +648,7 @@
     io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }); }, { root: $("pcScroll") });
     more_io = new IntersectionObserver(function (e) { if (e[0].isIntersecting) more(); }, { root: $("pcScroll"), rootMargin: "300px" }); more_io.observe($("pcSent"));
     $("pcAcct").innerHTML = [["all", "All accounts"]].concat(ACC).map(function (a) { return '<button data-a="' + a[0] + '" class="' + (a[0] === S.acct ? "on" : "") + '">' + a[1] + "</button>"; }).join("");
-    $("pcAcct").onclick = function (e) { var b = e.target.closest("[data-a]"); if (!b) return; S.acct = b.dataset.a; Array.prototype.forEach.call($("pcAcct").children, function (x) { x.classList.toggle("on", x === b); }); clearSel(); load(); };
+    $("pcAcct").onclick = function (e) { var b = e.target.closest("[data-a]"); if (!b) return; S.acct = b.dataset.a; Array.prototype.forEach.call($("pcAcct").children, function (x) { x.classList.toggle("on", x === b); }); clearSel(); load(); try { window.dispatchEvent(new CustomEvent("aikm-pay-acct", { detail: S.acct })); } catch (er) {} };
     $("pcTiles").onclick = function (e) { var t = e.target.closest("[data-t]"); if (t) { S.tile = t.dataset.t; render(); } };
     var qt; $("pcQ").oninput = function (e) { clearTimeout(qt); qt = setTimeout(function () { S.q = e.target.value.trim().toLowerCase(); render(); }, 200); };
     $("pcShip").onchange = function (e) { S.ship = e.target.value; render(); };
@@ -614,7 +665,7 @@
     $("pcXl").onclick = function () { csv(S.list, "Payments_" + (S.acct === "all" ? "all" : acctOf(S.acct)[1].replace(/\s+/g, "_"))); };
     $("pcRef").onclick = function () { load(true); };
     $("pcChkAll").onclick = function () { var l = (S.rows || S.list).filter(function (r) { return r.f.k === "chk"; }); if (l.length) checkWizard(l); };
-    $("pcFileAll").onclick = function () { var l = S.list.filter(function (r) { return r.f.k === "claim"; }); if (l.length) fileWizard(l); };
+    $("pcFileAll").onclick = function () { var l = base().filter(isSafe); if (l.length) safetWizard(l); };
     $("pcRetUp").onclick = function () { $("pcRetFile").value = ""; $("pcRetFile").click(); };
     $("pcRetFile").onchange = function (e) { var f = e.target.files && e.target.files[0]; if (f) uploadReturnLog(f); };
     var hk = "aikm_pc_help", hOn = function () { try { return localStorage.getItem(hk) === "1"; } catch (e) { return false; } };
@@ -635,8 +686,8 @@
       var a = e.target.closest("[data-a]"), r = S.rows.find(function (x) { return x.o === id; });
       if (a && a.dataset.a === "case" && r) { copy(caseText([r]), "✓ Case text copied"); return saveClaims(mk(id, { case: Date.now(), by: me() }), "✓ Case text copied · marked as raised"); }
       if (a && a.dataset.a === "dmg" && r && !confirm("Item came back damaged, used or wrong?\nIt moves to \"Claim money\" so you can raise a SAFE-T claim.")) return;
-      if (a && a.dataset.a === "open" && r && r.f.k === "claim") return fileWizard([r]);
-      if (a && a.dataset.a === "chk" && r) return checkWizard([r]);
+      if (a && a.dataset.a === "open" && r && r.f.k === "claim") return safetWizard([r]);
+      if (a && a.dataset.a === "chk" && r) return safetWizard([r]);
       if (a && a.dataset.a === "dmg") return saveClaims(mk(id, { st: "dmg", at: Date.now(), cb: Date.now(), by: me() }), "✓ Added to claims");
       openDrawer(id);
     };
@@ -649,12 +700,24 @@
     loading = Promise.all([loadClaims(force)].concat(accts.map(function (a) { return loadAcct(a, force); }))).then(function () { loading = null; build(); whoOptions(); syncInfo(); render(); });
     return loading;
   }
+  /* FOLLOW THE PAGE ACCOUNT (owner 19 Dec 2026, "when we switch to a particular account it shows the details"):
+     the Amazon page's account switch (spapiCurrentAccount) picks the account here + in the 2 other views (event aikm-pay-acct). */
+  function pageAcct() { try { var a = spapiCurrentAccount; return ACC.some(function (x) { return x[0] === a; }) ? a : ""; } catch (e) { return ""; } }
+  var lastPage = "";
+  function followPage(force) {
+    var a = pageAcct(); if (!a || (a === lastPage && !force)) return; lastPage = a;
+    if (S.acct === a && !force) return; S.acct = a;
+    if ($("pcAcct")) { Array.prototype.forEach.call($("pcAcct").children, function (x) { x.classList.toggle("on", x.dataset.a === a); }); clearSel(); load(); }
+    try { window.dispatchEvent(new CustomEvent("aikm-pay-acct", { detail: a })); } catch (e) {}
+  }
+  window.aikmPayAcct = function () { return S.acct; };
+  setInterval(function () { followPage(false); }, 1500);
   function setup() {
     var bar = $("spapiRtabbar"), last = $("spapiRpanel-pricing"); if (!bar || !last || $("pcTab")) return !!$("pcTab");
     bar.insertAdjacentHTML("beforeend", '<button class="rtabbtn" id="pcTab" data-spapi-r="' + ID + '"><i class="ti ti-currency-rupee"></i>Payments &amp; Claims <span class="rtab-count" id="pcTabCnt" title="Claims + late payments">·</span></button>');
     last.insertAdjacentHTML("afterend", '<div class="rpanel" id="spapiRpanel-' + ID + '"></div>');
     var built = false, sw = window.switchSpapiSubtabKpi;
-    window.switchSpapiSubtabKpi = function (n) { sw.apply(this, arguments); if (n === ID) { if (!built) { built = true; shell(); } load(); } syncSel && $("pcBulk") && syncSel(); };
+    window.switchSpapiSubtabKpi = function (n) { sw.apply(this, arguments); if (n === ID) { if (!built) { built = true; var pa = pageAcct(); if (pa) { S.acct = pa; lastPage = pa; } shell(); } load(); } syncSel && $("pcBulk") && syncSel(); };
     var qs = new URLSearchParams(location.search); if (qs.get("tab") === ID) setTimeout(function () { window.switchSpapiSubtabKpi(ID); }, 600);
     return true;
   }

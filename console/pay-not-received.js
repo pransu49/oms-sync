@@ -22,6 +22,9 @@
   function toast(m, bad) { if (typeof spToast === "function") spToast(m, bad); }
   function me() { try { var u = firebase.auth && firebase.auth().currentUser; return u && u.email ? u.email.split("@")[0] : ""; } catch (e) { return ""; } }
   function acctOf(k) { var A = api() ? api().ACC : []; return A.find(function (a) { return a[0] === k; }) || [k, k, "#14213D"]; }
+  /* follow the page / Payments account (owner 19 Dec 2026) */
+  (function () { var a0 = window.aikmPayAcct && window.aikmPayAcct(); if (a0) S.acct = a0;
+    window.addEventListener("aikm-pay-acct", function (e) { S.acct = e.detail || "all"; if (S.sel) S.sel.clear(); try { build(); drawHero(); if (S.on) render(); } catch (er) {} }); })();
   function accts() { var A = api().ACC.map(function (a) { return a[0]; }); return S.acct === "all" ? A : [S.acct]; }
 
   var css = "#pnrRoot{display:none}#pcRoot.pnr-on>*:not(.rn-sw):not(#pnrRoot):not(.pc-top){display:none!important}#pcRoot.pnr-on .pc-top>*:not(.rn-sw){display:none!important}#pcRoot.pnr-on #pnrRoot{display:block}body.pnr-open #pcBulk{display:none!important}" +

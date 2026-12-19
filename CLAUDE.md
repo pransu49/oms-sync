@@ -275,6 +275,11 @@
   form): the page no longer assumes `auto`. Every refunded + not-returned order without a staff mark = `chk` "Check SAFE-T" (no 3-day cut-off;
   "check by <date>" only inside the 3 days). `auto` ONLY when staff pressed "50-day message" (c.sf auto); "Eligible" = claim, deadline = the
   later of refund + 3 d and the check time + 3 d (never instantly "missed"). Return-not-received `auto` group also needs c.sf auto.
+  SIMPLE SAFE-T + ACCOUNT LINK (owner 19 Dec 2026, "too confusing, link with every account"): `chk` + `claim` = ONE tile "SAFE-T claims" (`safet`,
+  isSafe(), default tile) + ONE gold button "Do SAFE-T claims · N · <account>" -> `safetWizard()` (old checkWizard / fileWizard kept, unused):
+  ① open SAFE-T (order ID copied) ② "Claim form" -> claim text copied + "Filed" (c.sf elig + st filed) / "Red 50-day message" (sf auto) / Skip /
+  Not a claim. The tab FOLLOWS the Amazon page account (spapiCurrentAccount, checked every 1.5 s) and tells the Return-not-received + Payment-
+  not-received views by window event `aikm-pay-acct` (window.aikmPayAcct() for their first draw). "All accounts" chip still works. 0 Firebase.
   3-DAY SAFE-T CHECK (owner 19 Dec 2026, "some cases are eligible for SAFE-T, must be filed within 3 days from refund"): there is no API for the
   SAFE-T page's message, so staff read it: refunded + item not back + refund < 3 days (and no staff mark) = status `chk` "Check SAFE-T now"
   (Needs your action). `checkWizard()` in pay-claims.js (header "🔎 Check N refunds on SAFE-T", row "Check SAFE-T" / "Re-check" on auto rows):

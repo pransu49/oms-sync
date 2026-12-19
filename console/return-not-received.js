@@ -73,6 +73,9 @@
       LIVE.rec = d[1].exists ? d[1].data().m || {} : {}; LIVE.at = Date.now(); LIVE.omsAt = d[0].exists && d[0].data().at && d[0].data().at.toMillis ? d[0].data().at.toMillis() : 0;
     }).catch(function (e) { console.warn("Return not received: live OMS status", e); });
   }
+  /* follow the page / Payments account (owner 19 Dec 2026) */
+  (function () { var a0 = window.aikmPayAcct && window.aikmPayAcct(); if (a0) S.acct = a0;
+    window.addEventListener("aikm-pay-acct", function (e) { S.acct = e.detail || "all"; if (S.sel) S.sel.clear(); try { build(); drawHero(); if (S.on) render(); } catch (er) {} }); })();
   function accts() { var A = api().ACC.map(function (a) { return a[0]; }); return S.acct === "all" ? A : [S.acct]; }
   function load(force) {
     var P = api(); if (!P) return Promise.resolve();
