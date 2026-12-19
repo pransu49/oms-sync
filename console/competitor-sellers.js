@@ -59,24 +59,40 @@
     "#csBox .cs-x{all:unset;cursor:pointer;margin-left:auto;width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.08);font-size:18px}" +
     "#csBox .cs-k{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin:16px 24px 0;background:#fff;border:1px solid #E7E1D3;border-radius:12px}" +
     "#csBox .cs-k div{padding:12px 16px;border-right:1px solid #EFE9DB}#csBox .cs-k div:last-child{border:0}" +
-    "#csBox .cs-k b{display:block;font:700 22px Lexend,Inter,sans-serif}#csBox .cs-k span{font-size:11.5px;color:#6B7280}" +
+    "#csBox .cs-k b{display:block;font:700 24px Lexend,Inter,sans-serif;letter-spacing:-.01em}#csBox .cs-k span{font-size:12px;color:#6B7280}#csBox .cs-k div{padding:14px 20px}" +
     "#csBox .cs-t{display:flex;gap:8px;align-items:center;padding:14px 24px;flex-wrap:wrap}" +
     "#csBox .cs-t input{height:36px;border:1.33px solid #E7E1D3;border-radius:9px;padding:0 12px;width:280px;font:13px Inter,sans-serif;background:#fff}" +
     "#csBox .cs-c{all:unset;cursor:pointer;height:36px;padding:0 14px;border-radius:9px;border:1.33px solid #E7E1D3;background:#fff;font:600 12.5px Inter,sans-serif;display:inline-flex;align-items:center;gap:7px}" +
     "#csBox .cs-c.on{background:" + NV + ";border-color:" + NV + ";color:#fff}#csBox .cs-c i{font-style:normal;background:#F4EEDF;color:" + NV + ";border-radius:10px;padding:1px 7px;font-size:11px}" +
     "#csBox .cs-c.on i{background:" + GD + "}#csBox .cs-dl{margin-left:auto}" +
     "#csBox .cs-s{overflow:auto;padding:0 24px 22px}" +
-    "#csBox table{width:100%;border-collapse:separate;border-spacing:0;background:#fff;border:1px solid #E7E1D3;border-radius:12px;overflow:hidden}" +
-    "#csBox th{position:sticky;top:0;background:#F7F3EA;text-align:left;font:600 11px Inter,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:#6B7280;padding:10px 12px;border-bottom:1px solid #E7E1D3}" +
-    "#csBox td{padding:11px 12px;border-bottom:1px solid #F1ECE0;vertical-align:top}" +
+    /* owner 19 Dec 2026 "more clear and premium, properly aligned": fixed columns, centred numbers, product list = own sub-table */
+    "#csBox table.cs-m{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;background:#fff;border:1px solid #E7E1D3;border-radius:12px;overflow:hidden}" +
+    "#csBox .cs-m th{position:sticky;top:0;z-index:2;background:#F7F3EA;font:600 10.5px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#6B7280;padding:12px 14px;border-bottom:1px solid #E7E1D3;text-align:center;white-space:nowrap}" +
+    "#csBox .cs-m th:first-child{text-align:left}" +
+    "#csBox .cs-m>tbody>tr>td{padding:14px;border-bottom:1px solid #F1ECE0;vertical-align:middle;text-align:center}" +
+    "#csBox .cs-m>tbody>tr>td:first-child{text-align:left}" +
     "#csBox th.srt{cursor:pointer;user-select:none}#csBox th.srt:hover{color:" + NV + "}#csBox th.srt.on{color:" + NV + ";background:#F1E8D2}" +
-    "#csBox tr.sr{cursor:pointer}#csBox tr.sr:hover td{background:#FFFCF5}" +
-    "#csBox .nm{font-weight:600}#csBox .id{font:11.5px ui-monospace,monospace;color:#8B909B}" +
-    "#csBox .lk{color:#1D4ED8;text-decoration:none;font-size:12px;margin-right:10px}#csBox .ed{all:unset;cursor:pointer;font-size:12px;color:#8B6B22}" +
-    "#csBox .pl{display:inline-block;padding:2px 9px;border-radius:999px;font:600 11.5px Inter,sans-serif}" +
-    "#csBox .red{background:#FEE4E2;color:#B42318}#csBox .grn{background:#DCFCE7;color:#166534}#csBox .gry{background:#F1F0EC;color:#6B7280}#csBox .gld{background:#F4EEDF;color:#7A5B17}" +
-    "#csBox tr.sub td{background:#FCFAF5;padding:0}#csBox .il{width:100%;border:0;border-radius:0}#csBox .il td{padding:8px 12px 8px 36px;font-size:12.5px;border-bottom:1px solid #F1ECE0}" +
-    "#csBox .num{text-align:right;white-space:nowrap}#csBox .empty{padding:40px;text-align:center;color:#8B909B}";
+    "#csBox tr.sr{cursor:pointer;transition:background .12s}#csBox tr.sr:hover>td{background:#FFFCF5}" +
+    "#csBox tr.sr.op>td{background:#FFF9EC;border-bottom-color:transparent}#csBox tr.sr.op>td:first-child{box-shadow:inset 3px 0 0 " + GD + "}" +
+    "#csBox .sl{display:flex;gap:12px;align-items:flex-start}#csBox .cv{flex:0 0 22px;height:22px;border-radius:6px;background:#F4EEDF;color:#7A5B17;display:flex;align-items:center;justify-content:center;font-size:11px;margin-top:1px;transition:transform .15s}" +
+    "#csBox tr.op .cv{transform:rotate(90deg);background:" + NV + ";color:#fff}" +
+    "#csBox .nm{font:600 14px Inter,sans-serif;color:" + NV + ";line-height:1.3}#csBox .id{font:11px ui-monospace,monospace;color:#8B909B;margin-top:2px}" +
+    "#csBox .acts{display:flex;gap:14px;margin-top:6px}#csBox .lk{color:#1D4ED8;text-decoration:none;font-size:12px}#csBox .lk:hover{text-decoration:underline}#csBox .ed{all:unset;cursor:pointer;font-size:12px;color:#8B6B22}" +
+    "#csBox .big{font:700 16px Lexend,Inter,sans-serif;color:" + NV + "}" +
+    "#csBox .pl{display:inline-block;min-width:34px;padding:3px 10px;border-radius:999px;font:600 12px Inter,sans-serif;text-align:center;box-sizing:border-box}" +
+    "#csBox .red{background:#FEE4E2;color:#B42318}#csBox .grn{background:#DCFCE7;color:#166534}#csBox .gry{background:#F1F0EC;color:#8B909B}#csBox .gld{background:#F4EEDF;color:#7A5B17}" +
+    "#csBox tr.sub>td{background:#FFF9EC;padding:0 14px 16px 48px;border-bottom:1px solid #E7E1D3;text-align:left}" +
+    "#csBox .ilw{background:#fff;border:1px solid #EADFC6;border-radius:10px;overflow:hidden}" +
+    "#csBox table.il{width:100%;table-layout:fixed;border-collapse:collapse}" +
+    "#csBox .il th{background:#FBF6EA;font:600 10px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#8B909B;padding:9px 12px;text-align:center;border-bottom:1px solid #EFE6D0}" +
+    "#csBox .il th:first-child,#csBox .il td:first-child{text-align:left}" +
+    "#csBox .il td{padding:9px 12px;font-size:12.5px;border-bottom:1px solid #F4EEE0;text-align:center;vertical-align:middle}#csBox .il tr:last-child td{border-bottom:0}" +
+    "#csBox .il tr:nth-child(even) td{background:#FDFBF6}" +
+    "#csBox .pn{font-weight:500;color:" + NV + ";white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#csBox .il .lk{font:11px ui-monospace,monospace}" +
+    "#csBox .pr{font:600 13px Inter,sans-serif;color:" + NV + "}#csBox .sm{display:block;font-size:10.5px;color:#8B909B;margin-top:1px}" +
+    "#csBox .more{padding:9px 12px;font-size:12px;color:#8B909B;text-align:center;background:#FBF6EA}" +
+    "#csBox .empty{padding:40px;text-align:center;color:#8B909B}";
 
   function shell() {
     if ($("csModal")) return;
@@ -119,31 +135,39 @@
       ch("cheap", "Cheaper than us", R.filter(function (s) { return s.cheaper; }).length) + ch("fast", "FBA / Prime", R.filter(function (s) { return s.fast; }).length);
     if (!D.nP) { $("csS").innerHTML = '<div class="empty">Competitor prices are still loading for this account — open this again in a few seconds.</div>'; return; }
     var body = list.slice(0, 300).map(function (s) {
-      var gap = s.avg == null ? '<span class="pl gry">—</span>' : s.avg < -0.5 ? '<span class="pl red">₹' + Math.round(-s.avg) + " cheaper</span>" : s.avg > 0.5 ? '<span class="pl grn">₹' + Math.round(s.avg) + " costlier</span>" : '<span class="pl gry">same</span>';
-      var h = '<tr class="sr" data-id="' + esc(s.id) + '"><td><div class="nm">' + (open[s.id] ? "▾ " : "▸ ") + esc(s.name || "Name not saved") + '</div><div class="id">' + esc(s.id) + "</div>" +
-        '<a class="lk" target="_blank" rel="noopener" href="https://www.amazon.in/sp?seller=' + encodeURIComponent(s.id) + '">Open storefront ↗</a><button type="button" class="ed" data-ed="' + esc(s.id) + '">✎ ' + (s.name ? "Rename" : "Save name") + "</button></td>" +
-        '<td class="num"><b>' + s.n + "</b></td>" +
-        '<td class="num">' + (s.bb ? '<span class="pl red">' + s.bb + "</span>" : '<span class="pl gry">0</span>') + "</td>" +
-        '<td class="num">' + (s.cheaper ? '<span class="pl red">' + s.cheaper + "</span>" : '<span class="pl gry">0</span>') + "</td>" +
-        '<td class="num">' + gap + "</td>" +
-        '<td class="num">' + (s.fast ? '<span class="pl gld">' + s.fastP + "%</span>" : '<span class="pl gry">0%</span>') + "</td>" +
-        '<td class="num">' + (s.fb != null ? s.fb + "%" : "—") + "</td></tr>";
-      if (open[s.id]) {
-        h += '<tr class="sub"><td colspan="7"><table class="il">' + s.list.slice().sort(function (a, b) { var ga = a.ours == null ? -1e9 : a.ours - a.their, gb = b.ours == null ? -1e9 : b.ours - b.their; return (b.bb - a.bb) || (gb - ga); }).map(function (x) {
-          var d = x.ours == null ? "" : x.their < x.ours - 0.5 ? '<span class="pl red">₹' + Math.round(x.ours - x.their) + " below us</span>" : x.their > x.ours + 0.5 ? '<span class="pl grn">₹' + Math.round(x.their - x.ours) + " above us</span>" : '<span class="pl gry">same price</span>';
-          return "<tr><td>" + esc((x.name || "").slice(0, 80) || x.asin) + '<div class="id"><a class="lk" target="_blank" rel="noopener" href="https://www.amazon.in/dp/' + esc(x.asin) + '">' + esc(x.asin) + "</a></div></td>" +
-            '<td class="num">Them ' + rs(x.their) + (x.fba ? ' <span class="pl gld">FBA</span>' : x.prime ? ' <span class="pl gld">Prime</span>' : "") + (x.h ? ' <span class="id">' + Math.round(x.h / 24) + "d</span>" : "") + "</td>" +
-            '<td class="num">Us ' + (x.ours == null ? '<span class="pl gry">not selling</span>' : rs(x.ours)) + "</td><td class=\"num\">" + d + "</td>" +
-            '<td class="num">' + (x.bb ? '<span class="pl red">Has Buy Box</span>' : x.ourBB ? '<span class="pl grn">We hold it</span>' : "") + "</td></tr>";
-        }).join("") + "</table></td></tr>";
+      var gap = s.avg == null ? '<span class="pl gry">—</span>' : s.avg < -0.5 ? '<span class="pl red">₹' + Math.round(-s.avg) + " cheaper</span>" : s.avg > 0.5 ? '<span class="pl grn">₹' + Math.round(s.avg) + " costlier</span>" : '<span class="pl gry">Same</span>';
+      var op = !!open[s.id];
+      var h = '<tr class="sr' + (op ? " op" : "") + '" data-id="' + esc(s.id) + '"><td><div class="sl"><span class="cv">▸</span><div style="min-width:0">' +
+        '<div class="nm">' + esc(s.name || "Name not saved") + '</div><div class="id">' + esc(s.id) + "</div>" +
+        '<div class="acts"><a class="lk" target="_blank" rel="noopener" href="https://www.amazon.in/sp?seller=' + encodeURIComponent(s.id) + '">Open storefront ↗</a><button type="button" class="ed" data-ed="' + esc(s.id) + '">✎ ' + (s.name ? "Rename" : "Save name") + "</button></div></div></div></td>" +
+        '<td><span class="big">' + s.n + "</span></td>" +
+        "<td>" + (s.bb ? '<span class="pl red">' + s.bb + "</span>" : '<span class="pl gry">0</span>') + "</td>" +
+        "<td>" + (s.cheaper ? '<span class="pl red">' + s.cheaper + "</span>" : '<span class="pl gry">0</span>') + "</td>" +
+        "<td>" + gap + "</td>" +
+        "<td>" + (s.fast ? '<span class="pl gld">' + s.fastP + "%</span>" : '<span class="pl gry">0%</span>') + "</td>" +
+        "<td>" + (s.fb != null ? '<span class="pl ' + (s.fb >= 90 ? "grn" : s.fb >= 70 ? "gld" : "red") + '">' + s.fb + "%</span>" : '<span class="pl gry">—</span>') + "</td></tr>";
+      if (op) {
+        var L2 = s.list.slice().sort(function (a, b) { var ga = a.ours == null ? -1e9 : a.ours - a.their, gb = b.ours == null ? -1e9 : b.ours - b.their; return (b.bb - a.bb) || (gb - ga); });
+        h += '<tr class="sub"><td colspan="7"><div class="ilw"><table class="il"><colgroup><col><col style="width:150px"><col style="width:130px"><col style="width:150px"><col style="width:140px"></colgroup>' +
+          "<thead><tr><th>Product</th><th>Their price</th><th>Our price</th><th>Difference</th><th>Buy Box</th></tr></thead><tbody>" +
+          L2.slice(0, 200).map(function (x) {
+            var d = x.ours == null ? '<span class="pl gry">—</span>' : x.their < x.ours - 0.5 ? '<span class="pl red">₹' + Math.round(x.ours - x.their) + " below us</span>" : x.their > x.ours + 0.5 ? '<span class="pl grn">₹' + Math.round(x.their - x.ours) + " above us</span>" : '<span class="pl gry">Same</span>';
+            var tag = [x.fba ? "FBA" : x.prime ? "Prime" : "", x.h ? "ships in " + Math.max(1, Math.round(x.h / 24)) + "d" : ""].filter(Boolean).join(" · ");
+            return '<tr><td><div class="pn" title="' + esc(x.name || "") + '">' + esc(x.name || x.asin) + '</div><a class="lk" target="_blank" rel="noopener" href="https://www.amazon.in/dp/' + esc(x.asin) + '">' + esc(x.asin) + "</a></td>" +
+              '<td><span class="pr">' + rs(x.their) + "</span>" + (tag ? '<span class="sm">' + tag + "</span>" : "") + "</td>" +
+              "<td>" + (x.ours == null ? '<span class="pl gry">Not selling</span>' : '<span class="pr">' + rs(x.ours) + "</span>") + "</td>" +
+              "<td>" + d + "</td>" +
+              "<td>" + (x.bb ? '<span class="pl red">They have it</span>' : x.ourBB ? '<span class="pl grn">We have it</span>' : '<span class="pl gry">Other</span>') + "</td></tr>";
+          }).join("") + "</tbody></table>" + (L2.length > 200 ? '<div class="more">Showing 200 of ' + L2.length + " — download Excel for all</div>" : "") + "</div></td></tr>";
       }
       return h;
     }).join("");
-    var th = function (k, t, cl) { return '<th class="' + (cl || "") + ' srt' + (sk === k ? " on" : "") + '" data-sk="' + k + '" title="Click to sort">' + t + (sk === k ? (sd < 0 ? " ▼" : " ▲") : "") + "</th>"; };
-    $("csS").innerHTML = '<table><thead><tr>' + th("name", "Seller") + th("n", "Our products they sell", "num") + th("bb", "Buy Boxes they hold", "num") + th("cheaper", "Cheaper than us on", "num") +
-      th("gap", "Avg price vs us (incl. ship)", "num") + th("fast", "FBA / Prime", "num") + th("fb", "Rating", "num") + '</tr></thead><tbody>' +
+    var th = function (k, t) { return '<th class="srt' + (sk === k ? " on" : "") + '" data-sk="' + k + '" title="Click to sort">' + t + (sk === k ? (sd < 0 ? " ▼" : " ▲") : "") + "</th>"; };
+    $("csS").innerHTML = '<table class="cs-m"><colgroup><col><col style="width:150px"><col style="width:150px"><col style="width:150px"><col style="width:180px"><col style="width:120px"><col style="width:110px"></colgroup>' +
+      "<thead><tr>" + th("name", "Seller") + th("n", "Our products") + th("bb", "Buy Boxes held") + th("cheaper", "Cheaper than us") +
+      th("gap", "Avg vs us (incl. ship)") + th("fast", "FBA / Prime") + th("fb", "Rating") + "</tr></thead><tbody>" +
       (body || '<tr><td colspan="7" class="empty">No seller in this filter.</td></tr>') + "</tbody></table>" +
-      (list.length > 300 ? '<div class="sub" style="padding:10px;color:#8B909B">Showing top 300 of ' + list.length + " — use search.</div>" : "");
+      (list.length > 300 ? '<div class="empty" style="padding:12px">Showing top 300 of ' + list.length + " — use search.</div>" : "");
   }
   function dl() {
     var D = build(), q2 = function (v) { v = v == null ? "" : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };

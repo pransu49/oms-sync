@@ -864,6 +864,6 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   `console/competitor-sellers.js`, loader block `aikmCompSellersJs` in amazon-name-search.js (after MERGED TABS - keep it). 3rd button "Competitor sellers"
   in the Competitor Pricing switch row (`.mg-sw`, data-cs, added inside MERGED TABS; count window.__csN every 15 s) -> pop-up: per seller ID (our 5
   accounts left out via isMineOfferKpi / MY_SELLER_IDS) products shared, Buy Boxes held, cheaper than us, avg landed gap, FBA/Prime %, rating;
-  row click = product list (their vs our landed price; Buy Box holders, then biggest undercut first); every column header sorts, highest first (owner 19 Dec 2026 "highest on top for all"; default = products shared, click again = lowest first); storefront link amazon.in/sp?seller=ID; "Save name" = page's editSpapiSellerName
+  row click = product list (their vs our landed price; Buy Box holders, then biggest undercut first); every column header sorts, highest first (owner 19 Dec 2026 "highest on top for all"; default = products shared, click again = lowest first); storefront link amazon.in/sp?seller=ID; LOOK (owner 19 Dec 2026 "more clear and premium, properly aligned"): fixed column widths (colgroup), centred numbers, open seller row gold-edged, its products = own sub-table (Product / Their price / Our price / Difference / Buy Box); "Save name" = page's editSpapiSellerName
   (aikm_admin/spapiSellerNames); CSV. Data = open account's spapiPricingRaw. 0 Firebase reads (1 write per name saved).
 
