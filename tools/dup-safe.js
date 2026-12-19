@@ -13,6 +13,9 @@ const ACCTS = ['sastastore', 'praso', 'vishal', 'munda', 'aikm'];
     if (u > 0) { cancel.push(d.ref); per[x.account] = (per[x.account] || 0) + 1; } });
   for (let i = 0; i < cancel.length; i += 400) { const b = main.batch();
     cancel.slice(i, i + 400).forEach((r) => b.set(r, { status: 'cancelled', cancelledAt: Date.now(), cancelNote: 'owner safe mode: listing sold in 30 days' }, { merge: true })); await b.commit(); }
+  const gone = {}; let gu = 0, gn = 0; q.forEach((d) => { const x = d.data(); if (x.status !== 'applied') return; const u = ((AX[x.account] || {})[x.asin] || [])[4] || 0;
+    if (u > 0) { gn++; gu += u; gone[x.account] = (gone[x.account] || 0) + 1; } });
+  console.log(`ALREADY DELETED that sold in 30d: ${gn} listings, ${gu} units, ${JSON.stringify(gone)}`);
   console.log(`Before: ${JSON.stringify(st)}`);
   console.log(`CANCELLED ${cancel.length} (sold in 30d): ${JSON.stringify(per)}. Still to delete (no sale): ${(st.pending || 0) - cancel.length}`);
 })().catch((e) => { console.error(e); process.exit(1); });
