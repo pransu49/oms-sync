@@ -858,7 +858,9 @@
   }
   var RULES = [
     [/volumetric|group id|catalog id|meesho id|variation|parent sku|\bean\b|barcode|gtin|\bupc\b|size chart|video/, function () { return ""; }],
-    [/wrong|defective/, function (x) { return priceInfo(x.p, x.d).v; }],
+    // Meesho changed this column (error file 19 Dec 2026): it is now "Wrong/Defective Return DISCOUNT (₹)" - an optional discount that must be
+    // <= 30% of the Meesho price. Old templates had "Wrong/Defective Return PRICE". Discount column -> left empty (optional, no extra discount).
+    [/wrong|defective/, function (x) { return /discount/.test(x.h) ? "" : priceInfo(x.p, x.d).v; }],
     [/\bmrp\b|maximum retail/, function (x) { var m = mrpOf(x.p, x.d); return m ? Math.round(m) : ""; }],
     [/price/, function (x) { var i = priceInfo(x.p, x.d); return { v: i.v, was: i.was, low: i.low }; }],
     [/\bgst\b/, function (x) { return gstOf(x.p); }],
@@ -1009,6 +1011,10 @@
     var out = [], cp = cPriceC(), cm = cMrpC(), P = cp ? parseFloat(r.vals[cp.idx].v) : NaN, M = cm ? parseFloat(r.vals[cm.idx].v) : NaN;
     if (!(P > 0) && cp) out.push("No price");
     if (P > 0 && M > 0 && M < P * 1.1 - 0.001) out.push("MRP must be 10% above price — price max ₹" + Math.floor(M / 1.1) + " for MRP ₹" + M);
+    tpl.cols.filter(function (c) { return /wrong|defective/i.test(c.head) && /discount/i.test(c.head); }).forEach(function (c) {
+      var dv = parseFloat(r.vals[c.idx].v);
+      if (dv > 0 && P > 0 && dv > P * 0.3 + 0.001) out.push("Wrong/Defective discount must be ≤ 30% of price (max ₹" + Math.floor(P * 0.3) + ") - or leave it empty");
+    });
     var lw = learnedWords();
     if (lw.length) tpl.cols.filter(function (c) { return /brand/i.test(c.head); }).forEach(function (c) {
       var v = String(r.vals[c.idx].v || "").toLowerCase(), hit = lw.filter(function (w) { return w.length > 2 && new RegExp("\\b" + w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b").test(v); })[0];
@@ -1182,7 +1188,7 @@
         (tpl.fcols || []).forEach(function (c) {
           var h = c.head.toLowerCase(), val = "";
           if (/importer/.test(h)) { var ctry = cCountry ? r.vals[cCountry.idx].v : "India"; val = /^india$/i.test(ctry) ? "Not Required" : ""; }
-          else if (/wrong|defective/.test(h)) { var pr = cPrice ? parseFloat(r.vals[cPrice.idx].v) : NaN; val = pr > 7 ? String(Math.round((pr - 7) * 100) / 100) : ""; }
+          else if (/wrong|defective/.test(h) && !/discount/.test(h)) { var pr = cPrice ? parseFloat(r.vals[cPrice.idx].v) : NaN; val = pr > 7 ? String(Math.round((pr - 7) * 100) / 100) : ""; }
           else return;
           if (val !== "" && setCell(doc, sd, rows, tpl.start + i, c.idx, val, /importer/.test(h), true)) wroteF = true;
         });
