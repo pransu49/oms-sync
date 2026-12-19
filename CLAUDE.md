@@ -847,3 +847,10 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   API pill + top search stay. A NEW header button must be added to MENUS there. 0 Firebase.
 - **Add ASIN box: joined ASINs + links** (owner 19 Dec 2026, toast "Not an ASIN, barcode or price: B07D6T3BSMB0052Q3KYK"): `parse()` in the Add ASIN
   per-ASIN price block splits a token made only of joined ASINs (B0 + 8 chars each) into separate ASINs and takes the ASIN out of Amazon /dp/ links. 0 Firebase.
+- **ONE ASIN = ONE ACCOUNT** (owner 19 Dec 2026, "too many duplicate listings - 1 listing on 1 of our accounts only, prices chase"): check `dup-diag.yml`
+  (read-only, 5 main reads) found 499 ASINs in stock on 2+ of our accounts (571 extra listings) + 160 ASINs with 2+ SKUs in one account; almost all
+  made by the RELIST robot (our 2nd offer is hidden behind our other account -> "not selling" -> relist; sales rules saw no sales because the other
+  account got them). Now: relist robot skips an ASIN when another of OUR sellers (OUR_SELLER_IDS) has an offer on it (`otherOurs`, 0 reads, log
+  "NOT relisted - same ASIN live on another of our accounts"); Add ASIN robot refuses an ASIN in stock on another account -> status `other_account`
+  (`otherAccountsWith()`, main listingIndex x4 with fieldMask skus, once per run only when requests wait). Cleanup of existing duplicates = owner decision.
+

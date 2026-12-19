@@ -1720,7 +1720,12 @@ async function runRelistRobot(sellerId) {
   const inv = Object.values(SNAP.inventory).filter((i) => i && i.account === ACCOUNT_LABEL && i.sku && i.asin && reportSkus.has(i.sku) && !isUserDeleted(i.sku));
   const eligible = inv.filter((i) => (i.fulfillmentChannel || 'DEFAULT') === 'DEFAULT' && (i.quantity || 0) > 0 && i.price > 0);
   const checked = eligible.filter((i) => relistFresh.has(i.asin));
-  const isNot = (i) => { const o = relistFresh.get(i.asin) || []; return o.length > 0 && !o.some((x) => x.isMine) && !pricedOut(i, o); };
+  // ONE ASIN = ONE ACCOUNT (owner 19 Dec 2026, "1 listing to 1 of our account only - prices chase"): if another of OUR accounts has a
+  // live offer on the ASIN, this account is the duplicate - never relist it (Amazon hides our 2nd offer, so it looked "not selling"
+  // and was relisted again and again; sales rules saw no sales here because the other account got them). 0 extra reads.
+  const otherOurs = (asin) => { const o = (relistFresh.get(asin) || []).find((x) => !x.isMine && x.sellerId && OUR_SELLER_IDS.has(x.sellerId)); return o ? o.sellerId : null; };
+  const dupSkip = [];
+  const isNot = (i) => { const o = relistFresh.get(i.asin) || []; if (otherOurs(i.asin)) { dupSkip.push(i); return false; } return o.length > 0 && !o.some((x) => x.isMine) && !pricedOut(i, o); };
   const notSelling = checked.filter(isNot);
   console.log(`Relist robot: ${eligible.length} in-stock self-ship listings, ${checked.length} with fresh offers, ${notSelling.length} not selling.`);
   const breaker = checked.length >= 10 && notSelling.length / checked.length >= RELIST_BREAKER;
@@ -1739,6 +1744,7 @@ async function runRelistRobot(sellerId) {
   if (RELIST_SALES_RULES) eligible.forEach((i) => {
     if (taken.has(i.asin) || resting(i)) return;
     if (NO_BUYABLE.has(i.asin)) { noBuy.push(i); return; }   // Amazon shows no seller at all - a relist can't fix it
+    if (otherOurs(i.asin)) { if (!dupSkip.includes(i)) dupSkip.push(i); return; }   // sold by our other account - not a reason to relist here
     const s2 = sales[i.asin] || { last: Infinity, mid: 0 };
     if (s2.last >= 7 && s2.mid >= 4) rule1.push({ i, reason: 'sales_stopped_7d', minAge: 7, last: s2.last });
     else if (s2.last >= 30) rule3.push({ i, reason: 'no_sales_30d', minAge: 30, last: s2.last });
@@ -1747,12 +1753,13 @@ async function runRelistRobot(sellerId) {
   const salesReady = rule1.concat(rule3).slice(0, RELIST_SALES_MAX_PER_RUN);
   ready.push(...salesReady);
   if (noBuy.length) console.log(`Relist robot: ${noBuy.length} listing(s) skipped - Amazon shows NO buyable offer from any seller (blocked / gated product).`);
+  if (dupSkip.length) console.log(`Relist robot: ${dupSkip.length} listing(s) NOT relisted - the same ASIN is live on another of our accounts (1 ASIN = 1 account).`);
   console.log(`Relist robot: ${ready.length - salesReady.length} not-selling ready; sales rules: ${rule1.length} stopped selling (7 days), ${rule3.length} no sale 30+ days -> ${salesReady.length} this run.`);
   // quota (12 Nov 2026): the same "still stuck" note (no price, blocked, skipped...) for the same ASIN is saved to the
   // log at most once a day - the page still shows the latest one from the snapshot. Real actions are always logged.
   st.logged = st.logged || {};
   Object.keys(st.logged).forEach((k) => { if (now - st.logged[k] > 864e5) delete st.logged[k]; });
-  const REPEAT = /^(price_issue|blocked|buyable|failed|gone|bb_skip|learn_war|no_buyable)$/;
+  const REPEAT = /^(price_issue|blocked|buyable|failed|gone|bb_skip|learn_war|no_buyable|other_account)$/;
   const log = (i, rec) => {
     const doc = { account: ACCOUNT_LABEL, asin: i.asin, name: i.name || '', oldSku: i.sku, price: i.price, mrp: i.mrp || null, qty: i.quantity, at: Date.now(), ...rec };
     snapPatch('pricing', `${ACCOUNT_LABEL}_${sidSafe(i.asin)}`, { relist: doc });
@@ -2831,6 +2838,19 @@ async function brandApproved(brand) {
   return l.some((k) => k === b || (k.length >= 4 && b.startsWith(k)) || (b.length >= 4 && k.startsWith(b)));
 }
 
+// In-stock ASINs of our OTHER accounts (main listingIndex skus {a, q}); read once per run, only when Add ASIN requests wait (4 main reads).
+let OTHER_ACC_ASINS = null;
+async function otherAccountsWith(asin) {
+  if (!OTHER_ACC_ASINS) {
+    OTHER_ACC_ASINS = {};
+    try {
+      const accs = ['sastastore', 'praso', 'vishal', 'munda', 'aikm'].filter((a) => a !== ACCOUNT_LABEL);
+      const docs = await dbMain.getAll(...accs.map((a) => dbMain.collection('listingIndex').doc(a)), { fieldMask: ['skus'] });
+      docs.forEach((d, k) => { Object.values((d.exists && d.data().skus) || {}).forEach((v) => { if (v && v.a && (v.q || 0) > 0) (OTHER_ACC_ASINS[v.a] = OTHER_ACC_ASINS[v.a] || new Set()).add(accs[k]); }); });
+    } catch (e) { console.warn('Add ASIN: other-account check skipped:', e.message || e); }
+  }
+  return [...(OTHER_ACC_ASINS[asin] || [])];
+}
 async function applyAddAsinRequests(sellerId) {
   // owner 15 Dec 2026: Approved brands removed - requests the robot stopped as "brand_not_approved" go back to waiting.
   // Runs only until 18 Dec 2026 (1-2 reads per run, then never again).
@@ -2866,6 +2886,9 @@ async function applyAddAsinRequests(sellerId) {
         lotsHit = await mapByBarcode(asin, barcode);
       }
       if (!/^[A-Z0-9]{10}$/.test(asin)) { await done({ status: 'failed', error: 'Not a valid ASIN (10 letters/digits) or barcode (8, 12, 13 or 14 digits).' }); continue; }
+      // ONE ASIN = ONE ACCOUNT (owner 19 Dec 2026): never list an ASIN that is in stock on another of our accounts.
+      { const on = await otherAccountsWith(asin);
+        if (on.length) { await done({ status: 'other_account', otherAccount: on.join(', '), error: `Already in stock on our ${on.join(' + ')} account - one ASIN is listed on one account only (stops our accounts chasing each other's price). Delete it there first if this account should sell it.` }); continue; } }
       // Already listed (self-ship)? Owner's rule: RELIST - create a fresh listing under a new SKU, then delete the old one(s).
       // FBA listings are never touched (Amazon holds that stock).
       const mine = Object.values(SNAP.inventory).filter((x) => x && x.account === ACCOUNT_LABEL && x.asin === asin && x.sku);
