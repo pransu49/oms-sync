@@ -10,6 +10,8 @@ const COL = sp.collection('spapiSnapshots');
 const ACCTS = String(process.env.ACCTS || 'sastastore,munda,vishal,praso,aikm').split(',').map((x) => x.trim()).filter(Boolean);
 const MIN = +(process.env.MIN_PROFIT || 15);
 const SELF_SHIP = new Set(['sastastore']);
+const WRITE = process.env.WRITE === 'on';   // owner 20 Dec 2026 "Yes": queue the SAFE cuts (>= Rs 15 profit) + duplicate-cleanup old prices
+const ALL = [];
 const r0 = (n) => Math.round(n);
 (async () => {
   const os = await COL.doc('ourSellers').get(), ours = (os.exists && os.data().ids) || {};
@@ -39,7 +41,8 @@ const r0 = (n) => Math.round(n);
       const prof = (p) => (L.c == null ? null : r0(p + S - L.c - (SELF_SHIP.has(A) ? 40 : (+L.k || 55)) - (L.fp != null ? +L.fp : 2)));
       const row = { a: A, asin, sku, t: String(it.name || (nx[sku] || [])[2] || '').slice(0, 60), u30, cur, S, myL: r0(myL), wL: wL != null ? r0(wL) : null,
         wTag: w ? (w.fba ? 'FBA' : w.prime ? 'Prime' : 'self-ship') : '', wH: w && w.shipH, myH: mine && mine.shipH, wFb: w && w.fb, myFb: mine && mine.fb, mrp: +L.m || null,
-        nowP: prof(cur) };
+        nowP: prof(cur), c: L.c, kk: L.k, fp: L.fp };
+      row.prof = prof; ALL.push(row);
       if (!mine) { row.k = 'hidden'; row.why = 'Your offer is not showing on Amazon (suppressed / stranded) - relist'; }
       else if (!w) { row.k = 'nobb'; row.why = 'Amazon shows NO Buy Box for anyone - all prices look too high to Amazon'; }
       else if (myL <= wL) {
@@ -56,10 +59,36 @@ const r0 = (n) => Math.round(n);
         row.k = row.pAt == null ? 'nocost' : (row.mrp && p1 > row.mrp) ? 'mrp' : row.pAt >= MIN ? 'win' : row.pAt >= 0 ? 'low' : 'loss';
       }
       add(row.k);
-      console.log('BBL ' + JSON.stringify(row));
+      const { prof: _p, ...pr2 } = row; console.log('BBL ' + JSON.stringify(pr2));
     });
     console.log(`SUMMARY ${A} held=${held} ourOther=${sharedOther} ` + Object.entries(C).map(([k, v]) => k + '=' + v).join(' '));
     const days = bbd[A] || {}; console.log(`TREND ${A} ` + Object.keys(days).sort().slice(-14).map((d) => d.slice(5) + ':' + (days[d].kh != null ? days[d].kh : days[d].held)).join(' '));
+  }
+  // ---- SAFE cuts: beat the Buy Box by Rs 1 incl. shipping, profit stays >= MIN, cut <= 30%, never above MRP
+  const okP = (r, p) => p > 0 && p < r.cur && p >= r.cur * 0.7 && (!r.mrp || p <= r.mrp) && r.prof(p) != null && r.prof(p) >= MIN;
+  const SAFE = ALL.filter((r) => (r.k === 'win' || (r.k === 'tie' && r.myL === r.wL)) && okP(r, r.newP)).map((r) => ({ r, p: r.newP, src: 'bb-lost' }));
+  const done = new Set(SAFE.map((x) => x.r.a + '|' + x.r.asin));
+  // ---- duplicate cleanup (19 Dec): the listing we kept is often dearer than the one we deleted -> back to the old (deleted) total price
+  const DUP = [];
+  const dq = await main.collection('spapiListingDeletions').where('source', '==', 'one-asin-one-account').where('status', '==', 'applied').get();
+  for (const d of dq.docs) {
+    const x = d.data(), asin = String(x.asin || '').toUpperCase();
+    const keep = ALL.filter((r) => r.asin === asin && r.k !== 'hidden' && !done.has(r.a + '|' + asin)); if (!keep.length) continue;
+    const dl = await sp.collection('spapiDeletedListings').where('account', '==', x.account).where('sku', '==', x.sku).limit(1).get();
+    const old = dl.empty ? null : Number(dl.docs[0].data().price) || null; if (!old) continue;
+    const oldL = old + (SELF_SHIP.has(x.account) ? 74 : 80);
+    keep.forEach((r) => { const p = Math.floor(oldL - r.S); if (oldL < r.myL && okP(r, p)) { DUP.push({ r, p, src: 'dup-old-price', oldL }); done.add(r.a + '|' + asin); } });
+  }
+  const Q = SAFE.concat(DUP);
+  console.log(`QUEUE safe=${SAFE.length} dupOld=${DUP.length} write=${WRITE}`);
+  Q.forEach((q) => console.log(`CUT ${q.src.padEnd(13)} ${q.r.a.padEnd(10)} ${q.r.asin} ${String(q.r.u30).padStart(4)}  ₹${q.r.cur} -> ₹${q.p}  profit ₹${q.r.nowP} -> ₹${q.r.prof(q.p)}  ${q.r.k}  ${q.r.t.slice(0, 40)}`));
+  if (WRITE) {
+    const sidSafe = (x) => String(x).replace(/\//g, '%2F');
+    for (let i = 0; i < Q.length; i += 400) { const b = sp.batch();
+      Q.slice(i, i + 400).forEach((q) => b.set(sp.collection('spapiPriceUpdates').doc(`${q.r.a}_${sidSafe(q.r.sku)}`), { account: q.r.a, sku: q.r.sku, asin: q.r.asin,
+        oldPrice: q.r.cur, newPrice: q.p, status: 'pending', source: q.src, requestedAt: admin.firestore.FieldValue.serverTimestamp() }));
+      await b.commit(); }
+    console.log(`WROTE ${Q.length} price updates`);
   }
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -1,6 +1,8 @@
 name: Buy Box lost - reasons + safe cut (read-only)
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      write: { description: 'on = queue the safe price cuts', required: false, default: 'off' }
 permissions:
   contents: read
 jobs:
@@ -14,5 +16,6 @@ jobs:
       - run: npm install --no-save firebase-admin@12
       - run: node tools/bb-lost.js
         env:
+          WRITE: ${{ inputs.write }}
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           FIREBASE_SERVICE_ACCOUNT_SPAPI: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SPAPI }}
