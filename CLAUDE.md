@@ -890,6 +890,10 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   the open account. Both Add ASIN write paths (name search List selected, ASIN/barcode box) use `window.aikmListAcct()` for the spapiAddAsin doc id +
   `account`; toasts say "queued on <account>". Pick resets when the window closes or the page account changes; amber note when it differs from the open
   account (that request shows in the other account's Add ASIN list). Robot's other_account rule still applies. 0 extra Firebase.
+  PER ASIN (owner 20 Dec 2026, "select the account on each ASIN, not selected = default"): the per-ASIN price table has a "List on" dropdown
+  per row (edits[id].acct; empty = "Default · <top pick / open account>"); the top chip row is now labelled "Default account" and fires
+  `aikm-listacct` so the table redraws. Each row is saved as spapiAddAsin/<row account>_<id>; the profit check uses the row's account
+  (Sasta = self-ship maths). Toast shows counts per account.
 - **Approved brands BACK as CHECK ONLY** (owner 20 Dec 2026, sent Praso's Seller Central "View selling applications" - "option for checking approved brand on that
   account"): loader block `aikmBrandApprovalJs` in amazon-name-search.js (after price-box loader - keep it) loads `console/brand-approval.js` again; #baOpen
   "Approved brands" is visible again (LIST group in MENUS). NOTHING IS BLOCKED: page brandOk() still returns null, robot brandApproved() still returns true.

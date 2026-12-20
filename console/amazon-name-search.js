@@ -510,6 +510,7 @@
       '#aapBox .aap-p{display:flex;gap:10px;align-items:flex-start}#aapBox .aap-img{width:44px;height:44px;flex:0 0 44px;border-radius:8px;object-fit:contain;background:#fff;border:1px solid #E6E1D3}#aapBox .aap-img.e{display:flex;align-items:center;justify-content:center;color:#B8A06A;font-weight:700;background:#FBF8F0}' +
       '#aapBox .aap-pi{min-width:0}#aapBox .aap-mp{font-size:12.5px;margin-top:3px;line-height:1.45}#aapBox .aap-mp.m-ok{color:#1F6F43}#aapBox .aap-mp.m-no{color:#B54708}' +
       '#aapBox .aap-map{all:unset;cursor:pointer;margin-left:6px;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:600;background:#0F1E3D;color:#F5E6C4}#aapBox .aap-mp.m-ok .aap-map{background:#fff;color:#0F1E3D;border:1px solid #D8CFB8}#aapBox .aap-map:hover{filter:brightness(1.15)}' +
+      '#aapBox select.aap-ac{height:38px;max-width:150px;border:1px solid var(--line,#E6E1D6);border-radius:9px;padding:0 8px;font:600 13px Inter,sans-serif;background:#fff;color:#4A5468;cursor:pointer}#aapBox select.aap-ac.set{background:#0F1E35;color:#fff;border-color:#0F1E35}#aapBox select.aap-ac:focus{outline:none;border-color:var(--gold,#C9A24B)}' +
       '#aapBox input.mq{width:74px}#aapBox #aapMaxAll{width:70px}' +
       '#aapBox .aap-x{all:unset;cursor:pointer;color:var(--muted,#8B909B);font-size:18px;padding:4px 8px;border-radius:8px}#aapBox .aap-x:hover{color:#B42318;background:#FDECEA}' +
       '#aapBox .aap-empty{padding:40px;text-align:center;color:var(--muted,#8B909B)}' +
@@ -591,10 +592,17 @@
       var am = amzInfo(f.asin);
       return { id: it.id, name: f.name, title: am.t, img: am.img, mapped: !!(f.asin && STORE.asinLotsMap && STORE.asinLotsMap[f.asin]), src: ed.cost != null ? "typed" : f.src, cost: ed.cost != null ? ed.cost : f.cost, mrp: ed.mrp != null ? ed.mrp : f.mrp,
         price: own != null ? own : (pv ? pv.p : null), prev: pv, asin: f.asin, prefilled: own == null && !!pv, typedCost: ed.cost != null ? ed.cost : null, typedMrp: ed.mrp != null ? ed.mrp : null,
-        maxq: ed.maxq !== undefined ? ed.maxq : (maxAll > 0 ? maxAll : null) };
+        maxq: ed.maxq !== undefined ? ed.maxq : (maxAll > 0 ? maxAll : null), acct: ed.acct || "", lacct: ed.acct || defAcct() };
     }
+    /* Account per ASIN (owner 20 Dec 2026, "select the account on each ASIN; not selected = default account"): dropdown in every row,
+       empty = the default (top "List on" pick, else the open account). Profit check uses that row's account (Sasta = self-ship maths). */
+    var defAcct = function () { return window.aikmListAcct ? window.aikmListAcct() : acct(); }, rowAcct = null;
+    function acctSel(d) { var def = defAcct();
+      return '<select data-f="acct" class="aap-ac' + (d.acct ? " set" : "") + '" title="Which account to list this ASIN on">' +
+        '<option value="">Default · ' + esc2(accName(def)) + "</option>" +
+        ACCS().map(function (l) { return '<option value="' + l + '"' + (d.acct === l ? " selected" : "") + ">" + esc2(accName(l)) + "</option>"; }).join("") + "</select>"; }
     // the robot's maths (spapi-sync.js orderProfit / minProfitAt / feeFor) for a new 0.5 kg listing
-    var self = function () { return acct() === "sastastore"; }, shipChg = function () { return self() ? 74 : 80; }, shipCost = function () { return self() ? 40 : 55; };
+    var self = function () { return (rowAcct || defAcct()) === "sastastore"; }, shipChg = function () { return self() ? 74 : 80; }, shipCost = function () { return self() ? 40 : 55; };
     var fee = function (p) { return ((p > 1000 ? p * 0.08 : 0) + (self() ? (p <= 250 ? 20 : p <= 500 ? 26 : p <= 1000 ? 51 : 61) : (p <= 300 ? 2 : p <= 500 ? 23 : p <= 1000 ? 48 : 79))) * 1.18; };
     var profitAt = function (c, p) { return Math.round(p + shipChg() - c - shipCost() - fee(p)); };
     var minAt = function (p) { return Math.min(15, 0.10 * (p + shipChg())); };
@@ -607,6 +615,7 @@
     var maxAll = 0; try { maxAll = parseInt(localStorage.getItem("aikm_aa_maxq")) || 0; } catch (e) {}
     var sugP = 20; try { var sv = localStorage.getItem("aikm_aa_sugp"); if (sv !== null && sv !== "" && +sv >= 0) sugP = +sv; } catch (e) {}
     function suggest(d) {
+      rowAcct = d.lacct || null;
       if (d.cost == null) return null;
       var top = d.mrp ? Math.floor(d.mrp) : Math.ceil(d.cost * 4 + 500), safe = null;
       for (var p = Math.max(1, Math.ceil(d.cost)); p <= top; p++) { var pf = profitAt(d.cost, p);
@@ -614,6 +623,7 @@
       return safe != null ? { p: safe, pf: profitAt(d.cost, safe), low: true } : null;
     }
     function check(d) {
+      rowAcct = d.lacct || null;
       if (!(d.price > 0)) return ["na", "Enter price"];
       if (d.mrp && d.price > d.mrp) return ["bad", "Above MRP ₹" + d.mrp];
       if (d.cost == null) return ["warn", "No cost — type it"];
@@ -644,7 +654,7 @@
         '<span class="aap-sep"></span>Same price for all ₹<input type="number" min="1" step="1" id="aapAll" placeholder="optional"><button type="button" class="aa-mini" id="aapAllGo">Apply</button>' +
         '<span class="aap-sep"></span><span title="Most units ONE buyer can order. Amazon has no minimum order quantity - for a minimum, list a Pack of N.">Max per order for all <input type="number" min="0" step="1" id="aapMaxAll" value="' + (maxAll > 0 ? maxAll : "") + '" placeholder="no limit"></span></span></div>' +
         '<div class="aap-note">' + (prevIdx ? "Gold boxes = our previous sale price — change any you want." : "Loading previous sale prices…") + " Profit uses the robot's maths (buyer shipping, courier, Amazon fees). Clear the box above to go back to search.</div>" +
-        '<div class="aap-scroll"><table><thead><tr><th>#</th><th>Product</th><th>Purchase cost ₹</th><th>MRP ₹</th><th>Sale price ₹</th><th title="Most units one buyer can order (empty = no limit)">Max / order</th><th>Profit check</th><th></th></tr></thead><tbody>' +
+        '<div class="aap-scroll"><table><thead><tr><th>#</th><th>Product</th><th>Purchase cost ₹</th><th>MRP ₹</th><th>List on</th><th>Sale price ₹</th><th title="Most units one buyer can order (empty = no limit)">Max / order</th><th>Profit check</th><th></th></tr></thead><tbody>' +
         (shown.length ? shown.map(function (d) { var c = check(d), asin = d.asin || "";
           return '<tr data-id="' + esc2(d.id) + '" class="' + (c[0] === "bad" ? "r-bad" : "") + '"><td class="num">' + d.i + "</td>" +
             '<td><div class="aap-p">' + (d.img ? '<img class="aap-img" src="' + esc2(d.img.replace(/\.([a-z]+)$/i, "._SL96_.$1")) + '" alt="" loading="lazy" onerror="this.remove()">' : '<span class="aap-img e"><i class="ti ti-photo"></i></span>') + '<div class="aap-pi">' +
@@ -654,11 +664,12 @@
               (asin ? ' <button type="button" class="aap-map" data-map="' + esc2(asin) + '">' + (d.name ? "Change" : "Map product") + "</button>" : "") + "</div></div></div></td>" +
             '<td><input type="number" step="0.01" min="0" data-f="cost" value="' + (d.cost != null ? d.cost : "") + '" placeholder="type cost"' + (d.cost == null ? ' class="need"' : "") + "></td>" +
             '<td><input type="number" step="0.01" min="0" data-f="mrp" value="' + (d.mrp != null ? d.mrp : "") + '" placeholder="MRP"></td>' +
+            '<td>' + acctSel(d) + '</td>' +
             '<td><input type="number" step="1" min="1" data-f="price" value="' + (d.price > 0 ? d.price : "") + '" placeholder="required"' + (d.price > 0 ? (d.prefilled ? ' class="pre"' : "") : ' class="need"') + ">" +
               (d.prev ? '<div class="aap-s" title="Our earlier sale price for this ASIN">prev ₹' + d.prev.p + " · " + esc2(accName(d.prev.acct)) + "</div>" : "") + "</td>" +
             '<td><input type="number" step="1" min="0" data-f="maxq" class="mq" value="' + (d.maxq > 0 ? d.maxq : "") + '" placeholder="no limit"></td>' +
             '<td><span class="aap-tag ' + c[0] + '">' + esc2(c[1]) + '</span>' + sugHtml(d) + '</td><td><button type="button" class="aap-x" data-rm title="Remove this item">×</button></td></tr>'; }).join("")
-          : '<tr><td colspan="8" class="aap-empty">Nothing in this filter.</td></tr>') +
+          : '<tr><td colspan="9" class="aap-empty">Nothing in this filter.</td></tr>') +
         "</tbody></table></div>";
     }
     /* Map button: the page's own mapping window (LOTS / vendor, photos, packs), shown ABOVE this window; the row refreshes when it closes */
@@ -693,11 +704,12 @@
       try {
         for (var i = 0; i < rows.length; i += 400) { var b = db.batch();
           rows.slice(i, i + 400).forEach(function (d) { var bc = isBc(d.id);
-            b.set(db.collection("spapiAddAsin").doc((window.aikmListAcct ? window.aikmListAcct() : acct()) + "_" + (bc ? "bc_" : "") + d.id), { account: (window.aikmListAcct ? window.aikmListAcct() : acct()), asin: bc ? "" : d.id, barcode: bc ? d.id : null,
+            b.set(db.collection("spapiAddAsin").doc(d.lacct + "_" + (bc ? "bc_" : "") + d.id), { account: d.lacct, asin: bc ? "" : d.id, barcode: bc ? d.id : null,
               qty: qty, cost: d.typedCost, mrp: d.typedMrp, gst: gst, wantPrice: d.price, maxQty: d.maxq > 0 ? Math.min(999, Math.floor(d.maxq)) : null, status: "pending", requestedAt: Date.now(), error: null, price: null, profit: null }); });
           await b.commit(); }
         ta.value = ""; edits = {}; $("aaGst").value = ""; draw();
-        toast("✓ " + rows.length + " item" + (rows.length > 1 ? "s" : "") + " queued" + " on " + (window.aikmListAcctName ? window.aikmListAcctName() : "") + ", each at its own price — listed at the next sync");
+        var per = {}; rows.forEach(function (d) { per[d.lacct] = (per[d.lacct] || 0) + 1; });
+        toast("✓ " + rows.length + " item" + (rows.length > 1 ? "s" : "") + " queued — " + Object.keys(per).map(function (l) { return accName(l) + " " + per[l]; }).join(" · ") + " — listed at the next sync");
       } catch (e) { toast("⚠ Not saved: " + (e.message || e), true); } finally { go.classList.remove("busy"); }
     }
     box.addEventListener("input", function (e) {
@@ -706,6 +718,7 @@
       if (e.target.id === "aapMaxAll") { var mv = parseInt(e.target.value) || 0; maxAll = mv > 0 ? mv : 0; try { localStorage.setItem("aikm_aa_maxq", maxAll || ""); } catch (x) {}
         box.querySelectorAll('input[data-f="maxq"]').forEach(function (inp) { var id0 = inp.closest("tr").dataset.id; if (!edits[id0] || edits[id0].maxq === undefined) inp.value = maxAll || ""; }); return; }
       var tr = e.target.closest("tr[data-id]"), f = e.target.dataset.f; if (!tr || !f) return;
+      if (f === "acct") { (edits[tr.dataset.id] = edits[tr.dataset.id] || {}).acct = e.target.value; draw(); return; }
       if (f === "maxq") { var q0 = parseInt(e.target.value) || 0; (edits[tr.dataset.id] = edits[tr.dataset.id] || {}).maxq = q0 > 0 ? q0 : 0; return; }
       var v = parseFloat(e.target.value); (edits[tr.dataset.id] = edits[tr.dataset.id] || {})[f] = e.target.value !== "" && v >= 0 ? v : (f === "price" ? 0 : null);
       var it = parse().items.find(function (x) { return x.id === tr.dataset.id; }) || { id: tr.dataset.id }, c = check(row(it)), tag = tr.querySelector(".aap-tag");
@@ -725,6 +738,8 @@
       var mp = e.target.closest("[data-map]"); if (mp) { openMap(mp.dataset.map); return; }
       if (!e.target.closest("[data-rm]")) return; var id = e.target.closest("tr").dataset.id;
       ta.value = ta.value.split(/\r?\n/).filter(function (l) { return l.toUpperCase().split(/[\s,;\t]+/).indexOf(id) < 0; }).join("\n"); delete edits[id]; draw(); });
+    box.addEventListener("change", function (e) { if (e.target.dataset && e.target.dataset.f === "acct") { var tr = e.target.closest("tr[data-id]"); if (tr) { (edits[tr.dataset.id] = edits[tr.dataset.id] || {}).acct = e.target.value; draw(); } } });
+    window.addEventListener("aikm-listacct", function () { if (box.innerHTML) draw(); });
     ta.addEventListener("input", function () { clearTimeout(tmr); tmr = setTimeout(draw, 180); });
     var op = $("aaOpen"); op && op.addEventListener("click", function () { setTimeout(draw, 60); });
     go.onclick = add;
@@ -2932,7 +2947,7 @@
     "#aaAcctRow .la-w{flex-basis:100%;margin-top:4px;font:600 12px Inter,sans-serif;color:#A86A12;background:#FBF1DF;border:1px solid #F1D9A8;border-radius:8px;padding:6px 10px}";
   function draw(row) {
     var c = cur(), now = window.aikmListAcct();
-    row.innerHTML = '<span class="la-l">List on</span>' + accts().map(function (a) {
+    row.innerHTML = '<span class="la-l" title="Default account. Each ASIN can also pick its own account in the List on column.">Default account</span>' + accts().map(function (a) {
       return '<button type="button" data-la="' + a.l + '" class="' + (a.l === now ? "on" : "") + '"><span class="d"></span>' + a.n + (a.l === c ? ' <span class="t">(open)</span>' : "") + "</button>"; }).join("") +
       (sel && sel !== c ? '<div class="la-w">⚠ Will be listed on <b>' + nameOf(sel) + "</b>, not on the open account (" + nameOf(c) + "). Its request shows in that account's Add ASIN list.</div>" : "");
   }
@@ -2944,7 +2959,7 @@
     if (cur() !== lastPage || !open) { if (sel) sel = ""; lastPage = cur(); }
     var row = document.getElementById("aaAcctRow");
     if (!row) { row = document.createElement("div"); row.id = "aaAcctRow";
-      row.addEventListener("click", function (e) { var b = e.target.closest("[data-la]"); if (!b) return; sel = b.getAttribute("data-la") === cur() ? "" : b.getAttribute("data-la"); draw(row); }); }
+      row.addEventListener("click", function (e) { var b = e.target.closest("[data-la]"); if (!b) return; sel = b.getAttribute("data-la") === cur() ? "" : b.getAttribute("data-la"); draw(row); try { window.dispatchEvent(new Event("aikm-listacct")); } catch (x) {} }); }
     if (row.previousElementSibling !== head) head.parentNode.insertBefore(row, head.nextSibling);
     var key = cur() + "|" + sel + "|" + accts().length; if (row.dataset.k !== key) { row.dataset.k = key; draw(row); }
   }
