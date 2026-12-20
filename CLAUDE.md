@@ -147,6 +147,10 @@
   (`<acct>_dash`) + today's Buy Box status of the products that SOLD (held / lost / not selling / our other account holds it) and the biggest drops.
   The Buy Box count = number of ASINs held, NOT weighted by sales (Sasta 28 Nov: 391 held, only 91 of them sold in 14 days).
 - **Buy Box win list** (owner 19 Dec 2026, sales -27%): `tools/bb-win.js` + `bb-win.yml` (manual) = per account the top sellers now LOST / not selling / no winner, win price (winner landed - Rs 1 - our shipping), profit there (listingIndex c/k/fp, self-ship courier 40). Read-only unless input write=on + pick "acct:ASIN,.." / all-ok (queues spapiPriceUpdates source bb-win). bb-diag now prints landed price + FBA/Prime + delivery hours. ~30 reads per run.
+- **Buy Box data refresh** (owner 20 Dec 2026, "Buy Box count same as yesterday - data issue?"): counts WERE fresh (bbDaily written every full run;
+  read-only check `bb-daily.yml` prints the last 12 days per account). Lost dropped 19 Dec only because of the duplicate cleanup. Fixed a real gap:
+  a pricing row is now re-saved when the Buy Box winner's price / seller or our landed price changes (before: only lowest price, offer count,
+  held/lost, our price) - the page showed an old Buy Box price. ~+20-60 more changed rows per full run (same 3 pricing chunks, 0 extra reads).
 - **Buy Box column split** (owner 28 Nov 2026, "Not selling 225 in the column, KPI 27"): block at the end of `amazon-name-search.js` wraps `cmApply` for
   "pricing": "You're not selling" becomes "Not selling · in stock" (= the KPI: in stock, no active offer) or "Out of stock" (Amazon hides 0-stock offers). Keep it.
 - **Max order quantity** (owner 1 Dec 2026, "min and max order quantity", both Add ASIN + existing listings): Amazon has only a MAXIMUM per

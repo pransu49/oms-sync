@@ -1463,6 +1463,11 @@ async function syncCompetitivePricing(asinList) {
     const changed = !old || old.lowestCompetitorPrice !== lowest || old.rawOffers !== offers.length
       || old.buyBoxStatus !== buyBoxStatus || old.myPrice !== myPrice
       || old.iHoldBuyBox !== iHoldBuyBox || old.isDuplicate !== isDuplicate
+      // owner 20 Dec 2026 ("Buy Box count same as yesterday - data issue?"): the Buy Box winner's price / seller and our landed price
+      // were never compared, so a winner changing price (not the lowest) left the OLD Buy Box price on the page.
+      || (old.buyBoxWinnerPrice ?? null) !== (buyBoxWinner?.price ?? null)
+      || (old.buyBoxWinnerSellerId ?? null) !== (buyBoxWinner?.sellerId ?? null)
+      || (old.myLandedPrice ?? null) !== myLandedPrice
       || (Array.isArray(old.offers) && old.offers.length && old.offers[0].fba === undefined);   // one-time refill with the new offer fields
 
     if (changed) {
