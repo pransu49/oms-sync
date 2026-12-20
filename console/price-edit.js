@@ -102,6 +102,30 @@
   function colIndex(tbl) { var ths = tbl.querySelectorAll("thead th"); for (var i = 0; i < ths.length; i++) if (ths[i].getAttribute("data-cm-k") === "mine" || /your price/i.test(ths[i].textContent)) return i; return -1; }
   function asinOf(tr) { var b = tr.querySelector("[data-act=openMatch][data-asin]"); if (b && b.dataset.asin) return b.dataset.asin;
     var a = tr.querySelector('a[href*="/dp/"]'); var m = a && /\/dp\/([A-Z0-9]{10})/.exec(a.href); return m ? m[1] : ""; }
+  /* Owner 20 Dec 2026 ("Buy Box lost - but we have the lowest price"): the page's "Lowest price" column and the Sellers list showed the ITEM
+     price only (offer.price) while the label said "lowest landed". Sasta charges ₹74 shipping, so ₹86 = ₹160 for the buyer - the same as a
+     ₹160 free-delivery seller. Both now show price + shipping (what Amazon compares for the Buy Box), with the split underneath. 0 Firebase. */
+  var prMap = null, prSrc = null;
+  function prOf(asin) { var raw = null; try { raw = spapiPricingRaw; } catch (e) {} if (!raw) return null;
+    if (prSrc !== raw) { prMap = {}; raw.forEach(function (p) { if (p && p.asin) prMap[p.asin] = p; }); prSrc = raw; } return prMap[asin] || null; }
+  function lowCol(tbl) { var ths = tbl.querySelectorAll("thead th"); for (var i = 0; i < ths.length; i++) if (ths[i].getAttribute("data-cm-k") === "lowest" || /lowest price/i.test(ths[i].textContent)) return i; return -1; }
+  var LND = function (o) { return Math.round(((+o.price || 0) + (+o.shipping || 0)) * 100) / 100; };
+  var r0 = function (v) { return Math.round(v); };
+  function landedFix(tbl) {
+    var li = lowCol(tbl);
+    tbl.querySelectorAll("tbody > tr").forEach(function (tr) {
+      var asin = asinOf(tr), p = asin && prOf(asin), offs = (p && p.offers) || []; if (!offs.length) return;
+      var key = asin + "|" + offs.map(LND).join(","); if (tr.dataset.lnd === key) return; tr.dataset.lnd = key;
+      if (li > -1 && tr.children[li]) { var low = offs.slice().sort(function (x, y) { return LND(x) - LND(y); })[0], sh = +low.shipping || 0;
+        var mine = offs.find(function (o) { try { return isMineOfferKpi(o); } catch (e) { return false; } });
+        tr.children[li].innerHTML = '<div class="num" style="font-weight:600;font-size:13.5px">₹' + r0(LND(low)) + '</div><div class="t-sub">lowest incl. shipping</div>' +
+          '<div class="t-sub" style="font-size:11px">₹' + r0(low.price || 0) + (sh ? " + ₹" + r0(sh) + " ship" : " · free ship") + "</div>" +
+          (mine && mine !== low ? '<div class="t-sub" style="font-size:11px;color:#A86A12">You ₹' + r0(LND(mine)) + " (₹" + r0(mine.price || 0) + (+mine.shipping ? " + ₹" + r0(+mine.shipping) : "") + ")</div>" : ""); }
+      var sel = tr.querySelectorAll(".seller"); sel.forEach(function (d, k) { var o = offs[k], sp = d.querySelector(".p"); if (!o || !sp) return; var sh2 = +o.shipping || 0;
+        sp.textContent = "₹" + r0(LND(o)); sp.title = "₹" + r0(o.price || 0) + (sh2 ? " + ₹" + r0(sh2) + " shipping" : " · free shipping");
+        if (!d.querySelector(".pe-sh")) sp.insertAdjacentHTML("afterend", '<span class="pe-sh" style="display:block;text-align:right;font-size:10.5px;color:#8B909B;line-height:1.1">' + (sh2 ? "₹" + r0(o.price || 0) + "+" + r0(sh2) : "free ship") + "</span>"); });
+    });
+  }
   function paint() {
     var cont = document.getElementById("spapiPricingTable_cards"); if (!cont || !cont.offsetParent) return;
     var tbl = cont.querySelector("table.sp-tbl"); if (!tbl) return; var ci = colIndex(tbl); if (ci < 0) return;
@@ -113,6 +137,7 @@
       if (have) have.remove(); td.dataset.peAcct = acct(); td.style.verticalAlign = "top";
       td.insertAdjacentHTML("beforeend", boxHtml(asin, c.by[asin]));
     });
+    landedFix(tbl);
     var bi = bbCol(tbl); if (bi < 0) return;
     tbl.querySelectorAll("tbody > tr").forEach(function (tr) {
       var td = tr.children[bi], asin = asinOf(tr); if (!td || !asin) return;

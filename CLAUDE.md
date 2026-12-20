@@ -881,6 +881,9 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   SIMPLE BUY BOX (owner 19 Dec 2026, "too complicated - just how much higher, suggested Buy Box price, profit"): same file REPLACES the Buy Box column
   (th data-cm-k "bb") with 3 lines: You are higher by ₹gap · Buy Box price ₹(winner landed - 1 - our shipping) · Profit at that price + "Set ₹Y"
   (same confirm/queue as the price box; disabled for loss / above MRP / no cost). Held = "✓ You have the Buy Box"; cheaper but lost = handling-time hint.
+  LANDED PRICES (owner 20 Dec 2026, "Buy Box lost but we have the lowest price"): the page's "Lowest price" column + Sellers list showed the ITEM price
+  only (Sasta ₹86 + ₹74 shipping = ₹160 = a ₹160 free-delivery seller). `landedFix()` in price-edit.js rewrites both to price + shipping with the split
+  under it ("₹86 + ₹74 ship", "free ship") and "You ₹x" when we are not the lowest. 0 Firebase.
 - **Side menu on the Amazon page** (owner 19 Dec 2026, "window aligned with side menu like the console, data on full screen"): `console/side-menu.js`,
   loader block `aikmSideMenuJs` in amazon-name-search.js (after the price-box loader - keep it). The dark header `.ap-top` becomes a FIXED LEFT menu (250 px):
   brand, accounts (vertical), sync, search, "Views" = the MOVED tab bar #spapiRtabbar (own handlers kept), then the LIST / FIX / PRICES & ROBOT groups
