@@ -43,6 +43,13 @@
   function amzOf(a) { try { return JSON.parse(((D.amz || {})[a]) || "[]") || []; } catch (e) { return []; } }
   window.aikmBrands = { load: load, ok: ok, list: listOf, key: key, approve: approve, amz: amzOf, data: function () { return D; } };
 
+
+  /* Praso's approved brands from Seller Central > View selling applications (owner 20 Dec 2026 screenshots). Saved ONCE when Praso has no list. */
+  var PRASO_SEED = ["Domex", "Surf Excel", "Lux", "Godrej Magic", "Savlon", "L'Oreal", "Ayur", "TAC - The Ayurveda Co.", "The Ayurveda Co", "Pril", "Cinthol",
+    "Boroline", "Hansaplast", "NW", "Palmolive", "Fair", "Tide", "Stanfresh", "Playgard", "Enafix", "Joy", "Baidyanath", "Wild Stone", "Tetmosol", "Nivea"];
+  function seedPraso() { if (D.seedPraso || listOf("praso").length) return; var db = mdb(); if (!db) return;
+    approve("praso", PRASO_SEED).then(function () { return db.collection("aikm_admin").doc("brandApproval").set({ seedPraso: Date.now() }, { merge: true }); })
+      .then(function () { D.seedPraso = 1; }).catch(function (e) { console.warn("praso brand seed", e); }); }
   function approve(a, names) {
     var db = mdb(); if (!db) return Promise.reject(new Error("Not connected - reload the page"));
     var add = {}, n = 0, now = Date.now();
@@ -98,7 +105,7 @@
     var b = $("baOpen"); if (b) { place(b); return b; }
     var ref = $("rsOpen") || $("rlOpen") || $("psOpen") || $("aaOpen"); if (!ref || !ref.parentNode) return null;
     b = document.createElement("button"); b.type = "button"; b.id = "baOpen"; b.className = ref.className || "aa-open";
-    b.title = "Approved brands per account - the robot lists only these brands on that account";
+    b.title = "Approved brands per account (from Seller Central > View selling applications) - check only, nothing is blocked";
     b.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg><span>Approved brands</span>';
     b.onclick = open; ref.parentNode.insertBefore(b, ref.nextSibling); place(b); return b;
   }
@@ -130,7 +137,7 @@
   function overlay() {
     var o = $("baOv"); if (o) return o;
     document.body.insertAdjacentHTML("beforeend", '<div class="ba-ov" id="baOv"><div class="ba-box"><div class="ba-head"><div><div class="ba-k">Listing control</div><h3>Approved brands per account</h3>' +
-      '<div class="ba-sub">An account with approved brands lists ONLY those brands (Add ASIN + robot). An account with no list lists every brand.</div></div>' +
+      '<div class="ba-sub">CHECK ONLY: Add ASIN shows ✓ approved / ⚠ not approved for the account you list on. Nothing is blocked - the robot lists every brand.</div></div>' +
       '<button type="button" class="ba-x" id="baX" title="Close (Esc)">×</button></div><div class="ba-main"><div class="ba-acc" id="baAcc"></div><div class="ba-r" id="baR"></div></div></div></div>');
     o = $("baOv");
     o.addEventListener("click", async function (e) {
@@ -181,7 +188,7 @@
         (n ? '<span class="y">' + n + " approved brand" + (n === 1 ? "" : "s") + "</span><i>Only these brands are listed</i>" : '<span class="n">All brands allowed</span><i>No brand list yet</i>') + "</button>"; }).join("");
     var n = listOf(cur).length, others = ACC().filter(function (a) { return a[0] !== cur && listOf(a[0]).length; });
     $("baR").innerHTML =
-      '<div class="ba-rule ' + (n ? "y" : "n") + '">' + (n ? "✓ <b>" + esc(nameOf(cur)) + "</b> lists only the " + n + " brand" + (n === 1 ? "" : "s") + " below. Other brands are stopped in Add ASIN and by the robot."
+      '<div class="ba-rule ' + (n ? "y" : "n") + '">' + (n ? "✓ <b>" + esc(nameOf(cur)) + "</b> lists only the " + n + " brand" + (n === 1 ? "" : "s") + " below. Other brands get a ⚠ warning in Add ASIN (not blocked)."
         : "⚠ <b>" + esc(nameOf(cur)) + "</b> has no brand list, so every brand can be listed. Add brands below to allow only those.") + "</div>" +
       '<div class="ba-sec"><h4>Add brands<i></i></h4><div class="ba-add"><textarea id="baIn" placeholder="Type a brand, or paste many (one per line or comma separated)… e.g. Dettol, Colgate, Tata"></textarea><button type="button" class="ba-btn pri" id="baAdd">✓ Approve</button></div>' +
       '<div class="ba-tools" style="margin:10px 0 0">' + (cur === acct() ? '<button type="button" class="ba-btn sm" id="baSell" title="Approve the brands of products already listed on this account (from the saved mappings)">Add brands already listed here</button>' : "") +
@@ -253,9 +260,9 @@
       var br = ROWBR[id] || m[code] || "";
       if (!br) { var mm = txt.match(/\b(\d{8,14}|B0[A-Z0-9]{8})\b/g) || []; for (var i = 0; i < mm.length && !br; i++) br = m[mm[i]] || ""; }
       var okv = l.length ? (br ? ok(a, br) : false) : null, h;
-      if (okv === null) h = '<span class="ba-rc n" title="This account has no approved-brand list yet, so the robot lists every brand. Open Approved brands to set one up.">Brand ' + esc(br || "?") + ' · no approved list on this account <button data-ba-setup>Set up</button></span>';
+      if (okv === null) h = '<span class="ba-rc n" title="This account has no approved-brand list yet. Open Approved brands to add it.">Brand ' + esc(br || "?") + ' · no approved list on this account <button data-ba-setup>Set up</button></span>';
       else if (okv) h = '<span class="ba-rc y">✓ Brand ' + esc(br) + ' approved</span>';
-      else h = '<span class="ba-rc x" title="The robot will NOT list this product on this account">✕ Brand ' + esc(br || "unknown") + ' not approved · will not be listed' + (br ? ' <button data-ba-rowok="' + esc(br) + '">Approve</button>' : '') + '</span>';
+      else h = '<span class="ba-rc x" title="This brand is not in the account\'s approved list (Seller Central > View selling applications). Amazon may refuse the listing.">⚠ Brand ' + esc(br || "unknown") + ' not in approved list · check before listing' + (br ? ' <button data-ba-rowok="' + esc(br) + '">Approve</button>' : '') + '</span>';
       if (ex) ex.remove();
       var d = document.createElement("div"); d.className = "ba-rcw"; d.innerHTML = h; d.firstChild.dataset.s = stamp; cell.appendChild(d.firstChild);
     });
@@ -270,7 +277,7 @@
     if (s) { e.stopPropagation(); e.preventDefault(); return open(); }
     var b = e.target.closest && e.target.closest("[data-ba-rowok]"); if (!b) return; e.stopPropagation(); e.preventDefault();
     var br = b.dataset.baRowok, a = acct();
-    if (!confirm("Approve brand \"" + br + "\" on " + nameOf(a) + "? The robot will then list its products on this account.")) return;
+    if (!confirm("Add brand \"" + br + "\" to the approved list of " + nameOf(a) + "?")) return;
     approve(a, [br]).then(function () { toast("✓ " + br + " approved on " + nameOf(a)); brandChips(); }).catch(function (err) { toast("⚠ Not saved: " + (err.message || err), true); });
   }, true);
 
@@ -308,5 +315,5 @@
     } catch (e) {}
     setTimeout(loop, 700);
   })();
-  load();
+  load().then(seedPraso);
 })();

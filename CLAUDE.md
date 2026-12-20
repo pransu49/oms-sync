@@ -890,6 +890,13 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   the open account. Both Add ASIN write paths (name search List selected, ASIN/barcode box) use `window.aikmListAcct()` for the spapiAddAsin doc id +
   `account`; toasts say "queued on <account>". Pick resets when the window closes or the page account changes; amber note when it differs from the open
   account (that request shows in the other account's Add ASIN list). Robot's other_account rule still applies. 0 extra Firebase.
+- **Approved brands BACK as CHECK ONLY** (owner 20 Dec 2026, sent Praso's Seller Central "View selling applications" - "option for checking approved brand on that
+  account"): loader block `aikmBrandApprovalJs` in amazon-name-search.js (after price-box loader - keep it) loads `console/brand-approval.js` again; #baOpen
+  "Approved brands" is visible again (LIST group in MENUS). NOTHING IS BLOCKED: page brandOk() still returns null, robot brandApproved() still returns true.
+  Add ASIN name-search rows show "✓ <brand> approved" / "⚠ <brand> not approved" for the account picked in "List on" (aikmListAcct); request-list chips
+  say "not in approved list · check before listing". Praso's list seeded ONCE from the screenshots (PRASO_SEED, flag brandApproval.seedPraso): Domex,
+  Surf Excel, Lux, Godrej Magic, Savlon, L'Oreal, Ayur, TAC - The Ayurveda Co., Pril, Cinthol, Boroline, Hansaplast, NW, Palmolive, Fair, Tide, Stanfresh,
+  Playgard, Enafix, Joy, Baidyanath, Wild Stone, Tetmosol, Nivea (+ sub category Personal Safety and Household - not a brand). Firebase: 1 main read per open.
 - **MOQ file** (owner 19 Dec 2026, sent Amazon India's "minimum order quantity" template; NO API - Seller Support applies it): `console/moq-file.js`,
   loader block `aikmMoqJs` in amazon-name-search.js (before Competitor sellers - keep it); header button "MOQ file" (#moqOpen, LIST group in MENUS).
   Pop-up: in-stock self-ship listings of the open account (main listingIndex skus p/q/c/fp/e + nx title), suggested MOQ = fewest units (1-12) whose

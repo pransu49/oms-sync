@@ -351,7 +351,11 @@
           isNaN(st) ? "" : (st > 0 ? '<span class="aa-dot in">' + st + " in stock</span>" : '<span class="aa-dot out">Out of stock</span>'),
           h.p.barcode ? '<span class="mono">' + esc(h.p.barcode) + "</span>" : "", h.p.asin ? '<span class="mono">' + esc(h.p.asin) + "</span>" : "",
           !h.p.barcode && !h.p.asin ? "Code " + esc(h.p.code) : ""].filter(Boolean).join("");
-        var bOk = brandOk(h);   // owner 15 Dec 2026: approved brands per account (console/brand-approval.js)
+        var bOk = brandOk(h);
+        /* owner 20 Dec 2026: CHECK ONLY (no blocking) - is the brand in the approved list of the account we list on? */
+        var baA = window.aikmListAcct ? window.aikmListAcct() : acct(), baV = window.aikmBrands && h.p.brand ? window.aikmBrands.ok(baA, h.p.brand) : null;
+        if (baV === true) meta += '<span class="aa-dot in" title="Brand is in this account\'s approved list">✓ ' + esc(h.p.brand) + " approved</span>";
+        else if (baV === false) meta += '<span class="aa-dot out" title="Brand is NOT in this account\'s approved list (Approved brands). Amazon may refuse it.">⚠ ' + esc(h.p.brand) + " not approved</span>";   // owner 15 Dec 2026: approved brands per account (console/brand-approval.js)
         var tag = !h.ok ? '<span class="aa-tag no">No barcode / ASIN</span>' : bOk === false ? '<span class="aa-tag bn" title="Approve this brand in Approved brands to list it on this account">Brand ' + esc(h.p.brand || "unknown") + " not approved</span>" : h.listed ? '<span class="aa-tag re">Listed · will relist</span>' : "";
         h.P = pricing(h.p); var sel = pick.get(h.k);
         var prc = '<div class="aa-pr" data-pr="' + i + '">' + priceHtml(h, sel) + "</div>";
@@ -2758,7 +2762,7 @@
 (function () {
   if (window.__aikmSimpleMenu) return; window.__aikmSimpleMenu = 1;
   var MENUS = [
-    { k: "list", t: "List", ids: ["aaOpen", "nlOpen", "moqOpen"] },
+    { k: "list", t: "List", ids: ["aaOpen", "nlOpen", "moqOpen", "baOpen"] },
     { k: "fix", t: "Fix", ids: ["cfOpen", "llOpen", "amOpen", "noOpen"] },
     { k: "price", t: "Prices & robot", ids: ["psOpen", "lrOpen", "rsOpen"] }
   ];
@@ -2781,7 +2785,7 @@
     G + ">button#aaOpen{background:linear-gradient(135deg,#F0D795,#C9A24B 52%,#A88232)!important;color:#0F1E35!important;font-weight:600!important}" +
     G + ">button#aaOpen .ap-ic{color:#0F1E35!important}" +
     "html body .ap-top .ap-act .ap-act-in{flex-wrap:wrap!important;row-gap:8px!important}" +
-    "html body #rlOpen,html body #baOpen,html body #atOpen{display:none!important}" +   /* owner 15 Dec 2026: Robot changes is inside Robot status; Approved brands removed */
+    "html body #rlOpen,html body #atOpen{display:none!important}" +   /* owner 15 Dec 2026: Robot changes is inside Robot status; Approved brands removed */
     "@media (max-width:1500px){" + G + ">button{padding:0 8px!important;font-size:12.5px!important}}";
   function tick() {
     var row = document.querySelector(".ap-act-in"); if (!row) return;
@@ -2877,6 +2881,17 @@
     var __u = "https://cdn.jsdelivr.net/gh/pransu49/oms-sync@" + ref + "/console/price-edit.js" + (ref === "main" ? "?v=" + Math.floor(Date.now() / 6e5) : ""); if (ref === "main") { fetch("https://raw.githubusercontent.com/pransu49/oms-sync/main/console/price-edit.js?t=" + Math.floor(Date.now() / 6e4)).then(function (r) { if (!r.ok) throw 0; return r.text(); }).then(function (t) { s.src = URL.createObjectURL(new Blob([t], { type: "text/javascript" })); }).catch(function () { s.src = __u; }); } else s.src = __u; s.onerror = function () { if (ref !== "main") { s.remove(); add("main"); } }; document.head.appendChild(s); }
   var done = false, t = setTimeout(function () { if (!done) { done = true; add("main"); } }, 4000);
   fetch("https://api.github.com/repos/pransu49/oms-sync/commits?path=console/price-edit.js&per_page=1")
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (j) { if (done) return; done = true; clearTimeout(t); add(j && j[0] && j[0].sha ? j[0].sha : "main"); })
+    .catch(function () { if (!done) { done = true; clearTimeout(t); add("main"); } });
+} catch (e) {} })();
+
+/* ===== DO NOT REMOVE — loads Approved brands (CHECK ONLY, console/brand-approval.js, owner 20 Dec 2026) (console/brand-approval.js, owner 19 Dec 2026) ===== */
+(function () { try { if (document.getElementById("aikmBrandApprovalJs")) return;
+  function add(ref) { if (document.getElementById("aikmBrandApprovalJs")) return; var s = document.createElement("script"); s.id = "aikmBrandApprovalJs"; s.defer = true;
+    var __u = "https://cdn.jsdelivr.net/gh/pransu49/oms-sync@" + ref + "/console/brand-approval.js" + (ref === "main" ? "?v=" + Math.floor(Date.now() / 6e5) : ""); if (ref === "main") { fetch("https://raw.githubusercontent.com/pransu49/oms-sync/main/console/brand-approval.js?t=" + Math.floor(Date.now() / 6e4)).then(function (r) { if (!r.ok) throw 0; return r.text(); }).then(function (t) { s.src = URL.createObjectURL(new Blob([t], { type: "text/javascript" })); }).catch(function () { s.src = __u; }); } else s.src = __u; s.onerror = function () { if (ref !== "main") { s.remove(); add("main"); } }; document.head.appendChild(s); }
+  var done = false, t = setTimeout(function () { if (!done) { done = true; add("main"); } }, 4000);
+  fetch("https://api.github.com/repos/pransu49/oms-sync/commits?path=console/brand-approval.js&per_page=1")
     .then(function (r) { return r.ok ? r.json() : null; })
     .then(function (j) { if (done) return; done = true; clearTimeout(t); add(j && j[0] && j[0].sha ? j[0].sha : "main"); })
     .catch(function () { if (!done) { done = true; clearTimeout(t); add("main"); } });
