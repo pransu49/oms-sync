@@ -156,6 +156,14 @@
   often counted as lost. `syncCompetitivePricing` now moves our winning offer to the FRONT of `offers` (others keep isBuyBoxWinner + get `bbShared`),
   `lowest` = min price (offers are no longer strictly price-sorted). Competitor sellers pop-up: "Shared with us" (not "They have it"), shared ones
   not counted in their Buy Boxes. Never use offers[0] as the lowest offer. 0 extra Firebase.
+- **Buy Box lost - reasons + safe cut** (owner 20 Dec 2026, "reasons where we don't have Buy Box, how much to drop, never in loss - last week
+  above 500"): `tools/bb-lost.js` + `bb-lost.yml` (read-only unless input write=on). Every in-stock non-FBA listing without the Buy Box -> k =
+  nobb (no winner at all) / tie (same or cheaper incl. shipping, lost on speed - our handling 48 h vs winners 24 h) / win (cut keeps >= Rs 15) /
+  low / loss / nocost / hidden, + TREND (bbDaily kh 14 days). write=on queues SAFE cuts (win + same-total ties, Rs 1 under the winner's total,
+  profit >= 15, cut <= 30%, <= MRP; source `bb-lost`) and, for ASINs whose duplicate was deleted 19 Dec and are now not held, the deleted
+  listing's old TOTAL price on the kept listing when profit stays >= 15 (source `dup-old-price`). First write 20 Dec 2026: 66 + 96 = 162 queued.
+  Findings 20 Dec: held fell 503 -> 417 on 17 Dec (Sasta, cause unknown) and all accounts -137 on 19 Dec (duplicate-cleanup day; 451 of 638
+  cleaned ASINs not held by any of our accounts). `tools/dup-bb.js` + `dup-bb.yml` = read-only cleanup vs Buy Box check. ~25 reads (+~600 with write).
 - **Buy Box column split** (owner 28 Nov 2026, "Not selling 225 in the column, KPI 27"): block at the end of `amazon-name-search.js` wraps `cmApply` for
   "pricing": "You're not selling" becomes "Not selling · in stock" (= the KPI: in stock, no active offer) or "Out of stock" (Amazon hides 0-stock offers). Keep it.
 - **Max order quantity** (owner 1 Dec 2026, "min and max order quantity", both Add ASIN + existing listings): Amazon has only a MAXIMUM per
