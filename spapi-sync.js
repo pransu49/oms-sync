@@ -1434,11 +1434,17 @@ async function syncCompetitivePricing(asinList) {
         isMine: mySellerId ? (o.SellerId === mySellerId) : false,
         condition: o.SubCondition || 'New',
       })).sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity));
+      // SHARED BUY BOX (owner 20 Dec 2026, "our price is lower, still no Buy Box"): Amazon India marks SEVERAL offers IsBuyBoxWinner
+      // (rotating / shared Buy Box - live check: Odomos, Colgate, Kissan Jam, Whisper had us AND another seller as winner). Everything
+      // (robot + page) took the FIRST winner, so a shared Buy Box often counted as LOST. Our winning offer now goes first, so every
+      // offers.find(isBuyBoxWinner) sees us; other winners keep their flag + get bbShared.
+      { const mineWin = offers.find((o) => o.isMine && o.isBuyBoxWinner);
+        if (mineWin) { offers.forEach((o) => { if (o !== mineWin && o.isBuyBoxWinner) o.bbShared = true; }); offers.splice(offers.indexOf(mineWin), 1); offers.unshift(mineWin); } }
       relistFresh.set(asin, offers);
     } catch (e) { console.warn(`getItemOffers failed for ${asin}:`, e.message || e); }
     if (!fromBatch) await new Promise((r) => setTimeout(r, 1200));
 
-    const lowest = offers[0]?.price ?? null;
+    const lowest = offers.reduce((m, o) => (o.price != null && (m == null || o.price < m) ? o.price : m), null);
     const buyBoxWinner = offers.find(o => o.isBuyBoxWinner) || null;
     const myOffer = mySellerId ? offers.find(o => o.isMine) : null;
     const iHoldBuyBox = !!buyBoxWinner?.isMine;

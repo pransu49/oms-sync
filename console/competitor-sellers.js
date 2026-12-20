@@ -29,13 +29,13 @@
     var S = {}, nAsin = 0;
     P.forEach(function (p) {
       if (!p || !p.asin) return;
-      var offs = p.offers || [], mine = offs.find(ours), win = offs.find(function (o) { return o.isBuyBoxWinner; });
+      var offs = p.offers || [], mine = offs.find(ours), ourWin = offs.some(function (o) { return ours(o) && o.isBuyBoxWinner; }), win = ourWin ? offs.find(function (o) { return ours(o) && o.isBuyBoxWinner; }) : offs.find(function (o) { return o.isBuyBoxWinner; });
       var myL = mine ? L(mine) : null, others = offs.filter(function (o) { return o.sellerId && !ours(o); });
       if (!others.length) return; nAsin++;
       others.forEach(function (o) {
         var s = S[o.sellerId] || (S[o.sellerId] = { id: o.sellerId, list: [], bb: 0, cheaper: 0, gap: 0, gapN: 0, fast: 0, fb: null });
-        var tl = L(o), isW = !!o.isBuyBoxWinner;
-        s.list.push({ asin: p.asin, name: nm[p.asin] || p.name || p.title || "", their: tl, ours: myL, bb: isW, ourBB: !!(win && ours(win)), fba: !!o.fba, prime: !!o.prime, h: o.shipH || null });
+        var tl = L(o), isW = !!o.isBuyBoxWinner && !ourWin, shW = !!o.isBuyBoxWinner && ourWin;   // shared Buy Box (owner 20 Dec 2026) = not theirs alone
+        s.list.push({ asin: p.asin, name: nm[p.asin] || p.name || p.title || "", their: tl, ours: myL, bb: isW, sh: shW, ourBB: ourWin, fba: !!o.fba, prime: !!o.prime, h: o.shipH || null });
         if (isW) s.bb++;
         if (myL != null && tl < myL - 0.5) s.cheaper++;
         if (myL != null) { s.gap += tl - myL; s.gapN++; }
@@ -157,7 +157,7 @@
               '<td><span class="pr">' + rs(x.their) + "</span>" + (tag ? '<span class="sm">' + tag + "</span>" : "") + "</td>" +
               "<td>" + (x.ours == null ? '<span class="pl gry">Not selling</span>' : '<span class="pr">' + rs(x.ours) + "</span>") + "</td>" +
               "<td>" + d + "</td>" +
-              "<td>" + (x.bb ? '<span class="pl red">They have it</span>' : x.ourBB ? '<span class="pl grn">We have it</span>' : '<span class="pl gry">Other</span>') + "</td></tr>";
+              "<td>" + (x.bb ? '<span class="pl red">They have it</span>' : x.sh ? '<span class="pl gld" title="Amazon shares the Buy Box between you and this seller">Shared with us</span>' : x.ourBB ? '<span class="pl grn">We have it</span>' : '<span class="pl gry">Other</span>') + "</td></tr>";
           }).join("") + "</tbody></table>" + (L2.length > 200 ? '<div class="more">Showing 200 of ' + L2.length + " — download Excel for all</div>" : "") + "</div></td></tr>";
       }
       return h;

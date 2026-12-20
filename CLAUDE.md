@@ -151,6 +151,11 @@
   read-only check `bb-daily.yml` prints the last 12 days per account). Lost dropped 19 Dec only because of the duplicate cleanup. Fixed a real gap:
   a pricing row is now re-saved when the Buy Box winner's price / seller or our landed price changes (before: only lowest price, offer count,
   held/lost, our price) - the page showed an old Buy Box price. ~+20-60 more changed rows per full run (same 3 pricing chunks, 0 extra reads).
+- **SHARED Buy Box** (owner 20 Dec 2026, "our price is lower, still no Buy Box"): Amazon India marks SEVERAL offers IsBuyBoxWinner (live
+  offerscheck: Odomos / Colgate / Kissan Jam / Whisper had us AND a competitor as winners). Robot + page took the FIRST winner, so a shared Buy Box
+  often counted as lost. `syncCompetitivePricing` now moves our winning offer to the FRONT of `offers` (others keep isBuyBoxWinner + get `bbShared`),
+  `lowest` = min price (offers are no longer strictly price-sorted). Competitor sellers pop-up: "Shared with us" (not "They have it"), shared ones
+  not counted in their Buy Boxes. Never use offers[0] as the lowest offer. 0 extra Firebase.
 - **Buy Box column split** (owner 28 Nov 2026, "Not selling 225 in the column, KPI 27"): block at the end of `amazon-name-search.js` wraps `cmApply` for
   "pricing": "You're not selling" becomes "Not selling · in stock" (= the KPI: in stock, no active offer) or "Out of stock" (Amazon hides 0-stock offers). Keep it.
 - **Max order quantity** (owner 1 Dec 2026, "min and max order quantity", both Add ASIN + existing listings): Amazon has only a MAXIMUM per
