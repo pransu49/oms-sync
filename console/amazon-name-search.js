@@ -168,13 +168,20 @@
       var mn = floorFor(cost, gst), tg = priceFor(cost, gst, TGT_P);
       return { cost: cost, mrp: mrp > 0 ? mrp : null, gst: gst, min: mn, tgt: tg, loss: mn == null || (mrp > 0 && mn > mrp) };
     }
+    /* Pack of N (owner 21 Dec 2026 "it is Pack of 2 but tool shows above MRP"): when the ticked ASINs are a Pack of N, cost and MRP
+       are N x the single product, so the price check, Min and Target use the pack numbers. */
+    function packN(sel) { var a = sel && sel.asins && sel.asins[0]; return a && sel.pk ? (+sel.pk[a] || 1) : 1; }
+    function packP(h, sel) { var P = h.P || pricing(h.p), n = packN(sel); if (n <= 1) return P;
+      var mrp = P.mrp ? P.mrp * n : null; if (P.cost == null) return { cost: null, mrp: mrp, n: n };
+      var c = P.cost * n, mn = floorFor(c, P.gst), tg = priceFor(c, P.gst, TGT_P);
+      return { cost: c, mrp: mrp, gst: P.gst, min: mn, tgt: tg, loss: mn == null || (mrp > 0 && mn > mrp), n: n }; }
     // Check a typed price: below the rule (Rs 15 or 10%, never below cost) -> red box + note (the robot would refuse it)
     function checkPrice(h, sel) {
       var v = parseFloat(sel.price); sel.bad = false; sel.note = "";
       if (!(v > 0)) return;
-      var P = h.P || pricing(h.p);
-      if (P.mrp && v > P.mrp) { sel.note = "Above MRP — robot uses ₹" + Math.floor(P.mrp); return; }
-      if (P.cost != null) { var pf = profitAt(P.cost, Math.floor(v), P.gst); sel.note = "Profit ₹" + pf + "/order"; if (!okAt(P.cost, Math.floor(v), P.gst)) { sel.bad = true; sel.note = (Math.floor(v) < P.cost ? "Below cost" : "Only ₹" + pf + "/order") + " — min ₹" + P.min; } }
+      var P = packP(h, sel), pk = P.n > 1 ? " (Pack of " + P.n + ")" : "";
+      if (P.mrp && v > P.mrp) { sel.note = "Above MRP ₹" + Math.floor(P.mrp) + pk + " — robot uses ₹" + Math.floor(P.mrp); return; }
+      if (P.cost != null) { var pf = profitAt(P.cost, Math.floor(v), P.gst); sel.note = "Profit ₹" + pf + "/order" + pk; if (!okAt(P.cost, Math.floor(v), P.gst)) { sel.bad = true; sel.note = (Math.floor(v) < P.cost ? "Below cost" : "Only ₹" + pf + "/order") + " — min ₹" + P.min; } }
     }
 
     function nAs() { var n = 0; pick.forEach(function (v) { n += (v.asins || []).length; }); return n; }
@@ -235,11 +242,11 @@
     }
 
     function priceHtml(h, sel) {
-      var P = h.P;
+      var P = packP(h, sel);
       if (sel && sel.note) return 'Your price<br><span class="' + (sel.bad ? "lo" : "gd") + '">' + esc(sel.note) + "</span>";
       if (P.cost == null) return "Cost —<br>from mapping";
       var tg = P.tgt && (!P.mrp || P.tgt <= P.mrp) ? P.tgt : (P.mrp ? Math.floor(P.mrp) : P.tgt);
-      return "Cost <b>₹" + P.cost.toFixed(2) + "</b>" + (P.gst != null ? " · GST " + P.gst + "%" : "") + "<br>" +
+      return (P.n > 1 ? '<span class="gd">Pack of ' + P.n + " · MRP ₹" + Math.floor(P.mrp || 0) + "</span><br>" : "") + "Cost <b>₹" + P.cost.toFixed(2) + "</b>" + (P.gst != null ? " · GST " + P.gst + "%" : "") + "<br>" +
         (P.loss ? '<span class="lo">Can\'t earn ' + RULE + (P.mrp ? " under MRP" : "") + "</span>" :
           "Min <b>₹" + P.min + '</b> · Target <span class="gd">₹' + tg + "</span>");
     }
@@ -423,6 +430,7 @@
         if (!s0.asins.length && !s0.price) { pick.delete(h0.k); updateRow(i0); bulkBtn(); return; }
         r0.classList.add("on"); if (!r0.querySelector(".aa-yp")) r0.insertAdjacentHTML("beforeend", ypHtml(i0, s0));
         var st0 = r0.querySelector(".aa-sts"); if (st0) st0.outerHTML = statusHtml(h0) || "";
+        if (s0.price) { checkPrice(h0, s0); var yb0 = r0.querySelector(".aa-yp"); yb0 && yb0.classList.toggle("bad", !!s0.bad); }
         var pr0 = r0.querySelector(".aa-pr"); pr0 && (pr0.innerHTML = priceHtml(h0, s0));
         setHi(i0, false); bulkBtn(); return; }
     });
