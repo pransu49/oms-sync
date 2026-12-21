@@ -791,6 +791,9 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   SHIPPING (owner 18 Dec 2026 "Easy Ship charges come from Amazon, self-ship Rs 40 per shipment average"): our profit takes off SELF-SHIP = Rs 40 flat per order; EASY SHIP = Amazon's real fee (snapshot order fees.ev column 2, non-refund events, incl. GST) else estimate (k; Sasta max(k+15, 55)). The Rs 20 price t is moved by (shipping used - k) (`esGap`). Log row [13] = shipping text, shown under Limit. proshipIndex no longer read.
   First dry run 18 Dec 2026: 896 orders / 21 below limit / 3 raises (most self-ship ones earn Rs 20-40 = already at the Rs 20 price).
   Firebase: ~10 main reads per hourly run (listingIndex x5 ~1.1 MB, proshipIndex, state) + writes only on new rows; page 1 read per open.
+- **Listed / relisted N days ago in Add ASIN search** (owner 21 Dec 2026): `stLoad()` also reads listingIndex `nx` (od = listing date) + `skus.<sku>.a`
+  from the SAME 5 docs -> `stRl[asin][acct]` {d newest listing date, re}. Relist = SKU ends -R<n> or 2+ SKUs of the ASIN on that account. Shown as a
+  gold tag in the "Listed · ..." pill (this account) and in every other account's chip ("Relisted 3d ago" / "Listed today"). 0 extra Firebase.
 - **Lowest price in Add ASIN search** (owner 18 Dec 2026, "show price of lowest selling across all sellers including shipping"): `ax` rows now
   [bb, u7, u14, u21, u30, stock, price, LOWEST landed (all offers incl. ours, price + shipping), BUY BOX landed] from the account's last offers
   read. `statusHtml()` adds a navy pill per ASIN "Lowest ₹X incl. ship · BB ₹Y" (lowest across our 5 accounts' data); red when below the row's

@@ -105,6 +105,7 @@
       ".aa-st{gap:6px!important}",
       ".aa-sa{font-size:11.5px!important;padding:4px 9px!important;border-radius:8px!important}",
       ".aa-here,.aa-sc{padding:4px 10px!important;border-radius:8px!important;font-size:11.5px!important}",
+      ".aa-rl{font-style:normal;font-weight:600;font-size:10.5px;color:#8A5A0B;background:#FFF1D6;border:1px solid #F3D9A4;padding:1px 6px;border-radius:5px;margin-left:2px;white-space:nowrap}",
       ".aa-pr{font-size:12.5px!important;line-height:1.7!important}",
       ".aa-yp{height:44px!important;border-radius:12px!important}",
       "@media(max-width:860px){.aa-ri{flex-wrap:wrap}.aa-pr{min-width:0;text-align:left;flex:1;padding-left:34px}.aa-srch{flex-wrap:wrap}.aa-sbox{flex-basis:100%}.aa-bulk{flex:1;justify-content:center}.aa-keys,.aa-sbox .aa-kbd{display:none}}"
@@ -287,16 +288,26 @@
     /* ---- Status on Amazon per account (owner 9 Dec 2026: "show buy box held / lost / not selling / other seller account + sales of the last
        7, 14, 21, 30 days - helps relisting"). Data: listingIndex/<acct> field `ax` {ASIN:[bb,u7,u14,u21,u30,stock,price]} written by every
        SP-API sync. 5 reads per Add ASIN use (cached 10 min). The product's ASIN = the LOTS item's own ASIN, else the saved mappings. ---- */
-    var stIdx = null, stAt = 0, stBusy = false, revFor = null, rev = {};
+    var stIdx = null, stAt = 0, stBusy = false, revFor = null, rev = {}, stRl = {};
+    /* owner 21 Dec 2026 "show how many days ago it was relisted": newest listing date per account + ASIN from listingIndex nx [lo, od, n, fc]
+       + skus.<sku>.a. Relist = SKU ends -R<n> / -R<time>, or the account has 2+ SKUs of the ASIN. Same 5 reads as before, 0 extra. */
+    function odMs(v) { if (v == null || v === "") return null; if (typeof v === "number") return v < 1e11 ? v * 1000 : v; var m = String(v).match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/); if (m) v = m[3] + "-" + ("0" + m[2]).slice(-2) + "-" + ("0" + m[1]).slice(-2); var t = Date.parse(v); return isNaN(t) ? null : t; }
+    function rlTxt(r) { if (!r || r.d == null) return ""; var dd = Math.max(0, Math.floor((Date.now() - r.d) / 864e5));
+      return (r.re ? "Relisted " : "Listed ") + (dd === 0 ? "today" : dd + "d ago"); }
     var ST_ACC = function () { var l = ["praso", "sastastore", "vishal", "munda", "aikm"]; try { (SPAPI_ACCOUNTS || []).forEach(function (a) { a && a.label && l.indexOf(a.label) < 0 && l.push(a.label); }); } catch (e) {} return l; };
     var ST_NM = { praso: "Praso", sastastore: "Sasta", vishal: "Vishal", munda: "Munda", aikm: "AIKM" };
     var ST_BB = { H: ["Buy Box held", "h"], L: ["Buy Box lost", "l"], O: ["Our other account has it", "o"], N: ["Not selling", "n"], B: ["Amazon blocked", "b"], S: ["Out of stock", "s"], "": ["Status unknown", "s"] };
     function stLoad() {
       if (stBusy || (stIdx && Date.now() - stAt < 6e5) || typeof fbDb === "undefined" || !fbDb) return;
       stBusy = true;
-      Promise.all(ST_ACC().map(function (a) { return fbDb.collection("listingIndex").doc(a).get().then(function (d) { var ax = {}; try { ax = JSON.parse((d.exists && d.data().ax) || "{}") || {}; } catch (e) {} return [a, ax]; }).catch(function () { return [a, {}]; }); }))
-        .then(function (res) { var ix = {}; res.forEach(function (r) { Object.keys(r[1]).forEach(function (asin) { (ix[asin] = ix[asin] || []).push([r[0]].concat(r[1][asin])); }); });
-          stIdx = ix; stAt = Date.now(); stBusy = false; if (rowEls.length) { var keep = hi; renderRows(); setHi(keep, false); } })
+      Promise.all(ST_ACC().map(function (a) { return fbDb.collection("listingIndex").doc(a).get().then(function (d) { var x = d.exists ? d.data() : {}, ax = {}, nx = {}; try { ax = JSON.parse(x.ax || "{}") || {}; } catch (e) {} try { nx = JSON.parse(x.nx || "{}") || {}; } catch (e) {}
+          var rl = {}; Object.keys(x.skus || {}).forEach(function (sku) { var v = x.skus[sku] || {}, asin = String(v.a || "").toUpperCase(); if (!asin) return; var od = odMs((nx[sku] || [])[1]);
+            var r = rl[asin] = rl[asin] || { d: null, n: 0, re: false }; r.n++; if (/-R\d+$/i.test(sku)) r.re = true; if (od != null && (r.d == null || od > r.d)) r.d = od; });
+          Object.keys(rl).forEach(function (k) { if (rl[k].n > 1) rl[k].re = true; });
+          return [a, ax, rl]; }).catch(function () { return [a, {}, {}]; }); }))
+        .then(function (res) { var ix = {}, rr = {}; res.forEach(function (r) { Object.keys(r[1]).forEach(function (asin) { (ix[asin] = ix[asin] || []).push([r[0]].concat(r[1][asin])); });
+            Object.keys(r[2] || {}).forEach(function (asin) { (rr[asin] = rr[asin] || {})[r[0]] = r[2][asin]; }); });
+          stRl = rr; stIdx = ix; stAt = Date.now(); stBusy = false; if (rowEls.length) { var keep = hi; renderRows(); setHi(keep, false); } })
         .catch(function () { stBusy = false; });
     }
     function asinsOf(p) {
@@ -320,11 +331,12 @@
         var head = '<button type="button" class="aa-sa' + (on ? " on" : "") + '" data-pa="' + esc(x[0]) + '" data-pk="' + x[1] + '" title="' + (on ? "Selected - the robot lists THIS ASIN (click to remove)" : "Select this ASIN to list") + '">' +
           '<span class="aa-cb">' + (on ? "✓" : "") + "</span>" + esc(x[0]) + (x[1] > 1 ? " · Pack of " + x[1] : "") + "</button>";
         var mine = l.filter(function (v) { return v[0] === me; })[0];
-        var here = mine ? '<span class="aa-here ' + ((ST_BB[mine[1]] || ST_BB[""])[1] === "h" ? "h" : (ST_BB[mine[1]] || ST_BB[""])[1]) + '">' + (HERE[mine[1]] || "Listed") + "</span>" : '<span class="aa-here no">Not listed here</span>';
+        var rlA = stRl[x[0]] || {}, rlMe = rlTxt(rlA[me]);
+        var here = mine ? '<span class="aa-here ' + ((ST_BB[mine[1]] || ST_BB[""])[1] === "h" ? "h" : (ST_BB[mine[1]] || ST_BB[""])[1]) + '">' + (HERE[mine[1]] || "Listed") + (rlMe ? ' · <span class="aa-rl">' + rlMe + "</span>" : "") + "</span>" : '<span class="aa-here no">Not listed here</span>';
         l = l.filter(function (v) { return v[0] !== me; });
         if (!l.length) return '<div class="aa-st">' + head + here + (mine ? "" : '<span class="aa-sc s">Not on other accounts</span>') + "</div>";
         return '<div class="aa-st">' + head + here + l.map(function (v) { var b = ST_BB[v[1]] || ST_BB[""], u = v.slice(2, 6);
-          return '<span class="aa-sc ' + b[1] + '" title="' + esc(ST_NM[v[0]] || v[0]) + " · " + b[0] + " · stock " + (v[6] || 0) + (v[7] ? " · our price ₹" + v[7] : "") + '"><b>' + esc(ST_NM[v[0]] || v[0]) + "</b> " + b[0] +
+          return '<span class="aa-sc ' + b[1] + '" title="' + esc(ST_NM[v[0]] || v[0]) + " · " + b[0] + " · stock " + (v[6] || 0) + (v[7] ? " · our price ₹" + v[7] : "") + '"><b>' + esc(ST_NM[v[0]] || v[0]) + "</b> " + b[0] + (rlTxt(rlA[v[0]]) ? ' <em class="aa-rl">' + rlTxt(rlA[v[0]]) + "</em>" : "") +
             '<i>' + u.map(function (n, k) { return '<u class="' + (n ? "y" : "") + '">' + [7, 14, 21, 30][k] + "d " + n + "</u>"; }).join("") + "</i></span>"; }).join("") + "</div>"; });
       var na = sel && sel.asins ? sel.asins.length : 0;
       // owner 18 Dec 2026: lowest price of ALL sellers incl. shipping (+ Buy Box), from any of our accounts that lists the ASIN
