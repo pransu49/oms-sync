@@ -2871,6 +2871,13 @@ async function applyAddAsinRequests(sellerId) {
       if (bn.size) console.log(`Approved brands removed: ${bn.size} ${col} request(s) put back to waiting.`);
     } catch (e) { console.warn('Brand requeue skipped:', e.message || e); }
   }
+  // owner 21 Dec 2026: one-ASIN-one-account block switched off - requests stopped as "other_account" go back to waiting (until 28 Dec 2026).
+  if (Date.now() < Date.UTC(2026, 11, 28) && process.env.ONE_ASIN_BLOCK !== 'on') {
+    try { const oa = await db.collection('spapiAddAsin').where('account', '==', ACCOUNT_LABEL).where('status', '==', 'other_account').limit(100).get();
+      for (const d of oa.docs) await d.ref.set({ status: 'pending', error: null, otherAccount: null }, { merge: true });
+      if (oa.size) console.log(`One-ASIN block off: ${oa.size} request(s) put back to waiting.`);
+    } catch (e) { console.warn('Other-account requeue skipped:', e.message || e); }
+  }
   const snap = await db.collection('spapiAddAsin').where('account', '==', ACCOUNT_LABEL).where('status', '==', 'pending').limit(15).get();
   // Owner, 24 Oct 2026: a "Needs cost" row whose ASIN has been mapped since is retried automatically (no Retry click needed)
   let mappedNow = [];
@@ -2899,7 +2906,8 @@ async function applyAddAsinRequests(sellerId) {
       if (!/^[A-Z0-9]{10}$/.test(asin)) { await done({ status: 'failed', error: 'Not a valid ASIN (10 letters/digits) or barcode (8, 12, 13 or 14 digits).' }); continue; }
       // ONE ASIN = ONE ACCOUNT (owner 19 Dec 2026): never list an ASIN that is in stock on another of our accounts.
       // 'safe-restore' (owner 19 Dec 2026 "safe"): a listing that SOLD, deleted by the duplicate cleanup, is put back on its own account.
-      if (r.source !== 'safe-restore') { const on = await otherAccountsWith(asin);
+      // owner 21 Dec 2026 "allow listing, later we will delete": the block is OFF (ONE_ASIN_BLOCK=on brings it back).
+      if (process.env.ONE_ASIN_BLOCK === 'on' && r.source !== 'safe-restore') { const on = await otherAccountsWith(asin);
         if (on.length) { await done({ status: 'other_account', otherAccount: on.join(', '), error: `Already in stock on our ${on.join(' + ')} account - one ASIN is listed on one account only (stops our accounts chasing each other's price). Delete it there first if this account should sell it.` }); continue; } }
       // Already listed (self-ship)? Owner's rule: RELIST - create a fresh listing under a new SKU, then delete the old one(s).
       // FBA listings are never touched (Amazon holds that stock).
