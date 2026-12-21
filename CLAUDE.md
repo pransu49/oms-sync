@@ -908,6 +908,8 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   section labels ACCOUNT / VIEWS / LIST / FIX / PRICES & ROBOT, active = gold bar + tint, badges right-aligned, gold Add ASIN, sync card, 38 px search.
   "↑ Top menu" (foot of the menu) = localStorage aikm_side=off -> old top header + tab bar put back; "⇤ Side menu" button in the header switches back.
   Off under 900 px wide, in ?app=meesho and in the AIKM_EMBED frame. Design only, 0 Firebase.
+  ACCOUNT DROPDOWN (owner 21 Dec 2026, "consuming too much space, make it drop down"): `acctDD()` hides the 5 account buttons (class `aks-dd` on
+  #spapiAccountSwitcherWrap) and adds select `#aksAcct` (green dot, gold arrow) that clicks the matching button; re-synced every loop tick. Top menu unchanged.
 - **List on which account** (owner 19 Dec 2026, "select in which account to list; not selected = default account like now"): block "LIST ON WHICH ACCOUNT"
   in amazon-name-search.js (just before the ultra skin - keep it). Chip row `#aaAcctRow` ("List on") under the Add ASIN window head; nothing picked =
   the open account. Both Add ASIN write paths (name search List selected, ASIN/barcode box) use `window.aikmListAcct()` for the spapiAddAsin doc id +

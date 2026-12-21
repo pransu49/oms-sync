@@ -40,6 +40,17 @@
     B + " #spapiAccountSwitcherWrap.ap-seg button:hover{background:" + HOV + "!important;color:#fff!important}" +
     B + " #spapiAccountSwitcherWrap.ap-seg button.on{background:" + ACT + "!important;color:#fff!important;font-weight:600!important;box-shadow:inset 3px 0 0 " + GOLD + "!important}" +
     B + " #spapiAccountSwitcherWrap.ap-seg button.on::before{background:#4ADE80;box-shadow:0 0 0 3px rgba(74,222,128,.18)}" +
+    /* owner 21 Dec 2026 "consuming too much space, make it a drop down": the account buttons stay in the page (their own handlers) but are hidden;
+       #aksAcct (a select) clicks the matching button. */
+    B + " #spapiAccountSwitcherWrap.ap-seg.aks-dd>button{display:none!important}" +
+    B + " #aksAcct{all:unset!important;box-sizing:border-box!important;display:block!important;width:100%!important;height:38px!important;padding:0 34px 0 30px!important;border-radius:10px!important;cursor:pointer!important;" +
+      "font:600 13px Inter,system-ui,sans-serif!important;color:#fff!important;background:rgba(255,255,255,.06) url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23E3C47A' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E\") no-repeat right 12px center!important;border:1px solid rgba(255,255,255,.12)!important}" +
+    B + " #aksAcct:hover{background-color:rgba(255,255,255,.1)!important}" +
+    B + " #aksAcct:focus{border-color:" + GOLD + "!important}" +
+    B + " #aksAcct option{color:#0F1E35;background:#fff;font-weight:500}" +
+    B + " .aks-accw{position:relative!important;display:block!important}" +
+    B + " .aks-accw::before{content:'';position:absolute;left:12px;top:50%;width:7px;height:7px;margin-top:-3.5px;border-radius:50%;background:#4ADE80;box-shadow:0 0 0 3px rgba(74,222,128,.18);pointer-events:none}" +
+    "body:not(.aks-on) .aks-accw{display:none!important}" +
     /* sync row */
     B + " .ap-sync{display:flex!important;align-items:center!important;gap:8px!important;margin:14px 0 0!important;padding:10px 10px 10px 12px!important;border-radius:11px!important;background:rgba(255,255,255,.045)!important;border:1px solid rgba(255,255,255,.07)!important}" +
     B + " .ap-sync .ap-chip{flex:1!important;min-width:0!important;font:500 11.5px Inter,sans-serif!important;color:" + T2 + "!important;white-space:normal!important;line-height:1.35!important;background:none!important;border:0!important;padding:0!important}" +
@@ -113,10 +124,24 @@
     if (sync && !document.getElementById("aksBack")) { var b = document.createElement("button"); b.type = "button"; b.id = "aksBack"; b.textContent = "⇤ Side menu"; b.title = "Show the menu on the left";
       b.onclick = function () { setMode("on"); }; sync.insertBefore(b, sync.firstChild); }
   }
+  function acctDD(on) {
+    var w = document.getElementById("spapiAccountSwitcherWrap"); if (!w) return;
+    w.classList.toggle("aks-dd", on); if (!on) return;
+    var btns = Array.prototype.filter.call(w.querySelectorAll(":scope>button"), function (b) { return (b.textContent || "").trim(); });
+    if (!btns.length) return;
+    var box = w.querySelector(".aks-accw"), sel = box && box.querySelector("select");
+    if (!box) { box = document.createElement("div"); box.className = "aks-accw"; sel = document.createElement("select"); sel.id = "aksAcct"; sel.title = "Switch Amazon account";
+      sel.addEventListener("change", function () { var b = btns2()[+sel.value]; if (b) b.click(); setTimeout(function () { acctDD(true); }, 300); });
+      box.appendChild(sel); w.appendChild(box); }
+    function btns2() { return Array.prototype.filter.call(w.querySelectorAll(":scope>button"), function (b) { return (b.textContent || "").trim(); }); }
+    var key = btns.map(function (b) { return b.textContent.trim() + (b.classList.contains("on") ? "*" : ""); }).join("|");
+    if (sel.dataset.k === key) return; sel.dataset.k = key;
+    sel.innerHTML = btns.map(function (b, i) { return '<option value="' + i + '"' + (b.classList.contains("on") ? " selected" : "") + ">" + b.textContent.trim().replace(/</g, "&lt;") + "</option>"; }).join("");
+  }
   function apply() {
     var m = mode(), on = m !== "off", body = document.body; if (!body) return;
     body.classList.toggle("aks-on", on); body.classList.toggle("aks-off-show", !on);
-    keepLast(); chrome(); views(on);
+    keepLast(); chrome(); views(on); acctDD(on);
   }
   var n = 0; (function loop() { try { apply(); } catch (e) {} setTimeout(loop, ++n < 40 ? 500 : 2500); })();
 })();
