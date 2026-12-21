@@ -40,7 +40,7 @@ const r0 = (n) => Math.round(n);
       const myL = cur + S, wL = w ? (+w.price || 0) + (+w.shipping || 0) : null;
       const prof = (p) => (L.c == null ? null : r0(p + S - L.c - (SELF_SHIP.has(A) ? 40 : (+L.k || 55)) - (L.fp != null ? +L.fp : 2)));
       const row = { a: A, asin, sku, t: String(it.name || (nx[sku] || [])[2] || '').slice(0, 60), u30, cur, S, myL: r0(myL), wL: wL != null ? r0(wL) : null,
-        wTag: w ? (w.fba ? 'FBA' : w.prime ? 'Prime' : 'self-ship') : '', wH: w && w.shipH, myH: mine && mine.shipH, wFb: w && w.fb, myFb: mine && mine.fb, mrp: +L.m || null,
+        wTag: w ? (w.fba ? 'FBA' : w.prime ? 'Prime' : 'self-ship') : '', wS: w ? w.sellerId : null, wN: w ? w.sellerName || null : null, nOff: o.length, wH: w && w.shipH, myH: mine && mine.shipH, wFb: w && w.fb, myFb: mine && mine.fb, mrp: +L.m || null,
         nowP: prof(cur), c: L.c, kk: L.k, fp: L.fp };
       row.prof = prof; ALL.push(row);
       if (!mine) { row.k = 'hidden'; row.why = 'Your offer is not showing on Amazon (suppressed / stranded) - relist'; }
@@ -62,7 +62,17 @@ const r0 = (n) => Math.round(n);
       const { prof: _p, ...pr2 } = row; console.log('BBL ' + JSON.stringify(pr2));
     });
     console.log(`SUMMARY ${A} held=${held} ourOther=${sharedOther} ` + Object.entries(C).map(([k, v]) => k + '=' + v).join(' '));
+    { const W = {}; ALL.filter((r) => r.a === A && r.wS).forEach((r) => { const x = W[r.wS] = W[r.wS] || { n: 0, u: 0, nm: r.wN }; x.n++; x.u += r.u30 || 0; });
+      Object.entries(W).sort((x, y) => y[1].n - x[1].n).slice(0, 12).forEach(([id, x]) => console.log(`WINNER ${A} ${id} ${x.nm || ''} lost=${x.n} u30=${x.u}`)); }
     const days = bbd[A] || {}; console.log(`TREND ${A} ` + Object.keys(days).sort().slice(-14).map((d) => d.slice(5) + ':' + (days[d].kh != null ? days[d].kh : days[d].held)).join(' '));
+  }
+  // ---- our own price changes since 12 Dec (latest request per SKU), by IST day + source + up/down
+  for (const A of ACCTS) {
+    const q = await sp.collection('spapiPriceUpdates').where(admin.firestore.FieldPath.documentId(), '>=', A + '_').where(admin.firestore.FieldPath.documentId(), '<', A + '_\uf8ff').get();
+    const G = {}; q.docs.forEach((d) => { const x = d.data(), t = x.requestedAt && x.requestedAt.toMillis ? x.requestedAt.toMillis() : +x.requestedAt || 0;
+      if (t < Date.UTC(2026, 11, 12)) return; const day = new Date(t + 19800000).toISOString().slice(5, 10);
+      const dir = +x.newPrice > +x.oldPrice ? 'up' : +x.newPrice < +x.oldPrice ? 'down' : 'same'; const k = `${day} ${x.source || '?'} ${dir} ${x.status || ''}`; G[k] = (G[k] || 0) + 1; });
+    Object.keys(G).sort().forEach((k) => console.log(`PRICECHG ${A} ${k} = ${G[k]}`));
   }
   // ---- SAFE cuts: beat the Buy Box by Rs 1 incl. shipping, profit stays >= MIN, cut <= 30%, never above MRP
   const okP = (r, p) => p > 0 && p < r.cur && p >= r.cur * 0.7 && (!r.mrp || p <= r.mrp) && r.prof(p) != null && r.prof(p) >= MIN;
