@@ -528,14 +528,14 @@
       '#aapBox .aap-empty{padding:40px;text-align:center;color:var(--muted,#8B909B)}' +
       '#aapBox .aap-sug{display:inline-flex;align-items:center;gap:6px}#aapBox .aap-sug input{width:64px}#aapBox .aap-sep{width:1px;height:22px;background:var(--line,#E6E1D6);margin:0 6px}' +
       '#aapBox .aa-mini.gold{background:#FBF6EA;border-color:#E2CF9F;color:#7A5B12}#aapBox .aa-mini.gold:hover{background:var(--gold,#C9A24B);color:#fff;border-color:var(--gold,#C9A24B)}' +
-      '#aapBox .aap-pp{font-size:10.5px;color:#667085;margin-top:3px;line-height:1.35}.aap-sg{margin-top:6px;font-size:12px;color:#4A5468;white-space:nowrap}#aapBox .aap-sg b{color:var(--navy,#14213D)}#aapBox .aap-sg.low b{color:#A86A12}#aapBox .aap-sg.no{color:#B42318}#aapBox .aap-sg.is{color:#1E7A4B;font-weight:600}' +
+      '#aapBox .aap-lo{font-size:11.5px;color:#067647;margin:3px 0 2px}.aap-lo b{font-weight:700}.aap-lo.old{color:#B54708}.aap-lo.none{color:#98A2B3}.aap-pp{font-size:10.5px;color:#667085;margin-top:3px;line-height:1.35}.aap-sg{margin-top:6px;font-size:12px;color:#4A5468;white-space:nowrap}#aapBox .aap-sg b{color:var(--navy,#14213D)}#aapBox .aap-sg.low b{color:#A86A12}#aapBox .aap-sg.no{color:#B42318}#aapBox .aap-sg.is{color:#1E7A4B;font-weight:600}' +
       "#aapBox .aap-use{all:unset;cursor:pointer;margin-left:4px;font:700 11px 'Inter',sans-serif;color:#7A5B12;border:1px solid #E2CF9F;background:#FBF6EA;border-radius:6px;padding:1px 8px}#aapBox .aap-use:hover{background:var(--gold,#C9A24B);color:#fff}" + '</style>');
     form.insertAdjacentHTML("afterend", '<div id="aapBox"></div>');
     var box = $("aapBox"), edits = {}, tmr = null, flt = "all";
     /* Previous sale prices (owner 26 Nov 2026: "robot to prefill previous sale prices, we change if required"): our own price for the
        ASIN from listingIndex/<acct> of every account (main Firebase, SKU -> a ASIN, p price, q stock). This account first (in-stock SKU
        first), else the lowest in-stock price on our other accounts, else any. ~5 reads per Add ASIN use, cached 10 min. */
-    var prevIdx = null, prevAt = 0, prevBusy = false, titleIdx = {};
+    var prevIdx = null, prevAt = 0, prevBusy = false, titleIdx = {}, lastIdx = {};
     /* Product title (owner 27 Nov 2026 "option for product title and mapping"): Amazon title from this account's listings (full name), else our
        listing on any account (listingIndex nx, 70 chars). Unknown = ASIN not listed by us yet. */
     function amzInfo(asin) { var r = { t: "", img: "" }; if (!asin) return r;
@@ -549,11 +549,22 @@
       Promise.all(ACCS().map(function (a) { return fbDb.collection("listingIndex").doc(a).get().then(function (d) { var x = d.exists ? d.data() : {}, nx = {}; try { nx = JSON.parse(x.nx || "{}") || {}; } catch (e) {} return [a, x.skus || {}, nx]; }).catch(function () { return [a, {}, {}]; }); }))
         .then(function (res) { var ix = {};
           res.forEach(function (r) { Object.keys(r[1]).forEach(function (sku) { var v = r[1][sku] || {}, asin = String(v.a || "").toUpperCase(); if (!asin) return;
+            var lo = r[2][sku] && r[2][sku][0]; if (lo) { var L = lastIdx[asin] = lastIdx[asin] || {}; if (!L[r[0]] || lo > L[r[0]]) L[r[0]] = String(lo); }
             var t = r[2][sku] && r[2][sku][2]; if (t && (!titleIdx[asin] || (r[0] === acct() && v.q > 0))) titleIdx[asin] = String(t);
             if (!(v.p > 0)) return;
             (ix[asin] = ix[asin] || []).push({ acct: r[0], p: +v.p, q: +v.q || 0 }); }); });
           prevIdx = ix; prevAt = Date.now(); prevBusy = false; draw(); })
         .catch(function () { prevBusy = false; });
+    }
+    /* Last order (owner 21 Dec 2026 "when we received the last order - 1 day, 2 days ago"): listingIndex nx[sku][0] = last order day of the ASIN
+       on that account (90-day order snapshot). Newest across accounts + each account in the tooltip. 0 extra reads. */
+    function lastHtml(asin) {
+      var L = asin && lastIdx[asin]; if (!prevIdx) return ""; 
+      var ago = function (d) { var n = Math.round((Date.parse(new Date(Date.now() + 198e5).toISOString().slice(0, 10)) - Date.parse(d)) / 864e5); return n <= 0 ? "today" : n === 1 ? "1 day ago" : n + " days ago"; };
+      if (!L || !Object.keys(L).length) return '<div class="aap-lo none">Last order: none in 90 days</div>';
+      var ks = Object.keys(L).sort(function (x, y) { return L[y] < L[x] ? -1 : 1; }), top = ks[0], n = Math.round((Date.now() + 198e5 - Date.parse(L[top])) / 864e5);
+      var tip = ks.map(function (k) { return accName(k) + ": " + ago(L[k]) + " (" + L[k] + ")"; }).join("\n");
+      return '<div class="aap-lo' + (n > 15 ? " old" : "") + '" title="' + esc2(tip) + '">Last order: <b>' + ago(L[top]) + "</b> · " + esc2(accName(top)) + (ks.length > 1 ? " +" + (ks.length - 1) : "") + "</div>";
     }
     function prevFor(asin) {
       var l = asin && prevIdx && prevIdx[asin]; if (!l || !l.length) return null;
@@ -673,7 +684,7 @@
             '<td><div class="aap-p">' + (d.img ? '<img class="aap-img" src="' + esc2(d.img.replace(/\.([a-z]+)$/i, "._SL96_.$1")) + '" alt="" loading="lazy" onerror="this.remove()">' : '<span class="aap-img e"><i class="ti ti-photo"></i></span>') + '<div class="aap-pi">' +
               '<div class="aap-n"' + (d.title ? ' title="' + esc2(d.title) + '">' + esc2(d.title) : ' style="color:#8B909B;font-weight:500">' + (asin ? "Amazon title not known — not listed by us yet" : "Barcode — no product found")) + "</div>" +
               '<div class="aap-s">' + (asin ? '<a href="https://www.amazon.in/dp/' + esc2(asin) + '" target="_blank" rel="noopener">' + esc2(d.id) + "</a>" : esc2(d.id)) + "</div>" +
-              '<div class="aap-mp ' + (d.name ? "m-ok" : "m-no") + '">' + (d.name ? "<b>" + (d.mapped ? "Mapped" : "Found") + ":</b> " + esc2(d.name) + (d.src ? " · cost from " + esc2(d.src) : "") : "<b>Not mapped</b> — no purchase cost") +
+              lastHtml(d.asin) +               '<div class="aap-mp ' + (d.name ? "m-ok" : "m-no") + '">' + (d.name ? "<b>" + (d.mapped ? "Mapped" : "Found") + ":</b> " + esc2(d.name) + (d.src ? " · cost from " + esc2(d.src) : "") : "<b>Not mapped</b> — no purchase cost") +
               (asin ? ' <button type="button" class="aap-map" data-map="' + esc2(asin) + '">' + (d.name ? "Change" : "Map product") + "</button>" : "") + "</div></div></div></td>" +
             '<td><input type="number" step="0.01" min="0" data-f="cost" value="' + (d.cost != null ? d.cost : "") + '" placeholder="type cost"' + (d.cost == null ? ' class="need"' : "") + "></td>" +
             '<td><input type="number" step="0.01" min="0" data-f="mrp" value="' + (d.mrp != null ? d.mrp : "") + '" placeholder="MRP"></td>' +
