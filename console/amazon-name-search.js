@@ -528,7 +528,7 @@
       '#aapBox .aap-empty{padding:40px;text-align:center;color:var(--muted,#8B909B)}' +
       '#aapBox .aap-sug{display:inline-flex;align-items:center;gap:6px}#aapBox .aap-sug input{width:64px}#aapBox .aap-sep{width:1px;height:22px;background:var(--line,#E6E1D6);margin:0 6px}' +
       '#aapBox .aa-mini.gold{background:#FBF6EA;border-color:#E2CF9F;color:#7A5B12}#aapBox .aa-mini.gold:hover{background:var(--gold,#C9A24B);color:#fff;border-color:var(--gold,#C9A24B)}' +
-      '#aapBox .aap-sg{margin-top:6px;font-size:12px;color:#4A5468;white-space:nowrap}#aapBox .aap-sg b{color:var(--navy,#14213D)}#aapBox .aap-sg.low b{color:#A86A12}#aapBox .aap-sg.no{color:#B42318}#aapBox .aap-sg.is{color:#1E7A4B;font-weight:600}' +
+      '#aapBox .aap-pp{font-size:10.5px;color:#667085;margin-top:3px;line-height:1.35}.aap-sg{margin-top:6px;font-size:12px;color:#4A5468;white-space:nowrap}#aapBox .aap-sg b{color:var(--navy,#14213D)}#aapBox .aap-sg.low b{color:#A86A12}#aapBox .aap-sg.no{color:#B42318}#aapBox .aap-sg.is{color:#1E7A4B;font-weight:600}' +
       "#aapBox .aap-use{all:unset;cursor:pointer;margin-left:4px;font:700 11px 'Inter',sans-serif;color:#7A5B12;border:1px solid #E2CF9F;background:#FBF6EA;border-radius:6px;padding:1px 8px}#aapBox .aap-use:hover{background:var(--gold,#C9A24B);color:#fff}" + '</style>');
     form.insertAdjacentHTML("afterend", '<div id="aapBox"></div>');
     var box = $("aapBox"), edits = {}, tmr = null, flt = "all";
@@ -639,10 +639,11 @@
       if (!(d.price > 0)) return ["na", "Enter price"];
       if (d.mrp && d.price > d.mrp) return ["bad", "Above MRP ₹" + d.mrp];
       if (d.cost == null) return ["warn", "No cost — type it"];
-      if (d.price < d.cost) return ["bad", "Below cost ₹" + d.cost];
-      var pf = profitAt(d.cost, d.price);
-      if (pf < minAt(d.price)) return ["bad", "Profit ₹" + pf + " · min price ₹" + (floorFor(d.cost) || "?")];
-      return [pf < 20 ? "warn" : "ok", "Profit ₹" + pf + " / order"];
+      /* owner 21 Dec 2026: the buyer also pays shipping (Sasta ₹74), so "below cost" = price + buyer shipping under cost; profit shown with its parts */
+      var pf = profitAt(d.cost, d.price), parts = "₹" + d.price + " + ₹" + shipChg() + " ship − ₹" + d.cost + " cost − ₹" + Math.round(fee(d.price)) + " Amazon fee − ₹" + shipCost() + " courier";
+      if (d.price + shipChg() < d.cost) return ["bad", "Below cost ₹" + d.cost + " (incl. ₹" + shipChg() + " buyer shipping)"];
+      if (pf < minAt(d.price)) return ["bad", (pf < 0 ? "Loss ₹" + (-pf) : "Profit only ₹" + pf) + " (min ₹" + Math.round(minAt(d.price)) + ") · min price ₹" + (floorFor(d.cost) || "?"), parts];
+      return [pf < 20 ? "warn" : "ok", "Profit ₹" + pf + " / order", parts];
     }
     function sugHtml(d) {
       var g = suggest(d);
@@ -680,7 +681,7 @@
             '<td><input type="number" step="1" min="1" data-f="price" value="' + (d.price > 0 ? d.price : "") + '" placeholder="required"' + (d.price > 0 ? (d.prefilled ? ' class="pre"' : "") : ' class="need"') + ">" +
               (d.prev ? '<div class="aap-s" title="Our earlier sale price for this ASIN">prev ₹' + d.prev.p + " · " + esc2(accName(d.prev.acct)) + "</div>" : "") + "</td>" +
             '<td><input type="number" step="1" min="0" data-f="maxq" class="mq" value="' + (d.maxq > 0 ? d.maxq : "") + '" placeholder="no limit"></td>' +
-            '<td><span class="aap-tag ' + c[0] + '">' + esc2(c[1]) + '</span>' + sugHtml(d) + '</td><td><button type="button" class="aap-x" data-rm title="Remove this item">×</button></td></tr>'; }).join("")
+            '<td><span class="aap-tag ' + c[0] + '"' + (c[2] ? ' title="' + esc2(c[2]) + '"' : "") + '>' + esc2(c[1]) + '</span>' + (c[2] ? '<div class="aap-pp">' + esc2(c[2]) + "</div>" : "") + sugHtml(d) + '</td><td><button type="button" class="aap-x" data-rm title="Remove this item">×</button></td></tr>'; }).join("")
           : '<tr><td colspan="9" class="aap-empty">Nothing in this filter.</td></tr>') +
         "</tbody></table></div>";
     }
