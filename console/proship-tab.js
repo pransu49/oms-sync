@@ -285,7 +285,8 @@
       }, function (e) { setLoaded = true; console.warn("ProShip settings sync error", e); });
       d.collection("aikm_admin").doc("proshipCheck").onSnapshot(function (s) { check = s.exists ? s.data() : null; showConn(); }, function () {});
       // Lorrigo pill (owner 22 Dec 2026): last check run of lorrigo.yml - 1 read per load
-      d.collection("aikm_admin").doc("lorrigoCheck").get().then(function (s) { window.__lgCheck = s.exists ? s.data() : false; paintLg(); }).catch(function () {});
+      // same live listener as ProShip's check (a one-off get() can stall behind the page's other Firestore tabs)
+      d.collection("aikm_admin").doc("lorrigoCheck").onSnapshot(function (s) { window.__lgCheck = s.exists ? s.data() : false; paintLg(); }, function (e) { console.log("lorrigoCheck:", e && e.message); });
       loadInFile();
     }
     function loadInFile() {
