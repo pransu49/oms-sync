@@ -22,7 +22,11 @@ const tails = ids.filter((x) => x.length < 19); const want = (k) => ids.includes
       try { (await require('../snap-cache').readSnapKind(sp, a, 'orders', md.data())).forEach((o) => { if (o && want(nid(o.orderId))) amz[nid(o.orderId)] = { acct: a, st: o.orderStatus || o.status, es: o.isEasyShip, esSt: o.esSt, fc: o.fulfillmentChannel, upd: o.lastUpdateDate || o.lu, latestShip: o.latestShipDate }; }); } catch (e) { console.log('snap', a, e.message); }
     }
   }
+  // deliver-by dates (labels) + last label jobs
+  const ddIdx = {}; try { (await main.collection('deliverByIndex').get()).forEach((d) => { const m = (d.data() || {}).orders || {}; const u = d.get('updatedAt'); console.log('DELIVERBY', d.id, Object.keys(m).length, 'orders, updated', u && u.toDate ? u.toDate().toISOString() : ''); Object.assign(ddIdx, m); }); } catch (e) { console.log('deliverBy', e.message); }
+  try { (await main.collection('labelJobs').orderBy('createdAt', 'desc').limit(5).get()).forEach((d) => { const j = d.data(); console.log('LABELJOB', d.id, j.createdAt && j.createdAt.toDate ? j.createdAt.toDate().toISOString() : '', j.status, (j.ids || []).slice(0, 10).map((x) => x + '=' + (ddIdx[x] || 'NO-DATE')).join(' ')); }); } catch (e) { console.log('labelJobs', e.message); }
   for (const k of ids) {
+    console.log('DELIVERBY-ORDER', k, ddIdx[k] || 'none');
     const o = byId[k] || [];
     const jr = jobs.map((j) => { const r = (j.results || {})[k]; const inJob = j.ids && Object.prototype.hasOwnProperty.call(j.ids, k); return r || inJob ? { job: j.id, at: j.createdAt && j.createdAt.toDate ? j.createdAt.toDate().toISOString() : '', status: j.status, res: r || 'in job, no result' } : null; }).filter(Boolean);
     console.log('ORDER', k, JSON.stringify({
