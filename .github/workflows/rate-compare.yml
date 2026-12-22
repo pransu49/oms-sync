@@ -1,0 +1,38 @@
+name: Rate compare (ProShip vs Lorrigo)
+
+# READ-ONLY (owner 22 Dec 2026): live prices of both aggregators for every zone x weight slab x prepaid/COD. Books nothing, no Firebase.
+on:
+  workflow_dispatch:
+    inputs:
+      from_pin:
+        description: 'pickup pincode'
+        required: false
+        default: '201301'
+      weights:
+        description: 'weights in kg, comma separated'
+        required: false
+        default: '0.5,1,1.5,2,3,5'
+
+concurrency:
+  group: rate-compare
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: node tools/rate-compare.js
+        env:
+          FROM_PIN: ${{ inputs.from_pin }}
+          WEIGHTS: ${{ inputs.weights }}
+          LORRIGO_API_KEY: ${{ secrets.LORRIGO_API_KEY }}
+          PROSHIP_USERNAME: ${{ secrets.PROSHIP_USERNAME }}
+          PROSHIP_PASSWORD: ${{ secrets.PROSHIP_PASSWORD }}
