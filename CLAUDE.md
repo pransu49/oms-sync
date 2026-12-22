@@ -581,6 +581,10 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
 - **Shipment Tracking: All / ProShip / Lorrigo switch** (owner 23 Dec 2026, "Lorrigo shipments are not visible" - all 356 were there, mixed in under
   "ProShip Shipments"): proship-tab.js `trkVia()` (localStorage `aikm_trk_via`) filters the rows handed to __ndInject; segmented control `#trkVia` next to
   the screen title with counts; title = "Shipments · ProShip + Lorrigo" / "ProShip Shipments" / "Lorrigo Shipments". 0 Firebase.
+- **Simple tracking screen** (owner 23 Dec 2026, "make it simple and aligned for a non-technical guy"): block "SIMPLE TRACKING SCREEN" in proship-tab.js
+  (after texts()): header = row 1 title + All/ProShip/Lorrigo + "Updated N min ago", row 2 toolbar Refresh statuses · Send tracking to OMS ·
+  Confirm on Amazon · Rejected (right); push / Amazon status texts hidden -> button tooltips; 0-cards dimmed (.nd-zero); date panel in plain words
+  ("Did the courier pick up everything we booked?", Picked up / Waiting for pickup / Given to courier). Text + CSS only, 0 Firebase. Checked live.
 - **Delayed shipments** (owner 6 Dec 2026, "late / not delivered after 15, 21, 30 days - raise with courier"): `console/ship-aging.js`, loader block
   `aikmShipAgingJs` at the end of `console/proship-tab.js` (keep it). Button "Delayed shipments · N 15d+" in Shipment Tracking's date-wise panel header ->
   pop-up: age chips 7/15/21/30/45 (+ typed, localStorage `aikm_aging_min`), type chips (not picked up / in transit / out for delivery-NDR / RTO not back /

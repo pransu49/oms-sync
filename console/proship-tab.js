@@ -1495,7 +1495,7 @@
     var old = sb.querySelector('[data-sync-now="nimbus"]');
     if (old && !sb.querySelector("[data-ps-sync]")) {
       var n = document.createElement("button"); n.type = "button"; n.className = old.className; n.dataset.psSync = "1";
-      var lab = '<i class="ti ti-refresh"></i> Sync ProShip now';
+      var lab = '<i class="ti ti-refresh"></i> Refresh statuses';
       n.innerHTML = lab; n.title = "Refresh ProShip shipment statuses now (also runs by itself every 30 min)";
       n.addEventListener("click", function () {
         if (typeof window.aikmGhDispatch !== "function") { alert("Please reload the console (Ctrl + Shift + R) and try again."); return; }
@@ -1509,6 +1509,54 @@
     }
   }
   texts(); setInterval(texts, 2000);
+
+  /* ---------- SIMPLE TRACKING SCREEN (owner 23 Dec 2026, "make it simple and aligned for a non-technical person") ----------
+     Header in 2 clean rows: [Title · All / ProShip / Lorrigo · updated time] then ONE toolbar [Refresh statuses · Send tracking to OMS ·
+     Confirm on Amazon · Rejected]. The long status texts move into the buttons' tooltips. Cards showing 0 are dimmed so the real numbers
+     stand out. The date-wise panel uses plain words. Text only - the console's own buttons + handlers are kept. 0 Firebase. */
+  (function () {
+    if (!document.getElementById("trkSimpleCss")) {
+      var st = document.createElement("style"); st.id = "trkSimpleCss";
+      st.textContent =
+        "#subtab-nimbusdash{display:flex!important;flex-wrap:wrap;align-items:center;gap:10px 10px;padding:6px 0 14px}" +
+        "#subtab-nimbusdash .subtab-label{order:1;font-size:28px;font-weight:800;letter-spacing:-.01em;margin:0}" +
+        "#subtab-nimbusdash #trkVia{order:2;margin-left:6px}" +
+        "#subtab-nimbusdash #ndSynced{order:3;margin-left:auto;font-size:13px;color:#667085}" +
+        "#subtab-nimbusdash .trk-br{order:4;flex-basis:100%;height:0}" +
+        "#subtab-nimbusdash [data-ps-sync]{order:5}#subtab-nimbusdash .sn-push{order:6}#subtab-nimbusdash .sn-amz{order:7}#subtab-nimbusdash .pe-btn{order:8;margin-left:auto}" +
+        "#subtab-nimbusdash .sn-btn,#subtab-nimbusdash .pe-btn{height:40px;padding:0 16px;border-radius:10px;font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:8px;margin:0!important;float:none!important}" +
+        "#subtab-nimbusdash .sn-pushinfo,#subtab-nimbusdash .sn-amzinfo{display:none!important}" +
+        "#ndKpis .nd-kpi.nd-zero{opacity:.45;box-shadow:none}#ndKpis .nd-kpi.nd-zero:hover{opacity:.8}" +
+        "#ndKpis .nd-kpi .nb-small{display:none}" +
+        "html body div#subtab-nimbusdash.subtabbar > button.sn-btn,html body div#subtab-nimbusdash.subtabbar > button.sn-btn.sn-right{margin-left:0!important;margin-right:0!important}" +
+        "html body div#subtab-nimbusdash.subtabbar > button.pe-btn{margin-left:auto!important}";
+      document.head.appendChild(st);
+    }
+    function setTx(el, t) { if (el && el.textContent !== t) el.textContent = t; }
+    function simple() {
+      var sb = document.getElementById("subtab-nimbusdash"); if (!sb) return;
+      if (!sb.querySelector(".trk-br")) { var br = document.createElement("span"); br.className = "trk-br"; sb.appendChild(br); }
+      var push = sb.querySelector(".sn-push"), pInfo = sb.querySelector(".sn-pushinfo");
+      if (push) { var t = push.querySelector(".sn-txt"); if (t && /Push tracking to OMS/.test(t.textContent)) t.textContent = "Send tracking to OMS"; if (push.dataset.label === "Push tracking to OMS") push.dataset.label = "Send tracking to OMS";
+        if (pInfo) push.title = "Sends the tracking numbers to OMS Guru (also runs by itself). " + pInfo.textContent.trim(); }
+      var amz = sb.querySelector(".sn-amz"), aInfo = sb.querySelector(".sn-amzinfo");
+      if (amz && aInfo) amz.title = "Marks shipped orders as Shipped on Amazon with their tracking number (also runs by itself every 10 min). " + aInfo.textContent.trim();
+      var syn = document.getElementById("ndSynced");
+      if (syn) { var m = syn.textContent.match(/Last synced ([^·]+)/); if (m) setTx(syn, "Updated " + m[1].trim()); }
+      /* dim cards that show 0 */
+      var k = document.getElementById("ndKpis");
+      if (k) [].slice.call(k.querySelectorAll(".nd-kpi")).forEach(function (c) { var n = c.querySelector(".nd-kpi-n"); var z = !!(n && n.textContent.trim() === "0") && !/\ball\b/i.test(c.textContent); if (c.classList.contains("nd-zero") !== z) c.classList.toggle("nd-zero", z); });
+      /* date-wise panel in plain words */
+      var p = document.getElementById("ndDaysPanel"); if (!p) return;
+      setTx(p.querySelector(".nb-kicker"), "PICKUP CHECK · DAY BY DAY");
+      setTx(p.querySelector(".nd-days-title"), "Did the courier pick up everything we booked?");
+      var mu = p.querySelector(".nd-days-title + .nb-muted") || p.querySelector(".nb-muted");
+      if (mu && /Booked =/.test(mu.textContent)) setTx(mu, "Booked = labels made that day  ·  Picked up = left with the courier  ·  Waiting = not picked up yet. Anything still waiting the next day: call the courier.");
+      var TH = { "Picked / in transit": "Picked up", "Pickup pending": "Waiting for pickup", "Handed over (scanned)": "Given to courier (scanned)", "Handed over, not picked": "Given, but not picked up" };
+      [].slice.call(p.querySelectorAll("thead th")).forEach(function (th) { var t = th.textContent.trim(); if (TH[t]) th.textContent = TH[t]; });
+    }
+    simple(); setInterval(simple, 1500);
+  })();
 
   /* ---------- "Cancelled" card (owner 21 Nov 2026) - the console's own card list has none, so it is added here.
      Clicking it borrows another card's click (with data-f switched to "cancelled") so the console's own multi-card filter does the work. ---------- */
