@@ -578,6 +578,9 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   "Rejected · N" = OMS push failures + Amazon confirm failures; amazon-confirm.js keeps only failures of the last 3 days in `amazonConfirm.ids`
   (owner 20 Nov 2026: 109 InvalidCarrier errors from 31 Oct stayed on screen 20 days). Older failures stay in idsJson.
 
+- **Shipment Tracking: All / ProShip / Lorrigo switch** (owner 23 Dec 2026, "Lorrigo shipments are not visible" - all 356 were there, mixed in under
+  "ProShip Shipments"): proship-tab.js `trkVia()` (localStorage `aikm_trk_via`) filters the rows handed to __ndInject; segmented control `#trkVia` next to
+  the screen title with counts; title = "Shipments · ProShip + Lorrigo" / "ProShip Shipments" / "Lorrigo Shipments". 0 Firebase.
 - **Delayed shipments** (owner 6 Dec 2026, "late / not delivered after 15, 21, 30 days - raise with courier"): `console/ship-aging.js`, loader block
   `aikmShipAgingJs` at the end of `console/proship-tab.js` (keep it). Button "Delayed shipments · N 15d+" in Shipment Tracking's date-wise panel header ->
   pop-up: age chips 7/15/21/30/45 (+ typed, localStorage `aikm_aging_min`), type chips (not picked up / in transit / out for delivery-NDR / RTO not back /

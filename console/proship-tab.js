@@ -1411,18 +1411,23 @@
     var st = String(v.st || "Booked").replace(/_/g, " ").toLowerCase().replace(/\b\w/g, function (c) { return c.toUpperCase(); });
     return st === "Order Placed" ? "Pickup pending" : st;
   }
-  var last = null, lastN = -1;
+  var last = null, lastN = -1, lastVia = null;
+  /* Aggregator switch (owner 23 Dec 2026, "Lorrigo shipments are not visible" - they were mixed in with ProShip under "ProShip Shipments"):
+     All / ProShip / Lorrigo, saved per browser (localStorage aikm_trk_via). Filters the rows handed to the tracking screen. 0 Firebase. */
+  function trkVia() { try { return localStorage.getItem("aikm_trk_via") || "all"; } catch (e) { return "all"; } }
   function rowsFrom(idx) {
+    var via = trkVia();
     return Object.keys(idx || {}).map(function (k) {
       var v = idx[k] || {}; if (!v.a) return null;
+      if (via === "L" && v.g !== "L") return null; if (via === "P" && v.g === "L") return null;
       return { a: String(v.a), o: k, c: (v.c || (v.g === "L" ? "Lorrigo" : "ProShip")) + (v.g === "L" ? " \u00b7 Lorrigo" : ""), st: pretty(v), b: bucket(v), cr: v.t ? new Date(v.t).toISOString() : "", pu: "", ed: "", pt: v.ac || "", f: v.r || "" };
     }).filter(Boolean);
   }
   function inject(force) {
     if (typeof window.__ndInject !== "function" || !window.__psIdx) return;
     var cur = typeof window.__ndRows === "function" ? window.__ndRows() : [];
-    if (!force && last === window.__psIdx && cur.length === lastN) return;   // nothing new
-    var rs = rowsFrom(window.__psIdx); last = window.__psIdx; lastN = rs.length;
+    if (!force && last === window.__psIdx && cur.length === lastN && lastVia === trkVia()) return;   // nothing new
+    var rs = rowsFrom(window.__psIdx); last = window.__psIdx; lastN = rs.length; lastVia = trkVia();
     window.__ndInject(rs, { updatedAt: { toDate: function () { return window.__psIdxAt || new Date(); } }, daysBack: 15 });
   }
   document.addEventListener("aikm-proship-idx", function () { inject(true); });
@@ -1454,6 +1459,11 @@
       "html#aikm body #ndTable .nd-sd.late{background:#FEE4E2;border-color:transparent;color:#B42318;}";
     document.head.appendChild(st);
   })();
+  (function () { if (document.getElementById("trkViaCss")) return; var st = document.createElement("style"); st.id = "trkViaCss";
+    st.textContent = ".trk-via{display:inline-flex;gap:0;margin-left:14px;vertical-align:middle;border:1px solid #D0D5DD;border-radius:10px;overflow:hidden;background:#fff}" +
+      ".trk-via button{border:0;background:transparent;padding:6px 12px;font:600 13px/1 inherit;color:#344054;cursor:pointer}.trk-via button+button{border-left:1px solid #EAECF0}" +
+      ".trk-via button b{font-weight:700;color:#667085;margin-left:3px}.trk-via button.on{background:#0B1F3A;color:#fff}.trk-via button.on b{color:#E5C07B}";
+    document.head.appendChild(st); })();
   /* the old NimbusPost listener may answer later with an empty list - put ProShip back */
   setInterval(function () { inject(false); }, 4000);
 
@@ -1464,7 +1474,18 @@
       [].slice.call(b.childNodes).forEach(function (n) { if (n.nodeType === 3 && /Nimbus/i.test(n.textContent)) n.textContent = "Shipment Tracking"; });
       b.title = "ProShip shipments: pickup, in transit, delivered, RTO";
     }
-    var l = document.querySelector("#subtab-nimbusdash .subtab-label"); if (l && l.textContent !== "ProShip Shipments") l.textContent = "ProShip Shipments";
+    var l = document.querySelector("#subtab-nimbusdash .subtab-label");
+    var TT = { all: "Shipments · ProShip + Lorrigo", P: "ProShip Shipments", L: "Lorrigo Shipments" }[trkVia()] || "Shipments";
+    if (l && l.textContent !== TT) l.textContent = TT;
+    if (l && window.__psIdx) {
+      var sw = document.getElementById("trkVia");
+      if (!sw) { sw = document.createElement("span"); sw.id = "trkVia"; sw.className = "trk-via"; l.parentNode.insertBefore(sw, l.nextSibling);
+        sw.addEventListener("click", function (ev) { var b = ev.target.closest("[data-v]"); if (!b) return; try { localStorage.setItem("aikm_trk_via", b.dataset.v); } catch (e) {} texts(); inject(true); }); }
+      var nL = 0, nP = 0; Object.keys(window.__psIdx).forEach(function (k) { var v = window.__psIdx[k]; if (!v || !v.a) return; if (v.g === "L") nL++; else nP++; });
+      var cur = trkVia(), html = [["all", "All", nL + nP], ["P", "ProShip", nP], ["L", "Lorrigo", nL]].map(function (x) {
+        return '<button type="button" data-v="' + x[0] + '" class="' + (cur === x[0] ? "on" : "") + '">' + x[1] + " <b>" + x[2].toLocaleString("en-IN") + "</b></button>"; }).join("");
+      if (sw.dataset.h !== html) { sw.dataset.h = html; sw.innerHTML = html; }
+    }
     var m = document.querySelector("#ndDaysPanel .nb-muted"); if (m && /NimbusPost/.test(m.textContent)) m.textContent = m.textContent.replace(/NimbusPost/g, "ProShip");
     var e = document.querySelector("#ndBody td.nb-muted"); if (e && /NimbusPost/.test(e.textContent)) e.textContent = window.__psIdx ? "No shipments match these filters." : "Loading ProShip shipments…";
     /* "Sync NimbusPost now" -> "Sync ProShip now" */
