@@ -755,8 +755,8 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   Written by Firestore REST `documents:commit` with the staff token, confirm box first, rows below the safe price are never sent. 1 write per product.
 - **Parcel insert card print** (owner 22 Dec 2026, "print the Thank-You insert card with the packer name"): `console/insert-card.js` - navy
   "Insert card" pill bottom-left on the AIKM dashboard + console (loader blocks at the END of `aikm-balance.js` and `refund-tab.js` - keep them).
-  Pop-up: choose card (thumbnails) · packer name (remembered per computer, localStorage `aikm_packers`) · Big (2 cols, 92 mm) / Small (3 cols, 62 mm),
-  rows fit the card's shape · pages; Print = new window (pop-ups must be allowed), name in Kalam.
+  Pop-up: choose card (thumbnails) · packer name (remembered per computer, localStorage `aikm_packers`) · cards per A4 = 1 (full page) / 2 / 4 / 6 / 8 / 9 / 12 / 16
+  (layout() picks the biggest card for its shape; localStorage `aikm_ic_n`) · pages; Print = new window (pop-ups must be allowed), name in Kalam.
   Built-in card `console/assets/insert-card.png` (B/W; QR = amazon.in order history). MANY CARDS (owner 22 Dec 2026, "upload banner images multiple,
   select which one to print"): Upload (several at once) -> shrunk to max 1600 px JPEG < 900 KB -> main `aikm_admin/insertCard_<id>` {b data URL} +
   index `aikm_admin/insertCards` {c: JSON [{id,n,x,y,w,f,nm,r,at}]} (shared by every computer; browser Cache Storage `aikm-ic` keeps images).

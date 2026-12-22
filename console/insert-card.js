@@ -7,7 +7,8 @@
      aikm_admin/insertCard_<id> {b: data URL}. Images are cached in the browser (Cache Storage "aikm-ic") so each is downloaded once.
    - Name spot per card: click on the big preview where the packer name should go (x = centre %, y = bottom %), size slider f
      (% of card width), "Print packer name" switch nm. Saved in the index (1 write). Built-in card's spot can be changed too (id "default").
-   - Print: A4, Big (2 columns, 92 mm wide) / Small (3 columns, 62 mm), rows fit the card's own shape.
+   - Print: A4, 1 / 2 / 4 / 6 / 8 / 9 / 12 / 16 cards per page (owner 22 Dec 2026); layout() picks the column count giving the biggest card for its shape.
+     Choice remembered per computer (localStorage aikm_ic_n, default 4).
    Packer names remembered per computer (localStorage aikm_packers); last card picked = localStorage aikm_ic_pick.
    Firebase: 1 read per pop-up open (index) + 1 read per card image NOT yet cached; 2 writes per upload, 1 per spot change, 2 deletes per delete.
    Loaded by the blocks at the end of console/aikm-balance.js (dashboard) and console/refund-tab.js (console). ===== */
@@ -126,11 +127,15 @@
     el.style.fontSize = (cardW * c.f / 100) + unit;
   }
   function shrinkFit(el) { var f = parseFloat(el.style.fontSize), t = 0, u = el.style.fontSize.replace(/[\d.]/g, ""); while (el.scrollWidth > el.clientWidth + 1 && t++ < 20) { f *= 0.92; el.style.fontSize = f + u; } }
-  function perPage(c, big) {
-    var cols = big ? 2 : 3, W = big ? 92 : 62, r = c.r || 1.5, h = W * r;
-    if (h > 285) { W = 285 / r; h = 285; }
-    var rows = Math.max(1, Math.floor((285 + 3) / (h + 3)));
-    return { cols: cols, rows: rows, W: W, H: h, n: cols * rows };
+  /* n cards per A4 (printable 202 x 285 mm, gaps 4 x 3 mm): try every column count, keep the biggest card */
+  var COUNTS = [1, 2, 4, 6, 8, 9, 12, 16];
+  function layout(c, n) {
+    var r = c.r || 1.5, best = null;
+    for (var cols = 1; cols <= n; cols++) {
+      var rows = Math.ceil(n / cols), W = Math.min((202 - (cols - 1) * 4) / cols, ((285 - (rows - 1) * 3) / rows) / r);
+      if (!best || W > best.W) best = { cols: cols, rows: rows, W: W, H: W * r, n: n };
+    }
+    return best;
   }
 
   /* ---------- pop-up ---------- */
@@ -147,7 +152,7 @@
           '<span>Size</span><input type="range" id="icFs" min="2" max="9" step="0.1"><span class="sv" id="icFsV"></span></div>' +
         '<div><label for="icName">2 · Packer name</label><input id="icName" type="text" maxlength="24" placeholder="e.g. Ramesh" autocomplete="off">' +
         '<div class="chips" id="icChips"></div></div>' +
-        '<div class="row2"><div><label for="icSize">3 · Card size</label><select id="icSize"><option value="big">Big</option><option value="small">Small</option></select></div>' +
+        '<div class="row2"><div><label for="icSize">3 · Cards per A4 page</label><select id="icSize"></select></div>' +
         '<div><label for="icPages">A4 pages</label><input id="icPages" type="number" min="1" max="50" value="1"></div></div>' +
         '<div class="hint" id="icHint"></div><div class="msg" id="icMsg"></div>' +
         '<div class="act"><button type="button" id="icClose">Close</button><button type="button" class="go" id="icPrint">' + PRN + 'Print</button></div>' +
@@ -155,6 +160,8 @@
     document.body.appendChild(ov);
     var $ = function (id) { return document.getElementById(id); };
     $("icName").value = names()[0] || "";
+    var perN = +(localStorage.getItem("aikm_ic_n") || 4); if (COUNTS.indexOf(perN) < 0) perN = 4;
+    $("icSize").innerHTML = COUNTS.map(function (n) { return '<option value="' + n + '"' + (n === perN ? " selected" : "") + ">" + n + "</option>"; }).join("");
     var cur = function () { return CARDS.filter(function (c) { return c.id === pick; })[0] || CARDS[0]; };
     var msg = function (t, err) { $("icMsg").textContent = t || ""; $("icMsg").className = "msg" + (err ? " err" : ""); };
     var saveT = null;
@@ -177,8 +184,8 @@
       var n = $("icName").value.trim();
       nm.style.display = c.nm ? "flex" : "none"; nm.textContent = n || "Packer name"; nm.className = "nm" + (n ? "" : " edit");
       placeName(nm, c, $("icCard").clientWidth || 280, "px"); shrinkFit(nm);
-      var big = $("icSize").value === "big", pp = perPage(c, big), pg = Math.max(1, Math.min(50, +$("icPages").value || 1));
-      $("icSize").options[0].textContent = "Big · " + perPage(c, true).n + " per A4"; $("icSize").options[1].textContent = "Small · " + perPage(c, false).n + " per A4";
+      var pp = layout(c, +$("icSize").value), pg = Math.max(1, Math.min(50, +$("icPages").value || 1));
+      [].forEach.call($("icSize").options, function (o) { var n = +o.value, L = layout(c, n); o.textContent = (n === 1 ? "1 per page · full A4" : n + " per page") + " · " + Math.round(L.W) + " × " + Math.round(L.H) + " mm"; });
       $("icHint").innerHTML = "<b>" + pp.n * pg + " cards</b> of “" + esc(c.n) + "”" + (c.nm ? " with " + (n ? "“" + esc(n) + "”" : "an empty name") : ", no name") + " · " + Math.round(pp.W) + " × " + Math.round(pp.H) + " mm each.";
       $("icPvh").textContent = c.nm ? "Click on the card where the packer name should go." : "Packer name is off for this card.";
       $("icPrint").disabled = !s;
@@ -228,7 +235,7 @@
     });
     $("icNmOn").addEventListener("change", function () { cur().nm = this.checked ? 1 : 0; draw(); saveSoon(); });
     $("icFs").addEventListener("input", function () { cur().f = +this.value; draw(); saveSoon(); });
-    $("icName").addEventListener("input", draw); $("icSize").addEventListener("change", draw); $("icPages").addEventListener("input", draw);
+    $("icName").addEventListener("input", draw); $("icSize").addEventListener("change", function () { try { localStorage.setItem("aikm_ic_n", this.value); } catch (e) {} draw(); }); $("icPages").addEventListener("input", draw);
     $("icChips").addEventListener("click", function (e) {
       var x = e.target.closest("[data-x]"); if (x) { dropName(x.getAttribute("data-x")); draw(); return; }
       var c = e.target.closest("[data-n]"); if (c) { $("icName").value = c.getAttribute("data-n"); draw(); }
@@ -238,7 +245,7 @@
     $("icPrint").onclick = function () {
       var c = cur(), n = $("icName").value.trim();
       if (c.nm && n) saveName(n);
-      printCards(c, c.builtIn ? IMG : SRC[c.id], c.nm ? n : "", $("icSize").value === "big", Math.max(1, Math.min(50, +$("icPages").value || 1)));
+      printCards(c, c.builtIn ? IMG : SRC[c.id], c.nm ? n : "", +$("icSize").value, Math.max(1, Math.min(50, +$("icPages").value || 1)));
     };
     $("icImg").addEventListener("load", draw);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(draw);
@@ -250,8 +257,8 @@
     }
   }
 
-  function printCards(c, src, name, big, pages) {
-    var p = perPage(c, big), W = p.W, H = p.H;
+  function printCards(c, src, name, perN, pages) {
+    var p = layout(c, perN), W = p.W, H = p.H;
     var nameDiv = name ? '<div class="n" style="left:' + (c.x - c.w / 2) + "%;width:" + c.w + "%;bottom:" + (100 - c.y) + "%;font-size:" + (W * c.f / 100).toFixed(2) + 'mm"><span>' + esc(name) + "</span></div>" : "";
     var card = '<div class="c"><img src="' + src + '"' + (c.builtIn ? " onerror=\"this.onerror=null;this.src='" + IMG2 + "'\"" : "") + ">" + nameDiv + "</div>";
     var page = '<section class="p">' + new Array(p.n + 1).join(card) + "</section>";
