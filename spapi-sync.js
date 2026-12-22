@@ -4043,7 +4043,18 @@ async function listingCheck(list) {
 // Prints every attribute / offer field mentioning order / quantity / minimum, and the product type's schema properties that do.
 async function moqCheck(list) {
   const seen = {};
-  for (const sku of list.split(',').map((x) => x.trim()).filter(Boolean)) {
+  for (let sku of list.split(',').map((x) => x.trim()).filter(Boolean)) {
+    if (/^B0[A-Z0-9]{8}$/.test(sku)) {   // an ASIN: our SKU for it + Amazon's offers / catalogue, raw
+      const asin = sku;
+      try { const o = await spClient.callAPI({ operation: 'getItemOffers', endpoint: 'productPricing', path: { Asin: asin }, query: { MarketplaceId: MARKETPLACE_ID, ItemCondition: 'New' } });
+        const t = JSON.stringify(o); console.log('MOQ', asin, 'OFFERS-RAW', t.slice(0, 3000)); console.log('MOQ', asin, 'offers mention min/quantity:', (t.match(/"[A-Za-z]*(Minimum|Quantity|minimum|quantity)[A-Za-z]*"\s*:\s*[^,}]*/g) || []).join(' | ')); } catch (e) { console.log('MOQ', asin, 'offers error', e.message || e); }
+      try { const c = await spClient.callAPI({ operation: 'getCatalogItem', endpoint: 'catalogItems', path: { asin }, query: { marketplaceIds: [MARKETPLACE_ID], includedData: ['attributes', 'summaries'] } });
+        const ca = c.attributes || {}; console.log('MOQ', asin, 'CATALOG keys', Object.keys(ca).join(','));
+        Object.entries(ca).filter(([k]) => /order|quant|minim|moq/i.test(k)).forEach(([k, v]) => console.log('MOQ', asin, 'CAT', k, JSON.stringify(v).slice(0, 300))); } catch (e) { console.log('MOQ', asin, 'catalog error', e.message || e); }
+      try { const sr = await spClient.callAPI({ operation: 'searchListingsItems', endpoint: 'listingsItems', path: { sellerId: process.env.SPAPI_SELLER_ID },
+          query: { marketplaceIds: [MARKETPLACE_ID], identifiers: [asin], identifiersType: 'ASIN', includedData: ['summaries'] } });
+        const it = (sr.items || [])[0]; if (!it) { console.log('MOQ', asin, 'no SKU of ours'); continue; } sku = it.sku; console.log('MOQ', asin, 'our SKU', sku); } catch (e) { console.log('MOQ', asin, 'search error', e.message || e); continue; }
+    }
     try {
       const r = await spClient.callAPI({ operation: 'getListingsItem', endpoint: 'listingsItems', path: { sellerId: process.env.SPAPI_SELLER_ID, sku },
         query: { marketplaceIds: [MARKETPLACE_ID], includedData: ['summaries', 'attributes', 'offers', 'fulfillmentAvailability'] } });
