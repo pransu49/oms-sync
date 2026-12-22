@@ -755,9 +755,13 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   Written by Firestore REST `documents:commit` with the staff token, confirm box first, rows below the safe price are never sent. 1 write per product.
 - **Parcel insert card print** (owner 22 Dec 2026, "print the Thank-You insert card with the packer name"): `console/insert-card.js` - navy
   "Insert card" pill bottom-left on the AIKM dashboard + console (loader blocks at the END of `aikm-balance.js` and `refund-tab.js` - keep them).
-  Pop-up: packer name (remembered per computer, localStorage `aikm_packers`, chips), Big 4 per A4 (92x138 mm) / Small 9 per A4 (62x93 mm), pages;
-  Print = new window, card image `console/assets/insert-card.png` (B/W; QR = amazon.in order history) + name in Kalam on the "Packed with love by" line
-  (left 46.5%, top 88.6%, width 37.5%; long names shrink). Pop-ups must be allowed. 0 Firebase.
+  Pop-up: choose card (thumbnails) · packer name (remembered per computer, localStorage `aikm_packers`) · Big (2 cols, 92 mm) / Small (3 cols, 62 mm),
+  rows fit the card's shape · pages; Print = new window (pop-ups must be allowed), name in Kalam.
+  Built-in card `console/assets/insert-card.png` (B/W; QR = amazon.in order history). MANY CARDS (owner 22 Dec 2026, "upload banner images multiple,
+  select which one to print"): Upload (several at once) -> shrunk to max 1600 px JPEG < 900 KB -> main `aikm_admin/insertCard_<id>` {b data URL} +
+  index `aikm_admin/insertCards` {c: JSON [{id,n,x,y,w,f,nm,r,at}]} (shared by every computer; browser Cache Storage `aikm-ic` keeps images).
+  Name spot per card: click on the preview (x centre %, y bottom %), size f = % of card width, switch nm; uploads start with the name OFF.
+  Firebase: 1 read per pop-up open + 1 per image not cached; 2 writes per upload, 1 per spot change, 2 per delete.
 - **Speed fixes** (owner 9 Dec 2026, "tool lagging / slow - robot adding, mapping"). Measured first:
   PAGE: Sasta Store's snapshot = ~19 MB in ~96 pieces; the Firebase library (multi-tab persistence shared by ALL open tool tabs, "Failed to obtain
   primary lease") took 1-3 MIN to load it (one piece 8 s). Block "FAST SNAPSHOT LOADER" in `amazon-name-search.js` (keep it) = `window.aikmFastSnap(acct)`:
