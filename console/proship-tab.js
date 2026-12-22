@@ -44,7 +44,7 @@
       "html#aikm body .ps-grid input{width:100%;box-sizing:border-box;}" +
       "html#aikm body .ps-grid .ps-wide{grid-column:span 2;}" +
       "html#aikm body .ps-sub{font-size:11px;font-weight:700;letter-spacing:.08em;color:var(--x-muted);margin:4px 0 8px;text-transform:uppercase;}" +
-      "html#aikm body .ps-via{height:38px;padding:0 10px;border-radius:10px;border:1px solid var(--x-line);background:var(--x-surface-2);color:var(--x-text);font-weight:600;font-size:13px;margin-right:8px;}" +
+      "html#aikm body .ps-via{height:32px;padding:0 28px 0 12px;border-radius:20px;border:1px solid #C9A227;background:#FBF3DC;color:#1F2A44;font-weight:700;font-size:12px;cursor:pointer;}" +
       "html#aikm body .hs-lg{display:inline-block;margin-left:4px;padding:0 6px;border-radius:8px;font-size:10px;font-weight:700;background:#FBF3DC;color:#8A6A12;}" +
       "html#aikm body .ps-conn{display:inline-flex;align-items:center;gap:8px;white-space:nowrap;font-size:12px;font-weight:600;padding:7px 12px;border-radius:20px;border:1px solid var(--x-line);background:var(--x-surface-2);color:var(--x-text-2);}" +
       "html#aikm body .ps-conn i.dot{width:8px;height:8px;border-radius:50%;background:var(--x-muted);display:inline-block;}" +
@@ -285,12 +285,7 @@
       }, function (e) { setLoaded = true; console.warn("ProShip settings sync error", e); });
       d.collection("aikm_admin").doc("proshipCheck").onSnapshot(function (s) { check = s.exists ? s.data() : null; showConn(); }, function () {});
       // Lorrigo pill (owner 22 Dec 2026): last check run of lorrigo.yml - 1 read per load
-      d.collection("aikm_admin").doc("lorrigoCheck").get().then(function (s) {
-        var c = s.exists ? s.data() : null, b = document.getElementById("lgConn"); if (!b) return;
-        var at = c && c.at && c.at.toDate ? c.at.toDate() : null;
-        b.className = "ps-conn " + (c ? (c.ok ? "ok" : "bad") : "");
-        b.title = c ? (c.ok ? "Lorrigo connected" : "Lorrigo NOT connected: " + (c.note || "")) + (at ? " \u00b7 tested " + at.toLocaleString() : "") + (c.hub ? " \u00b7 pickup " + (c.hub.name || "") : "") : "Lorrigo not tested yet";
-      }).catch(function () {});
+      d.collection("aikm_admin").doc("lorrigoCheck").get().then(function (s) { window.__lgCheck = s.exists ? s.data() : false; paintLg(); }).catch(function () {});
       loadInFile();
     }
     function loadInFile() {
@@ -386,6 +381,7 @@
           '<div class="nb-filter-row hub-tools">' +
           '<div class="ps-conn" id="psConn" title="ProShip connection"><i class="dot"></i><span id="psConnTxt">ProShip</span><button type="button" id="psTest" title="Test the ProShip login now">Test</button></div>' +
           '<div class="ps-conn" id="lgConn" title="Lorrigo connection (GitHub -> Actions -> Lorrigo -> Run workflow tests it)"><i class="dot"></i><span>Lorrigo</span></div>' +
+          '<select id="psVia" class="ps-via" title="Which courier aggregator books the orders you ship. Cheapest = each order goes to whichever of ProShip / Lorrigo is cheaper for its pincode + weight (live rates); if Lorrigo cannot book one, ProShip ships it."><option value="proship">Ship via ProShip</option><option value="lorrigo">Ship via Lorrigo</option><option value="cheapest">Ship via Cheapest</option></select>' +
           '<button type="button" id="hubSet" class="hub-ico" title="Pickup address &amp; default box \u2014 saved online for every computer"><i class="ti ti-settings"></i><span id="hubSetWarn"></span></button>' +
           '<button type="button" id="hubOld" class="hub-ico" title="Old tools: confirmation file, fake ship, manual tracking"><i class="ti ti-tools"></i></button></div></div>' +
         '<div id="hubJobBar" style="display:none;"></div>' +
@@ -419,8 +415,7 @@
           '<div id="psPoolWrap"><div class="table-scroll"><table class="data" id="psTable"><thead><tr>' +
             '<th style="width:28px;"><input type="checkbox" id="psAll" title="Select all"></th><th>SLA</th><th>Order</th><th>Buyer &amp; address</th><th>Items</th><th class="r hub-sort" id="hubPSort" title="Sort by profit">Profit <i class="ti ti-arrows-sort" id="hubPSortI"></i><div class="hub-sub">our tool \u00b7 OMS</div></th><th class="r">Weight</th><th>Status</th>' +
           '</tr></thead><tbody id="psBody"></tbody></table></div></div>' +
-          '<div class="nb-actions"><select id="psVia" class="ps-via" title="Which courier aggregator books these orders. Cheapest = each order goes to whichever of ProShip / Lorrigo is cheaper for its pincode + weight (live rates); if Lorrigo cannot book one, ProShip ships it."><option value="proship">Ship via ProShip</option><option value="lorrigo">Ship via Lorrigo</option><option value="cheapest">Cheapest (ProShip or Lorrigo)</option></select>' +
-          '<button type="button" id="psShip" class="btn-gold"><i class="ti ti-truck-delivery"></i> Ship via ProShip</button>' +
+          '<div class="nb-actions"><button type="button" id="psShip" class="btn-gold"><i class="ti ti-truck-delivery"></i> Ship via ProShip</button>' +
           '<button type="button" id="psLabels"><i class="ti ti-printer"></i> Download labels</button>' +
           '<span id="psNote" class="nb-muted"></span></div>' +
           '<div id="psStatus" class="ps-status" style="display:none;"></div>' +
@@ -455,7 +450,14 @@
 
     /* ---------- connection + rates (written by the robot's "check" run) ---------- */
     var testing = 0;
+    function paintLg() {
+      var c = window.__lgCheck, b = document.getElementById("lgConn"); if (!b || c === undefined) return;
+      var at = c && c.at && c.at.toDate ? c.at.toDate() : null;
+      b.className = "ps-conn " + (c ? (c.ok ? "ok" : "bad") : "");
+      b.title = c ? (c.ok ? "Lorrigo connected" : "Lorrigo NOT connected: " + (c.note || "")) + (at ? " \u00b7 tested " + at.toLocaleString() : "") + (c.hub ? " \u00b7 pickup " + (c.hub.name || "") : "") : "Lorrigo not tested yet";
+    }
     function showConn() {
+      paintLg();
       var box = $("psConn"), txt = $("psConnTxt"), at = check && check.at && check.at.toDate ? check.at.toDate() : null;
       if (testing && (!at || at.getTime() < testing)) { box.className = "ps-conn"; txt.innerHTML = '<i class="ti ti-loader-2 ps-spin"></i> Testing\u2026'; return; }
       testing = 0;
