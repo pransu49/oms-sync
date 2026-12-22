@@ -905,6 +905,11 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   (`otherAccountsWith()`, main listingIndex x4 with fieldMask skus, once per run only when requests wait). Cleanup of existing duplicates = owner decision.
   BLOCK OFF (owner 21 Dec 2026, "allow listing, later on we will delete"): Add ASIN no longer refuses `other_account` (env ONE_ASIN_BLOCK=on brings it back);
   old other_account requests are put back to pending (until 28 Dec 2026). The relist robot's otherOurs skip stays on.
+  SAME-ACCOUNT DUPLICATES (owner 22 Dec 2026, "if relisting deletes the old listing, how do duplicates come?"): `dup-why.yml` (read-only) found 44 Sasta /
+  3 Praso / 2 Munda ASINs with 2 live SKUs, all made on 20-21 Dec by Add ASIN replacing the SAME ASIN twice ~18 min apart (or Add ASIN + relist robot):
+  the listings report lags hours, so the 2nd run did not see the 1st new SKU and deleted only the older one. Fix: `spapiSnapshots/<acct>_addMem`
+  {m:{asin:[[sku,t]]}} (5 days) = SKUs created by Add ASIN AND the relist robot; Add ASIN treats them as old listings to replace; the relist robot
+  skips an ASIN Add ASIN listed in the last 24 h. Firebase: +1 SP-API read per run (only when Add ASIN / relist work waits), 1 write per listing made.
   CLEANUP DONE 19 Dec 2026 (owner "delete which one is not getting sale or old listed"): `tools/dup-clean.js` + `dup-clean.yml` (dry run unless write=on)
   queued 678 deletions (608 cross-account, 70 same-account; sasta 254, praso 149, vishal 154, munda 121), source `one-asin-one-account`.
   Keep rule: most units sold 30 d (listingIndex ax u30), tie -> newest listing; same account -> newest in-stock SKU. FBA never touched.

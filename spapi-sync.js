@@ -1782,6 +1782,9 @@ async function runRelistRobot(sellerId) {
   for (const i of noBuy.slice(0, 60)) await log(i, { status: 'no_buyable', why: 'Amazon shows NO seller on this product (0 buyable offers from anyone) - it is blocked, brand-gated or merged by Amazon. Relisting cannot fix it.', fixNote: 'Check the product page on Amazon; if it says "Currently unavailable", ask Seller Support or delete this listing.' });
   for (const job of ready) {
     const i = job.i, oldSku = i.sku, asin = i.asin, reason = job.reason;
+    // owner 22 Dec 2026: the Add ASIN robot listed this ASIN in the last 24 h - the listings report has not caught up yet, so relisting the old
+    // SKU would make a 2nd live listing. Skip it.
+    if (((await addMemLoad())[asin] || []).some((x) => x[1] > Date.now() - 864e5)) { console.log(`Relist ${oldSku}: ASIN ${asin} was listed by Add ASIN in the last 24 h - not relisted.`); continue; }
     let oldWhy = null;
     try {
       const old = await spClient.callAPI({ operation: 'getListingsItem', endpoint: 'listingsItems', path: { sellerId, sku: oldSku },
@@ -1890,6 +1893,8 @@ async function runRelistRobot(sellerId) {
       // 2) real listing
       assertListingsOk(await put(null));
       console.log(`Relist [${reason}] ${oldSku} -> ${newSku} (ASIN ${asin}) at Rs ${i.price}, MRP ${i.mrp || '-'}, qty ${i.quantity}: ACCEPTED`);
+      try { const m = await addMemLoad(); m[asin] = (m[asin] || []).filter((x) => x[0] !== oldSku).concat([[newSku, Date.now()]]);
+        await db.collection('spapiSnapshots').doc(`${ACCOUNT_LABEL}_addMem`).set({ m, at: Date.now() }); } catch (e) {}   // owner 22 Dec 2026: Add ASIN must see this new SKU
       // 3) delete the old SKU only now
       let delErr = null;
       try {
@@ -2862,6 +2867,15 @@ async function otherAccountsWith(asin) {
   }
   return [...(OTHER_ACC_ASINS[asin] || [])];
 }
+// Memory of SKUs the Add ASIN robot created (owner 22 Dec 2026, duplicate listings) - see applyAddAsinRequests. Loaded once per run.
+let ADD_MEM = null;
+async function addMemLoad() {
+  if (ADD_MEM) return ADD_MEM;
+  let m = {}; try { m = ((await db.collection('spapiSnapshots').doc(`${ACCOUNT_LABEL}_addMem`).get()).data() || {}).m || {}; } catch (e) {}
+  const cut = Date.now() - 5 * 864e5;
+  Object.keys(m).forEach((k) => { m[k] = (m[k] || []).filter((x) => Array.isArray(x) && x[1] > cut); if (!m[k].length) delete m[k]; });
+  return (ADD_MEM = m);
+}
 async function applyAddAsinRequests(sellerId) {
   // owner 15 Dec 2026: Approved brands removed - requests the robot stopped as "brand_not_approved" go back to waiting.
   // Runs only until 18 Dec 2026 (1-2 reads per run, then never again).
@@ -2886,6 +2900,12 @@ async function applyAddAsinRequests(sellerId) {
     if (!nc.empty) { const c = await loadCostData(); mappedNow = nc.docs.filter((d) => { const a = String(d.data().asin || '').toUpperCase(); return a && (c.map[a] || Number(d.data().cost) > 0 || Object.values(c.lots).some((x) => x && x.asin && String(x.asin).trim().toUpperCase() === a)); }).slice(0, 15); }
   } catch (e) { console.warn('Add ASIN: needs-cost check skipped:', e.message || e); }
   if (snap.empty && !mappedNow.length) { console.log('Add ASIN: nothing pending.'); return; }
+  /* owner 22 Dec 2026 "if relisting deletes the old listing, how do duplicates come?": Amazon's listings report lags hours, so a SKU this robot
+     created 20 min ago was NOT in SNAP.inventory - a 2nd request for the same ASIN deleted only the older SKU and left two live listings
+     (20 Dec: 44 Sasta ASINs, 3 Praso, 2 Munda). Memory of the SKUs we created (5 days) in spapiSnapshots/<acct>_addMem {m:{asin:[[sku,t]]}};
+     they count as "old" listings to replace. +1 read per run only when requests wait, 1 write when something was listed. */
+  const memRef = db.collection('spapiSnapshots').doc(`${ACCOUNT_LABEL}_addMem`);
+  const addMem = await addMemLoad(); let memDirty = false;
   console.log(`Add ASIN: ${snap.size} request(s)${mappedNow.length ? ` + ${mappedNow.length} mapped since "Needs cost" (retried)` : ''}.`);
   for (const d of snap.docs.concat(mappedNow)) {
     const r = d.data();
@@ -2913,6 +2933,7 @@ async function applyAddAsinRequests(sellerId) {
       // FBA listings are never touched (Amazon holds that stock).
       const mine = Object.values(SNAP.inventory).filter((x) => x && x.account === ACCOUNT_LABEL && x.asin === asin && x.sku);
       const oldOnes = mine.filter((x) => (x.fulfillmentChannel || 'DEFAULT') === 'DEFAULT');
+      (addMem[asin] || []).forEach(([s0]) => { if (!mine.some((x) => x.sku === s0)) oldOnes.push({ sku: s0, asin, fromMem: true }); });
       const fbaOnes = mine.filter((x) => (x.fulfillmentChannel || 'DEFAULT') !== 'DEFAULT');
       // 1) catalogue: name, product type, MRP hint
       const cat = await spClient.callAPI({ operation: 'getCatalogItem', endpoint: 'catalogItems', path: { asin }, options: { version: '2022-04-01' },
@@ -3028,6 +3049,7 @@ async function applyAddAsinRequests(sellerId) {
       if (notDeleted.length) basis = `⚠ Old ${notDeleted.join(', ')} could NOT be deleted - delete it in Seller Central · ${basis}`;
       if (fbaOnes.length) basis += ` · FBA listing ${fbaOnes.map((x) => x.sku).join(', ')} left as is`;
       if (stockNote) { basis = `${stockNote} · ${basis}`; console.log(`Add ASIN ${sku}: ${stockNote}.`); }
+      addMem[asin] = (addMem[asin] || []).filter((x) => !replaced.includes(x[0]) && x[0] !== sku).concat([[sku, Date.now()]]); memDirty = true;
       await done({ status: 'listed', sku, name, img: img ? img.link : null, price, mrp, qty, cost: kc.cost, costSrc: kc.src, profit, basis, ship, replaced, notDeleted });
       const at = Date.now();
       await dbMain.collection('spapiRelistLog').doc(`${ACCOUNT_LABEL}_${sidSafe(asin)}_${at}`).set({ account: ACCOUNT_LABEL, asin, name, oldSku: replaced[0] || sku, newSku: sku, price, mrp, qty, at,
@@ -3039,6 +3061,7 @@ async function applyAddAsinRequests(sellerId) {
     }
     await new Promise((res) => setTimeout(res, 1200));
   }
+  if (memDirty) await memRef.set({ m: addMem, at: Date.now() }).catch((e) => console.warn('addMem save failed:', e.message || e));
 }
 
 // ── New product on Amazon (owner 13 Nov 2026: "create new listing in Seller Central if not available on Amazon") ──
