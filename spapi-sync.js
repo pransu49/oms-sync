@@ -4039,6 +4039,28 @@ async function listingCheck(list) {
   console.log('Listing check:', JSON.stringify(out));
   await db.collection(SNAP_COL).doc(`${ACCOUNT_LABEL}_debug`).set({ sku: 'check', at: Date.now(), check: JSON.stringify(out).slice(0, 9000) });
 }
+// owner 22 Dec 2026 "show minimum order quantity if applied on any ASIN": read-only - is MOQ visible in the Listings API?
+// Prints every attribute / offer field mentioning order / quantity / minimum, and the product type's schema properties that do.
+async function moqCheck(list) {
+  const seen = {};
+  for (const sku of list.split(',').map((x) => x.trim()).filter(Boolean)) {
+    try {
+      const r = await spClient.callAPI({ operation: 'getListingsItem', endpoint: 'listingsItems', path: { sellerId: process.env.SPAPI_SELLER_ID, sku },
+        query: { marketplaceIds: [MARKETPLACE_ID], includedData: ['summaries', 'attributes', 'offers', 'fulfillmentAvailability'] } });
+      const at = r.attributes || {}, pt = ((r.summaries || [])[0] || {}).productType;
+      console.log('MOQ', sku, 'type', pt, 'attrKeys', Object.keys(at).join(','));
+      Object.entries(at).filter(([k]) => /order|quant|minim|moq|pack/i.test(k)).forEach(([k, v]) => console.log('MOQ', sku, 'ATTR', k, JSON.stringify(v).slice(0, 400)));
+      console.log('MOQ', sku, 'OFFERS', JSON.stringify(r.offers || []).slice(0, 600), 'FA', JSON.stringify(r.fulfillmentAvailability || []).slice(0, 300));
+      if (pt && !seen[pt]) { seen[pt] = 1;
+        const d = await spClient.callAPI({ operation: 'getDefinitionsProductType', endpoint: 'productTypeDefinitions', path: { productType: pt },
+          query: { marketplaceIds: [MARKETPLACE_ID], sellerId: process.env.SPAPI_SELLER_ID, requirements: 'LISTING_OFFER_ONLY', locale: 'en_IN' } });
+        const url = d.schema && d.schema.link && d.schema.link.resource; let props = [];
+        if (url) { const j = await (await fetch(url)).json(); props = Object.keys(j.properties || {}); }
+        console.log('MOQ SCHEMA', pt, props.filter((k) => /order|quant|minim|moq/i.test(k)).join(','), '| all', props.length);
+      }
+    } catch (e) { console.log('MOQ', sku, 'error', e.message || e); }
+  }
+}
 async function restrictionCheck(list) {
   const out = {};
   for (const asin of list.split(',').map((x) => x.trim()).filter(Boolean)) {
@@ -4122,6 +4144,7 @@ async function balanceCheck() {
 if (/^balancecheck$/i.test(process.env.SYNC_MODE || '')) { balanceCheck().then(() => process.exit(0)).catch((e) => { console.error('check failed:', e.message || e); process.exit(1); }); }
 else if (/^offerscheck:/i.test(process.env.SYNC_MODE || '')) { offersCheck(process.env.SYNC_MODE.slice(12)).then(() => process.exit(0)).catch((e) => { console.error('check failed:', e.message || e); process.exit(1); }); }
 else if (/^setprice:/i.test(process.env.SYNC_MODE || '')) { setPriceTest(process.env.SYNC_MODE.slice(9)).then(() => process.exit(0)).catch((e) => { console.error('setprice failed:', e.message || e); process.exit(1); }); }
+else if (/^moqcheck:/i.test(process.env.SYNC_MODE || '')) { moqCheck(process.env.SYNC_MODE.slice(9)).then(() => process.exit(0)).catch((e) => { console.error('check failed:', e.message || e); process.exit(1); }); }
 else if (/^restrictions:/i.test(process.env.SYNC_MODE || '')) { restrictionCheck(process.env.SYNC_MODE.slice(13)).then(() => process.exit(0)).catch((e) => { console.error('check failed:', e.message || e); process.exit(1); }); }
 else if (/^listingcheck:/i.test(process.env.SYNC_MODE || '')) { listingCheck(process.env.SYNC_MODE.slice(13)).then(() => process.exit(0)).catch((e) => { console.error('check failed:', e.message || e); process.exit(1); }); }
 else if (/^relistpreview:/i.test(process.env.SYNC_MODE || '')) { relistPreview(process.env.SYNC_MODE.slice(14).trim()).then(() => process.exit(0)).catch((e) => { console.error('relist preview failed:', e.message || e); process.exit(1); }); }
