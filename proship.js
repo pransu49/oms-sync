@@ -22,6 +22,7 @@ try { require('./fb-meter'); } catch (e) {} // Firebase usage meter (counts only
 
 const https = require('https');
 const admin = require('firebase-admin');
+const LG = require('./lorrigo-api');   // Lorrigo = 2nd aggregator (owner 22 Dec 2026), same index, marked g:'L'
 
 const BASE = (process.env.PROSHIP_BASE || 'https://proship.prozo.com').replace(/\/+$/, '');
 const USER = (process.env.PROSHIP_USERNAME || '').trim();
@@ -31,7 +32,8 @@ const JOB_ID = (process.env.JOB_ID || '').trim();
 const KEEP_DAYS = 15;
 // proshipIndex is ONE Firestore doc (1 MB max, ~120 bytes per AWB). At ~1,500 orders/day keep only the newest MAX_IDX AWBs.
 const MAX_IDX = 6500;
-const SHIP_PARALLEL = 4;   // shipments created at the same time (owner 13 Nov 2026: 1,500 orders in one go)
+const SHIP_PARALLEL = 4;
+let VIA = 'proship';   // ship job: proship | lorrigo | cheapest (console "Ship via")   // shipments created at the same time (owner 13 Nov 2026: 1,500 orders in one go)
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const nid = (v) => String(v || '').replace(/^`+/, '').replace(/^#/, '').replace(/\s+/g, '').trim();
@@ -301,14 +303,17 @@ async function modeShip() {
     const job = (await jobRef.get()).data();
     if (!job) throw new Error('Job not found');
     if (job.status && job.status !== 'queued') { console.log('Job already handled:', job.status); return; }
+    VIA = /^(lorrigo|cheapest)$/.test(String(job.via || '')) ? job.via : 'proship';
+    if (VIA !== 'proship' && !LG.has()) throw new Error('Ship via ' + VIA + ' needs the GitHub secret LORRIGO_API_KEY');
+    console.log('Ship via: ' + VIA);
     const want = {}; Object.keys(job.ids || {}).forEach((k) => { if (nid(k)) want[nid(k)] = job.ids[k]; });
     const ids = Object.keys(want);
     const pk = job.pickup || {}, box = job.box || {};
     const pm = checkPickup(pk);
     if (pm.length) throw new Error('Pickup address incomplete: ' + pm.join(', '));
     if (!ids.length) throw new Error('No orders in this job');
-    await note('running', { step: 'Signing in to ProShip…', total: ids.length, done: 0 });
-    await signin();
+    await note('running', { step: VIA === 'lorrigo' ? 'Connecting to Lorrigo…' : 'Signing in to ProShip…', total: ids.length, done: 0, via: VIA });
+    if (VIA !== 'lorrigo') await signin();
 
     await note('running', { step: 'Reading fresh order details…' });
     const chunks = await require('./oms-chunks').cachedChunks(omsDb.collection('aikm_admin').doc('omsOrders').collection('chunks'));
@@ -319,7 +324,7 @@ async function modeShip() {
     // buyer phones saved from the owner's OMS file (aikm_admin/proshipPhones, owner 19 Nov 2026) — used when OMS has none
     let savedPh = {}; try { const sp = await db.collection('aikm_admin').doc('proshipPhones').get(); savedPh = (sp.exists && sp.get('p')) || {}; } catch (e) {}
 
-    const results = {}; let made = 0, failed = 0, skipped = 0, n = 0, unsaved = 0, saving = Promise.resolve();
+    const results = {}; let made = 0, failed = 0, skipped = 0, lgN = 0, n = 0, unsaved = 0, saving = Promise.resolve();
     // save new AWBs every 50 so a stopped run never loses them (a re-run then skips them instead of shipping twice)
     const fresh = {}; // AWBs made by THIS job — only these are added to the index
     const saveIdx = () => {
@@ -356,15 +361,44 @@ async function modeShip() {
         const b = buildOrder(id, lines, num(want[id]), box, pk);
         if (b.error) res = { e: b.error };
         else {
-          // ATS rule: ask ProShip's cheapest courier with the real weight; ATS -> send 450 g
           const realG = b.body.shipment_detail[0].item_weight; let atsSent = false, guess = null;
-          try { guess = await cheapestCourier(b.body); } catch (e) { console.log('  rate check failed, real weight kept:', e.message); }
-          if (guess && isAts(guess.name)) {
-            b.body.shipment_detail[0].item_weight = ATS_GRAMS; atsSent = true;
-            // real freight at the weight we send (owner 14 Nov 2026: profit must use ProShip's actual shipping charge)
-            try { const g2 = await cheapestCourier(b.body); if (g2 && isAts(g2.name)) guess = g2; } catch (e) {}
+          // LORRIGO (owner 22 Dec 2026): job.via = proship (default) | lorrigo | cheapest. Same ATS rule: Amazon cheapest -> 450 g.
+          let lgPick = null, lgWhy = '';
+          if (VIA !== 'proship') {
+            try {
+              let q = await LG.rates(b.body, realG), g = realG;
+              if (q.list[0] && LG.isAmz(q.list[0])) { const q2 = await LG.rates(b.body, ATS_GRAMS); if (q2.list[0] && LG.isAmz(q2.list[0])) { q = q2; g = ATS_GRAMS; } }
+              if (q.list[0]) lgPick = { courier: q.list[0], grams: g }; else lgWhy = q.why || 'no courier for this pincode';
+            } catch (e) { lgWhy = clip(e.message, 160); }
           }
-          try {
+          // ATS rule: ask ProShip's cheapest courier with the real weight; ATS -> send 450 g
+          if (VIA !== 'lorrigo') {
+            try { guess = await cheapestCourier(b.body); } catch (e) { console.log('  rate check failed, real weight kept:', e.message); }
+            if (guess && isAts(guess.name)) {
+              b.body.shipment_detail[0].item_weight = ATS_GRAMS; atsSent = true;
+              // real freight at the weight we send (owner 14 Nov 2026: profit must use ProShip's actual shipping charge)
+              try { const g2 = await cheapestCourier(b.body); if (g2 && isAts(g2.name)) guess = g2; } catch (e) {}
+            }
+          }
+          // cheapest: Lorrigo only when it is cheaper than ProShip's rate for the same parcel (a tie stays with ProShip)
+          const useLg = lgPick && (VIA === 'lorrigo' || !guess || !(guess.price > 0) || lgPick.courier.p < guess.price - 0.009);
+          if (VIA === 'lorrigo' && !lgPick) res = { e: 'Lorrigo: ' + (lgWhy || 'no courier') };
+          else if (useLg) {
+            try {
+              const k = await LG.book(b.body, lgPick.courier, lgPick.grams);
+              if (k.a) {
+                res = { a: k.a, c: k.c, g: lgPick.grams, via: 'L' };
+                if (lgPick.grams === ATS_GRAMS) res.ats = 1;
+                if (k.old) res.note = 'already booked in Lorrigo';
+                idx[id] = fresh[id] = { a: k.a, c: k.c, s: 'ok', st: k.st, t: Date.now(), ac: b.acct, g: 'L', lo: k.lo || '' };
+                if (k.r > 0) idx[id].r = fresh[id].r = k.r;
+                if (guess && guess.price > 0 && VIA === 'cheapest') res.saved = r2(guess.price - k.r);
+              } else res = { e: k.e };
+            } catch (e) { res = { e: 'Lorrigo: ' + clip(e.message, 180) }; }
+            // cheapest: if Lorrigo could not book it, ProShip still ships it below
+            if (res && res.e && VIA === 'cheapest' && guess) { console.log('  ' + id + ' Lorrigo failed (' + res.e + ') -> ProShip'); res = null; }
+          }
+          if (!res) try {
             const r = await api('POST', '/api/order/create', b.body);
             const x = (r.json && r.json.result) || {};
             let awb = String(x.awb_number || x.awbNumber || '').trim(), courier = courierOf(x.courier_id || x.courierDetail);
@@ -388,16 +422,16 @@ async function modeShip() {
       }
       results[id] = res;
       n++;
-      if (res.a && !res.old) { made++; if (++unsaved >= 50) saveIdx(); } else if (res.a) skipped++; else failed++;
-      console.log(`  ${n}/${ids.length} ${id} -> ${res.a ? res.a + ' (' + (res.c || '?') + ')' + (res.g ? ' ' + res.g + ' g' + (res.ats ? ' [ATS]' : '') : '') + (res.old ? ' [already shipped]' : '') : 'NOT SHIPPED: ' + res.e}${res.warn ? '  ⚠ ' + res.warn : ''}`);
+      if (res.a && !res.old) { made++; if (res.via === 'L') lgN++; if (++unsaved >= 50) saveIdx(); } else if (res.a) skipped++; else failed++;
+      console.log(`  ${n}/${ids.length} ${id} -> ${res.a ? res.a + ' (' + (res.c || '?') + ')' + (res.g ? ' ' + res.g + ' g' + (res.ats ? ' [ATS]' : '') : '') + (res.via === 'L' ? ' [Lorrigo]' : '') + (res.old ? ' [already shipped]' : '') : 'NOT SHIPPED: ' + res.e}${res.warn ? '  ⚠ ' + res.warn : ''}`);
       if (n % 25 === 0 && n < ids.length) await note('running', { step: `Creating shipments… ${n} of ${ids.length}`, done: n, results });
     }
     let next = 0;
     const worker = async () => { while (next < ids.length) { const id = ids[next++]; await one(id); } };
     try { await Promise.all(Array.from({ length: Math.min(SHIP_PARALLEL, ids.length) }, worker)); }
     finally { await saving; if (unsaved) await saveIdx(); }
-    await note('done', { step: `${made} shipped${skipped ? ' · ' + skipped + ' already shipped before' : ''}${failed ? ' · ' + failed + ' not shipped' : ''}`, done: ids.length, made, failed, results, pickup: admin.firestore.FieldValue.delete() });
-    console.log(`SHIP DONE — ${made} shipped, ${skipped} already shipped, ${failed} not shipped.`);
+    await note('done', { step: `${made} shipped${lgN ? ' (' + lgN + ' via Lorrigo)' : ''}${skipped ? ' · ' + skipped + ' already shipped before' : ''}${failed ? ' · ' + failed + ' not shipped' : ''}`, done: ids.length, made, failed, results, pickup: admin.firestore.FieldValue.delete() });
+    console.log(`SHIP DONE — ${made} shipped (${lgN} via Lorrigo), ${skipped} already shipped, ${failed} not shipped.`);
     out('shipped', made);
   } catch (e) {
     await note('failed', { step: clip(e.message, 300) }).catch(() => {});
@@ -410,7 +444,9 @@ async function modeShip() {
 async function modeSync() {
   fb();
   const idx = await readIndex();
-  const open = Object.keys(idx).filter((k) => idx[k] && idx[k].a && !DONE[idx[k].s]);
+  // Lorrigo AWBs (g:'L', owner 22 Dec 2026) are refreshed from Lorrigo's own order list - never looked for in ProShip's list
+  try { await syncLorrigo(idx); } catch (e) { console.log('LORRIGO SYNC failed (ProShip sync goes on):', e.message); }
+  const open = Object.keys(idx).filter((k) => idx[k] && idx[k].a && !DONE[idx[k].s] && idx[k].g !== 'L');
   if (!open.length) { console.log('SYNC — no live ProShip shipments (nothing to check, 0 ProShip calls).'); return; }
   await signin();
   const byAwb = {}; open.forEach((k) => { byAwb[String(idx[k].a)] = k; });
@@ -445,6 +481,25 @@ async function modeSync() {
   const stc = {}; Object.keys(idx).forEach((k) => { const v = idx[k], st = (upd[k] && upd[k].st) || v.st || '?'; const key = (v.s === 'cancelled' ? 'CANCELLED/' : '') + st; stc[key] = (stc[key] || 0) + 1; }); console.log('STATUS COUNTS', JSON.stringify(stc));
   const fa = {}; Object.keys(idx).forEach((k) => { const v = idx[k], r = (upd[k] && upd[k].r) || v.r; if (r > 0) (fa[v.ac || '?'] = fa[v.ac || '?'] || []).push(r); });
   Object.keys(fa).forEach((a) => console.log(`AVG FREIGHT ${a}: Rs ${r2(fa[a].reduce((x, y) => x + y, 0) / fa[a].length)} over ${fa[a].length} shipments (min ${Math.min(...fa[a])}, max ${Math.max(...fa[a])})`));
+}
+
+// Lorrigo status refresh: its order list, orders UPDATED in the last 6 days (100 per call), matched by AWB. 0 extra Firebase reads.
+async function syncLorrigo(idx) {
+  const open = Object.keys(idx).filter((k) => idx[k] && idx[k].a && idx[k].g === 'L' && !DONE[idx[k].s]);
+  if (!open.length) { console.log('LORRIGO SYNC — no live Lorrigo shipments.'); return; }
+  if (!LG.has()) { console.log('LORRIGO SYNC — ' + open.length + ' live Lorrigo AWBs but no LORRIGO_API_KEY: skipped'); return; }
+  const live = await LG.updatedSince(6, 150);
+  const upd = {}; let seen = 0;
+  open.forEach((k) => { const o = live[String(idx[k].a)]; if (!o) return; seen++;
+    const st = clip(LG.stWord(o.status), 40), s = LG.bucket(o.status);
+    if (st !== idx[k].st || s !== idx[k].s) upd[k] = { a: String(idx[k].a), s, st, c: clip(o.courier || '', 40) }; });
+  if (Object.keys(upd).length) await mergeIndex((cur) => {
+    Object.keys(upd).forEach((k) => { const v = cur[k], u = upd[k]; if (!v || String(v.a) !== u.a) return;
+      if (v.s === 'cancelled' && u.s !== 'cancelled') return;
+      v.u = Date.now(); v.s = u.s; v.st = u.st; if (u.c && !v.c) v.c = u.c; });
+  });
+  Object.keys(upd).forEach((k) => { idx[k].s = upd[k].s; idx[k].st = upd[k].st; });
+  console.log(`LORRIGO SYNC — ${open.length} live Lorrigo AWBs, ${seen} in Lorrigo's list (updated last 6 days), ${Object.keys(upd).length} changed.`);
 }
 
 // One-off (owner 6 Dec 2026): put back shipments booked 15-60 days ago that are still NOT delivered (the index used to drop
@@ -511,12 +566,14 @@ async function modeCancel() {
   fb();
   const awbs = String(process.env.AWBS || '').split(/[,\s]+/).map((x) => x.trim()).filter(Boolean);
   if (!awbs.length) throw new Error('No AWBs given');
-  await signin();
   const idx = await readIndex(); let n = 0;
+  const isLg = (awb) => { const k = Object.keys(idx).find((x) => String(idx[x].a) === awb); return !!(k && idx[k].g === 'L'); };
+  if (awbs.some((a) => !isLg(a))) await signin();
   for (const awb of awbs) {
-    const r = await api('POST', '/api/order/cancel_order', { waybill: awb });
-    const ok = apiOk(r);
-    console.log(`  ${awb} -> ${ok ? 'cancelled' : 'NOT cancelled: ' + apiMsg(r)}`);
+    let ok, why;
+    if (isLg(awb)) { const c = await LG.cancel(awb); ok = c.ok; why = c.msg; }   // Lorrigo AWB -> Lorrigo (wallet refunded)
+    else { const r = await api('POST', '/api/order/cancel_order', { waybill: awb }); ok = apiOk(r); why = apiMsg(r); }
+    console.log(`  ${awb} -> ${ok ? 'cancelled' : 'NOT cancelled: ' + why}${isLg(awb) ? ' [Lorrigo]' : ''}`);
     if (ok) { const k = Object.keys(idx).find((x) => String(idx[x].a) === awb); if (k) { idx[k].s = 'cancelled'; idx[k].st = 'CANCELLED_ORDER'; n++; } }
     await sleep(200);
   }

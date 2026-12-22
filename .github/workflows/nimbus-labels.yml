@@ -41,6 +41,7 @@ jobs:
           NIMBUS_API_SECRET: ${{ secrets.NIMBUS_API_SECRET }}
           PROSHIP_USERNAME: ${{ secrets.PROSHIP_USERNAME }}   # optional: adds ProShip labels of the same SLA date
           PROSHIP_PASSWORD: ${{ secrets.PROSHIP_PASSWORD }}
+          LORRIGO_API_KEY: ${{ secrets.LORRIGO_API_KEY }}   # Lorrigo labels (g:'L' AWBs in proshipIndex)
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           FIREBASE_SERVICE_ACCOUNT_OMS: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_OMS }}
       # premium picklist PDF -> Telegram (only when labels were made)

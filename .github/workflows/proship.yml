@@ -101,6 +101,8 @@ jobs:
           PROSHIP_BASE: ${{ github.event_name != 'schedule' && inputs.mode == 'selftest' && 'https://proshipdev.prozo.com' || 'https://proship.prozo.com' }}
           PROSHIP_USERNAME: ${{ inputs.mode == 'selftest' && secrets.PROSHIP_SANDBOX_USERNAME || secrets.PROSHIP_USERNAME }}
           PROSHIP_PASSWORD: ${{ inputs.mode == 'selftest' && secrets.PROSHIP_SANDBOX_PASSWORD || secrets.PROSHIP_PASSWORD }}
+          # Lorrigo = 2nd aggregator (owner 22 Dec 2026): ship jobs with "Ship via" Lorrigo / Cheapest, Lorrigo status refresh + cancel
+          LORRIGO_API_KEY: ${{ inputs.mode != 'selftest' && secrets.LORRIGO_API_KEY || '' }}
           PS_DEBUG_KEYS: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'sync' && '1' || '' }}
           FIREBASE_SERVICE_ACCOUNT: ${{ inputs.mode != 'selftest' && secrets.FIREBASE_SERVICE_ACCOUNT || '' }}
           FIREBASE_SERVICE_ACCOUNT_OMS: ${{ inputs.mode != 'selftest' && secrets.FIREBASE_SERVICE_ACCOUNT_OMS || '' }}
@@ -115,6 +117,7 @@ jobs:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           PROSHIP_USERNAME: ${{ secrets.PROSHIP_USERNAME }}
           PROSHIP_PASSWORD: ${{ secrets.PROSHIP_PASSWORD }}
+          LORRIGO_API_KEY: ${{ secrets.LORRIGO_API_KEY }}
 
       # new AWBs -> OMS Guru right away (Amazon is confirmed after the next OMS sync), same as NimbusPost / Zippy
       - name: Keep OMS orders copy for the next run

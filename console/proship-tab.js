@@ -44,6 +44,8 @@
       "html#aikm body .ps-grid input{width:100%;box-sizing:border-box;}" +
       "html#aikm body .ps-grid .ps-wide{grid-column:span 2;}" +
       "html#aikm body .ps-sub{font-size:11px;font-weight:700;letter-spacing:.08em;color:var(--x-muted);margin:4px 0 8px;text-transform:uppercase;}" +
+      "html#aikm body .ps-via{height:38px;padding:0 10px;border-radius:10px;border:1px solid var(--x-line);background:var(--x-surface-2);color:var(--x-text);font-weight:600;font-size:13px;margin-right:8px;}" +
+      "html#aikm body .hs-lg{display:inline-block;margin-left:4px;padding:0 6px;border-radius:8px;font-size:10px;font-weight:700;background:#FBF3DC;color:#8A6A12;}" +
       "html#aikm body .ps-conn{display:inline-flex;align-items:center;gap:8px;white-space:nowrap;font-size:12px;font-weight:600;padding:7px 12px;border-radius:20px;border:1px solid var(--x-line);background:var(--x-surface-2);color:var(--x-text-2);}" +
       "html#aikm body .ps-conn i.dot{width:8px;height:8px;border-radius:50%;background:var(--x-muted);display:inline-block;}" +
       "html#aikm body .ps-conn.ok i.dot{background:var(--x-green);}html#aikm body .ps-conn.bad i.dot{background:var(--x-red);}" +
@@ -282,6 +284,13 @@
         setLoaded = true; fillSettings(); pickupNote(); if (isOpen()) build();
       }, function (e) { setLoaded = true; console.warn("ProShip settings sync error", e); });
       d.collection("aikm_admin").doc("proshipCheck").onSnapshot(function (s) { check = s.exists ? s.data() : null; showConn(); }, function () {});
+      // Lorrigo pill (owner 22 Dec 2026): last check run of lorrigo.yml - 1 read per load
+      d.collection("aikm_admin").doc("lorrigoCheck").get().then(function (s) {
+        var c = s.exists ? s.data() : null, b = document.getElementById("lgConn"); if (!b) return;
+        var at = c && c.at && c.at.toDate ? c.at.toDate() : null;
+        b.className = "ps-conn " + (c ? (c.ok ? "ok" : "bad") : "");
+        b.title = c ? (c.ok ? "Lorrigo connected" : "Lorrigo NOT connected: " + (c.note || "")) + (at ? " \u00b7 tested " + at.toLocaleString() : "") + (c.hub ? " \u00b7 pickup " + (c.hub.name || "") : "") : "Lorrigo not tested yet";
+      }).catch(function () {});
       loadInFile();
     }
     function loadInFile() {
@@ -376,6 +385,7 @@
         '<div class="hub-bar"><div class="hub-tabs" id="hubTabs"></div>' +
           '<div class="nb-filter-row hub-tools">' +
           '<div class="ps-conn" id="psConn" title="ProShip connection"><i class="dot"></i><span id="psConnTxt">ProShip</span><button type="button" id="psTest" title="Test the ProShip login now">Test</button></div>' +
+          '<div class="ps-conn" id="lgConn" title="Lorrigo connection (GitHub -> Actions -> Lorrigo -> Run workflow tests it)"><i class="dot"></i><span>Lorrigo</span></div>' +
           '<button type="button" id="hubSet" class="hub-ico" title="Pickup address &amp; default box \u2014 saved online for every computer"><i class="ti ti-settings"></i><span id="hubSetWarn"></span></button>' +
           '<button type="button" id="hubOld" class="hub-ico" title="Old tools: confirmation file, fake ship, manual tracking"><i class="ti ti-tools"></i></button></div></div>' +
         '<div id="hubJobBar" style="display:none;"></div>' +
@@ -409,7 +419,8 @@
           '<div id="psPoolWrap"><div class="table-scroll"><table class="data" id="psTable"><thead><tr>' +
             '<th style="width:28px;"><input type="checkbox" id="psAll" title="Select all"></th><th>SLA</th><th>Order</th><th>Buyer &amp; address</th><th>Items</th><th class="r hub-sort" id="hubPSort" title="Sort by profit">Profit <i class="ti ti-arrows-sort" id="hubPSortI"></i><div class="hub-sub">our tool \u00b7 OMS</div></th><th class="r">Weight</th><th>Status</th>' +
           '</tr></thead><tbody id="psBody"></tbody></table></div></div>' +
-          '<div class="nb-actions"><button type="button" id="psShip" class="btn-gold"><i class="ti ti-truck-delivery"></i> Ship via ProShip</button>' +
+          '<div class="nb-actions"><select id="psVia" class="ps-via" title="Which courier aggregator books these orders. Cheapest = each order goes to whichever of ProShip / Lorrigo is cheaper for its pincode + weight (live rates); if Lorrigo cannot book one, ProShip ships it."><option value="proship">Ship via ProShip</option><option value="lorrigo">Ship via Lorrigo</option><option value="cheapest">Cheapest (ProShip or Lorrigo)</option></select>' +
+          '<button type="button" id="psShip" class="btn-gold"><i class="ti ti-truck-delivery"></i> Ship via ProShip</button>' +
           '<button type="button" id="psLabels"><i class="ti ti-printer"></i> Download labels</button>' +
           '<span id="psNote" class="nb-muted"></span></div>' +
           '<div id="psStatus" class="ps-status" style="display:none;"></div>' +
@@ -859,7 +870,7 @@
           '<td class="hs-nw"><span class="hs-mono">' + esc(r.id) + '</span><span class="hs-acc">' + esc(r.acct) + "</span></td>" +
           '<td class="hs-buy"><b>' + esc(o.buyerName || "\u2014") + "</b><span>" + esc([o.buyerCity, o.buyerPincode].filter(Boolean).join(" \u00b7 ")) + "</span></td>" +
           '<td class="hs-it" title="' + esc(itTxt) + '">' + (its.length ? esc(its[0]) + ' <em>\u00d7 ' + r.items[its[0]] + "</em>" + (its.length > 1 ? ' <i class="hs-more">+' + (its.length - 1) + "</i>" : "") : "") + "</td>" +
-          '<td class="hs-nw"><span class="hs-mono">' + esc(v.a) + '</span><span class="hs-cour">' + esc(v.c || "ProShip") + "</span></td>" +
+          '<td class="hs-nw"><span class="hs-mono">' + esc(v.a) + '</span><span class="hs-cour">' + esc(v.c || (v.g === "L" ? "Lorrigo" : "ProShip")) + (v.g === "L" ? ' <b class="hs-lg" title="Booked through Lorrigo">Lorrigo</b>' : "") + "</span></td>" +
           '<td><span class="hub-st ' + cls + '">' + esc(st) + "</span></td>" +
           '<td class="hs-nw">' + (v.sd ? '<span class="hs-sd' + (r.sla && v.sd > r.sla ? " late" : "") + '" title="Ship Date on the ATS label' + (r.sla && v.sd > r.sla ? " - LATER than Amazon ship-by " + esc(niceDay(r.sla)) : "") + '">' + esc(niceDay(v.sd)) + "</span>" : '<span class="nb-muted">\u2014</span>') + "</td>" +
           '<td class="hs-nw hs-time">' + (v.t ? esc(when(v.t)) + "<span>" + esc(ago(v.t)) + "</span>" : "") + "</td>" +
@@ -905,7 +916,7 @@
       body.innerHTML = lastRows.length ? lastRows.map(function (r, i) {
         var o = r.o, ok = r.state === "ok", sh = r.ship, f = inFile[r.id], err = jobRes[r.id] && jobRes[r.id].e;
         var tag = sh ? "nb-tag-ok" : !ok || err || r.loss ? "nb-tag-bad" : f ? "nb-tag-warn" : "nb-tag-ok";
-        var note = sh ? "Shipped \u00b7 " + (sh.c || "ProShip") : !ok ? r.note : err ? "Not shipped" : r.loss ? (profitOk(r) ? "Low profit \u00b7 shipping" : r.profit < 0 ? "Real loss \u2014 on hold" : "Profit below \u20b9" + lossLimit() + " \u2014 on hold") : f ? "In " + f.w + " file " + when(f.t) : "Ready";
+        var note = sh ? "Shipped \u00b7 " + (sh.c || (sh.g === "L" ? "Lorrigo" : "ProShip")) + (sh.g === "L" ? " \u00b7 Lorrigo" : "") : !ok ? r.note : err ? "Not shipped" : r.loss ? (profitOk(r) ? "Low profit \u00b7 shipping" : r.profit < 0 ? "Real loss \u2014 on hold" : "Profit below \u20b9" + lossLimit() + " \u2014 on hold") : f ? "In " + f.w + " file " + when(f.t) : "Ready";
         var jr = jobRes[r.id] || {};
         var under = sh ? '<div class="cx-awb" style="margin-top:5px;">' + esc(sh.a) + "</div>" +
           (jr.g ? '<div class="nb-muted nb-small">' + (jr.ats ? "ATS \u00b7 " : "") + "sent " + jr.g + " g</div>" : "") +
@@ -966,12 +977,17 @@
       $("psAll").checked = okRows.length > 0 && okRows.every(function (r) { return r.sel; });
       $("psResult").style.display = "block";
       $("psShip").disabled = !sel || busy;
-      $("psShip").innerHTML = busy ? '<i class="ti ti-loader-2 ps-spin"></i> Shipping\u2026' : '<i class="ti ti-truck-delivery"></i> Ship ' + (sel ? sel + " order" + (sel > 1 ? "s" : "") + " " : "") + "via ProShip";
+      $("psShip").innerHTML = busy ? '<i class="ti ti-loader-2 ps-spin"></i> Shipping\u2026' : '<i class="ti ti-truck-delivery"></i> Ship ' + (sel ? sel + " order" + (sel > 1 ? "s" : "") + " " : "") + viaText();
       $("psNote").textContent = busy ? "" : sel ? "" : done && done === lastRows.length ? "All orders in this view are shipped." : "Tick at least one order.";
     }
 
     /* ---------- ship ---------- */
     var LAST = "aikm_ps_job", unsub = null;
+    /* Ship via (owner 22 Dec 2026, Lorrigo = 2nd aggregator): saved per computer */
+    var VIAK = "aikm_ship_via";
+    function via() { var v = ""; try { v = localStorage.getItem(VIAK) || ""; } catch (e) {} return /^(lorrigo|cheapest)$/.test(v) ? v : "proship"; }
+    function viaText() { var v = via(); return v === "lorrigo" ? "via Lorrigo" : v === "cheapest" ? "\u00b7 cheapest" : "via ProShip"; }
+    function viaName() { var v = via(); return v === "lorrigo" ? "Lorrigo" : v === "cheapest" ? "ProShip or Lorrigo (cheapest for each order)" : "ProShip"; }
     function show(el, html, cls) { var s = $(el); s.style.display = "block"; s.className = "ps-status " + (cls || ""); s.innerHTML = html; }
     function watch(id) {
       var d = db(); if (!d) return;
@@ -1050,12 +1066,12 @@
       if (L.length && !confirm("\u26a0 " + L.length + " LOSS order(s) selected:\n\n" + L.slice(0, 15).map(function (r) { return "\u2022 " + r.id + "  " + rs(r.profit); }).join("\n") + "\n\nShip these loss orders anyway?")) return;
       var again = rows.filter(function (r) { return inFile[r.id]; });
       if (again.length && !confirm(again.length + " selected order(s) were already put in a NimbusPost or Zippy file. If that file was uploaded, they will ship TWICE.\n\nShip them through ProShip anyway?")) return;
-      if (!confirm("Create " + rows.length + " shipment" + (rows.length > 1 ? "s" : "") + " in ProShip now?\n\nShipping charges are taken from the ProShip wallet. Pickup from: " + settings.name + ", " + settings.city + " " + settings.pin)) return;
+      if (!confirm("Create " + rows.length + " shipment" + (rows.length > 1 ? "s" : "") + " in " + viaName() + " now?\n\nShipping charges are taken from the " + (via() === "proship" ? "ProShip wallet" : via() === "lorrigo" ? "Lorrigo wallet" : "ProShip / Lorrigo wallet") + ". Pickup from: " + settings.name + ", " + settings.city + " " + settings.pin)) return;
       var ids = {}, phones = {}; rows.forEach(function (r) { ids[r.id] = r.weight; if (r.noPhone && phone10(r.phone || "").length === 10) phones[r.id] = phone10(r.phone); });
       busy = true; jobRes = {}; render();
       show("psStatus", "<b>" + rows.length + " orders</b> \u2014 starting on the server\u2026", "run");
       var ref = d.collection("proshipJobs").doc();
-      var job = { status: "queued", step: "Waiting for the server\u2026", ids: ids, phones: phones, count: rows.length, sla: selDate,
+      var job = { status: "queued", step: "Waiting for the server\u2026", ids: ids, phones: phones, count: rows.length, sla: selDate, via: via(),
         box: { l: num(settings.l) || DEF.l, b: num(settings.b) || DEF.b, h: num(settings.h) || DEF.h },
         pickup: { name: settings.name, phone: phone10(settings.phone), email: settings.email, address: settings.address, city: settings.city, state: settings.state, pin: String(settings.pin).trim(), gstin: settings.gstin || "" } };
       // a console tab left open for long can lose its Firebase connection: then the save waits for ever (owner 13 Nov 2026;
@@ -1087,7 +1103,7 @@
         });
     }
     function cancelShip(id, awb) {
-      if (!confirm("Cancel the ProShip shipment of order " + id + "?\nAWB " + awb + "\n\nUse this only before the courier picks it up.")) return;
+      if (!confirm("Cancel the shipment of order " + id + "?\nAWB " + awb + "\n\nUse this only before the courier picks it up.")) return;
       dispatch({ mode: "cancel", awbs: awb })
         .then(function () { show("psStatus", "Cancelling AWB " + esc(awb) + "\u2026 the order comes back as \u201cReady\u201d in about 1 minute.", "run"); })
         .catch(function (e) { alert(e.message || e); });
@@ -1288,6 +1304,8 @@
     }
 
     $("psShip").addEventListener("click", ship);
+    $("psVia").value = via();
+    $("psVia").addEventListener("change", function () { try { localStorage.setItem(VIAK, this.value); } catch (e) {} render(); });
     $("hubShipAll").addEventListener("change", function () {
       var on = this.checked; shipShown.forEach(function (k) { if (on) shipSel[k] = 1; else delete shipSel[k]; });
       $("hubShipBody").querySelectorAll(".hub-lsel").forEach(function (c) { c.checked = on; c.closest("tr").classList.toggle("hs-on", on); }); lblBtnText();
@@ -1371,7 +1389,7 @@
   function rowsFrom(idx) {
     return Object.keys(idx || {}).map(function (k) {
       var v = idx[k] || {}; if (!v.a) return null;
-      return { a: String(v.a), o: k, c: v.c || "ProShip", st: pretty(v), b: bucket(v), cr: v.t ? new Date(v.t).toISOString() : "", pu: "", ed: "", pt: v.ac || "", f: v.r || "" };
+      return { a: String(v.a), o: k, c: (v.c || (v.g === "L" ? "Lorrigo" : "ProShip")) + (v.g === "L" ? " \u00b7 Lorrigo" : ""), st: pretty(v), b: bucket(v), cr: v.t ? new Date(v.t).toISOString() : "", pu: "", ed: "", pt: v.ac || "", f: v.r || "" };
     }).filter(Boolean);
   }
   function inject(force) {

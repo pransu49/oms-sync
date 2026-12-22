@@ -535,9 +535,18 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   (on command only), mode `check`: pickup addresses (proves the key) + live `/shipments/serviceable-couriers` rates for the SAME routes/weights as
   ProShip's check, compared with `aikm_admin/proshipCheck` -> main `aikm_admin/lorrigoCheck` {ok, from, hub, rates[{city,to,g,c,nick,p,tat,ps,psc}], wins}.
   Books nothing. Secret `LORRIGO_API_KEY` (Bearer, lor_sk_...). API = Postman "Lorrigo Public API (v2)", base https://app.lorrigo.com/api/v2, LIVE
-  account only (One Click debits the wallet; cancel refunds). Courier nickname AMZ = Amazon. STEP 2 (not built yet): One Click booking (retry with the
-  SAME orderId), labels/manifest by AWB, status via List Orders every 30 min (webhooks need a server - not used), cancel; Self-Ship "Ship via:
-  ProShip / Lorrigo / Cheapest". Firebase: 1 read + 1 write per check run.
+  account only (One Click debits the wallet; cancel refunds). Courier nickname AMZ = Amazon. Firebase: 1 read + 1 write per check run.
+  Full rate matrix (read-only): `tools/rate-compare.js` + `rate-compare.yml` (25 cities x 6 weights x prepaid/COD, both aggregators).
+  STEP 2 LIVE (owner 22 Dec 2026, "deploy Lorrigo everywhere ProShip is available"): module `lorrigo-api.js`. Lorrigo AWBs are written to the SAME
+  main `aikm_admin/proshipIndex`, marked `g:'L'` + `lo` (Lorrigo order id), `c` = courier name, `r` = Lorrigo total_charge, `st` in ProShip words
+  (COURIER_ASSIGNED/NEW -> PICKUP_PENDING, PICKUP_ERROR -> PICKUP_FAIL) -> Self-Ship tabs, Shipment Tracking, delayed shipments, amazon-confirm,
+  oms-push-tracking, pay-recon, refunds, profit all work unchanged. Routed by g:'L': proship.js ship (job `via` = proship | lorrigo | cheapest;
+  console select #psVia "Ship via", localStorage `aikm_ship_via`; cheapest = Lorrigo only when strictly cheaper than ProShip's live rate for that
+  parcel, Lorrigo booking failure -> ProShip; same ATS 450 g rule when Lorrigo's cheapest is Amazon), sync (`syncLorrigo()`: Lorrigo order list
+  updated last 6 days; ProShip's list skips g:'L'), cancel (Lorrigo cancel by AWB), labels (nimbus_labels.py `lorrigo_labels()` = PDF per AWB),
+  ATS ship date OCR (tools/ats-shipdate.js reads Lorrigo labels). Secret LORRIGO_API_KEY passed in proship.yml + nimbus-labels.yml. Console:
+  Lorrigo pill (#lgConn, aikm_admin/lorrigoCheck, 1 read per load), "Lorrigo" tag on shipped rows + Shipment Tracking courier. 0 extra reads/writes
+  for robots (same index writes). Pickup = Lorrigo's ACTIVE pickup address with the Self-Ship settings pincode (201301).
 - **NimbusPost + Zippy switched OFF** (owner 13 Nov 2026 — ProShip ships everything): `nimbus-sync.yml` runs only by hand (no schedule / workflow_run);
   `oms-push-tracking.yml` now follows ProShip's scheduled status refresh (workflow_run on 'ProShip', gate = upstream event `schedule`);
   NimbusPost / Zippy pills, panels and the "Upload NimbusPost export" button are hidden by CSS in `console/proship-tab.js` (`aikm-ship-off-css`).

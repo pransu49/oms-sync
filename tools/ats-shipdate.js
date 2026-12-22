@@ -9,10 +9,15 @@ const ref = db.collection('aikm_admin').doc('proshipIndex');
 const isAts = (v) => /\bats\b|amazon/i.test(v.c || '');
 const open = (v) => v.s !== 'cancelled' && v.s !== 'delivered' && v.s !== 'rto' && v.s !== 'rto_delivered' && !/DELIVERED|CANCEL|^RTO/i.test(v.st || '');
 let token = '';
-async function readSd(awb) {
+async function readSd(awb, lorrigo) {
+  const f = '/tmp/sd_' + awb;
+  if (lorrigo) {   // Lorrigo AWB (g:'L', owner 22 Dec 2026): label PDF straight from Lorrigo
+    const b = await require('../lorrigo-api').label(awb); if (!b) return null; fs.writeFileSync(f + '.pdf', b);
+  } else {
   const lr = await (await fetch(BASE + '/api/tools/refresh/url', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ awbNumber: String(awb), docType: 'LABEL' }) })).json();
   const url = lr.LABEL || (lr.result || {}).LABEL; if (!url) return null;
-  const f = '/tmp/sd_' + awb; fs.writeFileSync(f + '.pdf', Buffer.from(await (await fetch(url)).arrayBuffer()));
+  fs.writeFileSync(f + '.pdf', Buffer.from(await (await fetch(url)).arrayBuffer()));
+  }
   let txt = '';
   try { execSync(`pdftoppm -r 220 -f 1 -l 1 -png "${f}.pdf" "${f}"`); txt = execSync(`for x in "${f}"*.png; do tesseract "$x" - 2>/dev/null; done`, { shell: '/bin/bash' }).toString(); }
   finally { execSync(`rm -f "${f}"*`, { shell: '/bin/bash' }); }
@@ -29,13 +34,15 @@ async function readSd(awb) {
   console.log('ATS ship date: to read', todo.length);
   if (!todo.length) return process.exit(0);
   execSync('which tesseract >/dev/null 2>&1 || (sudo apt-get update -qq >/dev/null; sudo apt-get install -y -qq poppler-utils tesseract-ocr >/dev/null)', { shell: '/bin/bash', stdio: 'inherit' });
+  if (todo.some((k) => idx[k].g !== 'L')) {
   const j = await (await fetch(BASE + '/api/auth/signin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: process.env.PROSHIP_USERNAME, password: process.env.PROSHIP_PASSWORD }) })).json();
   token = j.accessToken; if (!token) throw new Error('ProShip login failed');
+  }
   const got = {}, miss = {}; let i = 0;
   await Promise.all(Array.from({ length: PAR }, async () => {
     while (i < todo.length) {
       const k = todo[i++];
-      try { const sd = await readSd(idx[k].a); if (sd) got[k] = sd; else miss[k] = 1; } catch (e) { miss[k] = 1; }
+      try { const sd = await readSd(idx[k].a, idx[k].g === 'L'); if (sd) got[k] = sd; else miss[k] = 1; } catch (e) { miss[k] = 1; }
     }
   }));
   await db.runTransaction(async (tx) => {

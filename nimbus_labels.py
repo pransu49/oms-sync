@@ -181,8 +181,12 @@ def proship_shipments(orders, ship):
     d = db.collection('aikm_admin').document('proshipIndex').get()
     idx = json.loads((d.to_dict() or {}).get('data') or '{}') if d.exists else {}
     want = {nid(k): v for k, v in idx.items() if nid(k) in orders and nid(k) not in ship and (v or {}).get('a') and v.get('s') != 'cancelled'}
+    # Lorrigo AWBs (g:'L', owner 22 Dec 2026) live in the same index: their label PDF comes straight from Lorrigo
+    lg = {k: v for k, v in want.items() if v.get('g') == 'L'}
+    want = {k: v for k, v in want.items() if v.get('g') != 'L'}
+    n_lg = lorrigo_labels(lg, ship) if lg else 0
     if not want:
-        return 0
+        return n_lg
     user, pw = (os.environ.get('PROSHIP_USERNAME') or '').strip(), os.environ.get('PROSHIP_PASSWORD') or ''
     if not user or not pw:
         print(f'{len(want)} ProShip shipment(s) found but PROSHIP_USERNAME / PROSHIP_PASSWORD are not set — skipped'); return 0
@@ -214,7 +218,32 @@ def proship_shipments(orders, ship):
             if not url:
                 print('ProShip gave no label link for', k, v['a'])
             ship[k] = {'oid': '', 'awb': str(v['a']), 'courier': v.get('c') or '', 'label': url, 'created': '', 'status': 'proship'}
-    return len(want)
+    return len(want) + n_lg
+
+
+def lorrigo_labels(lg, ship):
+    """Lorrigo label PDF per AWB (POST /shipments/labels/bulk, 1 AWB per call, 8 at a time). Bytes kept in ship[k]['pdf']."""
+    key = (os.environ.get('LORRIGO_API_KEY') or '').strip()
+    if not key:
+        print(f'{len(lg)} Lorrigo shipment(s) found but LORRIGO_API_KEY is not set — skipped'); return 0
+    h = {'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json', 'Accept': 'application/pdf'}
+    def one(item):
+        k, v = item
+        for t in range(4):
+            try:
+                rr = requests.post('https://app.lorrigo.com/api/v2/shipments/labels/bulk', headers=h, json={'awbs': [str(v['a'])], 'format': 'THERMAL'}, timeout=90)
+            except requests.RequestException:
+                time.sleep(2 * (t + 1)); continue
+            if rr.status_code == 429 or rr.status_code >= 500:
+                time.sleep(3 * (t + 1)); continue
+            return k, v, (rr.content if rr.status_code == 200 and rr.content[:4] == b'%PDF' else None)
+        return k, v, None
+    with ThreadPoolExecutor(8) as ex:
+        for k, v, b in ex.map(one, list(lg.items())):
+            if not b:
+                print('Lorrigo gave no label for', k, v['a'])
+            ship[k] = {'oid': '', 'awb': str(v['a']), 'courier': v.get('c') or '', 'label': '', 'pdf': b, 'created': '', 'status': 'lorrigo'}
+    return len(lg)
 
 
 # ---------------------------------------------------------------- 3. label PDFs
@@ -515,7 +544,10 @@ def main():
 
     note('running', step=f'Downloading {len(ids)} labels…')
     srcs = {}
-    direct = [k for k in ids if ship[k]['label']]
+    for k in ids:   # Lorrigo labels are already downloaded (bytes)
+        if ship[k].get('pdf'):
+            srcs[k] = [pymupdf.open(stream=ship[k]['pdf'], filetype='pdf'), 0]
+    direct = [k for k in ids if ship[k]['label'] and k not in srcs]
     with ThreadPoolExecutor(8) as ex:
         for k, b in zip(direct, ex.map(lambda k: fetch(ship[k]['label']), direct)):
             if b:
