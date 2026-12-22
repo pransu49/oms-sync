@@ -753,6 +753,11 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   "New price" box (red below safe min), "Push new prices" -> SP-API `spapiPriceUpdates/<acct>_<sku %2F>` (source dash-stopped) and
   "Relist at new price" -> SP-API `spapiAddAsin/<acct>_<ASIN>` (wantPrice, source dash-relist; robot makes a NEW SKU and deletes the old).
   Written by Firestore REST `documents:commit` with the staff token, confirm box first, rows below the safe price are never sent. 1 write per product.
+- **Parcel insert card print** (owner 22 Dec 2026, "print the Thank-You insert card with the packer name"): `console/insert-card.js` - navy
+  "Insert card" pill bottom-left on the AIKM dashboard + console (loader blocks at the END of `aikm-balance.js` and `refund-tab.js` - keep them).
+  Pop-up: packer name (remembered per computer, localStorage `aikm_packers`, chips), Big 4 per A4 (92x138 mm) / Small 9 per A4 (62x93 mm), pages;
+  Print = new window, card image `console/assets/insert-card.png` (B/W; QR = amazon.in order history) + name in Kalam on the "Packed with love by" line
+  (left 46.5%, top 88.6%, width 37.5%; long names shrink). Pop-ups must be allowed. 0 Firebase.
 - **Speed fixes** (owner 9 Dec 2026, "tool lagging / slow - robot adding, mapping"). Measured first:
   PAGE: Sasta Store's snapshot = ~19 MB in ~96 pieces; the Firebase library (multi-tab persistence shared by ALL open tool tabs, "Failed to obtain
   primary lease") took 1-3 MIN to load it (one piece 8 s). Block "FAST SNAPSHOT LOADER" in `amazon-name-search.js` (keep it) = `window.aikmFastSnap(acct)`:

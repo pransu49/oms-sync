@@ -1079,3 +1079,13 @@ html#aikm body #tab-refund details.rf-how[open] summary{margin-bottom:10px;}\
   }, 4000);
 } catch (e) {} })();
 
+
+/* ===== Loader: Parcel insert card print (console/insert-card.js, owner 22 Dec 2026) - keep this block when replacing this file ===== */
+(function () {
+  if (window.__aikmIcLoader) return; window.__aikmIcLoader = true;
+  var f = "console/insert-card.js", R = "pransu49/oms-sync", v = Math.floor(Date.now() / 6e5);
+  function js(u) { var s = document.createElement("script"); s.src = u; document.body.appendChild(s); }
+  fetch("https://raw.githubusercontent.com/" + R + "/main/" + f + "?t=" + Math.floor(Date.now() / 6e4), { cache: "no-store" }).then(function (r) { if (!r.ok) throw 0; return r.text(); })
+    .then(function (t) { js(URL.createObjectURL(new Blob([t], { type: "text/javascript" }))); })
+    .catch(function () { js("https://cdn.jsdelivr.net/gh/" + R + "@main/" + f + "?v=" + v); });
+})();
