@@ -217,6 +217,11 @@
   Same day, 2nd cause: opening the page straight on a tab (`?tab=inventory#sastastore`) sometimes drew the table BEFORE the account's data
   arrived and never redrew ("Nothing here yet" while the tab said 1,520). Block "Empty-table watchdog" (keep it) redraws a visible Inventory /
   Pricing / Orders table showing that message once its data is loaded (spDirty + spRender, every 2 s for 3 min, then every 10 s).
+- **Amazon weight on the Inventory tab** (owner 23 Dec 2026, "weight available in the Amazon listing - deploy on Amazon listing"): `syncAmazonBrands()`
+  now asks searchCatalogItems for `dimensions` too; `<acct>_brands` is v3 {asin: [brand, barcode, grams]} (grams = Amazon PACKAGE weight, else item
+  weight, 0 = none; v2 entries re-read once, max 80 calls x 20 ASINs per full run). Block "Amazon weight on the Inventory tab" in amazon-name-search.js
+  (before the Premium Inventory block - keep it) adds a "⚖ 1.09 kg" pill under the stock in each Inventory row. Live check 23 Dec: Harpic 1 L 1.09 kg,
+  Fortune oil 1 L 0.92 kg, KitKat 0.15 kg; some ASINs (B09SFTT7NY) have no weight on Amazon. Firebase: 0 extra robot ops, page 1 SP-API read / account / 10 min.
 - **Premium Inventory table** (owner 5 Dec 2026, "properly aligned like big brands"): block "Premium Inventory table" in `amazon-name-search.js`,
   just BEFORE the ultra skin (style `aikmInvPremCss`, scoped to `#spapiInventoryTable_cards`): fixed column widths, top-aligned cells, joined
   input+button controls (SELL / MAX / MRP / Manual), uniform pills, aligned GST & HSN grid. Design only, 0 Firebase. Keep it.

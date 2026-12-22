@@ -2747,6 +2747,45 @@
     .catch(function () { if (!done) { done = true; clearTimeout(t); add("main"); } });
 } catch (e) {} })();
 
+/* ===== Amazon weight on the Inventory tab (owner 23 Dec 2026, "share me weight available in Amazon listing, deploy on Amazon listing"):
+   the robot (syncAmazonBrands, full runs) saves Amazon's PACKAGE weight per ASIN in spapiSnapshots/<acct>_brands b = {asin:[brand, barcode, grams]}.
+   Each Inventory row gets a "⚖ 1.09 kg" pill under the stock (grey "weight not on Amazon" when Amazon has none). 1 SP-API read per account
+   per 10 min. Keep this block. ===== */
+(function () { try {
+  var W = {}, at = {}, busy = {};
+  var acct = function () { return typeof spapiCurrentAccount !== "undefined" ? spapiCurrentAccount : ""; };
+  var sdb = function () { return typeof fbDbSpapi !== "undefined" ? fbDbSpapi : null; };
+  function load(a) {
+    if (busy[a] || !sdb() || (at[a] && Date.now() - at[a] < 6e5)) return; busy[a] = 1;
+    sdb().collection("spapiSnapshots").doc(a + "_brands").get().then(function (d) {
+      var m = {}; try { var j = JSON.parse((d.exists && d.data().b) || "{}"); Object.keys(j).forEach(function (k) { if (Array.isArray(j[k]) && j[k].length > 2) m[k] = +j[k][2] || 0; }); } catch (e) {}
+      W[a] = m; at[a] = Date.now(); busy[a] = 0; paint(true); }).catch(function () { busy[a] = 0; });
+  }
+  function fmt(g) { return g >= 1000 ? (g / 1000).toFixed(g >= 10000 ? 1 : 2).replace(/\.?0+$/, "") + " kg" : g + " g"; }
+  function col(box) { var ths = box.querySelectorAll("thead th"); for (var i = 0; i < ths.length; i++) if (ths[i].getAttribute("data-cm-k") === "qty") return i; return 2; }
+  function asinOf(tr) {
+    var a = tr.getAttribute("data-asin"); if (a) return a.toUpperCase();
+    var el = tr.querySelector("[data-asin]"); if (el) return String(el.getAttribute("data-asin")).toUpperCase();
+    var sku = tr.getAttribute("data-sku"), r = (typeof spapiInventoryRaw !== "undefined" ? spapiInventoryRaw || [] : []).find(function (i) { return i.sku === sku; });
+    return r && r.asin ? String(r.asin).toUpperCase() : "";
+  }
+  function paint(force) {
+    var box = document.getElementById("spapiInventoryTable_cards"); if (!box) return;
+    var a = acct(); load(a); var m = W[a]; if (!m) return; var ci = col(box);
+    box.querySelectorAll("tr[data-sku]").forEach(function (tr) {
+      var td = tr.children[ci]; if (!td) return; var old = td.querySelector(".aw-pill"); if (old && !force) return;
+      var asin = asinOf(tr); if (!asin || !(asin in m)) { old && old.remove(); return; }
+      var g = m[asin], h = g ? '<span class="aw-pill" title="Package weight on the Amazon listing">⚖ ' + fmt(g) + "</span>" : '<span class="aw-pill none" title="Amazon has no weight on this listing">⚖ not on Amazon</span>';
+      if (old) old.outerHTML = h; else { var sq = td.querySelector(".sq-wrap"); sq ? sq.insertAdjacentHTML("beforebegin", h) : td.insertAdjacentHTML("beforeend", h); }
+    });
+  }
+  var st = document.createElement("style");
+  st.textContent = "#spapiInventoryTable_cards .aw-pill{display:inline-flex;align-items:center;margin:6px 0 0;padding:2px 8px;border-radius:999px;font:600 11px Inter,system-ui,sans-serif;color:#0F1E35;background:#F3EAD3;border:1px solid #E3C47A}" +
+    "#spapiInventoryTable_cards .aw-pill.none{color:#98A2B3;background:#F2F4F7;border-color:#E4E7EC;font-weight:500}";
+  document.head.appendChild(st);
+  setInterval(function () { paint(false); }, 1500);
+} catch (e) { console.warn("Amazon weight block", e); } })();
+
 /* ===== Premium Inventory table (owner 5 Dec 2026, "properly aligned and managed like big brands"): design layer only, 0 Firebase.
    Fixed column widths, top-aligned cells, joined input+button controls (Price / MAX / MRP / Manual), uniform pills, aligned GST & HSN grid.
    Scoped to #spapiInventoryTable_cards. Keep this block (before the ULTRA skin, which stays last). ===== */

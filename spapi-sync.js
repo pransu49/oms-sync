@@ -681,7 +681,9 @@ async function syncAmazonBrands() {
   const ref = db.collection(SNAP_COL).doc(`${ACCOUNT_LABEL}_brands`), d0 = await ref.get();
   let known = {}; try { known = JSON.parse((d0.exists && d0.data().b) || '{}') || {}; } catch (e) { known = {}; }
   // v2 (15 Dec 2026, auto-mapping): each ASIN = [brand, barcode (EAN/UPC/GTIN from Amazon's catalogue)]; old string entries are re-read once
-  Object.keys(known).forEach((a) => { if (!Array.isArray(known[a])) delete known[a]; });
+  // v3 (owner 23 Dec 2026, "share the weight available in the Amazon listing"): [brand, barcode, grams] - grams = Amazon's PACKAGE weight
+  // (catalogue dimensions; item weight when no package weight; 0 = Amazon has none). v2 entries are re-read once.
+  Object.keys(known).forEach((a) => { if (!Array.isArray(known[a]) || known[a].length < 3) delete known[a]; });
   const inv = Object.values(SNAP.inventory || {}).filter((x) => x && x.account === ACCOUNT_LABEL && /^[A-Z0-9]{10}$/.test(String(x.asin || '')));
   const asins = [...new Set(inv.map((x) => String(x.asin)))];
   const need = asins.filter((a) => known[a] == null);
@@ -690,21 +692,24 @@ async function syncAmazonBrands() {
     const chunk = need.slice(i, i + 20);
     try {
       const res = await spClient.callAPI({ operation: 'searchCatalogItems', endpoint: 'catalogItems', options: { version: '2022-04-01' },
-        query: { marketplaceIds: [MARKETPLACE_ID], identifiers: chunk, identifiersType: 'ASIN', includedData: ['summaries', 'identifiers'], pageSize: 20 } });
+        query: { marketplaceIds: [MARKETPLACE_ID], identifiers: chunk, identifiersType: 'ASIN', includedData: ['summaries', 'identifiers', 'dimensions'], pageSize: 20 } });
       const items = res.items || res.payload?.items || [];
       const got = {};
       items.forEach((it) => { const sm = (it.summaries || []).find((x) => x.marketplaceId === MARKETPLACE_ID) || (it.summaries || [])[0] || {};
         const ids = ((it.identifiers || []).find((x) => x.marketplaceId === MARKETPLACE_ID) || (it.identifiers || [])[0] || {}).identifiers || [];
         const bc = (ids.find((x) => /EAN|GTIN|UPC/i.test(x.identifierType || '')) || {}).identifier || '';
-        got[it.asin] = [String(sm.brand || sm.brandName || '').replace(/\s+/g, ' ').trim(), String(bc).replace(/\D/g, '')]; });
-      chunk.forEach((a) => { known[a] = got[a] || ['', '']; if (got[a] && got[a][0]) added++; });
+        const dm = (it.dimensions || []).find((x) => x.marketplaceId === MARKETPLACE_ID) || (it.dimensions || [])[0] || {};
+        const w = (dm.package && dm.package.weight) || (dm.item && dm.item.weight) || null;
+        const g = !w || !(+w.value > 0) ? 0 : Math.round(+w.value * (/pound/i.test(w.unit) ? 453.592 : /kilo/i.test(w.unit) ? 1000 : /ounce/i.test(w.unit) ? 28.3495 : 1));
+        got[it.asin] = [String(sm.brand || sm.brandName || '').replace(/\s+/g, ' ').trim(), String(bc).replace(/\D/g, ''), g]; });
+      chunk.forEach((a) => { known[a] = got[a] || ['', '', 0]; if (got[a] && got[a][0]) added++; });
     } catch (e) { console.warn('Brand lookup failed (next run retries):', e.message || e); break; }
     await new Promise((r) => setTimeout(r, 600));
   }
   // forget ASINs we no longer list (keeps the doc small)
   const live = new Set(asins); Object.keys(known).forEach((a) => { if (!live.has(a)) delete known[a]; });
   const json = JSON.stringify(known);
-  if (!d0.exists || d0.data().b !== json) await ref.set({ b: json, v: 2, at: Date.now() });
+  if (!d0.exists || d0.data().b !== json) await ref.set({ b: json, v: 3, at: Date.now() });
   // brand -> [listings, in stock]
   const agg = {};
   inv.forEach((x) => { const b = (known[x.asin] || [])[0]; if (!b) return; const k = b.toLowerCase().replace(/[^a-z0-9]/g, ''); if (!k) return;
