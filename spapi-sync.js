@@ -4048,7 +4048,8 @@ async function moqCheck(list) {
       const asin = sku;
       try { const o = await spClient.callAPI({ operation: 'getItemOffers', endpoint: 'productPricing', path: { Asin: asin }, query: { MarketplaceId: MARKETPLACE_ID, ItemCondition: 'New' } });
         const t = JSON.stringify(o); console.log('MOQ', asin, 'OFFERS-RAW', t.slice(0, 3000)); console.log('MOQ', asin, 'offers mention min/quantity:', (t.match(/"[A-Za-z]*(Minimum|Quantity|minimum|quantity)[A-Za-z]*"\s*:\s*[^,}]*/g) || []).join(' | ')); } catch (e) { console.log('MOQ', asin, 'offers error', e.message || e); }
-      try { const c = await spClient.callAPI({ operation: 'getCatalogItem', endpoint: 'catalogItems', path: { asin }, query: { marketplaceIds: [MARKETPLACE_ID], includedData: ['attributes', 'summaries'] } });
+      try { const c = await spClient.callAPI({ operation: 'getCatalogItem', endpoint: 'catalogItems', path: { asin }, query: { marketplaceIds: [MARKETPLACE_ID], includedData: ['attributes', 'summaries', 'dimensions'] } });
+        console.log('MOQ', asin, 'DIMENSIONS', JSON.stringify(c.dimensions || []).slice(0, 700));
         const ca = c.attributes || {}; console.log('MOQ', asin, 'CATALOG keys', Object.keys(ca).join(','));
         Object.entries(ca).filter(([k]) => /order|quant|minim|moq/i.test(k)).forEach(([k, v]) => console.log('MOQ', asin, 'CAT', k, JSON.stringify(v).slice(0, 300))); } catch (e) { console.log('MOQ', asin, 'catalog error', e.message || e); }
       try { const sr = await spClient.callAPI({ operation: 'searchListingsItems', endpoint: 'listingsItems', path: { sellerId: process.env.SPAPI_SELLER_ID },
