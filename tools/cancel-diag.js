@@ -32,5 +32,10 @@ const ist = (t) => new Date(Date.parse(t) + 19800000).toISOString().slice(0, 10)
     Object.entries(G).sort((a, b) => b[1] - a[1]).forEach(([k, v]) => console.log(`WHY ${A} ${k} = ${v}`));
     Object.entries(P).sort((a, b) => b[1] - a[1]).slice(0, 12).forEach(([k, v]) => console.log(`TOP ${A} ${v}x ${k}`));
   }
+  try {
+    const oms = admin.initializeApp({ credential: admin.credential.cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_OMS)) }, 'oms').firestore();
+    const h = ((await oms.collection('aikm_admin').doc('complaintsIndex').get()).data() || {}).health || {};
+    Object.entries(h).forEach(([k, v]) => console.log('HEALTH', k, 'seller-cancel', JSON.stringify((v || {}).cancel), 'late', JSON.stringify((v || {}).late), 'ontime', JSON.stringify((v || {}).ontime)));
+  } catch (e) { console.log('HEALTH error', e.message || e); }
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
