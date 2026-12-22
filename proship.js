@@ -392,6 +392,7 @@ async function modeShip() {
                 if (k.old) res.note = 'already booked in Lorrigo';
                 idx[id] = fresh[id] = { a: k.a, c: k.c, s: 'ok', st: k.st, t: Date.now(), ac: b.acct, g: 'L', lo: k.lo || '' };
                 if (k.r > 0) idx[id].r = fresh[id].r = k.r;
+                if (k.rq > 0) idx[id].rq = fresh[id].rq = k.rq;
                 if (guess && guess.price > 0 && VIA === 'cheapest') res.saved = r2(guess.price - k.r);
               } else res = { e: k.e };
             } catch (e) { res = { e: 'Lorrigo: ' + clip(e.message, 180) }; }
@@ -462,6 +463,23 @@ async function modeFeediag() {
   const lg = require('./lorrigo-api'); if (lg.has()) { const r = await lg.api('GET', '/orders?page=1&limit=5'); const o = ((r.json || {}).orders || [])[0]; console.log('LORRIGO-ORDER-KEYS', o ? Object.keys(o).join(',') : 'none', o && o.shipment ? JSON.stringify(o.shipment).slice(0, 600) : ''); }
 }
 
+// One-off (owner 22 Dec 2026): RTO charge (rc) for ProShip shipments already RTO-delivered before rc was saved. Read 30 days of ProShip's list once.
+async function modeRcfill() {
+  fb(); await signin();
+  const idx = await readIndex(), byAwb = {};
+  Object.keys(idx).forEach((k) => { const v = idx[k]; if (v && v.a && v.g !== 'L' && !(v.rc > 0)) byAwb[String(v.a)] = k; });
+  const day = (off) => new Date(Date.now() + 5.5 * 3600e3 + off * 864e5).toISOString().slice(0, 10);
+  const add = {};
+  for (let offset = 0; offset < 40000; offset += 50) {
+    const j = await getWithBody('/api/order/external/details', { updated_from: day(-30), updated_to: day(1), offset, limit: 50 });
+    const rows = (j && j.data) || []; if (!rows.length) break;
+    rows.forEach((o) => { const k = byAwb[String(o.awbNumber || '')]; const rc = r2(num((o.merchantPricing || {}).rtoCharge || 0)); if (k && rc > 0) add[k] = rc; });
+    if (rows.length < 50) break; await sleep(150);
+  }
+  if (Object.keys(add).length) await mergeIndex((cur) => { Object.keys(add).forEach((k) => { if (cur[k] && !(cur[k].rc > 0)) cur[k].rc = add[k]; }); });
+  console.log('RCFILL — RTO charge saved on', Object.keys(add).length, 'shipments');
+}
+
 async function modeSync() {
   fb();
   const idx = await readIndex();
@@ -487,8 +505,10 @@ async function modeSync() {
       const st = clip(o.orderStatus || '', 40), s = bucket(NaN, st), c = courierOf(o.courierDetail);
       // real freight ProShip charged (merchantPricing.price = freight incl. GST), kept as r for the console's profit + average
       const mp = o.merchantPricing || {}, fr = r2(num(mp.price || mp.freightTotalWithTax || 0));
+      // rc = RTO charge ProShip adds when a parcel comes back (merchantPricing.rtoCharge, incl. GST) - owner 22 Dec 2026, all-in average shipping cost
+      const rc = r2(num(mp.rtoCharge || 0)), rcCh = rc > 0 && idx[k].rc !== rc;
       const stCh = st && (idx[k].s !== s || idx[k].st !== st), frCh = fr > 0 && idx[k].r !== fr;
-      if (stCh || frCh) { upd[k] = { a: String(idx[k].a), s: stCh ? s : idx[k].s, st: stCh ? st : idx[k].st, c, r: fr > 0 ? fr : undefined }; changed++; }
+      if (stCh || frCh || rcCh) { upd[k] = { a: String(idx[k].a), s: stCh ? s : idx[k].s, st: stCh ? st : idx[k].st, c, r: fr > 0 ? fr : undefined, rc: rc > 0 ? rc : undefined }; changed++; }
     });
     if (rows.length < 50 || seen >= open.length) break;
     await sleep(200);
@@ -496,7 +516,7 @@ async function modeSync() {
   if (changed) await mergeIndex((cur) => {
     Object.keys(upd).forEach((k) => { const v = cur[k], u = upd[k]; if (!v || String(v.a) !== u.a) return; // AWB replaced meanwhile: leave it
       if (v.s === 'cancelled' && u.s !== 'cancelled') return;                                              // our own cancel wins
-      if (v.st !== u.st || v.s !== u.s) v.u = Date.now(); v.s = u.s; v.st = u.st; if (u.c && !v.c) v.c = u.c; if (u.r > 0) v.r = u.r; });
+      if (v.st !== u.st || v.s !== u.s) v.u = Date.now(); v.s = u.s; v.st = u.st; if (u.c && !v.c) v.c = u.c; if (u.r > 0) v.r = u.r; if (u.rc > 0) v.rc = u.rc; });
   });
   console.log(`SYNC DONE — ${open.length} live AWBs, ${seen} found in ProShip's list, ${changed} changed.`);
   const stc = {}; Object.keys(idx).forEach((k) => { const v = idx[k], st = (upd[k] && upd[k].st) || v.st || '?'; const key = (v.s === 'cancelled' ? 'CANCELLED/' : '') + st; stc[key] = (stc[key] || 0) + 1; }); console.log('STATUS COUNTS', JSON.stringify(stc));
@@ -517,7 +537,8 @@ async function syncLorrigo(idx) {
   if (Object.keys(upd).length) await mergeIndex((cur) => {
     Object.keys(upd).forEach((k) => { const v = cur[k], u = upd[k]; if (!v || String(v.a) !== u.a) return;
       if (v.s === 'cancelled' && u.s !== 'cancelled') return;
-      v.u = Date.now(); v.s = u.s; v.st = u.st; if (u.c && !v.c) v.c = u.c; });
+      v.u = Date.now(); v.s = u.s; v.st = u.st; if (u.c && !v.c) v.c = u.c;
+      if ((u.s === 'rto' || u.s === 'rto_delivered') && !(v.rc > 0)) v.rc = v.rq > 0 ? v.rq : (v.r > 0 ? v.r : 0); });
   });
   Object.keys(upd).forEach((k) => { idx[k].s = upd[k].s; idx[k].st = upd[k].st; });
   console.log(`LORRIGO SYNC — ${open.length} live Lorrigo AWBs, ${seen} in Lorrigo's list (updated last 6 days), ${Object.keys(upd).length} changed.`);
@@ -643,7 +664,7 @@ if (require.main === module) {
   // the sandbox is for the practice run only: its fake AWBs must never reach the real index / OMS Guru / Amazon
   const prod = /^https:\/\/proship\.prozo\.com$/i.test(BASE), sandbox = /^https:\/\/proshipdev\.prozo\.com$/i.test(BASE);
   if (MODE === 'selftest' ? !sandbox : !prod) { console.error(`FAILED: mode "${MODE}" is not allowed on ${BASE}`); process.exit(1); }
-  ({ check: modeCheck, ship: modeShip, sync: modeSync, jobs: modeJobs, cancel: modeCancel, stat: modeStat, feediag: modeFeediag, backfill: modeBackfill, selftest: modeSelftest }[MODE] || (async () => { throw new Error('Unknown MODE ' + MODE); }))()
+  ({ check: modeCheck, ship: modeShip, sync: modeSync, jobs: modeJobs, cancel: modeCancel, stat: modeStat, feediag: modeFeediag, rcfill: modeRcfill, backfill: modeBackfill, selftest: modeSelftest }[MODE] || (async () => { throw new Error('Unknown MODE ' + MODE); }))()
     .then(() => process.exit(process.exitCode || 0))
     .catch((e) => { console.error('FAILED:', e.message); process.exit(1); });
 }

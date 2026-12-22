@@ -112,7 +112,8 @@ async function book(b, courier, grams) {
   if (m && !lo) {   // booked by an earlier try: read it back
     try { const f = await findOrder(b.reference); if (f) { lo = f.id || ''; name = f.courier || name; st = f.status || st; } } catch (e) {}
   }
-  return { a: awb, c: clip(name, 40), st: stWord(st), lo, r: charge > 0 ? charge : courier.p, old: m ? 1 : 0 };
+  const rq = r2(num(sh.rto_charge));   // RTO charge quoted at booking - counted only if the parcel comes back (owner 22 Dec 2026)
+  return { a: awb, c: clip(name, 40), st: stWord(st), lo, r: charge > 0 ? charge : courier.p, rq: rq > 0 ? rq : 0, old: m ? 1 : 0 };
 }
 
 async function findOrder(orderNo) {
