@@ -547,6 +547,11 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   ATS ship date OCR (tools/ats-shipdate.js reads Lorrigo labels). Secret LORRIGO_API_KEY passed in proship.yml + nimbus-labels.yml. Console:
   Lorrigo pill (#lgConn, aikm_admin/lorrigoCheck, 1 read per load), "Lorrigo" tag on shipped rows + Shipment Tracking courier. 0 extra reads/writes
   for robots (same index writes). Pickup = Lorrigo's ACTIVE pickup address with the Self-Ship settings pincode (201301).
+  ALL-IN AVERAGE SHIPPING (owner 22 Dec 2026, "Lorrigo average + incl. weight dispute, RTO"): proshipIndex `rc` = RTO charge (ProShip sync saves
+  merchantPricing.rtoCharge; Lorrigo = booking shipment.rto_charge `rq`, else its freight, set when the status turns rto). No API gives weight disputes:
+  Self-Ship Settings boxes "ProShip / Lorrigo weight disputes (Rs), last 14 days" (proshipSettings wdP / wdL). To ship KPIs "Avg shipping · ProShip (all-in)"
+  + "Avg shipping · Lorrigo (all-in)" = (freight r + rc + disputes) / shipments booked in 14 days (cancelled left out); the per-account average used for
+  unshipped orders' profit is the same all-in cost. proship.yml modes `feediag` (read-only: charge fields) + `rcfill` (one-off rc backfill, 30 days).
 - **NimbusPost + Zippy switched OFF** (owner 13 Nov 2026 — ProShip ships everything): `nimbus-sync.yml` runs only by hand (no schedule / workflow_run);
   `oms-push-tracking.yml` now follows ProShip's scheduled status refresh (workflow_run on 'ProShip', gate = upstream event `schedule`);
   NimbusPost / Zippy pills, panels and the "Upload NimbusPost export" button are hidden by CSS in `console/proship-tab.js` (`aikm-ship-off-css`).

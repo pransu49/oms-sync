@@ -398,6 +398,9 @@
           '<div class="ps-grid">' +
             field("psW", "Weight (kg)", 0, "", "number") + field("psL", "Length (cm)", 0, "", "number") + field("psB", "Breadth (cm)", 0, "", "number") + field("psH", "Height (cm)", 0, "", "number") +
           "</div>" +
+          /* owner 22 Dec 2026: weight disputes are not in ProShip's / Lorrigo's API - typed here, spread over the last 14 days' shipments in the average */
+          '<div class="ps-sub">Weight dispute charges · last 14 days (from the ProShip / Lorrigo panel) — added to the average shipping cost</div>' +
+          '<div class="ps-grid">' + field("psWdP", "ProShip weight disputes (₹)", 0, "", "number") + field("psWdL", "Lorrigo weight disputes (₹)", 0, "", "number") + "<span></span><span></span></div>" +
           '<div class="nb-muted nb-small">Saved for every computer. Use the same pickup address that is registered in ProShip. Product weights set in the NimbusPost / Zippy file are used here too.</div>' +
         "</div></details>" +
         '<details class="ps-fold" id="psRateFold" style="display:none;"><summary><i class="ti ti-receipt-2"></i><span id="psRateTitle">ProShip rates</span> <span class="nb-muted" id="psRateNote"></span></summary><div id="psRates"></div></details>' +
@@ -427,7 +430,7 @@
     function $(id) { return document.getElementById(id); }
     var shipSel = {}, shipShown = [], lblInfo = {};   // Shipped tabs: orders ticked for bulk labels
 
-    var MAP = { psName: "name", psPhone: "phone", psEmail: "email", psAddr: "address", psCity: "city", psState: "state", psPin: "pin", psGst: "gstin", psW: "weight", psL: "l", psB: "b", psH: "h" };
+    var MAP = { psName: "name", psPhone: "phone", psEmail: "email", psAddr: "address", psCity: "city", psState: "state", psPin: "pin", psGst: "gstin", psW: "weight", psL: "l", psB: "b", psH: "h", psWdP: "wdP", psWdL: "wdL" };
     function fillSettings() {
       Object.keys(MAP).forEach(function (id) { var el = $(id); if (el && document.activeElement !== el) el.value = settings[MAP[id]] == null ? "" : settings[MAP[id]]; });
     }
@@ -442,8 +445,9 @@
       $(id).addEventListener("change", function () {
         Object.keys(MAP).forEach(function (k) {
           var v = $(k).value.trim();
-          settings[MAP[k]] = /^(weight|l|b|h)$/.test(MAP[k]) ? (num(v) || DEF[MAP[k]]) : v;
+          settings[MAP[k]] = /^wd[PL]$/.test(MAP[k]) ? Math.max(0, num(v) || 0) : /^(weight|l|b|h)$/.test(MAP[k]) ? (num(v) || DEF[MAP[k]]) : v;
         });
+        if (/^psWd/.test(id)) { settings.wdAt = Date.now(); frMedAt = 0; }
         saveSettings(); pickupNote();
         var s = $("psSetSaved"); s.textContent = " \u00b7 saved"; setTimeout(function () { s.textContent = ""; }, 1500);
       });
@@ -618,14 +622,20 @@
     }
     /* Courier cost: the real ProShip freight of this shipment (proshipIndex r, saved at booking); not booked yet = the median
        ProShip freight of this account's recent shipments; no ProShip data yet = the robot's estimate. */
-    var frMed = {}, frMedAt = 0, frAll = null;
+    /* ALL-IN shipping cost (owner 22 Dec 2026, "average incl. weight dispute + RTO"): per shipment booked in the last 14 days =
+       freight r + RTO charge rc (only parcels that came back) + that aggregator's typed weight-dispute total / its shipments. Cancelled = not counted. */
+    var frMed = {}, frMedAt = 0, frAll = null, frAgg = {};
     function freightMedian(acct) {
       if (Date.now() - frMedAt > 60000) {
-        frMedAt = Date.now(); var by = {}, all = [];
-        Object.keys(idx || {}).forEach(function (k) { var v = idx[k]; if (v && v.r > 0 && v.s !== "cancelled") { (by[v.ac || ""] = by[v.ac || ""] || []).push(v.r); all.push(v.r); } });
+        frMedAt = Date.now(); var by = {}, all = [], cut = Date.now() - 14 * 864e5, g = { P: { n: 0, fr: 0, rc: 0, rtoN: 0 }, L: { n: 0, fr: 0, rc: 0, rtoN: 0 } }, rows = [];
+        Object.keys(idx || {}).forEach(function (k) { var v = idx[k]; if (!v || !(v.r > 0) || v.s === "cancelled" || (v.t || 0) < cut) return;
+          var a = v.g === "L" ? "L" : "P", rc = num(v.rc) > 0 ? num(v.rc) : 0; g[a].n++; g[a].fr += v.r; g[a].rc += rc; if (rc) g[a].rtoN++; rows.push([v.ac || "", a, v.r + rc]); });
+        var wd = { P: num(settings.wdP) || 0, L: num(settings.wdL) || 0 };
+        ["P", "L"].forEach(function (a) { var x = g[a]; x.wd = wd[a]; x.add = x.n ? wd[a] / x.n : 0; x.v = x.n ? (x.fr + x.rc + wd[a]) / x.n : null; });
+        rows.forEach(function (r) { var c = r[2] + g[r[1]].add; (by[r[0]] = by[r[0]] || []).push(c); all.push(c); });
         var avg = function (l) { return Math.round(l.reduce(function (a, b) { return a + b; }, 0) / l.length * 100) / 100; };
         frMed = {}; Object.keys(by).forEach(function (a) { if (by[a].length >= 5) frMed[a] = { v: avg(by[a]), n: by[a].length }; });
-        frAll = all.length ? { v: avg(all), n: all.length, by: frMed } : null;
+        frAll = all.length ? { v: avg(all), n: all.length, by: frMed } : null; frAgg = g;
       }
       return frMed[acct] ? frMed[acct].v : null;
     }
@@ -894,11 +904,16 @@
     function kpi(l, n, cls, tip) { return '<div class="nb-kpi ' + cls + '"' + (tip ? ' title="' + esc(tip) + '"' : "") + '><div class="nb-kpi-n">' + n + '</div><div class="nb-kpi-l">' + l + "</div></div>"; }
     /* Average ProShip shipping cost (owner 14 Nov 2026): real freight incl. GST that ProShip charged (proshipIndex r) */
     function avgShipKpi(list) {
-      var a = list ? (function () { var l = list.filter(function (x) { return x > 0; }); return l.length ? { v: l.reduce(function (s, x) { return s + x; }, 0) / l.length, n: l.length } : null; })() : freightAvg();
-      if (!a) return kpi("Avg shipping cost", "\u2014", "", "Shows once ProShip has charged shipments");
-      var tip = "Real ProShip freight incl. GST, " + a.n + " shipments";
-      if (!list && a.by) tip += " \u00b7 " + Object.keys(a.by).map(function (k) { return k + " \u20b9" + a.by[k].v.toFixed(1) + " (" + a.by[k].n + ")"; }).join(" \u00b7 ");
-      return kpi("Avg shipping cost \u00b7 ProShip", "\u20b9" + a.v.toFixed(1), "", tip);
+      if (list) { var l = list.filter(function (x) { return x > 0; }); if (!l.length) return kpi("Avg shipping cost", "\u2014", "", "");
+        return kpi("Avg freight (rows shown)", "\u20b9" + (l.reduce(function (s, x) { return s + x; }, 0) / l.length).toFixed(1), "", "Booking freight incl. GST of the " + l.length + " shipments shown"); }
+      freightMedian("");
+      var one = function (a, name) { var x = frAgg[a]; if (!x || !x.n) return kpi("Avg shipping \u00b7 " + name, "\u2014", "", "No " + name + " shipments in the last 14 days");
+        var tip = name + " \u00b7 last 14 days \u00b7 " + x.n + " shipments\nFreight: \u20b9" + x.fr.toFixed(0) + " (avg \u20b9" + (x.fr / x.n).toFixed(1) + ")" +
+          "\nRTO charges: \u20b9" + x.rc.toFixed(0) + " on " + x.rtoN + " returned parcels" +
+          "\nWeight disputes: \u20b9" + x.wd.toFixed(0) + (x.wd ? "" : " (type them in Settings)") +
+          "\nAll-in average = (freight + RTO + disputes) \u00f7 shipments";
+        return kpi("Avg shipping \u00b7 " + name + " (all-in)", "\u20b9" + x.v.toFixed(1), "", tip); };
+      return one("P", "ProShip") + one("L", "Lorrigo");
     }
     function crCopy(t, btn) {
       var ok = function () { var o = btn.textContent; btn.textContent = "\u2713 Copied"; setTimeout(function () { btn.textContent = o; }, 1500); };
