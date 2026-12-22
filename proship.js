@@ -441,6 +441,27 @@ async function modeShip() {
 
 // Status refresh from ProShip's order list (orders UPDATED in the last 6 days). Runs every 30 min (proship.yml schedule). Not from /api/order/track_waybill:
 // that call answered 404 on ProShip's sandbox (13 Nov 2026), the order list is proven there.
+// read-only (owner 22 Dec 2026, "average shipping incl. weight dispute + RTO"): prints which charge fields ProShip's order list carries
+async function modeFeediag() {
+  await signin();
+  const day = (off) => new Date(Date.now() + 5.5 * 3600e3 + off * 864e5).toISOString().slice(0, 10);
+  const seen = {}; let n = 0; const ex = {};
+  for (let offset = 0; offset < 3000; offset += 50) {
+    const j = await getWithBody('/api/order/external/details', { updated_from: day(-30), updated_to: day(1), offset, limit: 50 });
+    const rows = (j && j.data) || []; if (!rows.length) break;
+    rows.forEach((o) => { n++; const walk = (x, pre) => { if (!x || typeof x !== 'object') return; Object.keys(x).forEach((k) => { const v = x[k], key = pre + k;
+      if (v && typeof v === 'object' && !Array.isArray(v)) return walk(v, key + '.');
+      if (/price|charge|freight|rto|weight|discrep|disput|amount|cod|tax|bill|wallet|deduct|excess|appl/i.test(key) && typeof v !== 'object') {
+        const s = seen[key] || (seen[key] = { nz: 0, ex: [] }); if (Number(v)) { s.nz++; if (s.ex.length < 4) s.ex.push(String(v).slice(0, 30) + '@' + String(o.orderStatus || o.status || '').slice(0, 20)); } } }); };
+      walk(o, ''); const st = String(o.orderStatus || o.status || ''); if (/RTO/i.test(st) && !ex.rto) ex.rto = o.merchantPricing; if (/DELIVERED/.test(st) && !/RTO/.test(st) && !ex.del) ex.del = o.merchantPricing; });
+    if (rows.length < 50) break;
+  }
+  console.log('FEEDIAG orders', n);
+  Object.keys(seen).sort().forEach((k) => console.log('FIELD', k, 'nonzero', seen[k].nz, JSON.stringify(seen[k].ex)));
+  console.log('MP-RTO', JSON.stringify(ex.rto)); console.log('MP-DEL', JSON.stringify(ex.del));
+  const lg = require('./lorrigo-api'); if (lg.has()) { const r = await lg.api('GET', '/orders?page=1&limit=5'); const o = ((r.json || {}).orders || [])[0]; console.log('LORRIGO-ORDER-KEYS', o ? Object.keys(o).join(',') : 'none', o && o.shipment ? JSON.stringify(o.shipment).slice(0, 600) : ''); }
+}
+
 async function modeSync() {
   fb();
   const idx = await readIndex();
@@ -622,7 +643,7 @@ if (require.main === module) {
   // the sandbox is for the practice run only: its fake AWBs must never reach the real index / OMS Guru / Amazon
   const prod = /^https:\/\/proship\.prozo\.com$/i.test(BASE), sandbox = /^https:\/\/proshipdev\.prozo\.com$/i.test(BASE);
   if (MODE === 'selftest' ? !sandbox : !prod) { console.error(`FAILED: mode "${MODE}" is not allowed on ${BASE}`); process.exit(1); }
-  ({ check: modeCheck, ship: modeShip, sync: modeSync, jobs: modeJobs, cancel: modeCancel, stat: modeStat, backfill: modeBackfill, selftest: modeSelftest }[MODE] || (async () => { throw new Error('Unknown MODE ' + MODE); }))()
+  ({ check: modeCheck, ship: modeShip, sync: modeSync, jobs: modeJobs, cancel: modeCancel, stat: modeStat, feediag: modeFeediag, backfill: modeBackfill, selftest: modeSelftest }[MODE] || (async () => { throw new Error('Unknown MODE ' + MODE); }))()
     .then(() => process.exit(process.exitCode || 0))
     .catch((e) => { console.error('FAILED:', e.message); process.exit(1); });
 }
