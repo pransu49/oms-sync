@@ -872,7 +872,7 @@
         (view === "shipped" ? kpi("Pickup pending", B.pickup, B.pickup ? "nb-warnk" : "", "Not picked up yet (incl. Out for pickup)") + kpi("In transit", B.transit, "nb-ok") +
           kpi("Out for delivery", B.ofd, "nb-ok") + kpi("Pickup failed / issue", B.pfail + B.issue, B.pfail + B.issue ? "nb-bad" : "") :
           kpi("Accounts", Object.keys(rows.reduce(function (m, r) { m[r.acct] = 1; return m; }, {})).length, "")) +
-        avgShipKpi(rows.map(function (r) { return r.v.r || 0; }));
+        avgShipKpi(rows.map(function (r) { return r.v; }));
       $("hubShipBody").innerHTML = rows.length ? rows.slice(0, 1500).map(function (r) {
         var o = r.o, v = r.v, st = prettySt(v), cls = r.stage === "delivered" ? "d" : r.stage === "rto" ? "r" : /pickup pending/i.test(st) ? "" : "t";
         var its = Object.keys(r.items), itTxt = its.map(function (k) { return k + " \u00d7 " + r.items[k]; }).join(" + ");
@@ -904,8 +904,16 @@
     function kpi(l, n, cls, tip) { return '<div class="nb-kpi ' + cls + '"' + (tip ? ' title="' + esc(tip) + '"' : "") + '><div class="nb-kpi-n">' + n + '</div><div class="nb-kpi-l">' + l + "</div></div>"; }
     /* Average ProShip shipping cost (owner 14 Nov 2026): real freight incl. GST that ProShip charged (proshipIndex r) */
     function avgShipKpi(list) {
-      if (list) { var l = list.filter(function (x) { return x > 0; }); if (!l.length) return kpi("Avg shipping cost", "\u2014", "", "");
-        return kpi("Avg freight (rows shown)", "\u20b9" + (l.reduce(function (s, x) { return s + x; }, 0) / l.length).toFixed(1), "", "Booking freight incl. GST of the " + l.length + " shipments shown"); }
+      freightMedian("");
+      if (list) { /* Shipped / Delivered / RTO tabs (owner 22 Dec 2026): ProShip and Lorrigo apart, all-in, for the rows shown */
+        var gg = { P: { n: 0, fr: 0, rc: 0, rtoN: 0 }, L: { n: 0, fr: 0, rc: 0, rtoN: 0 } };
+        list.forEach(function (v) { if (!v || !(v.r > 0) || v.s === "cancelled") return; var a = v.g === "L" ? "L" : "P", rc = num(v.rc) > 0 ? num(v.rc) : 0; gg[a].n++; gg[a].fr += v.r; gg[a].rc += rc; if (rc) gg[a].rtoN++; });
+        var one2 = function (a, name) { var x = gg[a]; if (!x.n) return kpi("Avg shipping \u00b7 " + name, "\u2014", "", "No " + name + " shipments in this list");
+          var add = (frAgg[a] && frAgg[a].add) || 0, v = (x.fr + x.rc) / x.n + add;
+          return kpi("Avg shipping \u00b7 " + name + " (all-in)", "\u20b9" + v.toFixed(1), "", name + " \u00b7 " + x.n + " shipments shown\nFreight avg \u20b9" + (x.fr / x.n).toFixed(1) +
+            "\nRTO charges: \u20b9" + x.rc.toFixed(0) + " on " + x.rtoN + " parcels\nWeight disputes: \u20b9" + add.toFixed(1) + " per shipment (Settings)"); };
+        return one2("P", "ProShip") + one2("L", "Lorrigo");
+      }
       freightMedian("");
       var one = function (a, name) { var x = frAgg[a]; if (!x || !x.n) return kpi("Avg shipping \u00b7 " + name, "\u2014", "", "No " + name + " shipments in the last 14 days");
         var tip = name + " \u00b7 last 14 days \u00b7 " + x.n + " shipments\nFreight: \u20b9" + x.fr.toFixed(0) + " (avg \u20b9" + (x.fr / x.n).toFixed(1) + ")" +
