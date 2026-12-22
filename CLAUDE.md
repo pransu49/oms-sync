@@ -943,6 +943,9 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   section labels ACCOUNT / VIEWS / LIST / FIX / PRICES & ROBOT, active = gold bar + tint, badges right-aligned, gold Add ASIN, sync card, 38 px search.
   "↑ Top menu" (foot of the menu) = localStorage aikm_side=off -> old top header + tab bar put back; "⇤ Side menu" button in the header switches back.
   Off under 900 px wide, in ?app=meesho and in the AIKM_EMBED frame. Design only, 0 Firebase.
+  POLISH (owner 22 Dec 2026 "align this side menu properly with premium look"): `polish()` puts each row's label in span.aks-t (cuts with "…",
+  so badges never leave the menu; "Buy Box lost · top sellers" -> "Buy Box lost", full text as tooltip), strips emoji, gives every row without an icon
+  a line SVG (`icoFor()`: MOQ box, In loss trend-down, No orders moon, Auto map wand, Robot status pulse, ...), hides "-" badges (.aks-nb), scrollbar only on hover.
   ACCOUNT DROPDOWN (owner 21 Dec 2026, "consuming too much space, make it drop down"): `acctDD()` hides the 5 account buttons (class `aks-dd` on
   #spapiAccountSwitcherWrap) and adds select `#aksAcct` (green dot, gold arrow) that clicks the matching button; re-synced every loop tick. Top menu unchanged.
 - **List on which account** (owner 19 Dec 2026, "select in which account to list; not selected = default account like now"): block "LIST ON WHICH ACCOUNT"

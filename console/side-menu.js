@@ -86,6 +86,18 @@
     B + " #aksViews .rtabbtn::after," + B + " #aksViews .rtabbtn::before{display:none!important}" +
     /* keep every label on the same line: rows without an icon get an empty 16 px icon slot */
     B + " #aksViews .rtabbtn:not(:has(>i)):not(:has(>svg)):not(:has(>.ap-ic))::before," + B + " .ap-top .ap-act .smn-p>button:not(#aaOpen):not(:has(>.ap-ic)):not(:has(>svg)):not(:has(>i))::before{content:''!important;display:block!important;width:16px;height:16px;flex:none;background:radial-gradient(circle,rgba(227,196,122,.85) 0 2.5px,transparent 3px)}" +
+    /* POLISH (owner 22 Dec 2026 "align this side menu properly with premium look"): label text in its own span that cuts with "…" so the count badge
+       never leaves the menu, empty "-" badges hidden, every row gets a real line icon (no emoji, no dot), thin scrollbar only on hover. */
+    B + " .ap-top .aks-t{flex:1 1 auto!important;min-width:0!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important;display:block!important}" +
+    B + " .ap-top .aks-nb{display:none!important}" +
+    B + " .ap-top .aks-ico{width:16px!important;height:16px!important;flex:none!important;color:#E3C47A!important;opacity:.95;display:inline-flex!important}" +
+    B + " .ap-top .aks-ico svg{width:16px;height:16px}" +
+    B + " .ap-top .ap-act .smn-p>button.aks-hasico::before," + B + " #aksViews .rtabbtn.aks-hasico::before{display:none!important;content:none!important}" +
+    B + " .ap-top .ap-act .smn-p>button b," + B + " .ap-top .ap-act .smn-p>button span.aks-badge," + B + " #aksViews .rtabbtn .rtab-count{flex:none!important}" +
+    B + " .ap-top{scrollbar-color:transparent transparent}" + B + " .ap-top:hover{scrollbar-color:rgba(255,255,255,.16) transparent}" +
+    B + " .ap-top::-webkit-scrollbar-thumb{background:transparent!important}" + B + " .ap-top:hover::-webkit-scrollbar-thumb{background:rgba(255,255,255,.16)!important}" +
+    B + " .ap-top .ap-act .smn-p>button," + B + " #aksViews .rtabbtn{overflow:hidden!important}" +
+    B + " .ap-top .ap-act .smn-p+.smn-p," + B + " #aksViews+.smn-p{margin-top:4px!important}" +
     /* main area uses the rest of the screen */
     B + " .ap-main{margin-left:" + W + "px!important;padding:20px 24px 40px!important;max-width:none!important}" +
     B + " .ap-bar:empty," + B + " .ap-bar.aks-empty{display:none!important}" +
@@ -138,10 +150,57 @@
     if (sel.dataset.k === key) return; sel.dataset.k = key;
     sel.innerHTML = btns.map(function (b, i) { return '<option value="' + i + '"' + (b.classList.contains("on") ? " selected" : "") + ">" + b.textContent.trim().replace(/</g, "&lt;") + "</option>"; }).join("");
   }
+  var ICO = {
+    box: '<path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/>',
+    down: '<path d="M3 7l6 6 4-4 8 8"/><path d="M21 11v6h-6"/>',
+    moon: '<path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"/>',
+    wand: '<path d="M15 4V2M15 10V8M11 6H9M21 6h-2M18 3l-1.5 1.5M12 9l-9 9 3 3 9-9"/>',
+    pulse: '<path d="M3 12h4l3 8 4-16 3 8h4"/>',
+    tag: '<path d="M20.6 13.4L13.4 20.6a2 2 0 01-2.8 0L3 13V3h10l7.6 7.6a2 2 0 010 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
+    up: '<path d="M12 19V5M5 12l7-7 7 7"/>',
+    trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 01-10 0V4z"/><path d="M17 5h3v2a3 3 0 01-3 3M7 5H4v2a3 3 0 003 3"/>',
+    doc: '<path d="M14 3H6a2 2 0 00-2 2v14a2 2 0 002 2h12a2 2 0 002-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>',
+    alert: '<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/>',
+    shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+    dot: '<circle cx="12" cy="12" r="3"/>'
+  };
+  function icoFor(b, t) {
+    var id = b.id || "", k = /moq/i.test(id + t) ? "box" : /loss → price|price up/i.test(t) ? "up" : /in loss|llOpen/i.test(id + t) ? "down" : /no orders|noOpen/i.test(id + t) ? "moon" :
+      /auto map|amOpen/i.test(id + t) ? "wand" : /robot status|rsOpen/i.test(id + t) ? "pulse" : /price|psOpen/i.test(id + t) ? "tag" : /buy box/i.test(t) ? "trophy" :
+      /new listing|nlOpen/i.test(id + t) ? "doc" : /fix cost|cfOpen|attention|atOpen/i.test(id + t) ? "alert" : /brand/i.test(t) ? "shield" : "dot";
+    return '<span class="aks-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + ICO[k] + "</svg></span>";
+  }
+  var EMO = /[\u{1F300}-\u{1FAFF}\u2600-\u27BF\u2B00-\u2BFF\uFE0F\u200D]/gu;
+  function polish(on) {
+    if (!on) return;
+    var btns = Array.prototype.slice.call(document.querySelectorAll(".ap-top .ap-act .smn-p>button:not(#aaOpen), #aksViews .rtabbtn"));
+    btns.forEach(function (b) {
+      // label text -> one span (emoji removed, long names shortened)
+      var tn = Array.prototype.filter.call(b.childNodes, function (n) { return n.nodeType === 3 && n.nodeValue.replace(EMO, "").trim(); });
+      if (tn.length && !b.querySelector(":scope>.aks-t")) {
+        var txt = tn.map(function (n) { return n.nodeValue; }).join(" ").replace(EMO, "").replace(/\s+/g, " ").trim();
+        if (/top sellers/i.test(txt)) { b.title = b.title || txt; txt = txt.replace(/\s*·\s*top sellers/i, ""); }
+        var sp = document.createElement("span"); sp.className = "aks-t"; sp.textContent = txt;
+        tn.forEach(function (n) { n.remove(); });
+        var badge = b.querySelector(":scope>b, :scope>.rtab-count, :scope>span:not(.ap-ic):not(.aks-ico):not(.aks-t)");
+        b.insertBefore(sp, badge || null);
+      }
+      // stray emoji inside child spans
+      Array.prototype.forEach.call(b.querySelectorAll(":scope>span:not(.aks-t):not(.aks-ico):not(.ap-ic)"), function (x) {
+        if (!/\d/.test(x.textContent) && x.textContent.replace(EMO, "").trim() === "" && !x.querySelector("svg")) x.style.display = "none"; });
+      // icon: keep the button's own, else ours
+      var has = b.querySelector(":scope>.ap-ic, :scope>svg, :scope>i, :scope>.aks-ico");
+      if (!has) b.insertAdjacentHTML("afterbegin", icoFor(b, b.textContent || ""));
+      b.classList.add("aks-hasico");
+      // empty count badges ("-", "–", "0" on views that load later)
+      Array.prototype.forEach.call(b.querySelectorAll(":scope>b, :scope>.rtab-count, :scope>span:not(.aks-t):not(.aks-ico):not(.ap-ic)"), function (x) {
+        x.classList.toggle("aks-nb", /^\s*[-–—]?\s*$/.test(x.textContent)); });
+    });
+  }
   function apply() {
     var m = mode(), on = m !== "off", body = document.body; if (!body) return;
     body.classList.toggle("aks-on", on); body.classList.toggle("aks-off-show", !on);
-    keepLast(); chrome(); views(on); acctDD(on);
+    keepLast(); chrome(); views(on); acctDD(on); polish(on);
   }
   var n = 0; (function loop() { try { apply(); } catch (e) {} setTimeout(loop, ++n < 40 ? 500 : 2500); })();
 })();
