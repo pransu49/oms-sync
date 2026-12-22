@@ -762,6 +762,8 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   "New price" box (red below safe min), "Push new prices" -> SP-API `spapiPriceUpdates/<acct>_<sku %2F>` (source dash-stopped) and
   "Relist at new price" -> SP-API `spapiAddAsin/<acct>_<ASIN>` (wantPrice, source dash-relist; robot makes a NEW SKU and deletes the old).
   Written by Firestore REST `documents:commit` with the staff token, confirm box first, rows below the safe price are never sent. 1 write per product.
+- **Deliver-by index cap** (owner 22 Dec 2026, Deliver by date missing on labels): `publishDeliverByIndex()` keeps only the newest 12,000 orders per
+  account in main `deliverByIndex/<acct>` (Sasta's ~20,000 map fields hit "too many index entries" and the doc stopped updating 14 Dec). Never grow it past that.
 - **Parcel insert card print** (owner 22 Dec 2026, "print the Thank-You insert card with the packer name"): `console/insert-card.js` - navy
   "Insert card" pill bottom-left on the AIKM dashboard + console (loader blocks at the END of `aikm-balance.js` and `refund-tab.js` - keep them).
   Pop-up: choose card (thumbnails) · packer name (remembered per computer, localStorage `aikm_packers`) · cards per A4 = 1 (full page) / 2 / 4 / 6 / 8 / 9 / 12 / 16

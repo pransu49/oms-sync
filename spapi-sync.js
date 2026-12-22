@@ -3704,6 +3704,11 @@ async function publishDeliverByIndex() {
     if (isNaN(t)) return;
     map[o.orderId] = new Date(t + 330 * 60000).toISOString().slice(0, 10);
   });
+  // owner 22 Dec 2026 (Deliver-by date missing on labels): Sasta's ~20,000 orders broke Firestore's 40,000 index entries per
+  // document ("too many index entries", index stuck since 14 Dec). Keep only the newest 12,000 deliver-by dates (~60 days on Sasta).
+  const CAP = 12000;
+  const all = Object.keys(map);
+  if (all.length > CAP) all.sort((a, b) => (map[b] > map[a] ? 1 : map[b] < map[a] ? -1 : 0)).slice(CAP).forEach((k) => delete map[k]);
   const ref = dbMain.collection('deliverByIndex').doc(ACCOUNT_LABEL);
   const prev = await ref.get();
   const old = (prev.exists && prev.data().orders) || {};
