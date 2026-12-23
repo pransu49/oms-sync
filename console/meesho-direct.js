@@ -6,8 +6,12 @@
 (function () {
   if (window.__aikmMeeshoDirect) return; window.__aikmMeeshoDirect = 1;
   var $ = function (i) { return document.getElementById(i); };
-  var ACCT = "noworry", WF = "meesho-panel.yml";
-  var S = { doc: null, unsub: null, started: 0, startMode: "", lim: "0", view: "rts", lf: "all" };
+  var WF = "meesho-panel.yml", ACCT = "noworry";
+  try { ACCT = localStorage.getItem("aikm_meesho_acct") || "noworry"; } catch (e) {}
+  /* accounts (owner 23 Dec 2026, "deploy all other accounts"): doc.accts {key: name}; each account = own signed-in browser profile on the robot PC */
+  function accts() { var d = S.doc || {}, m = {}, a = d.a || {}, x = d.accts || {}; m.noworry = "Noworry"; Object.keys(a).forEach(function (k) { m[k] = ((a[k].check || {}).name) || m[k] || k; }); Object.keys(x).forEach(function (k) { m[k] = x[k]; }); return m; }
+  function setAcct(k) { ACCT = k; S.sel = {}; try { localStorage.setItem("aikm_meesho_acct", k); } catch (e) {} render(); }
+  var S = { doc: null, unsub: null, started: 0, startMode: "", lim: "0", view: "rts", lf: "all", sel: {} };
   function esc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function ago(t) { if (!t) return "never"; var m = Math.round((Date.now() - t) / 6e4); return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 2880 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " days ago"; }
   function when(t) { return t ? new Date(t).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" }) : ""; }
@@ -32,6 +36,7 @@
     "#tab-meeshod .md-live{padding:10px 14px;border-radius:10px;margin-bottom:14px;font-size:12.5px;border:1px solid var(--x-line)}" +
     "#tab-meeshod .md-live.run{background:rgba(245,158,11,.10);border-color:rgba(245,158,11,.35)}#tab-meeshod .md-live.bad{background:rgba(220,38,38,.08);border-color:rgba(220,38,38,.3)}#tab-meeshod .md-live.ok{background:rgba(22,163,74,.08);border-color:rgba(22,163,74,.3)}" +
     "html#aikm body #tab-meeshod table{width:100%;border-collapse:collapse;font-size:12.5px}html#aikm body #tab-meeshod th{text-align:left;padding:8px 10px;font-size:11.5px;font-weight:600}html#aikm body #tab-meeshod td{padding:7px 10px;border-top:1px solid var(--x-line);color:var(--x-text)}" +
+    "html#aikm body #tab-meeshod .md-b.md-sm{min-height:28px !important;padding:3px 10px !important;font-size:11.5px !important}html#aikm body #tab-meeshod .md-sel{width:auto !important;min-height:36px !important;margin:0 !important;padding:0 10px !important;font-size:12.5px !important}" +
     "html#aikm body #tab-meeshod .md-lim{width:70px !important;min-height:36px !important;margin:0 !important;text-align:center}" +
     "html#aikm body #tab-meeshod .md-chip{display:inline-flex !important;align-items:center !important;gap:6px !important;min-height:32px !important;padding:4px 12px !important;margin:0 !important;border-radius:999px !important;border:1px solid var(--x-line) !important;background:var(--x-surface) !important;color:var(--x-text-2) !important;font-size:12px !important;font-weight:600 !important;cursor:pointer !important;box-shadow:none !important}" +
     "html#aikm body #tab-meeshod .md-chip.on{background:#0F1E35 !important;border-color:#0F1E35 !important;color:#fff !important}#tab-meeshod .md-chip b{font-weight:700}" +
@@ -62,6 +67,12 @@
   }
 
   /* Orders on Meesho (read by "Check now"): Ready to ship with label downloaded / not, and Pending (not accepted yet). */
+  function nSel() { return Object.keys(S.sel).filter(function (k) { return S.sel[k]; }).length; }
+  function getLabels(ids) {
+    if (!ids.length) return;
+    if (ids.length > 200) return void alert("Max 200 labels at a time.");
+    if (confirm("Download " + ids.length + " label" + (ids.length === 1 ? "" : "s") + " from Meesho (" + (accts()[ACCT] || ACCT) + ")?\n\nNothing is accepted or changed. The PDF appears under Last run (and on Telegram) in about 2-4 minutes.")) start("labels", { orders: ids.join(",") }, "Label download");
+  }
   function ordersCard(a) {
     var L = a.lists || {}, d = {}; try { d = JSON.parse(L.j || "{}"); } catch (e) {}
     var rts = d.rts || [], pend = d.pending || [];
@@ -73,13 +84,15 @@
     var tag = function (sla) { return sla ? ' <span class="md-tag' + (/breach/i.test(sla) ? " r" : "") + '">' + esc(sla) + "</span>" : ""; };
     var body = rows.map(function (r) {
       var lab = S.view === "pending" ? '<span class="md-m">Not accepted yet</span>' : r[6] === 1 ? '<span style="color:var(--x-green);font-weight:600">Downloaded</span>' : '<span style="color:var(--x-red);font-weight:600">Not downloaded</span>';
-      return "<tr><td>" + esc(r[0]) + "</td><td>" + esc(r[1]) + '</td><td class="md-m">' + esc(r[2]) + '</td><td style="text-align:center">' + esc(r[3]) + "</td><td>" + esc(r[4]) + tag(r[5]) + "</td><td>" + lab + "</td><td>" + esc(r[7] || "") + "</td></tr>";
+      var rt = S.view !== "pending";
+      return "<tr>" + (rt ? '<td><input type="checkbox" class="md-ck" data-ck="' + esc(r[0]) + '"' + (S.sel[r[0]] ? " checked" : "") + "></td>" : "") + "<td>" + esc(r[0]) + "</td><td>" + esc(r[1]) + '</td><td class="md-m">' + esc(r[2]) + '</td><td style="text-align:center">' + esc(r[3]) + "</td><td>" + esc(r[4]) + tag(r[5]) + "</td><td>" + lab + "</td><td>" + esc(r[7] || "") + "</td>" + (rt ? '<td><button type="button" class="md-b md-sm" data-lb="' + esc(r[0]) + '"' + (/auto-retry/i.test(r[5] || "") ? ' disabled title="Meesho is still making this label"' : "") + ">Label</button></td>" : "") + "</tr>";
     }).join("");
     return '<div class="md-card"><h3>Orders on Meesho <span class="md-m" style="font-weight:400">· read ' + ago(L.at) + "</span></h3>" +
       '<div class="md-row" style="margin-bottom:10px">' + chip("rts", S.view === "rts", "Ready to ship", L.rtsTotal != null ? L.rtsTotal : rts.length, "data-mv") + chip("pending", S.view === "pending", "Pending (not accepted)", L.pendTotal != null ? L.pendTotal : pend.length, "data-mv") +
         (S.view === "rts" ? '<span class="md-sep"></span>' + chip("all", S.lf === "all", "All", rts.length, "data-lf") + chip("dl", S.lf === "dl", "Label downloaded", dl.length, "data-lf") + chip("nd", S.lf === "nd", "Label not downloaded", nd.length, "data-lf") : "") +
-        '<span style="flex:1"></span>' + (rows.length ? '<button type="button" class="md-b" id="mdCopy">Copy ' + rows.length + " order IDs</button>" : "") + "</div>" +
-      (rows.length ? '<div style="overflow-x:auto;max-height:460px"><table><thead><tr><th>Order ID</th><th>Product</th><th>SKU</th><th style="text-align:center">Qty</th><th>Dispatch by</th><th>Label</th><th>Courier</th></tr></thead><tbody>' + body + "</tbody></table></div>" : '<div class="md-m">No orders here.</div>') +
+        '<span style="flex:1"></span>' + (rows.length ? '<button type="button" class="md-b" id="mdCopy">Copy ' + rows.length + " order IDs</button>" : "") +
+        (S.view !== "pending" ? '<button type="button" class="md-b gold" id="mdBulk"' + (nSel() ? "" : " disabled") + ">Download labels · " + nSel() + " ticked</button>" : "") + "</div>" +
+      (rows.length ? '<div style="overflow-x:auto;max-height:460px"><table><thead><tr>' + (S.view !== "pending" ? '<th><input type="checkbox" id="mdCkAll" title="Tick all shown"' + (rows.length && rows.every(function (r) { return S.sel[r[0]]; }) ? " checked" : "") + "></th>" : "") + '<th>Order ID</th><th>Product</th><th>SKU</th><th style="text-align:center">Qty</th><th>Dispatch by</th><th>Label</th><th>Courier</th>' + (S.view !== "pending" ? "<th></th>" : "") + '</tr></thead><tbody>' + body + "</tbody></table></div>" : '<div class="md-m">No orders here.</div>') +
       more(S.view === "pending" ? L.pendTotal : L.rtsTotal, S.view === "pending" ? pend.length : rts.length) + "</div>";
   }
 
@@ -103,7 +116,10 @@
     var labels = rn.labels || [], acc = rn.accepted || [], fail = rn.failed || [];
     p.innerHTML =
       '<div class="md-top"><span class="md-pill"><span class="md-dot ' + pc[0] + '"></span>' + pc[1] + "</span>" + signed +
-        '<span style="flex:1"></span><button type="button" class="md-b" id="mdCheck"' + (busy ? " disabled" : "") + ">Check now</button>" +
+        '<span style="flex:1"></span><label class="md-m" for="mdAcct">Account</label><select id="mdAcct" class="md-sel">' +
+          Object.keys(accts()).map(function (k) { return '<option value="' + esc(k) + '"' + (k === ACCT ? " selected" : "") + ">" + esc(accts()[k]) + "</option>"; }).join("") +
+          '<option value="__add">+ Add Meesho account</option></select>' +
+        '<button type="button" class="md-b" id="mdCheck"' + (busy ? " disabled" : "") + ">Check now</button>" +
         '<button type="button" class="md-b" id="mdLogin"' + (busy ? " disabled" : "") + ">Sign in again</button></div>" + liveBox +
       '<div class="md-k">' + k(ck.pending ? "a" : "", "Pending orders", ck.pending) + k(ck.labels ? "a" : "", "Labels to download", ck.labels) +
         k(ck.oos ? "r" : "", "Out of stock", ck.oos) + k("", "Low stock", ck.low) + "</div>" +
@@ -113,7 +129,7 @@
         '<div class="md-row"><span class="md-m">Orders to accept</span><input type="number" min="0" class="md-lim" id="mdLim" value="' + esc(S.lim) + '" title="0 = all pending orders"><span class="md-m">(0 = all pending)</span>' +
         '<span style="flex:1"></span><button type="button" class="md-b gold" id="mdRun"' + (busy ? " disabled" : "") + ">Accept + download labels</button></div>" +
         '<div class="md-m" style="margin-top:8px">Runs on the office PC: accepts pending orders on Meesho, downloads their labels into one PDF (also sent on Telegram). Auto-run: off for now — start it here.</div></div>' +
-      '<div class="md-card"><h3>Last run' + (rn.at ? ' <span class="md-m" style="font-weight:400">· ' + when(rn.at) + "</span>" : "") + "</h3>" +
+      '<div class="md-card"><h3>' + (rn.mode === "labels" ? "Last label download" : "Last run") + (rn.at ? ' <span class="md-m" style="font-weight:400">· ' + when(rn.at) + "</span>" : "") + "</h3>" +
         (rn.at ? '<div class="md-row" style="margin-bottom:10px"><span class="md-pill">Accepted <b>' + acc.length + '</b></span><span class="md-pill">Labels <b>' + labels.length + "</b></span>" +
           (fail.length ? '<span class="md-pill" style="color:var(--x-red)">Label not downloaded <b>' + fail.length + "</b></span>" : "") + '<span style="flex:1"></span>' +
           (rn.file ? '<button type="button" class="md-b gold" id="mdDl">Download labels PDF</button>' : "") + "</div>" +
@@ -123,6 +139,15 @@
             "</tbody></table></div>" : '<div class="md-m">No orders were waiting.</div>')
         : '<div class="md-m">No run yet.</div>') + "</div>";
     $("mdLim").oninput = function () { S.lim = this.value; };
+    $("mdAcct").onchange = function () {
+      if (this.value !== "__add") return setAcct(this.value);
+      var nm = (prompt("Name of the Meesho account (as shown on the Meesho panel, e.g. Praso):") || "").trim();
+      var k = nm.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 20);
+      if (!k) return render();
+      var d = mainDb(); if (d) { var up = {}; up[k] = nm; d.doc("aikm_admin/meeshoDirect").set({ accts: up }, { merge: true }).catch(function () {}); }
+      setAcct(k);
+      if (confirm("Now sign in to " + nm + ": a Meesho window will open on the office PC. Someone must sign in there with " + nm + "'s login within 10 minutes. Start?")) start("login", {}, "Sign-in for " + nm);
+    };
     $("mdCheck").onclick = function () { start("check", {}, "Check"); };
     $("mdLogin").onclick = function () { if (confirm("A Meesho window will open on the OFFICE PC. Someone must sign in there within 10 minutes (OTP if asked). Start?")) start("login", {}, "Sign-in"); };
     $("mdRun").onclick = function () {
@@ -131,6 +156,10 @@
     };
     [].forEach.call(p.querySelectorAll("[data-mv]"), function (b) { b.onclick = function () { S.view = b.getAttribute("data-mv"); render(); }; });
     [].forEach.call(p.querySelectorAll("[data-lf]"), function (b) { b.onclick = function () { S.lf = b.getAttribute("data-lf"); render(); }; });
+    [].forEach.call(p.querySelectorAll("[data-ck]"), function (c) { c.onchange = function () { S.sel[c.getAttribute("data-ck")] = c.checked; render(); }; });
+    if ($("mdCkAll")) $("mdCkAll").onchange = function () { var on = this.checked; [].forEach.call(p.querySelectorAll("[data-ck]"), function (c) { S.sel[c.getAttribute("data-ck")] = on; }); render(); };
+    [].forEach.call(p.querySelectorAll("[data-lb]"), function (b) { b.onclick = function () { getLabels([b.getAttribute("data-lb")]); }; });
+    if ($("mdBulk")) $("mdBulk").onclick = function () { getLabels(Object.keys(S.sel).filter(function (k) { return S.sel[k]; })); };
     if ($("mdCopy")) $("mdCopy").onclick = function () {
       var d = {}; try { d = JSON.parse(((A().lists || {}).j) || "{}"); } catch (e) {}
       var rows = S.view === "pending" ? d.pending || [] : (d.rts || []).filter(function (r) { return S.lf === "dl" ? r[6] === 1 : S.lf === "nd" ? r[6] !== 1 : true; });

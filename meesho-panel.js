@@ -3,6 +3,7 @@
 // MODE=login : opens a visible Chrome window; owner signs in once (OTP if asked). Login is kept in the profile folder.
 // MODE=check : reads the panel home (pending orders, labels to download, stock alerts) and sends it to Telegram. Changes nothing.
 // MODE=process: accepts pending orders (LIMIT, 0 = all) and downloads their labels -> one PDF (Telegram + console).
+// MODE=labels : downloads (again) the labels of the order IDs in ORDERS (Ready to ship, one or many) -> one PDF. Accepts nothing.
 // Console tab "Meesho" (console/meesho-direct.js) starts these runs and reads ONE main-Firebase doc aikm_admin/meeshoDirect
 //   {a:{<acct>:{live{st,mode,msg,run,at}, check{pending,labels,oos,low,name,at}, lists{j: JSON {pending:[[oid,prod,sku,qty,dispatch,sla,label,courier]], rts:[...]}, pendTotal, rtsTotal, at}, run{at,accepted[],labels[[oid,prod]],failed[],file,name}, login{ok,at}}}, at}
 // Label PDF = labelFiles/meesho_<run>_<i> {b bytes, i, n, name, job, at} (same pieces as the ProShip labels; old ones deleted after 2 days).
@@ -63,7 +64,18 @@ async function saveLabelPdf(files, name) {
   return 'fs:' + job;
 }
 const LIMIT = +(process.env.LIMIT || 0);   // 0 = all
-const BASE = 'https://supplier.meesho.com/panel/v3/new/fulfillment/1njbs/orders/';
+// Each Meesho account has its own supplier code in the panel address (Noworry = 1njbs); read from the address after sign-in (setBase).
+let BASE = 'https://supplier.meesho.com/panel/v3/new/fulfillment/1njbs/orders/';
+function setBase(u) { const m = String(u).match(/\/panel\/v3\/new\/[a-z-]+\/([a-z0-9]+)\//i); if (m) BASE = 'https://supplier.meesho.com/panel/v3/new/fulfillment/' + m[1] + '/orders/'; console.log('SUPPLIER CODE:', m ? m[1] : '(not found, using default)'); }
+const ORDERS = (process.env.ORDERS || '').split(/[\s,]+/).map(x => x.trim()).filter(Boolean);
+async function loadAllRows(p) {  // Meesho loads more rows while you scroll
+  let last = -1;
+  for (let i = 0; i < 40; i++) {
+    const n = await (await rows(p)).count(); if (n === last && i > 2) break; last = n;
+    await (await rows(p)).last().scrollIntoViewIfNeeded().catch(() => {}); await p.mouse.wheel(0, 3000); await p.waitForTimeout(900);
+  }
+  return last;
+}
 async function rows(p) { return p.locator('tr').filter({ hasText: /Order ID:/ }); }
 async function snap(p, n) { try { await p.screenshot({ path: n + '.png', fullPage: false }); } catch (_) {} return n + '.png'; }
 async function closePopups(p) { for (const t of [/^Close$/i, /^Got it$/i, /^Skip$/i, /^Not now$/i]) { const b = p.getByRole('button', { name: t }); if (await b.count()) await b.first().click().catch(() => {}); } await p.keyboard.press('Escape').catch(() => {}); }
@@ -112,7 +124,8 @@ async function readList(p, tab) {
 async function processOrders(p, ctx) {
   if (!loggedIn(p.url())) { await tg('⚠️ Meesho (' + ACCT + '): not signed in on the office PC. Run "Meesho login setup".'); throw new Error('not logged in'); }
   const done = { accepted: [], labels: [], failed: [] };
-  // 1) Accept pending orders
+  // 1) Accept pending orders (not in MODE=labels: labels only for the order IDs sent from the console)
+  if (MODE !== 'labels') {
   await p.goto(BASE + 'pending', { waitUntil: 'domcontentloaded' });
   await p.getByText(/Product Details/i).first().waitFor({ timeout: 45000 }).catch(() => {});
   await p.waitForTimeout(4000); await closePopups(p);
@@ -131,18 +144,24 @@ async function processOrders(p, ctx) {
     done.accepted.push(oid); n++;
     await p.reload({ waitUntil: 'domcontentloaded' }); await p.waitForTimeout(5000); await closePopups(p);
   }
+  }
   // 2) Download labels for orders that are Ready to Ship and "Not Downloaded"
   await p.goto(BASE + 'ready-to-ship', { waitUntil: 'domcontentloaded' });
   await p.getByText(/Product Details/i).first().waitFor({ timeout: 45000 }).catch(() => {});
   await p.waitForTimeout(5000); await closePopups(p);
-  const want = new Set(done.accepted.concat((process.env.ORDERS || '').split(',').map(x => x.trim()).filter(Boolean)));
+  const want = new Set(done.accepted.concat(ORDERS));
+  await loadAllRows(p);
   const all = await rows(p); const cnt = await all.count();
   console.log('READY TO SHIP ROWS:', cnt);
   for (let i = 0; i < cnt; i++) {
     const r = all.nth(i); const t = await r.innerText();
     const oid = (t.match(/Order ID:\s*(\d+)/) || [])[1];
-    if (!/Not Downloaded/i.test(t) || /Auto-retrying/i.test(t)) continue;
-    if (LIMIT && !want.has(oid)) continue;   // test mode: only the orders accepted in this run
+    if (/Auto-retrying/i.test(t)) continue;
+    if (MODE === 'labels') { if (!want.has(oid)) continue; }          // chosen orders, downloaded before or not (re-download)
+    else {
+      if (!/Not Downloaded/i.test(t)) continue;
+      if (LIMIT && !want.has(oid)) continue;   // test mode: only the orders accepted in this run
+    }
     const prod = t.split('\n').map(x => x.trim()).filter(Boolean)[0];
     console.log('LABEL', oid, prod);
     try {
@@ -183,7 +202,7 @@ async function processOrders(p, ctx) {
   const day = new Date(Date.now() + 19800000).toISOString().slice(0, 10);
   const fname = 'Meesho labels ' + ACCT + ' ' + day + ' (' + done.labels.length + ').pdf';
   let file = ''; try { file = await saveLabelPdf(done.labels.map(x => x.f), fname); } catch (e) { console.log('label PDF save failed:', e.message); }
-  await saveStatus({ run: { at: Date.now(), run: RUN, limit: LIMIT, accepted: done.accepted, labels: done.labels.map(x => [x.oid, x.prod]), failed: done.failed, file, name: fname } });
+  await saveStatus({ run: { at: Date.now(), run: RUN, mode: MODE, asked: MODE === 'labels' ? ORDERS.length : 0, limit: LIMIT, accepted: done.accepted, labels: done.labels.map(x => [x.oid, x.prod]), failed: done.failed, file, name: fname } });
   await tg(`🟣 Meesho (${ACCT}) — office PC\nAccepted: ${done.accepted.length} ${done.accepted.join(', ')}\nLabels downloaded: ${done.labels.length}\nFailed: ${done.failed.length} ${done.failed.join(', ')}`);
   for (const x of done.labels) await tgDoc(x.f, `Meesho label · ${x.prod} · Qty 1 · ${x.oid}`);
   for (const f of fs.readdirSync('.').filter(f => /^(after-accept|label-fail)-.*\.png$/.test(f))) await tg('Meesho step: ' + f, f);
@@ -217,7 +236,7 @@ async function inventoryLook(p, ctx) {
 const loggedIn = (u) => /supplier\.meesho\.com\/panel/.test(u) && !/login/i.test(u);
 
 (async () => {
-  await live('running', MODE === 'process' ? 'Accepting orders + downloading labels' : MODE === 'login' ? 'Waiting for sign-in on the office PC' : 'Reading the Meesho panel');
+  await live('running', MODE === 'process' ? 'Accepting orders + downloading labels' : MODE === 'labels' ? 'Downloading ' + ORDERS.length + ' label(s)' : MODE === 'login' ? 'Waiting for sign-in on the office PC' : 'Reading the Meesho panel');
   fs.mkdirSync(PROFILE, { recursive: true });
   const opts = { acceptDownloads: true, headless: false, // Meesho treats headless browsers as signed out; a window opens briefly on the PC
     viewport: { width: 1366, height: 860 }, locale: 'en-IN' };
@@ -228,6 +247,7 @@ const loggedIn = (u) => /supplier\.meesho\.com\/panel/.test(u) && !/login/i.test
   await p.goto(HOME, { waitUntil: 'domcontentloaded', timeout: 60000 });
   for (let i = 0; i < 10 && !loggedIn(p.url()); i++) await p.waitForTimeout(2000); // give the panel time to redirect when signed in
   console.log('URL:', p.url(), 'TITLE:', await p.title());
+  setBase(p.url());
   if (/access denied/i.test(await p.title())) { await tg('❌ Meesho (' + ACCT + '): Access Denied from this PC'); throw new Error('Access Denied'); }
 
   if (MODE === 'login') {
@@ -243,7 +263,10 @@ const loggedIn = (u) => /supplier\.meesho\.com\/panel/.test(u) && !/login/i.test
     await p.waitForTimeout(3000); await ctx.close(); process.exit(ok ? 0 : 1);
   }
 
-  if (MODE === 'process') { await processOrders(p, ctx); await live('done', 'Finished'); return; }
+  if (MODE === 'process' || MODE === 'labels') {
+    if (MODE === 'labels' && !ORDERS.length) throw new Error('no order IDs sent for labels');
+    await processOrders(p, ctx); await live('done', 'Finished'); return;
+  }
   if (MODE === 'inventory') { await inventoryLook(p, ctx); await live('done', 'Finished'); return; }
   // MODE=check
   if (!loggedIn(p.url())) { await tg('⚠️ Meesho (' + ACCT + '): not signed in on the office PC. Run "Meesho login setup".'); throw new Error('not logged in'); }

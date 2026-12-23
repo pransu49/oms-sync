@@ -1052,6 +1052,10 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   are blocked there), logged-in browser profile C:\aikm-robot\meesho-<acct> (visible window - Meesho treats headless as signed out).
   Modes: login / check (read-only) / inventory (read-only) / process (accept pending, LIMIT 0 = all, download labels). Status ONE main doc
   `aikm_admin/meeshoDirect` {a:{<acct>:{live, check, run, login}}}; merged label PDF = `labelFiles/meesho_<run>_<i>` (same pieces as ProShip, 2 days).
+  ACCOUNTS (owner 23 Dec 2026, "deploy all other accounts"): tab select "Account" + "+ Add Meesho account" (name -> key in meeshoDirect.accts{key:name},
+  then a login run); each account = own profile folder + supplier code read from the panel address after sign-in (`setBase()`; Noworry = 1njbs).
+  LABELS (same day, "label download for individual orders and in bulk"): Ready-to-ship rows have a tick box + "Label" button; "Download labels · N ticked"
+  -> mode `labels` with ORDERS (max 200) -> re-downloads those labels (downloaded before or not), accepts nothing -> same merged PDF under "Last label download".
   Firebase: ~3-5 writes per run, tab 1 listener only while open. Auto-run NOT switched on (label download not proven yet). Old OMS Guru robot
   `marketplace-pack.yml` still packs Meesho at 11:30 - do not run both on the same orders.
 - **LOTS titles open the LOTS page** (owner 23 Dec 2026, "like Metro does"): `console/lots-links.js`, loader block at the end of `console/metro-tab.js`
