@@ -144,15 +144,26 @@
   var GROUPS = [
     ["Ship", ["selfship", "easyship", "nimbusdash", "courier", "orders", "labelprinter", "rto"]],
     ["Money", ["lossorders", "refund", "complaints"]],
-    ["Stock", ["lotsproducts", "omsorders"]],
+    ["Stock", ["lotsproducts", "metro", "omsorders"]],   // metro = Metro Products (metro-tab.js, owner 23 Dec 2026: "should be in Stock")
     ["Files", ["documents"]]
   ];
+  /* Tabs added by other files AFTER the grouping (Metro Products, owner 23 Dec 2026 - it landed under "Files") are moved into their group. */
+  function placeLate(bar) {
+    GROUPS.forEach(function (g) {
+      var prev = bar.querySelector('.aikm-pgrp[data-g="' + g[0] + '"]'); if (!prev) return;
+      g[1].forEach(function (t) {
+        var b = bar.querySelector('.tabbtn[data-tab="' + t + '"]');
+        if (b) { if (prev.nextElementSibling !== b) prev.insertAdjacentElement("afterend", b); prev = b; }
+      });
+    });
+  }
   function groupMenu() {
     var bar = document.getElementById("mainTabbar") || document.querySelector(".app-sidebar .tabbar");
-    if (!bar || bar.getAttribute("data-prem-grouped")) return !!bar;
+    if (bar && bar.getAttribute("data-prem-grouped")) { placeLate(bar); return true; }
+    if (!bar) return false;
     var used = {};
     GROUPS.forEach(function (g) {
-      var label = document.createElement("div"); label.className = "aikm-pgrp"; label.textContent = g[0];
+      var label = document.createElement("div"); label.className = "aikm-pgrp"; label.textContent = g[0]; label.setAttribute("data-g", g[0]);
       var any = false, frag = document.createDocumentFragment(); frag.appendChild(label);
       g[1].forEach(function (t) {
         var b = bar.querySelector('.tabbtn[data-tab="' + t + '"]');
@@ -163,6 +174,8 @@
     /* tabs not in a group (new ones, hidden ones) keep going after the groups */
     [].slice.call(bar.querySelectorAll(".tabbtn")).forEach(function (b) { if (!used[b.getAttribute("data-tab")]) bar.appendChild(b); });
     bar.setAttribute("data-prem-grouped", "1");
+    var busy = false;
+    new MutationObserver(function () { if (busy) return; busy = true; placeLate(bar); setTimeout(function () { busy = false; }, 0); }).observe(bar, { childList: true });
     return true;
   }
 
