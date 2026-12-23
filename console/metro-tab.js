@@ -42,11 +42,12 @@
     "@media(max-width:900px){#tab-metro .mt-k{grid-template-columns:repeat(3,1fr)}#tab-metro .mt-count{margin-left:0;width:100%}}@media(max-width:560px){#tab-metro .mt-k{grid-template-columns:repeat(2,1fr)}#tab-metro .mt-g{grid-template-columns:1fr 1fr;gap:8px}#tab-metro .mt-c{padding:9px}}";
 
   function row(a) {
-    var l = a[7] || [], best = a[5]; l.forEach(function (x) { if (x[2] < best) best = x[2]; });
-    return { c: String(a[0]), n: a[1], b: a[2], k: a[3], m: a[4], p: a[5], q: a[6], l: l, best: best, g: a[8], s: a[9], w: a[10], t: a[11], f: a[12],
+    var l = a[7] || [], best = a[5], low = a[5], at = 1; // best = cheapest slab you can really buy (slab qty not above the stock); low = cheapest slab of all (price moves)
+    l.forEach(function (x) { if (x[2] < low) low = x[2]; if (x[2] < best && (x[0] === l[0][0] || x[0] <= a[6])) { best = x[2]; at = x[0]; } });
+    return { c: String(a[0]), n: a[1], b: a[2], k: a[3], m: a[4], p: a[5], q: a[6], l: l, best: best, low: low, at: at, g: a[8], s: a[9], w: a[10], t: a[11], f: a[12],
       off: a[4] > 0 ? Math.round((1 - best / a[4]) * 1000) / 10 : 0, oth: /^others?$/i.test(a[3] || ""), h: (a[1] + " " + a[2] + " " + a[0] + " " + a[3]).toLowerCase() };
   }
-  function mv(r) { return r.w && r.t && Date.now() - r.t < DAY ? (r.best > r.w ? 1 : r.best < r.w ? -1 : 0) : 0; }
+  function mv(r) { return r.w && r.t && Date.now() - r.t < DAY ? (r.low > r.w ? 1 : r.low < r.w ? -1 : 0) : 0; }
   var F = {
     in: ["In stock", "g", function (r) { return r.q > 0; }], out: ["Out of stock", "r", function (r) { return !(r.q > 0); }],
     slab: ["With slab price", "o", function (r) { return r.q > 0 && r.l.length > 0; }], down: ["Price down · 24h", "g", function (r) { return mv(r) < 0; }],
@@ -62,12 +63,12 @@
   function img(r) { var u = r.g ? (/^https?:/.test(r.g) ? r.g : S.meta.img + r.g) : ""; return u && !/comingsoon/i.test(u) ? '<img loading="lazy" src="' + esc(u) + '" alt="" onerror="this.replaceWith(\'No photo\')">' : "No photo"; }
   function rng(x) { return x[1] == null || x[1] >= 900 ? x[0] + "+ pcs" : x[0] === x[1] ? x[0] + " pc" : x[0] + "–" + x[1] + " pcs"; }
   function stk(r) { return r.q > 0 ? '<span class="mt-st ' + (r.q < 10 ? "low" : "ok") + '">' + num(r.q) + " in stock</span>" : '<span class="mt-st out">Out of stock</span>'; }
-  function move(r) { var m = mv(r); return m ? '<span class="mt-mv ' + (m > 0 ? "up" : "dn") + '">' + (m > 0 ? "▲ up" : "▼ down") + " from " + inr(r.w) + "</span>" : ""; }
+  function move(r) { var m = mv(r); return m ? '<span class="mt-mv ' + (m > 0 ? "up" : "dn") + '">' + (m > 0 ? "▲ " : "▼ ") + inr(r.w) + " → " + inr(r.low) + "</span>" : ""; }
   function slabH(r) { return r.l.length ? '<div class="mt-s">' + r.l.map(function (x) { return '<span class="' + (x[2] === r.best && r.l.length > 1 ? "best" : "") + '"><b>' + inr(x[2]) + "</b><i>" + rng(x) + "</i></span>"; }).join("") + "</div>" : ""; }
   function link(r) { return '<a href="https://www.metrorrl.com/product/' + encodeURIComponent(r.s) + '" target="_blank" rel="noopener" title="Open on Metro">' + esc(r.n) + "</a>"; }
   function card(r) {
     return '<div class="mt-c"><div class="mt-i">' + img(r) + '</div><div class="mt-n">' + link(r) + '</div><div class="mt-m">' + esc(r.b) + " · " + esc(r.k) + "</div>" +
-      '<div class="mt-p"><b>' + inr(r.best) + "</b><s>" + (r.m ? inr(r.m) : "") + "</s>" + (r.off > 0 ? "<em>" + r.off + "% off</em>" : "") + "</div>" + move(r) + slabH(r) +
+      '<div class="mt-p"><b>' + inr(r.best) + "</b><s>" + (r.m ? inr(r.m) : "") + "</s>" + (r.off > 0 ? "<em>" + r.off + "% off</em>" : "") + (r.at > 1 ? '<span class="mt-m">at ' + num(r.at) + "+ pcs</span>" : "") + "</div>" + move(r) + slabH(r) +
       '<div class="mt-f"><span>Code ' + esc(r.c) + "</span>" + stk(r) + "</div></div>";
   }
   function tr(r) {
