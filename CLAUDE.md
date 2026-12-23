@@ -217,6 +217,10 @@
   Same day, 2nd cause: opening the page straight on a tab (`?tab=inventory#sastastore`) sometimes drew the table BEFORE the account's data
   arrived and never redrew ("Nothing here yet" while the tab said 1,520). Block "Empty-table watchdog" (keep it) redraws a visible Inventory /
   Pricing / Orders table showing that message once its data is loaded (spDirty + spRender, every 2 s for 3 min, then every 10 s).
+- **Mapping search by barcode** (owner 23 Dec 2026, "deploy barcode product search here as well"): block "Mapping search by BARCODE" in
+  amazon-name-search.js (before the FAST SNAPSHOT LOADER - keep it) wraps the page's `topMatchesForSearch`: while the mapping window's box holds
+  8-14 digits (or an ASIN), LOTS products (allPrepped `barcode` / `asin`) and vendor bill items (`it.barcode`) with exactly that code come first
+  (score 1.5); result header says "✓ N exact barcode matches on top" or "No product with barcode X - showing name matches". 0 Firebase.
 - **Amazon weight on the Inventory tab** (owner 23 Dec 2026, "weight available in the Amazon listing - deploy on Amazon listing"): `syncAmazonBrands()`
   now asks searchCatalogItems for `dimensions` too; `<acct>_brands` is v3 {asin: [brand, barcode, grams]} (grams = Amazon PACKAGE weight, else item
   weight, 0 = none; v2 entries re-read once, max 80 calls x 20 ASINs per full run). Block "Amazon weight on the Inventory tab" in amazon-name-search.js

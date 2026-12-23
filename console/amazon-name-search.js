@@ -2576,6 +2576,51 @@
   }, true);
 } catch (e) {} })();
 
+/* ===== Mapping search by BARCODE (owner 23 Dec 2026, "deploy barcode product search here as well" - typing 8901012166741 showed name matches
+   only). When the mapping search box holds a barcode (8-14 digits) or an ASIN, the LOTS products / vendor purchase-bill items carrying exactly
+   that barcode (or ASIN) come FIRST in the results (score 1.5 = top), then the normal name matches. Wraps the page's topMatchesForSearch only
+   while the mapping window is open. 0 Firebase. Keep this block. ===== */
+(function () { try {
+  if (window.__aikmMapBc) return; window.__aikmMapBc = 1;
+  var strip = function (x) { return String(x || "").replace(/\D/g, "").replace(/^0+/, ""); };
+  function q() { var i = document.getElementById("spapiMatchModalInput"), m = document.getElementById("spapiMatchModal");
+    if (!i || !m || m.style.display === "none") return null; var v = String(i.value || "").trim();
+    if (/^\d{8,14}$/.test(v.replace(/\s/g, ""))) return { bc: strip(v) };
+    if (/^B0[A-Z0-9]{8}$/i.test(v)) return { asin: v.toUpperCase() };
+    return null; }
+  function hit(x, Q) {
+    if (Q.asin) return String(x.asin || (x.it && x.it.asin) || "").trim().toUpperCase() === Q.asin;
+    var b = strip(x.it ? x.it.barcode : (x.barcode || x.code)); return b.length >= 7 && b === Q.bc;
+  }
+  function wrap() {
+    if (typeof window.topMatchesForSearch !== "function") return false;
+    if (window.topMatchesForSearch.__bc) return true;
+    var orig = window.topMatchesForSearch;
+    var w = function (prepped, list, n) {
+      var r = orig.apply(this, arguments), Q = q(); if (!Q || !Array.isArray(list)) return r;
+      var ex = list.filter(function (x) { return x && hit(x, Q); }).slice(0, 10)
+        .map(function (x) { return Object.assign({}, x, { score: 1.5, sizeStatus: x.sizeStatus || "ok", bcHit: 1 }); });
+      if (list.some(function (x) { return x && x.vendorName === "LOTS"; })) window.__bcL = ex.length; else window.__bcV = ex.length;
+      if (!ex.length) return r;
+      var key = function (x) { return x.it ? "v" + x.vendorName + "|" + x.it.key : "l" + x.code; }, seen = {};
+      ex.forEach(function (x) { seen[key(x)] = 1; });
+      return ex.concat((r || []).filter(function (x) { return !seen[key(x)]; }));
+    };
+    w.__bc = 1; window.topMatchesForSearch = w; try { topMatchesForSearch = w; } catch (e) {}
+    return true;
+  }
+  if (!wrap()) { var n = 0, t = setInterval(function () { if (wrap() || ++n > 120) clearInterval(t); }, 1000); }
+  // label the barcode hits in the results ("Barcode match")
+  setInterval(function () {
+    var Q = q(); if (!Q) return; var box = document.getElementById("spapiMatchModalResults"); if (!box) return;
+    var hd = box.querySelector(".mm-vhd"); if (hd && !hd.querySelector(".mm-bcn")) {
+      var nH = (window.__bcL || 0) + (window.__bcV || 0), lb = Q.bc ? "barcode " + Q.bc : "ASIN " + Q.asin;
+      hd.insertAdjacentHTML("beforeend", nH ? ' · <span class="mm-bcn" style="color:#067647;font-weight:700">✓ ' + nH + " exact " + lb + " match" + (nH > 1 ? "es" : "") + " on top</span>"
+        : ' · <span class="mm-bcn" style="color:#B54708;font-weight:700">No product with ' + lb + " - showing name matches</span>");
+    }
+  }, 700);
+} catch (e) { console.warn("Mapping barcode search", e); } })();
+
 /* ===== DO NOT REMOVE — FAST SNAPSHOT LOADER (owner 9 Dec 2026, "tool slow / lagging"). Measured on Sasta Store: the saved Amazon data is
    ~19 MB in ~96 pieces; the page read them through the Firebase library, which shares ONE browser copy between all open tool tabs
    ("Failed to obtain primary lease") and writes every piece into it -> 1-3 MIN of "Loading…" (one piece took 8 s). Now:
