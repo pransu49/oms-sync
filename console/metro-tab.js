@@ -111,7 +111,7 @@
       (S.view === "cards" ? '<div class="mt-g">' + v.map(card).join("") + "</div>" : '<div class="mt-w"><table class="data"><thead><tr><th>Product</th><th>Code · Barcode</th><th class="n">GST</th><th>HSN</th><th class="n">MRP</th><th class="n">Best price</th><th>Slab prices</th><th class="n">Off MRP</th><th class="n">Stock</th></tr></thead><tbody>' + v.map(tr).join("") + "</tbody></table></div>") +
       (more > 0 ? '<div style="text-align:center;padding:14px"><button type="button" class="mt-b" data-more>Show ' + Math.min(PAGE, more) + " more</button></div>" : "");
   }
-  function info() { var m = S.meta; $("mtInfo").textContent = m ? "Metro " + m.storeName + " · prices as listed by Metro · updated " + ago(m.at) : ""; }
+  function info() { var m = S.meta; $("mtInfo").textContent = m ? "Metro " + m.storeName + " · reference prices, buy from LOTS first · updated " + ago(m.at) : ""; }
   function unzip(bytes) { return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).json(); }
   function use(meta, arr) { S.meta = meta; S.rows = arr.map(row); S.at = Date.now(); opts($("mtBrand"), "All brands", "b", S.brand); opts($("mtCat"), "All categories", "k", S.cat); gsts(); info(); render(); if (A.X) A.X.ready(); }
   function load(force) {

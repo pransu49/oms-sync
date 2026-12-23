@@ -1068,3 +1068,7 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   Firebase ops, page record ~+90 KB. New products get them on the daily FULL run. metroCatalog row [14..21] = gst, cess, hsn, barcodes "a,b", pack, shelf
   months, v|n, country. metro-tab.js: card block, table columns, GST filter, search by barcode / HSN, CSV. metro-compare.js `byBarcode()`: LOTS product
   with the same barcode is suggested first (strong only when pack count, size and MRP agree); still saved only after a person approves.
+- **LOTS FIRST, Metro = reference only** (owner 23 Dec 2026, "Metro data is not reliable, keep on priority LOTS"; replaces the older "Metro cheapest"
+  rules above): metro-compare.js `cmp()` picks only between LOTS-GN and LOTS-62 ("Buy from ..."), columns LOTS-GN / LOTS-62 / Metro (grey); a lower Metro
+  price is only a note "Metro shows Rs x less. Confirm first."; never colour Metro as the winner. metro-map.js: `pbPrepped()` leaves Metro out, so the
+  mapping search and Auto map rank LOTS + purchase bills only; Metro's best 3 are added below them. Never let Metro outrank LOTS. 0 Firebase.

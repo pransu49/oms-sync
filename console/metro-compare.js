@@ -108,8 +108,10 @@
   function cmp(r) {
     var code = map && map[r.c]; if (!code) return null; fresh();
     var g = lots[key(code)], h = l62[key(code)], x0 = mPr(r), x1 = lPr(g), x2 = lPr(h), a = [["Metro", x0.p, r.q, x0.f], ["LOTS-GN", x1.p, g ? g.qty : 0, x1.f], ["LOTS-62", x2.p, h ? h.qty : 0, x2.f]];
-    var ok = a.filter(function (x) { return x[1] != null && (x[2] == null || Number(x[2]) >= need(x)); }), low = ok.length ? Math.min.apply(null, ok.map(function (x) { return x[1]; })) : null, others = ok.filter(function (x) { return x[1] > low + .1; });
-    return { a: a, low: low, win: low == null ? [] : ok.filter(function (x) { return x[1] <= low + .1; }).map(function (x) { return x[0]; }), save: others.length ? Math.min.apply(null, others.map(function (x) { return x[1]; })) - low : 0, code: code, name: g && g.name };
+    // LOTS FIRST (owner 23 Dec 2026, "Metro data is not reliable, keep on priority LOTS"): the pick is always LOTS-GN / LOTS-62; Metro is only a reference
+    var can = function (x) { return x[1] != null && (x[2] == null || Number(x[2]) >= need(x)); }, ok = a.slice(1).filter(can), low = ok.length ? Math.min.apply(null, ok.map(function (x) { return x[1]; })) : null, others = ok.filter(function (x) { return x[1] > low + .1; });
+    var mOk = can(a[0]) && r.q > 0, less = mOk && low != null && low - a[0][1] > .1 ? Math.round((low - a[0][1]) * 100) / 100 : 0;
+    return { a: a, low: low, win: low == null ? [] : ok.filter(function (x) { return x[1] <= low + .1; }).map(function (x) { return x[0]; }), save: others.length ? others[0][1] - low : 0, mOk: mOk, less: less, code: code, name: g && g.name };
   }
   // Metro gives barcodes since 23 Dec 2026: the LOTS product with the same barcode comes first. Pack count or MRP (over 10%) different = "Check these".
   var bars = null, barsN = -1;
@@ -134,7 +136,7 @@
   /* ---------- 4) Metro tab ---------- */
   var CSS = "#tab-metro .mc{border:1px solid var(--x-line);border-radius:9px;overflow:hidden}#tab-metro .mc-g{display:grid;grid-template-columns:repeat(3,1fr)}#tab-metro .mc-g>div{padding:6px 7px;min-width:0}#tab-metro .mc-g>div+div{border-left:1px solid var(--x-line)}" +
     "#tab-metro .mc-g i{display:block;font-style:normal;font-size:10.5px;font-weight:600;color:var(--x-muted);white-space:nowrap}#tab-metro .mc-g b{font-size:13px;font-weight:600;color:var(--x-text);font-variant-numeric:tabular-nums}#tab-metro .mc-g u{display:block;text-decoration:none;font-size:10.5px;color:var(--x-muted);white-space:nowrap}#tab-metro .mc-g .w{background:var(--x-green-soft)}#tab-metro .mc-g .w b,#tab-metro .mc-g .w i{color:var(--x-green)}#tab-metro .mc-g .no b{color:var(--x-muted);font-weight:500}" +
-    "#tab-metro .mc-t{display:flex;justify-content:space-between;gap:6px;padding:5px 7px;border-top:1px solid var(--x-line);font-size:11px;color:var(--x-text-2)}#tab-metro .mc-t b{font-weight:600;color:var(--x-green)}" +
+    "#tab-metro .mc-t{display:flex;justify-content:space-between;gap:6px;padding:5px 7px;border-top:1px solid var(--x-line);font-size:11px;color:var(--x-text-2)}#tab-metro .mc-t b{font-weight:600;color:var(--x-green)}#tab-metro .mc-t em{font-style:normal;color:var(--x-amber)}" +
     "html#aikm body #tab-metro .mc-l,html#aikm body #mcBox .mc-l{background:none !important;border:0 !important;box-shadow:none !important;padding:0 !important;min-height:0 !important;color:var(--x-gold) !important;font-size:11.5px !important;font-weight:600 !important;cursor:pointer;text-align:left;width:auto}" +
     "#tab-metro .mc-q{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--x-text-2);white-space:nowrap}html#aikm body #tab-metro .mc-q input{width:62px !important;min-width:0 !important;min-height:36px;margin:0;text-align:center}" +
     "#mcBg{position:fixed;inset:0;z-index:4000;background:rgba(10,18,34,.55);display:flex;align-items:center;justify-content:center;padding:18px}#mcBox,#mcBox *{font-family:'Lexend','Inter',system-ui,sans-serif;box-sizing:border-box}#mcBox{width:min(1120px,100%);height:min(860px,94vh);display:flex;flex-direction:column;background:var(--x-surface,#fff);border-radius:16px;overflow:hidden;color:var(--x-text,#0F1E35)}" +
@@ -146,23 +148,21 @@
     "#mcBox .f{display:flex;gap:10px;align-items:center;padding:12px 20px;border-top:1px solid var(--x-line);font-size:12.5px;color:var(--x-text-2)}#mcBox .em{padding:50px 10px;text-align:center;font-size:13.5px;color:var(--x-text-2);line-height:1.6}" +
     "#tab-lotsproducts .mtl{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-top:4px;padding:6px 9px;border:1px solid var(--x-line);border-radius:8px;font-size:11.5px;color:var(--x-text-2)}#tab-lotsproducts .mtl b{font-weight:600;color:var(--x-text)}#tab-lotsproducts .mtl.w{background:var(--x-green-soft)}#tab-lotsproducts .mtl.w em{font-style:normal;font-weight:600;color:var(--x-green)}#tab-lotsproducts .mtl em{font-style:normal}" +
     "@media(max-width:760px){#mcBg{padding:0}#mcBox{height:100vh;border-radius:0}#mcL .r{grid-template-columns:22px 1fr}#mcL .r>*{grid-column:2}#mcL .r>:first-child{grid-column:1;grid-row:1}}";
-  function winTxt(c) { return c.win.length === 1 ? c.win[0] : c.win.length === 2 && c.win.indexOf("Metro") < 0 ? "LOTS (both)" : c.win.length ? "Same price" : ""; }
+  function winTxt(c) { return c.win.length === 1 ? c.win[0] : c.win.length ? "LOTS (both same)" : c.mOk ? "LOTS out of stock, Metro has it" : "Out of stock"; }
   function verdict(c) {
-    if (!c.win.length) return best ? "Out of stock everywhere" : "Nobody has " + qty + " pcs";
-    if (c.win.length === 1 && !c.save) return "Only " + c.win[0] + (best ? " has stock" : " has " + qty + " pcs");
-    if (c.save > 0 && (c.win.length === 1 || c.win.indexOf("Metro") < 0)) return "<b>" + (c.win.length === 1 ? c.win[0] : "LOTS") + " saves " + inr(Math.round(c.save * 100) / 100) + "</b>" + (best ? " per pc" : " · " + atTxt());
-    return "Same price" + (best ? "" : " · " + atTxt());
+    if (!c.win.length) return (best ? "LOTS out of stock" : "LOTS does not have " + qty + " pcs") + (c.mOk ? " · Metro has it" : "");
+    return "<b>Buy from " + (c.win.length === 1 ? c.win[0] : "LOTS (both same)") + "</b>" + (c.less ? '<br><em>Metro shows ' + inr(c.less) + " less. Confirm first.</em>" : "");
   }
-  var F = { "": ["Compare with LOTS: all"], metro: ["Metro is cheapest", function (c) { return c && c.win.length === 1 && c.win[0] === "Metro"; }], gn: ["LOTS-GN is cheapest", function (c) { return c && c.win.length === 1 && c.win[0] === "LOTS-GN"; }], l62: ["LOTS-62 is cheapest", function (c) { return c && c.win.length === 1 && c.win[0] === "LOTS-62"; }], lots: ["LOTS (any) cheaper than Metro", function (c) { return c && c.win.length > 0 && c.win.indexOf("Metro") < 0; }], done: ["Matched with LOTS", function (c) { return !!c; }], not: ["Not matched", function (c) { return !c; }] };
+  var F = { "": ["Compare with LOTS: all"], lots: ["Buy from LOTS (any)", function (c) { return c && c.win.length > 0; }], gn: ["Buy from LOTS-GN", function (c) { return c && c.win.length === 1 && c.win[0] === "LOTS-GN"; }], l62: ["Buy from LOTS-62", function (c) { return c && c.win.length === 1 && c.win[0] === "LOTS-62"; }], metro: ["Metro shows a lower price", function (c) { return c && c.less > 0; }], only: ["LOTS out of stock, Metro has it", function (c) { return c && !c.win.length && c.mOk; }], done: ["Matched with LOTS", function (c) { return !!c; }], not: ["Not matched", function (c) { return !c; }] };
   var X = {
     pass: function (r) { return !want || F[want][1](cmp(r)); },
     card: function (r) {
       if (!map) return ""; var c = cmp(r); if (!c) return '<button type="button" class="mc-l" data-mc="' + esc(r.c) + '">Match with LOTS</button>';
-      return '<div class="mc" title="' + esc("LOTS: " + (c.name || c.code)) + '"><div class="mc-g">' + c.a.map(function (x) { var w = c.win.indexOf(x[0]) >= 0 && c.win.length < 3, short = x[1] != null && x[2] != null && Number(x[2]) < need(x); return '<div class="' + (w ? "w" : x[1] == null || short ? "no" : "") + '"' + (short ? ' title="Only ' + num(Math.max(0, x[2])) + ' in stock"' : "") + "><i>" + x[0] + "</i><b>" + inr(x[1]) + "</b>" + (best && x[1] != null ? "<u>" + (short ? "no stock" : x[3] > 1 ? num(x[3]) + "+ pcs" : "any qty") + "</u>" : "") + "</div>"; }).join("") + "</div>" +
+      return '<div class="mc" title="' + esc("LOTS: " + (c.name || c.code)) + '"><div class="mc-g">' + [c.a[1], c.a[2], c.a[0]].map(function (x) { var w = c.win.indexOf(x[0]) >= 0, short = x[1] != null && x[2] != null && Number(x[2]) < need(x); return '<div class="' + (w ? "w" : x[0] === "Metro" || x[1] == null || short ? "no" : "") + '"' + (short ? ' title="Only ' + num(Math.max(0, x[2])) + ' in stock"' : "") + "><i>" + x[0] + "</i><b>" + inr(x[1]) + "</b>" + (best && x[1] != null ? "<u>" + (short ? "no stock" : x[3] > 1 ? num(x[3]) + "+ pcs" : "any qty") + "</u>" : "") + "</div>"; }).join("") + "</div>" +
         '<div class="mc-t"><span>' + verdict(c) + '</span><button type="button" class="mc-l" data-mc="' + esc(r.c) + '">Change</button></div></div>';
     },
-    head: ["Compared at", "LOTS code", "LOTS-GN price", "LOTS-GN from pcs", "LOTS-62 price", "LOTS-62 from pcs", "Metro price", "Metro from pcs", "Cheapest"],
-    csv: function (r) { var c = cmp(r); var m = mPr(r); return c ? [atTxt(), c.code, c.a[1][1], c.a[1][3], c.a[2][1], c.a[2][3], m.p, m.f, winTxt(c)] : [atTxt(), "", "", "", "", "", m.p, m.f, "Not matched"]; },
+    head: ["Compared at", "LOTS code", "LOTS-GN price", "LOTS-GN from pcs", "LOTS-62 price", "LOTS-62 from pcs", "Metro price (reference)", "Metro from pcs", "Buy from", "Metro lower by"],
+    csv: function (r) { var c = cmp(r); var m = mPr(r); return c ? [atTxt(), c.code, c.a[1][1], c.a[1][3], c.a[2][1], c.a[2][3], m.p, m.f, winTxt(c), c.less || ""] : [atTxt(), "", "", "", "", "", m.p, m.f, "Not matched", ""]; },
     ready: function () { if (!M) attach(); loadMap().then(redraw); }
   };
   function redraw() { if (M) { bar(); M.render(); } lotsTab(); }
@@ -250,8 +250,8 @@
   var rev = null, revN = "", lt = 0;
   function reverse() { var k = Object.keys(map).length + ":" + (M.S.at || 0) + ":" + (best ? "b" : qty); if (rev && revN === k) return rev; revN = k; rev = {}; var by = {}; M.S.rows.forEach(function (r) { by[r.c] = r; }); Object.keys(map).forEach(function (c) { if (!by[c]) return; var x = key(map[c]); if (!rev[x] || mPr(by[c]).p < mPr(rev[x]).p) rev[x] = by[c]; }); return rev; }
   function line(p) {
-    var r = reverse()[key(p.code)]; if (!r) return ""; var c = cmp(r); if (!c) return ""; var w = c.win.length === 1 && c.win[0] === "Metro";
-    return '<div class="mtl' + (w ? " w" : "") + '" title="' + esc(r.n) + '"><span>Metro <b>' + inr(c.a[0][1]) + "</b> " + (best ? (c.a[0][3] > 1 ? "at " + num(c.a[0][3]) + "+ pcs" : "") : "at " + qty + " pcs") + "</span><em>" + (r.q > 0 ? w && c.save > 0 ? "Cheapest, saves " + inr(Math.round(c.save * 100) / 100) : num(r.q) + " in stock" : "Out of stock") + "</em></div>";
+    var r = reverse()[key(p.code)]; if (!r) return ""; var c = cmp(r); if (!c) return "";
+    return '<div class="mtl" title="' + esc(r.n + " · Metro price is for reference only") + '"><span>Metro (reference) ' + inr(c.a[0][1]) + (best ? (c.a[0][3] > 1 ? " at " + num(c.a[0][3]) + "+ pcs" : "") : " at " + qty + " pcs") + "</span><em>" + (r.q > 0 ? c.less ? inr(c.less) + " less, confirm first" : num(r.q) + " in stock" : "Out of stock") + "</em></div>";
   }
   function lotsTab() {
     var tab = $("tab-lotsproducts"); if (!tab || !tab.classList.contains("active") || !M) return;

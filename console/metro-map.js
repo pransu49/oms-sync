@@ -1,7 +1,7 @@
 /* Metro products in the Amazon mapping window (owner 23 Dec 2026, "deploy Metro mapping as well in mapping window").
    Metro Wholesale (Ghaziabad store, aikm_admin/metroCatalog written by metro-sync.js) is added to the mapping window as one more
-   vendor, "Metro Wholesale", next to the purchase-bill vendors: its products show up in the normal search ("Search LOTS + all vendors")
-   and under its own vendor chip. Picking one saves the page's normal VENDOR record (saveSpapiVendor) with
+   vendor, "Metro Wholesale", next to the purchase-bill vendors: its products show BELOW the LOTS + purchase-bill results
+   (max 3, reference only - LOTS first, owner 23 Dec 2026) and under its own vendor chip. Picking one saves the page's normal VENDOR record (saveSpapiVendor) with
    cost = Metro's best price you can really buy (slab within stock), MRP from Metro, billNo "Metro <code>" - so robots, profit and
    Self-Ship use it like any vendor mapping (vendor.cost). Metro has no GST / HSN / barcode: shown as "—".
    The saved cost does not follow later Metro price changes (same as purchase-bill vendors: re-save to update).
@@ -61,7 +61,7 @@
   function refreshOpenWindow() {
     try { var m = document.getElementById("spapiMatchModal"); if (m && getComputedStyle(m).display !== "none" && spapiMatchModalAsin) spapiMatchModalDoSearch(); } catch (e) {}
   }
-  function go() { watchHead(); return load().then(function () { if (inject()) refreshOpenWindow(); }); }
+  function go() { watchHead(); watchResults(); return load().then(function () { if (inject()) refreshOpenWindow(); }); }
 
   /* Metro card in the mapping window: photo-less card with Metro price, slab, stock and a link to Metro */
   function patchCard() {
@@ -86,6 +86,31 @@
     fn.__metro = 1;
     try { mmVendorCard = fn; } catch (e) {}
   }
+  /* LOTS FIRST (owner 23 Dec 2026, "Metro data is not reliable, keep on priority LOTS"): the normal search and Auto map see LOTS + purchase bills only
+     (Metro used to win a tie with LOTS and took places from real vendors). Metro's best 3 go BELOW them, marked as reference. */
+  var mPrep = null, resObs = null;
+  function patchPrepped() {
+    if (typeof pbPrepped !== "function" || pbPrepped.__metro) return;
+    var orig = pbPrepped, last = null, out = null;
+    var fn = function () { var a = orig.apply(this, arguments); if (a !== last) { last = a; out = a.filter(function (x) { return !(x.it && x.it._metro); }); } return out; };
+    fn.__metro = 1;
+    try { pbPrepped = fn; } catch (e) {}
+  }
+  function addBelow() {
+    var box = document.getElementById("spapiMatchModalResults");
+    try {
+      if (!box || !MV || !spapiMatchModalAsin || (spVendorPick && spVendorOnly) || box.querySelector(".mm-metro") || !box.children.length || !(lotsVendor.prepped || []).length) return;
+      if (!mPrep) mPrep = MV.list.map(function (it) { return Object.assign({}, prepProduct(it.name), { code: it._metro.code, vendorName: NAME, it: it }); });
+      var typed = document.getElementById("spapiMatchModalInput").value.trim(), q = typed || spMatchName(spapiMatchModalAsin) || "";
+      var hit = topMatchesForSearch(prepProduct(q), mPrep, 3).filter(function (m) { return m.score >= (typed ? .4 : .5); }); if (!hit.length) return;
+      box.insertAdjacentHTML("beforeend", '<div class="mm-vhd mm-metro" style="margin-top:14px">Metro Wholesale · reference only. Use LOTS first, and confirm the Metro price before saving.</div>' + hit.map(function (m) { return mmVendorCard(m.it, 0, false, NAME, m.score); }).join(""));
+      var h = box.querySelector(".mm-metro"), el = h; while ((el = el.nextElementSibling)) { [el].concat([].slice.call(el.querySelectorAll("[data-vk]"))).forEach(function (x) { if (x.dataset && x.dataset.vk) x.addEventListener("click", function () { spPickVendorItem(x.dataset.vn, x.dataset.vk); }); }); }
+    } catch (e) { console.warn("Metro below LOTS:", e); }
+  }
+  function watchResults() {
+    var box = document.getElementById("spapiMatchModalResults"); if (!box || resObs) return;
+    resObs = new MutationObserver(addBelow); resObs.observe(box, { childList: true });
+  }
   /* page functions are reloaded / re-run: keep Metro in after every vendor reload */
   function patchLoader() {
     if (typeof loadPurchaseVendors !== "function" || loadPurchaseVendors.__metro) return;
@@ -104,9 +129,9 @@
   }
   (function boot(n) {
     if (!ready()) { if (n < 120) setTimeout(function () { boot(n + 1); }, 1000); return; }
-    patchCard(); patchLoader(); patchOpen();
+    patchPrepped(); patchCard(); patchLoader(); patchOpen();
     /* other blocks wrap openSpapiMatchModal later: re-check for a while, and inject whenever pbVend is replaced */
-    var k = 0, iv = setInterval(function () { patchCard(); patchLoader(); patchOpen(); if (MV) inject(); if (++k > 120) clearInterval(iv); }, 1500);
+    var k = 0, iv = setInterval(function () { patchPrepped(); patchCard(); patchLoader(); patchOpen(); if (MV) inject(); if (++k > 120) clearInterval(iv); }, 1500);
     /* the mapping window can also be opened by code that kept an old reference: watch for it to show */
     document.addEventListener("click", function () { setTimeout(function () { var m = document.getElementById("spapiMatchModal"); if (m && getComputedStyle(m).display !== "none") go(); }, 300); }, true);
   })(0);
