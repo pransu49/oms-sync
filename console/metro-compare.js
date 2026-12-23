@@ -1,0 +1,253 @@
+/* Metro vs LOTS-GN vs LOTS-62 price compare (owner 23 Dec 2026). Works on the Metro Products tab (console/metro-tab.js) and adds a Metro line on LOTS Products.
+   A Metro product is linked to a LOTS product ONLY after a person approves it (suggestions are never saved by themselves).
+   Links: main aikm_admin/metroLotsMap {m:{<Metro code>:"<LOTS code>"}, no:{"<Metro code>_<LOTS code>":1}}. 1 read per console visit, 1 write per approval batch. */
+(function () {
+  if (window.__aikmMetroCmp) return; window.__aikmMetroCmp = 1;
+  var $ = function (i) { return document.getElementById(i); };
+  function esc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function inr(n) { return n == null ? "—" : "₹" + Number(n).toLocaleString("en-IN", { maximumFractionDigits: 2 }); }
+  function num(n) { return Number(n || 0).toLocaleString("en-IN"); }
+  function key(c) { return String(c == null ? "" : c).trim().replace(/^0+(?=\d)/, ""); }
+
+  /* ---------- 1) name -> size, pack, words ---------- */
+  var U = { kg: ["g", 1000], kgs: ["g", 1000], g: ["g", 1], gm: ["g", 1], gms: ["g", 1], gram: ["g", 1], grams: ["g", 1], l: ["ml", 1000], lt: ["ml", 1000], ltr: ["ml", 1000], ltrs: ["ml", 1000], litre: ["ml", 1000], liter: ["ml", 1000], ml: ["ml", 1] };
+  var UR = "(kgs?|gms?|grams?|g|ml|ltrs?|litre|liter|lt|l)";
+  function size(name) {
+    var s = " " + String(name || "").toLowerCase().replace(/,/g, " ") + " ", q = null, u = null, n = 1, m;
+    if ((m = s.match(new RegExp("(\\d+)\\s*[x*]\\s*(\\d+(?:\\.\\d+)?)\\s*" + UR + "\\b")))) { n = +m[1]; q = +m[2]; u = m[3]; }
+    else if ((m = s.match(new RegExp("(\\d+(?:\\.\\d+)?)\\s*" + UR + "\\s*[x*]\\s*(\\d+)")))) { q = +m[1]; u = m[2]; n = +m[3]; }
+    else if ((m = s.match(new RegExp("(\\d+(?:\\.\\d+)?)\\s*" + UR + "\\b")))) { q = +m[1]; u = m[2]; }
+    if (n === 1) {
+      if ((m = s.match(/\b(?:pk|pack|po|set)\s*(?:of\s*)?(\d+)\s*(?:\+\s*(\d+))?/))) n = +m[1] + (+m[2] || 0);
+      else if ((m = s.match(/buy\s*(\d+)\s*get\s*(\d+)/))) n = +m[1] + +m[2];
+      else if (!q && (m = s.match(/\b(\d+)\s*(?:n|u|pcs?|pieces?|pads?|tablets?|bags?|sheets?|pgs|pages)\b/))) return { u: "n", t: +m[1], n: 1 };
+    }
+    if (!q) return { u: "", t: n > 1 ? n : 0, n: n };
+    return { u: U[u][0], t: Math.round(q * U[u][1] * n * 10) / 10, n: n };
+  }
+  var STOP = {}; "the of and with for in by a an pack pk po buy get free pet pouch bottle box jar tin wrp cbd sp promo new combo set each gm g kg ml l ltr n u pcs pc x mrp rs offer extra".split(" ").forEach(function (w) { STOP[w] = 1; });
+  var SAME = { bar: "soap", bathing: "", bath: "", beauty: "", flavour: "", flavor: "", flvr: "", disinfectant: "", tc: "toilet", masala: "masala", noodle: "noodles", cleanser: "cleaner", pwr: "power", pls: "plus" };
+  // words that make it a DIFFERENT product when only one side has them
+  var VAR = {}; ("lemon lime floral marine jasmine rose rosa orange pine lavender sandal sandalwood neem aloe vera mint pudina garlic onion cheese cheesy chilli chili tomato spicy original cool icy menthol pink blue red green black white gold silver " +
+    "herbal charcoal kids baby men women dark milk coconut almond honey turmeric saffron kesar elaichi strawberry chocolate choco vanilla mango apple guava litchi pineapple mixed fruit classic salted sweet sour cream butter daily shine hairfall dandruff " +
+    "intense repair smooth strong refill liquid powder paste gel spray oil conditioner shampoo lotion ketchup sauce atta maida besan sooji salt sugar unscented sensitive whitening fresh light diet zero ultra xl xxl large medium small tadka teekha aloo bikaneri fiesta chana moong toor urad masoor besan khatta meetha nimbu punjabi hing ajwain jeera methi pudding wafer cookie cream").split(" ").forEach(function (w) { VAR[w] = 1; });
+  function words(name) {
+    var o = [], seen = {};
+    String(name || "").toLowerCase().replace(/&/g, " and ").replace(/\bno\.?\s*1\b/g, " no1 ").replace(new RegExp("\\d+(?:\\.\\d+)?\\s*" + UR + "\\b", "g"), " ").replace(/[^a-z0-9]+/g, " ").split(" ").forEach(function (w) {
+      if (SAME[w] !== undefined) w = SAME[w]; if (w.length < 2 || STOP[w] || (/\d/.test(w) && w !== "no1")) return;
+      if (w.length > 4 && /[^s]s$/.test(w)) w = w.slice(0, -1); if (!seen[w]) { seen[w] = 1; o.push(w); }
+    }); return o;
+  }
+  function bones(w) { return w[0] + w.slice(1).replace(/[aeiouy]/g, "").replace(/(.)\1+/g, "$1"); }
+  function like(a, b) { if (a === b) return 1; var s = a.length < b.length ? a : b, l = s === a ? b : a; if (s.length >= 4 && l.indexOf(s) === 0) return .9; var x = bones(a), y = bones(b); return x.length >= 3 && x === y ? .85 : 0; }
+
+  /* ---------- 2) suggestions ---------- */
+  function prep(name, brand, code, mrp) { return { c: code, w: words(name), z: size(name), b: words(brand)[0] || "", m: Number(mrp) || 0 }; }
+  function buildMatcher(lots) {
+    var P = lots.map(function (p) { return prep(p.name, p.brand, key(p.code), p.mrp); }), by = {}, df = {};
+    P.forEach(function (p, i) { var k = p.z.u + ":" + Math.round(p.z.t); (by[k] = by[k] || []).push(i); p.w.forEach(function (w) { df[w] = (df[w] || 0) + 1; }); });
+    function idf(w) { return Math.log(1 + P.length / (1 + (df[w] || 0))); }
+    function score(a, b) {
+      var ta = 0, tb = 0, hit = 0, clash = 0, used = {};
+      b.w.forEach(function (w) { tb += idf(w); });
+      a.w.forEach(function (w) { var v = idf(w), best = 0, bi = -1; ta += v; b.w.forEach(function (x, i) { if (used[i]) return; var l = like(w, x); if (l > best) { best = l; bi = i; } }); if (bi >= 0 && best) { used[bi] = 1; hit += best * (v + idf(b.w[bi])) / 2; } else if (VAR[w]) clash++; });
+      b.w.forEach(function (x, i) { if (!used[i] && VAR[x]) clash++; });
+      return { s: ta + tb ? 2 * hit / (ta + tb) : 0, clash: clash };
+    }
+    return function (r) {
+      var a = prep(r.n, r.b, r.c, r.m), t = a.z.t, ks = [], out = [];
+      for (var d = -Math.max(1, Math.round(t * .015)); d <= Math.max(1, Math.round(t * .015)); d++) ks.push(a.z.u + ":" + (Math.round(t) + d));
+      if (a.z.u === "n" || !t) ks = [a.z.u + ":" + Math.round(t)];
+      var first = a.b || a.w[0];
+      ks.forEach(function (k) { (by[k] || []).forEach(function (i) {
+        var b = P[i], brandOk = b.w.some(function (w) { return like(w, first); }) || (b.b && (like(b.b, first) || a.w.some(function (w) { return like(w, b.b); }))); if (!brandOk) return;
+        var x = score(a, b), dm = a.m && b.m ? Math.abs(a.m - b.m) / Math.max(a.m, b.m) : 1; if (x.s < .4 || dm > .3) return;
+        if ((!t || a.z.u === "n") && dm > .01) return;
+        out.push({ l: b.c, s: x.s, clash: x.clash, dm: dm, pk: a.z.n !== b.z.n });
+      }); });
+      out.sort(function (x, y) { return (y.s - y.clash * .12 - y.dm) - (x.s - x.clash * .12 - x.dm); });
+      var o = out[0], n = out[1];
+      return { list: out.slice(0, 3), strong: !!o && !o.clash && !o.pk && o.dm <= .011 && o.s >= .66 && (!n || o.s - o.clash * .12 - o.dm - (n.s - n.clash * .12 - n.dm) >= .06) };
+    };
+  }
+  window.__aikmMetroMatch = { size: size, words: words, build: buildMatcher };
+  if (typeof document === "undefined") return;
+
+  /* ---------- 3) data ---------- */
+  var M = null, map = null, no = {}, lots = {}, l62 = {}, lotsN = -1, sugg = null, qty = 12, want = "", busyMap = false;
+  try { qty = Math.max(1, parseInt(localStorage.getItem("aikm_metro_cmpq"), 10) || 12); } catch (e) {}
+  function db() { try { return typeof fbDb !== "undefined" && fbDb ? fbDb : null; } catch (e) { return null; } }
+  function lotsList() { try { return (typeof lotsVendor !== "undefined" && lotsVendor.products) || []; } catch (e) { return []; } }
+  function ref() { return db().collection("aikm_admin").doc("metroLotsMap"); }
+  function fresh() {
+    var L = lotsList(); if (L.length !== lotsN) { lotsN = L.length; lots = {}; L.forEach(function (p) { lots[key(p.code)] = p; }); sugg = null; }
+    if (!Object.keys(l62).length) try { ((JSON.parse(localStorage.getItem("aikmLots62Cache") || "{}")).products || []).forEach(function (p) { l62[key(p.code)] = p; }); } catch (e) {}
+  }
+  function loadMap() {
+    if (map || busyMap) return Promise.resolve(); if (!db()) return new Promise(function (ok) { setTimeout(ok, 800); }).then(loadMap);
+    busyMap = true;
+    return ref().get().then(function (s) { var d = s.exists ? s.data() : {}; map = d.m || {}; no = d.no || {}; }).catch(function (e) { console.warn("Metro links read failed", e); setTimeout(function () { loadMap().then(redraw); }, 15000); }).then(function () { busyMap = false; });
+  }
+  function save(links, nos) { // links {metro: lots | null}
+    var o = { at: Date.now() }, D = firebase.firestore.FieldValue.delete();
+    if (links) { o.m = {}; Object.keys(links).forEach(function (k) { o.m[k] = links[k] == null ? D : links[k]; }); }
+    if (nos) { o.no = {}; nos.forEach(function (k) { o.no[k] = 1; }); }
+    return ref().set(o, { merge: true }).then(function () {
+      if (links) Object.keys(links).forEach(function (k) { if (links[k] == null) delete map[k]; else map[k] = links[k]; }); if (nos) nos.forEach(function (k) { no[k] = 1; });
+    });
+  }
+  function at(sl, q, base) { var a = (sl || []).slice().sort(function (x, y) { return x[0] - y[0]; }), p = a.length ? a[0][2] : base; a.forEach(function (x) { if (x[0] <= q) p = x[2]; }); return p == null ? null : p; }
+  function lotsAt(p) { return p ? at((p.slabs || []).map(function (s) { return [s.min, s.max, s.price]; }), qty, null) : null; }
+  function cmp(r) {
+    var code = map && map[r.c]; if (!code) return null; fresh();
+    var g = lots[key(code)], h = l62[key(code)], a = [["Metro", at(r.l, qty, r.p), r.q], ["LOTS-GN", lotsAt(g), g ? g.qty : 0], ["LOTS-62", lotsAt(h), h ? h.qty : 0]];
+    var ok = a.filter(function (x) { return x[1] != null && (x[2] == null || Number(x[2]) >= qty); }), low = ok.length ? Math.min.apply(null, ok.map(function (x) { return x[1]; })) : null, others = ok.filter(function (x) { return x[1] > low + .1; });
+    return { a: a, low: low, win: low == null ? [] : ok.filter(function (x) { return x[1] <= low + .1; }).map(function (x) { return x[0]; }), save: others.length ? Math.min.apply(null, others.map(function (x) { return x[1]; })) - low : 0, code: code, name: g && g.name };
+  }
+  function suggest() { fresh(); if (!M || !M.S.rows || !map || !lotsN || lotsN < 1) return null;
+    if (sugg) return sugg; var f = buildMatcher(lotsList()), o = {};
+    M.S.rows.forEach(function (r) { if (!(r.q > 0)) return; var x = f(r); if (x.list.length) o[r.c] = x; }); return (sugg = o); }
+  function queue(kind) {
+    var s = suggest() || {}; return M.S.rows.filter(function (r) {
+      if (kind === "done") return !!map[r.c]; if (map[r.c] || !s[r.c]) return false;
+      var l = s[r.c].list.filter(function (x) { return !no[r.c + "_" + x.l]; }); return l.length && (kind === "strong" ? s[r.c].strong && l[0] === s[r.c].list[0] : !(s[r.c].strong && l[0] === s[r.c].list[0]));
+    });
+  }
+
+  /* ---------- 4) Metro tab ---------- */
+  var CSS = "#tab-metro .mc{border:1px solid var(--x-line);border-radius:9px;overflow:hidden}#tab-metro .mc-g{display:grid;grid-template-columns:repeat(3,1fr)}#tab-metro .mc-g>div{padding:6px 7px;min-width:0}#tab-metro .mc-g>div+div{border-left:1px solid var(--x-line)}" +
+    "#tab-metro .mc-g i{display:block;font-style:normal;font-size:10.5px;font-weight:600;color:var(--x-muted);white-space:nowrap}#tab-metro .mc-g b{font-size:13px;font-weight:600;color:var(--x-text);font-variant-numeric:tabular-nums}#tab-metro .mc-g .w{background:var(--x-green-soft)}#tab-metro .mc-g .w b,#tab-metro .mc-g .w i{color:var(--x-green)}#tab-metro .mc-g .no b{color:var(--x-muted);font-weight:500}" +
+    "#tab-metro .mc-t{display:flex;justify-content:space-between;gap:6px;padding:5px 7px;border-top:1px solid var(--x-line);font-size:11px;color:var(--x-text-2)}#tab-metro .mc-t b{font-weight:600;color:var(--x-green)}" +
+    "html#aikm body #tab-metro .mc-l,html#aikm body #mcBox .mc-l{background:none !important;border:0 !important;box-shadow:none !important;padding:0 !important;min-height:0 !important;color:var(--x-gold) !important;font-size:11.5px !important;font-weight:600 !important;cursor:pointer;text-align:left;width:auto}" +
+    "#tab-metro .mc-q{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--x-text-2);white-space:nowrap}html#aikm body #tab-metro .mc-q input{width:62px !important;min-width:0 !important;min-height:36px;margin:0;text-align:center}" +
+    "#mcBg{position:fixed;inset:0;z-index:4000;background:rgba(10,18,34,.55);display:flex;align-items:center;justify-content:center;padding:18px}#mcBox,#mcBox *{font-family:'Lexend','Inter',system-ui,sans-serif;box-sizing:border-box}#mcBox{width:min(1120px,100%);height:min(860px,94vh);display:flex;flex-direction:column;background:var(--x-surface,#fff);border-radius:16px;overflow:hidden;color:var(--x-text,#0F1E35)}" +
+    "#mcBox .h{display:flex;align-items:center;gap:12px;padding:15px 20px;background:#0F1E35;color:#fff}#mcBox .h b{font-size:17px;font-weight:600;color:#D4AF37}#mcBox .h span{font-size:12.5px;color:#cfd7e4;flex:1}" +
+    "#mcBox .t{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:12px 20px;border-bottom:1px solid var(--x-line)}html#aikm body #mcBox .bt{display:inline-flex;align-items:center;justify-content:center;min-height:36px !important;padding:6px 13px !important;border-radius:9px !important;border:1px solid var(--x-line) !important;background:var(--x-surface) !important;color:var(--x-text) !important;font-size:12.5px !important;font-weight:600 !important;cursor:pointer;box-shadow:none !important;width:auto}html#aikm body #mcBox .bt.on{background:var(--x-gold-soft) !important;border-color:var(--x-gold-line) !important;color:var(--x-gold) !important}html#aikm body #mcBox .bt.go{background:#D4AF37 !important;border-color:#D4AF37 !important;color:#0F1E35 !important}html#aikm body #mcBox .bt:disabled{opacity:.5;cursor:default}" +
+    "html#aikm body #mcBox input[type=text]{min-height:36px;margin:0;flex:1;min-width:200px}html#aikm body #mcBox input[type=checkbox],html#aikm body #mcBox input[type=radio]{width:17px;height:17px;margin:0;accent-color:#B8901F;flex:none}" +
+    "#mcL{flex:1;overflow:auto;padding:4px 20px 20px}#mcL .r{display:grid;grid-template-columns:24px minmax(0,1fr) minmax(0,1.25fr) 104px;gap:14px;align-items:center;padding:13px 0;border-bottom:1px solid var(--x-line)}#mcL .p{display:flex;gap:11px;align-items:center;min-width:0}#mcL .im{width:52px;height:52px;flex:none;border-radius:8px;background:#fff;border:1px solid var(--x-line);display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:9px;color:#8a93a3;text-align:center}#mcL .im img{max-width:100%;max-height:50px}" +
+    "#mcL .nm{font-size:13px;font-weight:500;line-height:1.35}#mcL .sm{font-size:11.5px;color:var(--x-muted);margin-top:2px}#mcL .sm em{font-style:normal;color:var(--x-red);font-weight:600}#mcL label.p{cursor:pointer;padding:5px 0;margin:0}#mcL .ac{display:flex;flex-direction:column;gap:6px;align-items:stretch}#mcL .hd{position:sticky;top:0;background:var(--x-surface);z-index:1;font-size:12px;font-weight:600;color:var(--x-text-2);padding:10px 0}" +
+    "#mcBox .f{display:flex;gap:10px;align-items:center;padding:12px 20px;border-top:1px solid var(--x-line);font-size:12.5px;color:var(--x-text-2)}#mcBox .em{padding:50px 10px;text-align:center;font-size:13.5px;color:var(--x-text-2);line-height:1.6}" +
+    "#tab-lotsproducts .mtl{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-top:4px;padding:6px 9px;border:1px solid var(--x-line);border-radius:8px;font-size:11.5px;color:var(--x-text-2)}#tab-lotsproducts .mtl b{font-weight:600;color:var(--x-text)}#tab-lotsproducts .mtl.w{background:var(--x-green-soft)}#tab-lotsproducts .mtl.w em{font-style:normal;font-weight:600;color:var(--x-green)}#tab-lotsproducts .mtl em{font-style:normal}" +
+    "@media(max-width:760px){#mcBg{padding:0}#mcBox{height:100vh;border-radius:0}#mcL .r{grid-template-columns:22px 1fr}#mcL .r>*{grid-column:2}#mcL .r>:first-child{grid-column:1;grid-row:1}}";
+  function winTxt(c) { return c.win.length === 1 ? c.win[0] : c.win.length === 2 && c.win.indexOf("Metro") < 0 ? "LOTS (both)" : c.win.length ? "Same price" : ""; }
+  function verdict(c) {
+    if (!c.win.length) return "Nobody has " + qty + " pcs";
+    if (c.win.length === 1 && !c.save) return "Only " + c.win[0] + " has " + qty + " pcs";
+    if (c.save > 0 && (c.win.length === 1 || c.win.indexOf("Metro") < 0)) return "<b>" + (c.win.length === 1 ? c.win[0] : "LOTS") + " saves " + inr(Math.round(c.save * 100) / 100) + "</b> · at " + qty + " pcs";
+    return "Same price · at " + qty + " pcs";
+  }
+  var F = { "": ["Compare with LOTS: all"], metro: ["Metro is cheapest", function (c) { return c && c.win.length === 1 && c.win[0] === "Metro"; }], gn: ["LOTS-GN is cheapest", function (c) { return c && c.win.length === 1 && c.win[0] === "LOTS-GN"; }], l62: ["LOTS-62 is cheapest", function (c) { return c && c.win.length === 1 && c.win[0] === "LOTS-62"; }], lots: ["LOTS (any) cheaper than Metro", function (c) { return c && c.win.length > 0 && c.win.indexOf("Metro") < 0; }], done: ["Matched with LOTS", function (c) { return !!c; }], not: ["Not matched", function (c) { return !c; }] };
+  var X = {
+    pass: function (r) { return !want || F[want][1](cmp(r)); },
+    card: function (r) {
+      if (!map) return ""; var c = cmp(r); if (!c) return '<button type="button" class="mc-l" data-mc="' + esc(r.c) + '">Match with LOTS</button>';
+      return '<div class="mc" title="' + esc("LOTS: " + (c.name || c.code)) + '"><div class="mc-g">' + c.a.map(function (x) { var w = c.win.indexOf(x[0]) >= 0 && c.win.length < 3, short = x[1] != null && x[2] != null && Number(x[2]) < qty; return '<div class="' + (w ? "w" : x[1] == null || short ? "no" : "") + '"' + (short ? ' title="Only ' + num(Math.max(0, x[2])) + ' in stock"' : "") + "><i>" + x[0] + "</i><b>" + inr(x[1]) + "</b></div>"; }).join("") + "</div>" +
+        '<div class="mc-t"><span>' + verdict(c) + '</span><button type="button" class="mc-l" data-mc="' + esc(r.c) + '">Change</button></div></div>';
+    },
+    head: ["Compare qty", "LOTS code", "LOTS-GN price", "LOTS-62 price", "Metro price at qty", "Cheapest"],
+    csv: function (r) { var c = cmp(r); return c ? [qty, c.code, c.a[1][1], c.a[2][1], c.a[0][1], winTxt(c)] : [qty, "", "", "", at(r.l, qty, r.p), "Not matched"]; },
+    ready: function () { if (!M) attach(); loadMap().then(redraw); }
+  };
+  function redraw() { if (M) { bar(); M.render(); } lotsTab(); }
+  function bar() {
+    var s = $("mtX"); if (!s) return;
+    if (!s.dataset.b) { s.dataset.b = 1; s.style.display = "contents";
+      s.innerHTML = '<select id="mcF" aria-label="Compare with LOTS"></select><label class="mc-q">Compare at <input type="number" id="mcQ" min="1" max="9999" value="' + qty + '"> pcs</label><button type="button" class="mt-b" id="mcOpen">Match with LOTS</button>';
+      $("mcF").addEventListener("change", function () { want = this.value; M.render(); });
+      $("mcQ").addEventListener("change", function () { qty = Math.max(1, parseInt(this.value, 10) || 1); this.value = qty; try { localStorage.setItem("aikm_metro_cmpq", qty); } catch (e) {} redraw(); });
+      $("mcOpen").addEventListener("click", function () { open("strong"); });
+      $("tab-metro").addEventListener("click", function (e) { var b = e.target.closest("[data-mc]"); if (b) byHand(b.dataset.mc); }); }
+    if (!M.S.rows || !map) return; fresh();
+    var n = {}; M.S.rows.forEach(function (r) { var c = cmp(r); Object.keys(F).forEach(function (k) { if (k && F[k][1](c)) n[k] = (n[k] || 0) + 1; }); });
+    $("mcF").innerHTML = Object.keys(F).map(function (k) { return '<option value="' + k + '">' + F[k][0] + (k ? " (" + num(n[k]) + ")" : "") + "</option>"; }).join(""); $("mcF").value = want;
+  }
+
+  /* ---------- 5) approve window ---------- */
+  var W = { kind: "strong", q: "", tick: {}, pick: {}, shown: 40, hand: null, wait: false };
+  function lp(code) { return lots[key(code)] || { code: code, name: "LOTS " + code, slabs: [] }; }
+  function im(u) { return '<span class="im">' + (u ? '<img loading="lazy" src="' + esc(u) + '" alt="" onerror="this.remove()">' : "No photo") + "</span>"; }
+  function mP(r) { var u = r.g ? (/^https?:/.test(r.g) ? r.g : M.S.meta.img + r.g) : ""; return '<div class="p">' + im(/comingsoon/i.test(u) ? "" : u) + '<div><div class="nm">' + esc(r.n) + '</div><div class="sm">MRP ' + inr(r.m) + " · Metro " + inr(at(r.l, qty, r.p)) + "</div></div></div>"; }
+  function lP(code, r) { var p = lp(code), d = p.mrp && r.m && Math.abs(p.mrp - r.m) > 1; return im(p.img) + '<div><div class="nm">' + esc(p.name) + '</div><div class="sm">' + (d ? "<em>MRP " + inr(p.mrp) + "</em>" : "MRP " + inr(p.mrp)) + " · LOTS-GN " + inr(lotsAt(p)) + (l62[key(code)] ? " · LOTS-62 " + inr(lotsAt(l62[key(code)])) : "") + " · " + esc(p.code) + "</div></div>"; }
+  function box() { var b = $("mcBg"); if (b) return b; b = document.createElement("div"); b.id = "mcBg"; b.innerHTML = '<div id="mcBox" role="dialog" aria-label="Match Metro with LOTS"><div class="h"><b>Match Metro with LOTS</b><span id="mcS"></span><button type="button" class="bt" data-a="x">Close</button></div><div class="t" id="mcT"></div><div id="mcL"></div><div class="f" id="mcB"></div></div>'; document.body.appendChild(b);
+    b.addEventListener("click", onClick); b.addEventListener("change", onChange); document.addEventListener("keydown", onKey); return b; }
+  function onKey(e) { if (e.key === "Escape" && $("mcBg")) close(); }
+  function close() { var b = $("mcBg"); if (b) b.remove(); document.removeEventListener("keydown", onKey); W.hand = null; redraw(); }
+  function open(kind) { if (!M.S.rows || !map) return void alert("Metro prices are still loading. Try again in a few seconds."); W = { kind: kind, q: "", tick: {}, pick: {}, shown: 40, hand: null, wait: false }; box(); $("mcL").innerHTML = '<div class="em">Finding matches…</div>'; setTimeout(function () { tools(); draw(); }, 30); }
+  function byHand(code) { var r = M.S.rows.filter(function (x) { return x.c === code; })[0]; if (!r) return; fresh(); W = { kind: "hand", q: "", tick: {}, pick: {}, shown: 40, hand: r, wait: false }; box(); tools(); draw(); }
+  function tools() {
+    if (W.hand) { $("mcT").innerHTML = '<input type="text" id="mcQs" autocomplete="off" placeholder="Search LOTS by name, code or barcode">'; $("mcQs").focus(); $("mcQs").addEventListener("input", function () { W.q = this.value; draw(); }); return; }
+    $("mcT").innerHTML = [["strong", "Same product"], ["maybe", "Check these"], ["done", "Approved"]].map(function (k) { return '<button type="button" class="bt' + (W.kind === k[0] ? " on" : "") + '" data-k="' + k[0] + '">' + k[1] + " · " + num(queue(k[0]).length) + "</button>"; }).join("") + '<input type="text" id="mcQs" autocomplete="off" placeholder="Search Metro products" value="' + esc(W.q) + '">';
+    $("mcQs").addEventListener("input", function () { W.q = this.value; W.shown = 40; draw(); });
+  }
+  function rowsNow() { var w = W.q.toLowerCase().split(/\s+/).filter(Boolean); return queue(W.kind).filter(function (r) { return w.every(function (x) { return r.h.indexOf(x) >= 0; }); }); }
+  function draw() {
+    if (!$("mcL")) return;
+    if (W.hand) return drawHand();
+    if (!lotsN || lotsN < 1) { $("mcL").innerHTML = '<div class="em">LOTS products are still loading. Close this and try again in a few seconds.</div>'; return; }
+    var a = rowsNow(), v = a.slice(0, W.shown), s = sugg || {};
+    $("mcS").textContent = W.kind === "strong" ? "Same brand, size and MRP. Check the pictures, tick, then approve." : W.kind === "maybe" ? "Size is the same, but the name, pack or MRP differs. Pick the right one." : "These are compared on the cards.";
+    $("mcL").innerHTML = !a.length ? '<div class="em">' + (W.q ? "Nothing matches your search." : W.kind === "done" ? "Nothing approved yet. Start with “Same product”." : "All done here.") + "</div>" :
+      '<div class="r hd"><span></span><span>Metro</span><span>LOTS</span><span></span></div>' + v.map(function (r) {
+        var c = esc(r.c);
+        if (W.kind === "done") return '<div class="r"><span></span>' + mP(r) + '<div class="p">' + lP(map[r.c], r) + '</div><div class="ac"><button type="button" class="bt" data-u="' + c + '">Remove</button></div></div>';
+        var l = s[r.c].list.filter(function (x) { return !no[r.c + "_" + x.l]; }); if (W.kind === "strong") l = l.slice(0, 1); var pk = W.pick[r.c] || l[0].l;
+        return '<div class="r"><input type="checkbox" data-t="' + c + '" aria-label="Tick"' + (W.tick[r.c] ? " checked" : "") + ">" + mP(r) + "<div>" + l.map(function (x) { return l.length > 1 ? '<label class="p"><input type="radio" name="mc' + c + '" data-r="' + c + '" value="' + esc(x.l) + '"' + (x.l === pk ? " checked" : "") + ">" + lP(x.l, r) + "</label>" : '<div class="p">' + lP(x.l, r) + "</div>"; }).join("") + '</div><div class="ac"><button type="button" class="bt go" data-ok="' + c + '">Approve</button><button type="button" class="bt" data-no="' + c + '">Not same</button></div></div>';
+      }).join("") + (a.length > v.length ? '<div style="text-align:center;padding:14px"><button type="button" class="bt" data-more>Show ' + Math.min(40, a.length - v.length) + " more</button></div>" : "");
+    foot(a);
+  }
+  function foot(a) {
+    if (W.kind === "done") { $("mcB").innerHTML = num(a.length) + " approved"; return; }
+    var n = a.filter(function (r) { return W.tick[r.c]; }).length;
+    $("mcB").innerHTML = "<span>" + num(n) + ' ticked</span><span style="flex:1"></span><button type="button" class="bt" data-a="all">Tick shown (' + Math.min(W.shown, a.length) + ')</button><button type="button" class="bt go" data-a="ok"' + (n ? "" : " disabled") + ">Approve " + num(n) + " ticked</button>";
+  }
+  function drawHand() {
+    var r = W.hand, w = W.q.toLowerCase().split(/\s+/).filter(Boolean), cur = map[r.c], L;
+    if (w.length) L = lotsList().filter(function (p) { var h = (p.name + " " + p.brand + " " + p.code + " " + (p.barcode || "")).toLowerCase(); return w.every(function (x) { return h.indexOf(x) >= 0; }); }).slice(0, 60).map(function (p) { return key(p.code); });
+    else L = (lotsN > 0 ? buildMatcher(lotsList())(r).list : []).map(function (x) { return x.l; });
+    if (cur && L.indexOf(key(cur)) < 0 && !w.length) L.unshift(key(cur));
+    $("mcS").textContent = "Pick the same product and pack size at LOTS.";
+    $("mcL").innerHTML = '<div style="padding:14px 0;border-bottom:1px solid var(--x-line)">' + mP(r) + "</div>" + (L.length ? L.map(function (c) { var on = cur && key(cur) === c; return '<div class="r" style="grid-template-columns:minmax(0,1fr) 120px"><div class="p">' + lP(c, r) + '</div><div class="ac">' + (on ? '<button type="button" class="bt" data-u="' + esc(r.c) + '">Remove</button>' : '<button type="button" class="bt go" data-h="' + esc(c) + '">Same product</button>') + "</div></div>"; }).join("") : '<div class="em">' + (w.length ? "Nothing at LOTS matches this search." : "No suggestion for this one. Type the name above to search LOTS.") + "</div>");
+    $("mcB").innerHTML = "";
+  }
+  function run(p, then) { W.wait = true; p.then(then).catch(function (e) { alert("Not saved: " + (e.message || e)); }).then(function () { W.wait = false; }); }
+  function chosen(c) { var l = sugg[c].list.filter(function (x) { return !no[c + "_" + x.l]; }); return W.pick[c] || l[0].l; }
+  function after() { var t = $("mcL").scrollTop; tools(); draw(); $("mcL").scrollTop = t; }
+  function onClick(e) {
+    if (e.target.id === "mcBg") return close(); var b = e.target.closest("button"); if (!b) return; var d = b.dataset, o = {};
+    if (d.a === "x") return close(); if (W.wait) return;
+    if (d.k) { W.kind = d.k; W.shown = 40; W.tick = {}; tools(); draw(); $("mcL").scrollTop = 0; }
+    else if (d.more !== undefined) { W.shown += 40; var t = $("mcL").scrollTop; draw(); $("mcL").scrollTop = t; }
+    else if (d.ok) { o[d.ok] = chosen(d.ok); run(save(o), after); }
+    else if (d.no) { var l = sugg[d.no].list; run(save(null, (W.kind === "strong" ? l.slice(0, 1) : l).map(function (x) { return d.no + "_" + x.l; })), after); }
+    else if (d.u) { o[d.u] = null; run(save(o), after); }
+    else if (d.h) { o[W.hand.c] = d.h; run(save(o), close); }
+    else if (d.a === "all") { rowsNow().slice(0, W.shown).forEach(function (r) { W.tick[r.c] = 1; }); var y = $("mcL").scrollTop; draw(); $("mcL").scrollTop = y; }
+    else if (d.a === "ok") { rowsNow().forEach(function (r) { if (W.tick[r.c]) o[r.c] = chosen(r.c); }); run(save(o), function () { W.tick = {}; after(); }); }
+  }
+  function onChange(e) { var t = e.target; if (t.dataset.t) { if (t.checked) W.tick[t.dataset.t] = 1; else delete W.tick[t.dataset.t]; foot(rowsNow()); } else if (t.dataset.r) W.pick[t.dataset.r] = t.value; }
+
+  /* ---------- 6) Metro line on LOTS Products ---------- */
+  var rev = null, revN = "", lt = 0;
+  function reverse() { var k = Object.keys(map).length + ":" + (M.S.at || 0) + ":" + qty; if (rev && revN === k) return rev; revN = k; rev = {}; var by = {}; M.S.rows.forEach(function (r) { by[r.c] = r; }); Object.keys(map).forEach(function (c) { if (!by[c]) return; var x = key(map[c]); if (!rev[x] || at(by[c].l, qty, by[c].p) < at(rev[x].l, qty, rev[x].p)) rev[x] = by[c]; }); return rev; }
+  function line(p) {
+    var r = reverse()[key(p.code)]; if (!r) return ""; var c = cmp(r); if (!c) return ""; var w = c.win.length === 1 && c.win[0] === "Metro";
+    return '<div class="mtl' + (w ? " w" : "") + '" title="' + esc(r.n) + '"><span>Metro <b>' + inr(c.a[0][1]) + "</b> at " + qty + " pcs</span><em>" + (r.q > 0 ? w && c.save > 0 ? "Cheapest, saves " + inr(Math.round(c.save * 100) / 100) : num(r.q) + " in stock" : "Out of stock") + "</em></div>";
+  }
+  function lotsTab() {
+    var tab = $("tab-lotsproducts"); if (!tab || !tab.classList.contains("active") || !M) return;
+    if (!map) return void loadMap().then(function () { if (map) lotsTab(); }); if (!Object.keys(map).length && !tab.querySelector(".mtl")) return;
+    if (!M.S.rows) return void M.load(false).then(function () { if (M.S.rows) lotsTab(); });
+    var page; try { page = getFilteredLotsProducts().slice(lotsProductsPage * LOTS_PAGE_SIZE, (lotsProductsPage + 1) * LOTS_PAGE_SIZE); } catch (e) { return; }
+    function put(box, p, old) { var h = p ? line(p) : ""; if ((box.dataset.mtl || "") === h && (!h || old)) return; box.dataset.mtl = h; if (old) old.remove(); return h; }
+    tab.querySelectorAll("#lotsCards .lx-card").forEach(function (c, i) { var p = page[i], n = c.querySelector(".lx-name"); if (!p || !n || n.textContent.trim() !== String(p.name).trim()) p = null; var h = put(c, p, c.querySelector(".mtl")); if (h) { var a = c.querySelector(".l62-card") || n; a.insertAdjacentHTML("afterend", h); } });
+    tab.querySelectorAll("#lotsProductsBody tr").forEach(function (t, i) { var td = t.querySelector("td.l62-td"); if (!td) return; var h = put(td, page[i], td.querySelector(".mtl")); if (h) td.insertAdjacentHTML("beforeend", h); });
+  }
+  function soon() { clearTimeout(lt); lt = setTimeout(lotsTab, 350); }
+
+  function attach() { M = window.aikmMetro; if (!M || !$("tab-metro")) { M = null; return void setTimeout(attach, 500); }
+    if (!$("aikmMetroCmpCss")) { var s = document.createElement("style"); s.id = "aikmMetroCmpCss"; s.textContent = CSS; document.head.appendChild(s); }
+    M.X = X; if (M.S.rows) X.ready();
+    var t = $("tab-lotsproducts"); if (t && !t.dataset.mcO) { t.dataset.mcO = 1; new MutationObserver(soon).observe(t, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] }); soon(); } }
+  window.__aikmMetroCmpTest = { suggest: suggest, queue: queue, setMap: function (m) { map = m; redraw(); }, noSave: function () { save = function (l, n) { if (l) Object.keys(l).forEach(function (k) { if (l[k] == null) delete map[k]; else map[k] = l[k]; }); if (n) n.forEach(function (k) { no[k] = 1; }); return Promise.resolve(); }; } }; // preview / test only
+  attach();
+})();

@@ -1026,3 +1026,10 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   in-stock products: `prices()` re-asks up to 3 times before showing Out of stock - keep it. metrorrl.com's robots rule asks bots to stay away: keep the pauses, never add
   parallel calls. Data = ONE gzip doc main `aikm_admin/metroCatalog` + `metroState` (robot memory). Firebase: 2 reads + 2 writes per run, page 1 read per open.
   First full run 23 Dec 2026: 30,780 products read, 4,013 in stock at Ghaziabad, 1,047 with slabs, 21 min, page record 334 KB.
+- **Metro vs LOTS compare** (owner 23 Dec 2026, "Metro prices next to LOTS-GN and LOTS-62"): `console/metro-compare.js`, loader block at the end of
+  `console/metro-tab.js` (keep it). Metro cards show Metro / LOTS-GN / LOTS-62 at the SAME quantity (box "Compare at N pcs", localStorage
+  `aikm_metro_cmpq`, default 12; a store with less stock than N can't win); LOTS Products cards + table get a "Metro Rs x" line. Metro has no barcodes:
+  links are made ONLY by a person (window "Match with LOTS": Same product = same brand + total size + MRP + name score >= .66 and no variant word
+  clash; Check these = weaker; search by hand). Never save a suggestion by itself. Main `aikm_admin/metroLotsMap` {m:{metroCode: lotsCode},
+  no:{"metro_lots":1}}. LOTS prices = page's lotsVendor + localStorage aikmLots62Cache. Firebase: 1 read per console visit (+1 metroCatalog when the
+  LOTS tab is opened and links exist), 1 write per approval batch. First check: 298 same product, 558 to check, of 4,268 in stock.
