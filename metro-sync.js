@@ -114,7 +114,7 @@ function merge(old, base, pr, sl, now) {
     }
     const n = { ...x, m: v.m, p: v.p, q: v.q, l: sl.get(x.u) || null, f: o ? o.f : now };
     delete n.o; delete n.w; delete n.t;
-    if (o) { const a = best(o), b = best(n); if (Math.abs(a - b) >= 0.01) { n.w = a; n.t = now; } else if (o.w && now - o.t < 7 * 864e5) { n.w = o.w; n.t = o.t; } }
+    if (o) { const a = best(o), b = best(n); /* Metro's slab prices flip by 1-2 paise between calls: under 10 paise = no change */ if (Math.abs(a - b) >= 0.1) { n.w = a; n.t = now; } else if (o.w && Math.abs(o.w - b) >= 0.1 && now - o.t < 7 * 864e5) { n.w = o.w; n.t = o.t; } }
     out.push(n);
   }
   return out;
