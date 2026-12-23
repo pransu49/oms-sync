@@ -1,0 +1,37 @@
+name: Seller ASINs (on command only)
+
+# Never scheduled. Started by "Seller ASINs" on dalbhaat.in/pages/amazon. Read-only on Amazon (official SP-API).
+on:
+  workflow_dispatch:
+    inputs:
+      seller: { description: 'Amazon seller ID, e.g. A27TZ9ZWTXP2M4', required: true }
+      asins: { description: 'ASINs copied from the store (optional, comma separated)', default: '' }
+      deep: { description: 'on = also search the catalogue by brand (about 10-20 min)', default: 'on' }
+      req_id: { description: 'request id the page waits on', default: '' }
+permissions: { contents: read }
+concurrency: { group: seller-extract, cancel-in-progress: false }
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - uses: actions/cache@v4
+        with: { path: .cache/snap-chunks.json, key: 'seller-extract-snap-${{ github.run_id }}', restore-keys: seller-extract-snap- }
+      - run: npm install --no-save amazon-sp-api firebase-admin@12
+      - run: node seller-extract.js
+        env:
+          SELLER: ${{ inputs.seller }}
+          ASINS: ${{ inputs.asins }}
+          DEEP: ${{ inputs.deep }}
+          REQ_ID: ${{ inputs.req_id }}
+          SPAPI_CLIENT_ID: ${{ secrets.SPAPI_CLIENT_ID }}
+          SPAPI_CLIENT_SECRET: ${{ secrets.SPAPI_CLIENT_SECRET }}
+          SPAPI_REFRESH_TOKEN_PRASO: ${{ secrets.SPAPI_REFRESH_TOKEN_PRASO || secrets.SPAPI_REFRESH_TOKEN }}
+          SPAPI_REFRESH_TOKEN_SASTASTORE: ${{ secrets.SPAPI_REFRESH_TOKEN_SASTASTORE }}
+          SPAPI_REFRESH_TOKEN_VISHAL: ${{ secrets.SPAPI_REFRESH_TOKEN_VISHAL }}
+          SPAPI_REFRESH_TOKEN_MUNDA: ${{ secrets.SPAPI_REFRESH_TOKEN_MUNDA }}
+          SPAPI_REFRESH_TOKEN_AIKM: ${{ secrets.SPAPI_REFRESH_TOKEN_AIKM }}
+          FIREBASE_SERVICE_ACCOUNT_SPAPI: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SPAPI }}
