@@ -1010,6 +1010,9 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   Page: views (incl. "You don't sell, LOTS has stock"), sort, all sellers per product,
   Excel (ASINs + All sellers), copy, "Send to Add ASIN". Firebase: a run ~30 reads + ~60-150 writes (SP-API project), pricing chunks cached between runs; page 1 read
   per open, 1 + parts per list, 1 per 8 s while a run is watched.
+- **Console menu groups** (owner 23 Dec 2026, "Metro sitting under Files, should be in Stock"): premium-theme.js GROUPS lists tab ids per group
+  (Stock = lotsproducts, metro, omsorders); `placeLate()` + a MutationObserver move tabs that other files add AFTER the grouping into their group.
+  New tab -> add its data-tab id to GROUPS.
 - **Metro Products** (owner 23 Dec 2026, "set up metrorrl.com like LOTS"): robot `metro-sync.js` + `metro-sync.yml` (4x a day; first run of a day = full
   catalogue, others = known products only; inputs mode full / dry on) and console tab `console/metro-tab.js` (loader block at the end of
   `refund-tab.js` - keep it; `?tab=metro`). No login: the shop's public feed (Fynd / "JioMart B2B"). ALWAYS price by storeId (455 = Ghaziabad, serves
