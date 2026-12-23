@@ -82,6 +82,8 @@
   css.textContent = [
     "#icBtn{position:fixed;left:16px;bottom:16px;z-index:900;display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 14px;border-radius:20px;border:1px solid rgba(201,162,75,.55);background:#0F1E35;color:#F4EEDD;font:600 12.5px Inter,system-ui,sans-serif;cursor:pointer;box-shadow:0 8px 20px -8px rgba(15,30,53,.6)}",
     "#icBtn:hover{background:#16294A}#icBtn svg{color:#E3C47A}",
+    "#icBtn.in-head{position:static;box-shadow:none;height:34px;border-radius:10px;margin-right:8px;flex:none}",
+    "html#aikm body #icBtn.in-head{background:#0F1E35 !important;color:#F4EEDD !important;border:1px solid rgba(201,162,75,.55) !important;box-shadow:none !important;padding:0 13px !important;}",
     "#icOv{position:fixed;inset:0;z-index:4000;background:rgba(10,18,32,.55);display:flex;align-items:center;justify-content:center;padding:16px}",
     "#icBox{background:#fff;border-radius:16px;width:min(980px,100%);max-height:94vh;overflow:auto;display:grid;grid-template-columns:320px 1fr;box-shadow:0 30px 60px -20px rgba(0,0,0,.5);font:13px Inter,system-ui,sans-serif;color:#1F2937}",
     "#icBox .pv{background:#F4F1EA;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:18px;border-radius:16px 0 0 16px}",
@@ -317,11 +319,22 @@
   }
 
   window.aikmInsertCard = open;
+  /* Console: the button sits in the TOP BAR (owner 23 Dec 2026 - the floating pill covered the sidebar's bottom, incl. the view switch).
+     Pages without the console top bar (AIKM dashboard) keep the floating pill bottom-left. */
   function place() {
-    if (document.getElementById("icBtn")) return;
-    var b = document.createElement("button"); b.id = "icBtn"; b.type = "button"; b.title = "Print a parcel insert card with the packer's name";
-    b.innerHTML = PRN + "<span>Insert card</span>"; b.onclick = open;
-    document.body.appendChild(b);
+    var b = document.getElementById("icBtn");
+    if (!b) {
+      b = document.createElement("button"); b.id = "icBtn"; b.type = "button"; b.title = "Print a parcel insert card with the packer's name";
+      b.innerHTML = PRN + "<span>Insert card</span>"; b.onclick = open;
+    }
+    var hd = document.querySelector(".app-header");
+    if (hd) {
+      var anchor = document.getElementById("aikmView") || document.getElementById("appThemeToggle");
+      if (anchor && anchor.parentNode && b.nextSibling !== anchor) anchor.parentNode.insertBefore(b, anchor);
+      else if (!anchor && b.parentNode !== hd) hd.appendChild(b);
+      b.classList.add("in-head");
+    } else if (!b.parentNode) document.body.appendChild(b);
   }
-  if (document.body) place(); else document.addEventListener("DOMContentLoaded", place);
+  function placeLoop() { place(); var n = 0, t = setInterval(function () { place(); if (++n > 30) clearInterval(t); }, 1000); }
+  if (document.body) placeLoop(); else document.addEventListener("DOMContentLoaded", placeLoop);
 })();

@@ -728,6 +728,10 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
 - **Premium console look** (owner 23 Nov 2026, "apply" the Self-Ship redesign): `console/premium-theme.js`, loader block `aikmPremThemeJs` at the end of
   `console/refund-tab.js` (keep it). Design layer only (CSS vars + sidebar groups Ship/Money/Stock/Files + page header, cards, tabs, tables). Opt-in per browser:
   `?theme=premium` / `?theme=classic` (localStorage `aikm_theme`); `AIKM_PREMIUM_DEFAULT` = true since 8 Dec 2026 (owner: "why old view") — on for everyone; ?theme=classic still switches back per browser. 0 Firebase.
+  VIEW SWITCH (owner 23 Dec 2026, "why can't I switch to classic view"): the sidebar's "New look · back to classic" button sat below the screen
+  (sidebar scrolls) and under the Insert card pill, and classic had no way back. Now `headSwitch()` puts ONE segmented control `#aikmView` "New view |
+  Classic view" in the console top bar (before #appThemeToggle) in BOTH looks; #aikmLook is hidden. Styles use html#aikm + !important (the header
+  restyles every button). Insert card sits in the same top bar on the console (floating pill only where there is no .app-header).
   GLASS layer (owner 19 Dec 2026, "glass effects"; 2nd try "its not glass effect" - a blur over soft glows shows nothing): coloured ORBS (`--o1..5`, body background; owner 19 Dec 2026 "colours look cheap" -> muted brand tones only: navy, champagne gold, slate - no purple/pink/bright teal; owner then picked option 7 "Arctic pearl" from 14 samples = LIGHT mode: pearl base #EEF2F7, steel-blue + soft gold orbs; every browser switched to light ONCE via localStorage aikm_glass_pick=arctic + dalbhaat_theme=light, sun/moon toggle still works; dark mode keeps Midnight gold) behind the page, frosted see-through cards / header / sidebar
   (backdrop-filter blur, `--g-card` gradient + bright edge `--g-line`), pop-ups stay solid; `prefers-reduced-transparency` falls back to solid. Same file, block "GLASS".
 - **Orders freeze fix** (owner 24-25 Nov 2026, "Page Unresponsive"): measured on the live Sasta page (21,000 orders) - every Orders redraw froze

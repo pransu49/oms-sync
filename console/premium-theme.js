@@ -202,7 +202,39 @@
     (side || document.body).appendChild(b);
   }
 
-  function start() { if (on) { apply(); var n = 0, t = setInterval(function () { addSwitch(); if (document.querySelector(".app-sidebar #aikmLook") || ++n > 40) clearInterval(t); }, 500); } }
+  /* VIEW SWITCH IN THE HEADER (owner 23 Dec 2026, "why can't I switch to classic view"): the old "New look · back to classic" button sat at the very
+     bottom of the sidebar - below the screen (sidebar scrolls) and under the floating Insert card pill - and classic view had no way back at all.
+     Now ONE always-visible switch "New view | Classic view" sits in the top bar next to the sun/moon button, in BOTH looks. */
+  function headSwitch() {
+    if (window.AIKM_EMBED) return true;
+    var h = document.querySelector(".app-header"); if (!h) return false;
+    if (document.getElementById("aikmView")) return true;
+    if (!document.getElementById("aikmViewCss")) {
+      var st = document.createElement("style"); st.id = "aikmViewCss";
+      var V = "html#aikm body #aikmView", I = " !important;";
+      st.textContent = V + "{display:inline-flex" + I + "align-items:center" + I + "gap:2px" + I + "height:34px" + I + "padding:3px" + I + "margin:0 8px 0 0" + I + "border-radius:10px" + I + "border:1px solid #E3DCCB" + I + "background:#FBF8F1" + I + "box-shadow:none" + I + "flex:none" + I + "}" +
+        V + " button{height:26px" + I + "min-height:0" + I + "padding:0 11px" + I + "margin:0" + I + "border:0" + I + "border-radius:7px" + I + "background:transparent" + I + "color:#4B5565" + I + "box-shadow:none" + I + "font:600 12px/1 Inter,system-ui,sans-serif" + I + "cursor:pointer;white-space:nowrap;}" +
+        V + " button.on{background:#0F1E35" + I + "color:#F4EEDD" + I + "box-shadow:0 1px 2px rgba(15,30,53,.25)" + I + "cursor:default;}" +
+        V + " button:not(.on):hover{color:#0F1E35" + I + "background:rgba(201,162,75,.18)" + I + "}" +
+        "#aikmLook{display:none !important;}" +
+        "@media (max-width:700px){" + V + " button{padding:0 8px" + I + "font-size:11px" + I + "}}";
+      document.head.appendChild(st);
+    }
+    var w = document.createElement("div"); w.id = "aikmView"; w.setAttribute("role", "group"); w.title = "Console look (saved on this computer)";
+    w.innerHTML = '<button type="button" data-v="premium">New view</button><button type="button" data-v="classic">Classic view</button>';
+    [].forEach.call(w.children, function (b) {
+      var mine = (b.getAttribute("data-v") === "premium") === on;
+      if (mine) b.classList.add("on");
+      b.onclick = function () { if (mine) return; setPref(b.getAttribute("data-v")); location.reload(); };
+    });
+    var tg = document.getElementById("appThemeToggle");
+    if (tg && tg.parentNode) tg.parentNode.insertBefore(w, tg); else h.appendChild(w);
+    return true;
+  }
+  function start() {
+    if (on) apply();
+    var n = 0, t = setInterval(function () { if (headSwitch() || ++n > 60) clearInterval(t); }, 500); headSwitch();
+  }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
   window.aikmPremium = function (v) { setPref(v ? "premium" : "classic"); location.reload(); };
 })();
