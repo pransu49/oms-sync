@@ -169,7 +169,7 @@
     var id = b.id || "", k = /sxOpen/.test(id) ? "store" : /moq/i.test(id + t) ? "box" : /loss → price|price up/i.test(t) ? "up" : /in loss|llOpen/i.test(id + t) ? "down" : /no orders|noOpen/i.test(id + t) ? "moon" :
       /auto map|amOpen/i.test(id + t) ? "wand" : /robot status|rsOpen/i.test(id + t) ? "pulse" : /price|psOpen/i.test(id + t) ? "tag" : /buy box/i.test(t) ? "trophy" :
       /new listing|nlOpen/i.test(id + t) ? "doc" : /fix cost|cfOpen|attention|atOpen/i.test(id + t) ? "alert" : /brand/i.test(t) ? "shield" : "dot";
-    return '<span class="aks-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + ICO[k] + "</svg></span>";
+    return '<span class="ap-ic aks-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + ICO[k] + "</svg></span>";
   }
   var EMO = /[\u{1F300}-\u{1FAFF}\u2600-\u27BF\u2B00-\u2BFF\uFE0F\u200D]/gu;
   function polish(on) {
@@ -190,6 +190,7 @@
       Array.prototype.forEach.call(b.querySelectorAll(":scope>span:not(.aks-t):not(.aks-ico):not(.ap-ic)"), function (x) {
         if (!/\d/.test(x.textContent) && x.textContent.replace(EMO, "").trim() === "" && !x.querySelector("svg")) x.style.display = "none"; });
       // icon: keep the button's own, else ours
+      var mineIc = b.querySelector(":scope>.aks-ico"); if (mineIc && b.querySelector(":scope>.ap-ic:not(.aks-ico), :scope>svg, :scope>i")) mineIc.remove();   // its own icon arrived later: never two
       var has = b.querySelector(":scope>.ap-ic, :scope>svg, :scope>i, :scope>.aks-ico");
       if (!has) b.insertAdjacentHTML("afterbegin", icoFor(b, b.textContent || ""));
       b.classList.add("aks-hasico");
