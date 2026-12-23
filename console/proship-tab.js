@@ -127,7 +127,9 @@
       /* premium + aligned (owner 14 Nov 2026) */
       "html#aikm body #aikmShipHub .nb-card{padding:26px 28px !important;border-radius:16px;}" +
       "html#aikm body #aikmShipHub .nb-title{font-size:22px;letter-spacing:-.01em;}" +
-      "html#aikm body #aikmShipHub .nb-kpis{grid-template-columns:repeat(6,minmax(0,1fr)) !important;gap:12px;margin:16px 0 14px;}" +
+      "html#aikm body #aikmShipHub .nb-kpis{grid-template-columns:none !important;grid-auto-flow:column !important;grid-auto-columns:minmax(0,1fr) !important;gap:12px;margin:16px 0 14px;}" +
+      /* owner 23 Dec 2026: ProShip + Lorrigo average cards made 7 cards - all KPI cards stay on ONE row, however many (was a fixed 6-column grid) */
+      "@media (max-width:1100px){html#aikm body #aikmShipHub .nb-kpis{grid-auto-flow:row !important;grid-template-columns:repeat(4,minmax(0,1fr)) !important;}}" +
       "html#aikm body #aikmShipHub .nb-kpi{padding:12px 16px;border-radius:12px;background:var(--x-surface);}" +
       "html#aikm body #aikmShipHub .nb-kpi-n{font-size:22px;}" +
       "html#aikm body #aikmShipHub .nb-kpi.nb-bad{background:var(--x-surface);border:1px solid color-mix(in srgb,var(--x-red) 35%,transparent);}" +
