@@ -1518,7 +1518,8 @@
     if (!document.getElementById("trkSimpleCss")) {
       var st = document.createElement("style"); st.id = "trkSimpleCss";
       st.textContent =
-        "#subtab-nimbusdash{display:flex!important;flex-wrap:wrap;align-items:center;gap:10px 10px;padding:6px 0 14px}" +
+        "#subtab-nimbusdash:not([style*=\"display: none\"]):not([style*=\"display:none\"]){display:flex!important}" +
+        "#subtab-nimbusdash{flex-wrap:wrap;align-items:center;gap:10px 10px;padding:6px 0 14px}" +
         "#subtab-nimbusdash .subtab-label{order:1;font-size:28px;font-weight:800;letter-spacing:-.01em;margin:0}" +
         "#subtab-nimbusdash #trkVia{order:2;margin-left:6px}" +
         "#subtab-nimbusdash #ndSynced{order:3;margin-left:auto;font-size:13px;color:#667085}" +
