@@ -31,4 +31,7 @@ jobs:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           SYNC_MODE: ${{ inputs.mode }}
           ACCOUNT_LABEL: ${{ inputs.account }}
-        run: node spapi-sync.js
+          SELLER: ${{ inputs.mode }}
+        run: node tools/seller-check.js
+      - uses: actions/upload-artifact@v4
+        with: { name: seller-check, path: seller-check.json, retention-days: 1 }
