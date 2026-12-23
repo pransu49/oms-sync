@@ -142,7 +142,7 @@
 
   /* side menu groups (buttons moved into order; their own click handlers stay) */
   var GROUPS = [
-    ["Ship", ["selfship", "easyship", "nimbusdash", "courier", "orders", "labelprinter", "rto"]],
+    ["Ship", ["selfship", "easyship", "meeshodirect", "nimbusdash", "courier", "orders", "labelprinter", "rto"]],   // meeshodirect = Meesho (meesho-direct.js, owner 23 Dec 2026)
     ["Money", ["lossorders", "refund", "complaints"]],
     ["Stock", ["lotsproducts", "metro", "omsorders"]],   // metro = Metro Products (metro-tab.js, owner 23 Dec 2026: "should be in Stock")
     ["Files", ["documents"]]

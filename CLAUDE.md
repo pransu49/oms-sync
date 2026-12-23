@@ -1035,3 +1035,13 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   clash; Check these = weaker; search by hand). Never save a suggestion by itself. Main `aikm_admin/metroLotsMap` {m:{metroCode: lotsCode},
   no:{"metro_lots":1}}. LOTS prices = page's lotsVendor + localStorage aikmLots62Cache. Firebase: 1 read per console visit (+1 metroCatalog when the
   LOTS tab is opened and links exist), 1 write per approval batch. First check: 298 same product, 558 to check, of 4,268 in stock.
+
+- **Meesho tab = Meesho WITHOUT OMS Guru** (owner 23 Dec 2026, "start this setup as Meesho on side menu"): console tab "Meesho" (`data-tab meeshodirect`,
+  `console/meesho-direct.js`, loader block at the END of `refund-tab.js` - keep it; Ship group in premium-theme.js GROUPS; `?tab=meesho` opens it).
+  Meesho blocks cloud servers (Akamai "Access Denied" from GitHub runners), so `meesho-panel.js` (workflow `meesho-panel.yml`) runs on the OFFICE
+  WINDOWS PC = self-hosted runner DESKTOP-7C3H54H (C:\aikm-runner\actions-runner, labels self-hosted/Windows/X64, `shell: cmd` - PowerShell scripts
+  are blocked there), logged-in browser profile C:\aikm-robot\meesho-<acct> (visible window - Meesho treats headless as signed out).
+  Modes: login / check (read-only) / inventory (read-only) / process (accept pending, LIMIT 0 = all, download labels). Status ONE main doc
+  `aikm_admin/meeshoDirect` {a:{<acct>:{live, check, run, login}}}; merged label PDF = `labelFiles/meesho_<run>_<i>` (same pieces as ProShip, 2 days).
+  Firebase: ~3-5 writes per run, tab 1 listener only while open. Auto-run NOT switched on (label download not proven yet). Old OMS Guru robot
+  `marketplace-pack.yml` still packs Meesho at 11:30 - do not run both on the same orders.

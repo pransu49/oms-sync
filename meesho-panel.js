@@ -2,6 +2,10 @@
 // Meesho blocks cloud servers, so this must run on a normal Indian internet connection.
 // MODE=login : opens a visible Chrome window; owner signs in once (OTP if asked). Login is kept in the profile folder.
 // MODE=check : reads the panel home (pending orders, labels to download, stock alerts) and sends it to Telegram. Changes nothing.
+// MODE=process: accepts pending orders (LIMIT, 0 = all) and downloads their labels -> one PDF (Telegram + console).
+// Console tab "Meesho" (console/meesho-direct.js) starts these runs and reads ONE main-Firebase doc aikm_admin/meeshoDirect
+//   {a:{<acct>:{live{st,mode,msg,run,at}, check{pending,labels,oos,low,name,at}, run{at,accepted[],labels[[oid,prod]],failed[],file,name}, login{ok,at}}}, at}
+// Label PDF = labelFiles/meesho_<run>_<i> {b bytes, i, n, name, job, at} (same pieces as the ProShip labels; old ones deleted after 2 days).
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
 const ACCT = (process.env.ACCOUNT || 'noworry').toLowerCase();
@@ -21,6 +25,42 @@ async function tg(text, photo) {
       await fetch(`https://api.telegram.org/bot${tok}/sendMessage`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: chat, text }) });
     }
   } catch (e) { console.log('telegram failed', e.message); }
+}
+let mdb = null;
+function fb() {
+  if (mdb !== null) return mdb;
+  try {
+    const sa = process.env.FIREBASE_SERVICE_ACCOUNT; if (!sa) { console.log('No FIREBASE_SERVICE_ACCOUNT - console status off'); return (mdb = false); }
+    const admin = require('firebase-admin'); admin.initializeApp({ credential: admin.credential.cert(JSON.parse(sa)) }); mdb = admin.firestore();
+  } catch (e) { console.log('firebase off:', e.message); mdb = false; }
+  return mdb;
+}
+async function saveStatus(part) {
+  const d = fb(); if (!d) return;
+  try { await d.doc('aikm_admin/meeshoDirect').set({ a: { [ACCT]: part }, at: Date.now() }, { merge: true }); }
+  catch (e) { console.log('status save failed:', e.message); }
+}
+const RUN = process.env.GITHUB_RUN_ID || String(Date.now());
+const live = (st, msg) => saveStatus({ live: { st, mode: MODE, msg: msg || '', run: RUN, at: Date.now() } });
+async function saveLabelPdf(files, name) {
+  const d = fb(); if (!d || !files.length) return '';
+  const { PDFDocument } = require('pdf-lib');
+  const out = await PDFDocument.create();
+  for (const f of files) {
+    try { const src = await PDFDocument.load(fs.readFileSync(f), { ignoreEncryption: true }); (await out.copyPages(src, src.getPageIndices())).forEach(pg => out.addPage(pg)); }
+    catch (e) { console.log('could not add', f, e.message); }
+  }
+  const data = Buffer.from(await out.save()); fs.writeFileSync('meesho-labels.pdf', data);
+  const admin = require('firebase-admin'), job = 'meesho_' + RUN, size = 900000, parts = [];
+  for (let i = 0; i < data.length; i += size) parts.push(data.subarray(i, i + size));
+  try { // old pieces (> 2 days) first - buyer names/addresses are on labels
+    const q = await d.collection('labelFiles').where('at', '<', new Date(Date.now() - 2 * 864e5)).limit(200).get();
+    for (const x of q.docs) await x.ref.delete();
+  } catch (e) { console.log('labelFiles clean-up skipped:', e.message); }
+  for (let i = 0; i < parts.length; i++)
+    await d.collection('labelFiles').doc(job + '_' + i).set({ b: parts[i], i, n: parts.length, name, job, at: admin.firestore.FieldValue.serverTimestamp() });
+  console.log('Label PDF saved:', parts.length, 'piece(s),', Math.round(data.length / 1024), 'KB');
+  return 'fs:' + job;
 }
 const LIMIT = +(process.env.LIMIT || 0);   // 0 = all
 const BASE = 'https://supplier.meesho.com/panel/v3/new/fulfillment/1njbs/orders/';
@@ -98,6 +138,10 @@ async function processOrders(p, ctx) {
     } catch (e) { console.log('LABEL FAILED', oid, e.message.split('\n')[0]); done.failed.push(oid); await snap(p, 'label-fail-' + oid); await closePopups(p); }
   }
   console.log('RESULT:', JSON.stringify({ accepted: done.accepted, labels: done.labels.map(x => x.oid), failed: done.failed }));
+  const day = new Date(Date.now() + 19800000).toISOString().slice(0, 10);
+  const fname = 'Meesho labels ' + ACCT + ' ' + day + ' (' + done.labels.length + ').pdf';
+  let file = ''; try { file = await saveLabelPdf(done.labels.map(x => x.f), fname); } catch (e) { console.log('label PDF save failed:', e.message); }
+  await saveStatus({ run: { at: Date.now(), run: RUN, limit: LIMIT, accepted: done.accepted, labels: done.labels.map(x => [x.oid, x.prod]), failed: done.failed, file, name: fname } });
   await tg(`🟣 Meesho (${ACCT}) — office PC\nAccepted: ${done.accepted.length} ${done.accepted.join(', ')}\nLabels downloaded: ${done.labels.length}\nFailed: ${done.failed.length} ${done.failed.join(', ')}`);
   for (const x of done.labels) await tgDoc(x.f, `Meesho label · ${x.prod} · Qty 1 · ${x.oid}`);
   for (const f of fs.readdirSync('.').filter(f => /^(after-accept|label-fail)-.*\.png$/.test(f))) await tg('Meesho step: ' + f, f);
@@ -131,6 +175,7 @@ async function inventoryLook(p, ctx) {
 const loggedIn = (u) => /supplier\.meesho\.com\/panel/.test(u) && !/login/i.test(u);
 
 (async () => {
+  await live('running', MODE === 'process' ? 'Accepting orders + downloading labels' : MODE === 'login' ? 'Waiting for sign-in on the office PC' : 'Reading the Meesho panel');
   fs.mkdirSync(PROFILE, { recursive: true });
   const opts = { acceptDownloads: true, headless: false, // Meesho treats headless browsers as signed out; a window opens briefly on the PC
     viewport: { width: 1366, height: 860 }, locale: 'en-IN' };
@@ -151,12 +196,13 @@ const loggedIn = (u) => /supplier\.meesho\.com\/panel/.test(u) && !/login/i.test
     }
     const ok = loggedIn(p.url());
     console.log('LOGIN:', ok ? 'OK' : 'NOT DONE');
+    await saveStatus({ login: { ok, at: Date.now() } }); await live(ok ? 'done' : 'failed', ok ? 'Signed in and saved' : 'Sign-in not finished in 10 minutes');
     await tg(ok ? '✅ Meesho (' + ACCT + '): signed in and saved on the office PC. The robot can now run on its own.' : '⚠️ Meesho (' + ACCT + '): sign-in not finished in 10 minutes. Start "Meesho login setup" again.');
     await p.waitForTimeout(3000); await ctx.close(); process.exit(ok ? 0 : 1);
   }
 
-  if (MODE === 'process') return await processOrders(p, ctx);
-  if (MODE === 'inventory') return await inventoryLook(p, ctx);
+  if (MODE === 'process') { await processOrders(p, ctx); await live('done', 'Finished'); return; }
+  if (MODE === 'inventory') { await inventoryLook(p, ctx); await live('done', 'Finished'); return; }
   // MODE=check
   if (!loggedIn(p.url())) { await tg('⚠️ Meesho (' + ACCT + '): not signed in on the office PC. Run "Meesho login setup".'); throw new Error('not logged in'); }
   await p.getByText(/Pending Orders/i).first().waitFor({ timeout: 45000 }).catch(() => {});
@@ -166,7 +212,12 @@ const loggedIn = (u) => /supplier\.meesho\.com\/panel/.test(u) && !/login/i.test
   const r = { pending: grab('Pending Orders'), labels: grab('Download Labels'), oos: grab('Out of Stock'), low: grab('Low Stock') };
   const name = (txt.match(/Welcome back,\s*([^!\n]+)/i) || [])[1] || ACCT;
   console.log('CHECK:', JSON.stringify(r), 'NAME:', name);
+  await saveStatus({ check: { ...r, name: name.trim(), at: Date.now() }, login: { ok: true, at: Date.now() } });
   await p.screenshot({ path: 'meesho-home.png' });
   await tg(`🟣 Meesho test (${name}) — from office PC\nPending orders: ${r.pending ?? '?'}\nLabels to download: ${r.labels ?? '?'}\nOut of stock: ${r.oos ?? '?'} · Low stock: ${r.low ?? '?'}\n(Read only — nothing changed)`, 'meesho-home.png');
   await ctx.close();
-})().catch(e => { console.log('ERROR', e.message); process.exit(1); });
+  await live('done', 'Finished');
+})().catch(async e => { console.log('ERROR', e.message);
+  if (/not logged in/i.test(e.message)) await saveStatus({ login: { ok: false, at: Date.now() } });
+  await live('failed', e.message.split('\n')[0].slice(0, 200));
+  process.exit(1); });

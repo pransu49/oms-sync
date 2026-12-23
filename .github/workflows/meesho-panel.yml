@@ -1,6 +1,7 @@
 name: Meesho panel robot (office PC)
 # Runs on the office Windows PC (self-hosted Windows runner DESKTOP-7C3H54H) because Meesho blocks cloud servers.
 # login = open Chrome on the PC so the owner signs in once · check = read-only test, result on Telegram
+# Started from the console tab "Meesho" (console/meesho-direct.js); status in main aikm_admin/meeshoDirect.
 on:
   workflow_dispatch:
     inputs:
@@ -19,7 +20,7 @@ on:
 jobs:
   run:
     runs-on: [self-hosted, Windows, X64]
-    timeout-minutes: 20
+    timeout-minutes: 45
     defaults:
       run:
         shell: cmd   # Windows blocks PowerShell scripts on this PC; plain cmd works
@@ -28,7 +29,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - run: npm install --no-save playwright@1.47.2
+      - run: npm install --no-save playwright@1.47.2 firebase-admin@12 pdf-lib@1.17.1
       - run: npx playwright install chromium
       - run: node meesho-panel.js
         env:
@@ -36,5 +37,6 @@ jobs:
           ACCOUNT: ${{ inputs.account }}
           LIMIT: ${{ inputs.limit }}
           ORDERS: ${{ inputs.orders }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
