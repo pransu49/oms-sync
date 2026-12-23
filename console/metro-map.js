@@ -43,9 +43,16 @@
     if (injectedFor === pbVend && pbVend[pbVK(NAME)] === MV) return false;
     var o = {}; Object.keys(pbVend).forEach(function (k) { o[k] = pbVend[k]; }); o[pbVK(NAME)] = MV;
     pbVend = o; injectedFor = o;
-    try { if (Array.isArray(spVendors) && spVendors.indexOf(NAME) < 0) { spVendors.push(NAME); spVendors.sort(function (a, b) { return a.localeCompare(b); }); } } catch (e) {}
-    try { renderVendorList(); } catch (e) {}
+    chip();
     return true;
+  }
+  /* Metro = LAST in "Not in LOTS? Bought from", added only once the page's own supplier list has loaded */
+  function chip() {
+    try {
+      if (!Array.isArray(spVendors)) return; var i = spVendors.indexOf(NAME), n = spVendors.length;
+      if (n < 1 || (i >= 0 && n === 1) || i === n - 1) return;
+      if (i >= 0) spVendors.splice(i, 1); spVendors.push(NAME); renderVendorList();
+    } catch (e) {}
   }
   /* "N items from Metro Wholesale · prices from the latest purchase bill" -> Metro wording */
   var hdObs = null;
@@ -96,6 +103,14 @@
     fn.__metro = 1;
     try { pbPrepped = fn; } catch (e) {}
   }
+  /* same score = LOTS above purchase-bill suppliers (the page adds +0.0001 to suppliers) */
+  function patchTie() {
+    if (typeof topMatchesForSearch !== "function" || topMatchesForSearch.__lots1) return;
+    var orig = topMatchesForSearch;
+    var fn = function (e, t) { var r = orig.apply(this, arguments); return typeof pbPrepped === "function" && pbVend && t === pbPrepped() ? r.map(function (m) { return Object.assign({}, m, { score: m.score - .0002 }); }) : r; };
+    Object.keys(orig).forEach(function (k) { fn[k] = orig[k]; }); fn.__lots1 = 1;
+    try { topMatchesForSearch = fn; window.topMatchesForSearch = fn; } catch (e) {}
+  }
   function addBelow() {
     var box = document.getElementById("spapiMatchModalResults");
     try {
@@ -129,9 +144,9 @@
   }
   (function boot(n) {
     if (!ready()) { if (n < 120) setTimeout(function () { boot(n + 1); }, 1000); return; }
-    patchPrepped(); patchCard(); patchLoader(); patchOpen();
+    patchPrepped(); patchTie(); patchCard(); patchLoader(); patchOpen();
     /* other blocks wrap openSpapiMatchModal later: re-check for a while, and inject whenever pbVend is replaced */
-    var k = 0, iv = setInterval(function () { patchPrepped(); patchCard(); patchLoader(); patchOpen(); if (MV) inject(); if (++k > 120) clearInterval(iv); }, 1500);
+    var k = 0, iv = setInterval(function () { patchPrepped(); patchTie(); if (MV) chip(); patchCard(); patchLoader(); patchOpen(); if (MV) inject(); if (++k > 120) clearInterval(iv); }, 1500);
     /* the mapping window can also be opened by code that kept an old reference: watch for it to show */
     document.addEventListener("click", function () { setTimeout(function () { var m = document.getElementById("spapiMatchModal"); if (m && getComputedStyle(m).display !== "none") go(); }, 300); }, true);
   })(0);
