@@ -1,0 +1,152 @@
+// metro-sync.js - Metro Wholesale (metrorrl.com, now "JioMart B2B") prices + slabs + stock of ONE store -> console tab "Metro Products".
+// No login / OTP: the shop's own public product feed (same calls the website makes). READ-ONLY, never touches a cart.
+//   full  (once a day)  : whole catalogue -> which products the store has -> price, stock, slabs
+//   quick (other runs)  : only the products already known for the store
+// Saved in ONE small zipped record: main aikm_admin/metroCatalog {gz}, plus aikm_admin/metroState {gz} (robot only).
+// Firebase per run: 2 reads + 2 writes.
+const zlib = require('zlib');
+const BASE = 'https://www.metrorrl.com';
+const STORE = Number(process.env.METRO_STORE_ID || 455);       // 455 = Ghaziabad UP (serves Noida)
+const STORE_NAME = process.env.METRO_STORE_NAME || 'Ghaziabad';
+const PIN = process.env.METRO_PIN || '201301';                 // slab offers are given per PIN
+const KEEP_OOS_DAYS = 14, PAGE = 200, PRICE_BATCH = 40, SLAB_BATCH = 100, PAUSE = 250;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
+const r2 = (n) => Math.round(Number(n) * 100) / 100;
+
+let H = null;
+async function call(path, body, tries = 5) {
+  for (let t = 1; ; t++) {
+    let why;
+    try {
+      const r = await fetch(BASE + path, { method: body ? 'POST' : 'GET', headers: { ...H, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(45000) });
+      const text = await r.text();
+      if (text[0] === '{') { await sleep(PAUSE); return JSON.parse(text); }
+      why = `HTTP ${r.status}, not a data answer`;
+      if (r.status === 401 || r.status === 403) t = Math.max(t, tries - 1);   // refused: do not keep knocking
+    } catch (e) { why = e.message; }
+    if (t >= tries) throw new Error(`Metro website did not answer (${path.split('?')[0]}): ${why}`);
+    await sleep(3000 * t);
+  }
+}
+// the shop's public app id + key are printed in its own home page
+async function open() {
+  const r = await fetch(BASE + '/', { signal: AbortSignal.timeout(45000) });
+  const html = await r.text();
+  const token = (html.match(/"token"\s*:\s*"([^"]+)"/) || [])[1];
+  const ids = [...new Set([...html.matchAll(/"_id"\s*:\s*"([0-9a-f]{24})"/g)].map((m) => m[1]))];
+  if (!r.ok || !token || !ids.length) throw new Error(`Metro website changed or blocked the robot (HTTP ${r.status})`);
+  for (const id of ids.slice(0, 8)) {
+    H = { Authorization: 'Bearer ' + Buffer.from(`${id}:${token}`).toString('base64'), 'x-location-detail': JSON.stringify({ pincode: PIN, country_iso_code: 'IN', country: 'INDIA' }), 'x-currency-code': 'INR' };
+    try { const j = await call(listPath(1, 1), null, 1); if (j.items) return; } catch (e) { /* next id */ }
+  }
+  throw new Error('Metro website changed: its product feed did not accept the public key');
+}
+const listPath = (page, size) => `/api/service/application/catalog/v1.0/products/?page_size=${size}&page_no=${page}&page_type=number&f=${encodeURIComponent('is_available:true')}`;
+
+async function listAll() {
+  const out = new Map();
+  for (let p = 1; p < 400; p++) {
+    const j = await call(listPath(p, PAGE));
+    if (!Array.isArray(j.items)) throw new Error('Metro website changed: no product list');
+    for (const i of j.items) {
+      if (out.has(i.uid)) continue;
+      out.set(i.uid, { u: i.uid, s: i.slug, z: (i.sizes || [])[0] || 'OS', c: String(i.item_code || i.uid), n: i.name || '', b: (i.brand || {}).name || '', k: ((i.categories || [])[0] || {}).name || 'Others', g: ((i.medias || [])[0] || {}).url || '' });
+    }
+    if (p % 25 === 0) log(`  list page ${p}: ${out.size} of ${j.page.item_total}`);
+    if (!j.page || !j.page.has_next) break;
+  }
+  return [...out.values()];
+}
+// -> Map uid -> {m mrp, p price, q stock} | null (not in this store now). A product whose answer was an unknown error is left out of the Map.
+async function prices(items) {
+  const out = new Map();
+  for (let i = 0; i < items.length; i += PRICE_BATCH) {
+    const part = items.slice(i, i + PRICE_BATCH);
+    const j = await call('/api/service/application/graphql', { query: '{' + part.map((x, n) => `p${n}:productPrice(slug:${JSON.stringify(x.s)},size:${JSON.stringify(x.z)},storeId:${STORE}){price{effective marked} quantity store{uid}}`).join(' ') + '}' });
+    const err = {}; (j.errors || []).forEach((e) => { if (e.path) err[e.path[0]] = e.message || 'error'; });
+    if (!j.data) throw new Error('Metro website changed: price call refused - ' + JSON.stringify(j.errors || j).slice(0, 200));
+    part.forEach((x, n) => {
+      const v = j.data['p' + n], e = err['p' + n];
+      if (v && v.price && v.store && v.store.uid === STORE) out.set(x.u, { m: v.price.marked, p: v.price.effective, q: v.quantity });
+      else if (/out of stock|not serviceable|not found/i.test(e || '')) out.set(x.u, null);
+    });
+    if ((i / PRICE_BATCH) % 100 === 99) log(`  prices ${i + part.length} of ${items.length}`);
+  }
+  return out;
+}
+async function slabs(rows) {
+  const out = new Map();
+  for (let i = 0; i < rows.length; i += SLAB_BATCH) {
+    const part = rows.slice(i, i + SLAB_BATCH);
+    const j = await call('/ext/bff/application/api/v1.0/check-ladders', { pincode: PIN, items: part.map((x) => ({ uid: x.u, item_id: x.u, item_code: x.c, article_type: 'M', marked_price: { min: x.m, max: x.m }, effective_price: { min: x.p, max: x.p }, store_id: STORE, size: x.z })) });
+    if (!j.available_ladders) throw new Error('Metro website changed: slab call refused - ' + JSON.stringify(j).slice(0, 200));
+    part.forEach((x) => {
+      const l = (j.available_ladders[x.u] || []).map((a) => [a.min_quantity, a.max_quantity, r2((a.price || {}).offer_price)]).filter((a) => a[0] > 0 && a[2] > 0).sort((a, b) => a[0] - b[0]);
+      if (l.length) out.set(x.u, l);
+    });
+  }
+  return out;
+}
+const best = (x) => Math.min(x.p, ...(x.l || []).map((a) => a[2]));
+
+// old rows + this run's answers -> new rows (exported for the test)
+function merge(old, base, pr, sl, now) {
+  const prev = new Map(old.map((x) => [x.u, x])), out = [];
+  for (const x of base) {
+    const o = prev.get(x.u), v = pr.get(x.u);
+    if (v === undefined) { if (o) out.push(o); continue; }                      // no clear answer: keep what we had
+    if (v === null) {
+      if (!o) continue;
+      const oos = o.o || now;
+      if (now - oos < KEEP_OOS_DAYS * 864e5) out.push({ ...o, q: 0, o: oos });
+      continue;
+    }
+    const n = { ...x, m: v.m, p: v.p, q: v.q, l: sl.get(x.u) || null, f: o ? o.f : now };
+    delete n.o; delete n.w; delete n.t;
+    if (o) { const a = best(o), b = best(n); if (Math.abs(a - b) >= 0.01) { n.w = a; n.t = now; } else if (o.w && now - o.t < 7 * 864e5) { n.w = o.w; n.t = o.t; } }
+    out.push(n);
+  }
+  return out;
+}
+
+async function main() {
+  const dry = process.env.DRY === 'on', now = Date.now();
+  const admin = require('firebase-admin');
+  admin.initializeApp({ credential: admin.credential.cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)) });
+  const col = admin.firestore().collection('aikm_admin');
+  const snap = await col.doc('metroState').get(), st = snap.exists ? snap.data() : {};
+  const same = st.store === STORE;
+  const old = same && st.gz ? JSON.parse(zlib.gunzipSync(st.gz)) : [];
+  const full = process.env.MODE === 'full' || !old.length || now - (st.fullAt || 0) > 20 * 3600e3;
+  await open();
+  log(`${full ? 'FULL' : 'QUICK'} run, store ${STORE} ${STORE_NAME}, PIN ${PIN}, ${old.length} products known`);
+  let base = old;
+  if (full) {
+    base = await listAll();
+    log(`Metro catalogue: ${base.length} products across India`);
+    if (base.length < 5000) throw new Error(`Only ${base.length} products in the Metro list - not saving, to keep the good data`);
+    const seen = new Set(base.map((x) => x.u)); base = base.concat(old.filter((x) => !seen.has(x.u)));
+  }
+  const pr = await prices(base);
+  const live = base.filter((x) => pr.get(x.u)).map((x) => ({ ...x, ...pr.get(x.u) }));
+  const wasLive = old.filter((x) => x.q > 0).length;
+  log(`In stock at ${STORE_NAME}: ${live.length} (before: ${wasLive})`);
+  if (live.length < 300 || live.length < wasLive * 0.5) throw new Error(`Only ${live.length} products in stock (before ${wasLive}) - not saving, to keep the good data`);
+  const sl = await slabs(live);
+  const rows = merge(old, base, pr, sl, now);
+  // first full run: everything is "new" - do not show 4,000 new products
+  if (!old.length) rows.forEach((x) => { x.f = 0; });
+  // page copy: no web address parts, no robot fields
+  const G = 'https://cdn.jiomartpartner.in/v2/jiomart-partner/jmp-pr/wrkr/products/pictures/item/free/original/';
+  const page = rows.map((x) => [x.c, x.n, x.b, x.k, x.m, x.p, x.q, x.l, x.g.startsWith(G) ? x.g.slice(G.length) : x.g, x.s, x.w || 0, x.t || 0, x.f || 0, x.o || 0]);
+  const gzP = zlib.gzipSync(JSON.stringify(page), { level: 9 }), gzS = zlib.gzipSync(JSON.stringify(rows), { level: 9 });
+  log(`${rows.length} products, ${sl.size} with slabs, ${rows.filter((x) => x.t === now).length} price changes, page record ${Math.round(gzP.length / 1024)} KB, robot record ${Math.round(gzS.length / 1024)} KB`);
+  if (Math.max(gzP.length, gzS.length) > 1000000) throw new Error('Metro list is too large for one Firebase record');
+  if (dry) { log('DRY run - nothing saved'); return; }
+  await col.doc('metroCatalog').set({ gz: gzP, n: rows.length, at: now, fullAt: full ? now : st.fullAt || 0, store: STORE, storeName: STORE_NAME, pin: PIN, img: G });
+  await col.doc('metroState').set({ gz: gzS, store: STORE, fullAt: full ? now : st.fullAt || 0, at: now });
+  log('Saved to aikm_admin/metroCatalog');
+}
+module.exports = { merge, best };
+if (require.main === module) main().then(() => process.exit(0)).catch((e) => { console.error('FAILED:', e.message); process.exit(1); });

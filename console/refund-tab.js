@@ -1089,3 +1089,14 @@ html#aikm body #tab-refund details.rf-how[open] summary{margin-bottom:10px;}\
     .then(function (t) { js(URL.createObjectURL(new Blob([t], { type: "text/javascript" }))); })
     .catch(function () { js("https://cdn.jsdelivr.net/gh/" + R + "@main/" + f + "?v=" + v); });
 })();
+
+
+/* ===== Loader: Metro Products tab (console/metro-tab.js, owner 23 Dec 2026) - keep this block when replacing this file ===== */
+(function () {
+  if (window.__aikmMetroLoader) return; window.__aikmMetroLoader = true;
+  var f = "console/metro-tab.js", R = "pransu49/oms-sync", v = Math.floor(Date.now() / 6e5);
+  function js(u) { var s = document.createElement("script"); s.src = u; document.body.appendChild(s); }
+  fetch("https://raw.githubusercontent.com/" + R + "/main/" + f + "?t=" + Math.floor(Date.now() / 6e4), { cache: "no-store" }).then(function (r) { if (!r.ok) throw 0; return r.text(); })
+    .then(function (t) { js(URL.createObjectURL(new Blob([t], { type: "text/javascript" }))); })
+    .catch(function () { js("https://cdn.jsdelivr.net/gh/" + R + "@main/" + f + "?v=" + v); });
+})();

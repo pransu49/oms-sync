@@ -1002,3 +1002,9 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   Page: views (incl. "You don't sell, LOTS has stock"), sort, all sellers per product,
   Excel (ASINs + All sellers), copy, "Send to Add ASIN". Firebase: a run ~30 reads + ~60-150 writes (SP-API project), pricing chunks cached between runs; page 1 read
   per open, 1 + parts per list, 1 per 8 s while a run is watched.
+- **Metro Products** (owner 23 Dec 2026, "set up metrorrl.com like LOTS"): robot `metro-sync.js` + `metro-sync.yml` (4x a day; first run of a day = full
+  catalogue, others = known products only; inputs mode full / dry on) and console tab `console/metro-tab.js` (loader block at the end of
+  `refund-tab.js` - keep it; `?tab=metro`). No login: the shop's public feed (Fynd / "JioMart B2B"). ALWAYS price by storeId (455 = Ghaziabad, serves
+  Noida): the list price and PIN-only prices come from other cities' stores. Slabs = POST /ext/bff/application/api/v1.0/check-ladders by PIN (201301);
+  never GraphQL productLadderPromotion (heavy, other store codes). metrorrl.com's robots rule asks bots to stay away: keep the pauses, never add
+  parallel calls. Data = ONE gzip doc main `aikm_admin/metroCatalog` + `metroState` (robot memory). Firebase: 2 reads + 2 writes per run, page 1 read per open.
