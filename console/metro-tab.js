@@ -1,0 +1,158 @@
+/* Metro Products tab (owner 23 Dec 2026): Metro Wholesale / JioMart B2B prices, slabs, stock of one store, same look as LOTS Products.
+   Data = ONE zipped record aikm_admin/metroCatalog written by metro-sync.js. 1 Firebase read per tab open (kept 30 min). */
+(function () {
+  if (window.__aikmMetroTab) return; window.__aikmMetroTab = 1;
+  var $ = function (i) { return document.getElementById(i); }, DAY = 864e5, PAGE = 60;
+  var S = { rows: null, meta: null, q: "", brand: "", cat: "", f: "in", oth: false, sort: "", view: "cards", shown: PAGE, at: 0, busy: false };
+  try { S.view = localStorage.getItem("aikm_metro_view") || "cards"; } catch (e) {}
+  function esc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function inr(n) { return "₹" + Number(n).toLocaleString("en-IN", { maximumFractionDigits: 2 }); }
+  function num(n) { return Number(n || 0).toLocaleString("en-IN"); }
+  function ago(t) { var m = Math.round((Date.now() - t) / 6e4); return m < 60 ? m + " min ago" : m < 2880 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " days ago"; }
+  function mainDb() { try { return typeof fbDb !== "undefined" && fbDb ? fbDb : null; } catch (e) { return null; } }
+
+  var CSS = "#tab-metro,#tab-metro *{font-family:'Lexend','Inter',system-ui,sans-serif;box-sizing:border-box}" +
+    "#tab-metro .mt-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}" +
+    "html#aikm body #tab-metro .mt-bar input[type=text]{flex:1 !important;min-width:220px !important;max-width:380px !important;min-height:36px !important;margin:0 !important}" +
+    "html#aikm body #tab-metro .mt-bar select{width:auto !important;min-width:140px !important;max-width:210px !important;min-height:36px !important;margin:0 !important}" +
+    "#tab-metro .mt-count{margin-left:auto;font-size:11.5px;color:var(--x-muted)}" +
+    "html#aikm body #tab-metro .mt-b{display:inline-flex !important;align-items:center !important;gap:6px !important;min-height:36px !important;padding:6px 13px !important;border-radius:9px !important;border:1px solid var(--x-line) !important;background:var(--x-surface) !important;color:var(--x-text) !important;font-size:12px !important;font-weight:600 !important;cursor:pointer !important;box-shadow:none !important}" +
+    "html#aikm body #tab-metro .mt-b.gold{background:#D4AF37 !important;border-color:#D4AF37 !important;color:#0F1E35 !important}" +
+    "html#aikm body #tab-metro .mt-b.on{background:var(--x-gold-soft) !important;border-color:var(--x-gold-line) !important;color:var(--x-gold) !important}" +
+    "#tab-metro .mt-k{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border:1px solid var(--x-line);border-radius:12px;background:var(--x-surface);overflow:hidden;margin-bottom:14px}" +
+    "html#aikm body #tab-metro .mt-k button{display:flex !important;flex-direction:column !important;align-items:flex-start !important;gap:3px !important;padding:11px 14px !important;margin:0 !important;border:0 !important;border-right:1px solid var(--x-line) !important;border-radius:0 !important;background:transparent !important;cursor:pointer !important;text-align:left !important;box-shadow:none !important;min-height:0 !important}" +
+    "html#aikm body #tab-metro .mt-k button:last-child{border-right:0 !important}" +
+    "html#aikm body #tab-metro .mt-k button.on{background:var(--x-gold-soft) !important;box-shadow:inset 0 -2px 0 var(--x-gold) !important}" +
+    "#tab-metro .mt-k span{font-size:11.5px;font-weight:500;color:var(--x-text-2)}#tab-metro .mt-k b{font-size:20px;font-weight:600;color:var(--x-text);font-variant-numeric:tabular-nums;line-height:1.15}" +
+    "#tab-metro .mt-k .g b{color:var(--x-green)}#tab-metro .mt-k .r b{color:var(--x-red)}#tab-metro .mt-k .a b{color:var(--x-amber)}#tab-metro .mt-k .o b{color:var(--x-gold)}" +
+    "#tab-metro .mt-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}" +
+    "#tab-metro .mt-c{display:flex;flex-direction:column;gap:9px;padding:13px;border:1px solid var(--x-line);border-radius:13px;background:var(--x-surface)}" +
+    "#tab-metro .mt-i{height:112px;border-radius:9px;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden;color:#8a93a3;font-size:11.5px}" +
+    "#tab-metro .mt-i img{max-width:100%;max-height:108px;object-fit:contain}" +
+    "#tab-metro .mt-n{font-size:13.5px;font-weight:500;line-height:1.35;color:var(--x-text);min-height:36px}#tab-metro .mt-n a{color:inherit;text-decoration:none}#tab-metro .mt-n a:hover{text-decoration:underline}" +
+    "#tab-metro .mt-m{font-size:11.5px;color:var(--x-muted)}" +
+    "#tab-metro .mt-p{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}#tab-metro .mt-p b{font-size:19px;font-weight:600;color:var(--x-text);font-variant-numeric:tabular-nums}#tab-metro .mt-p s{font-size:12px;color:var(--x-muted)}#tab-metro .mt-p em{font-style:normal;font-size:12px;font-weight:600;color:var(--x-green)}" +
+    "#tab-metro .mt-s{display:flex;gap:6px;flex-wrap:wrap}#tab-metro .mt-s span{flex:1;min-width:60px;display:flex;flex-direction:column;align-items:center;padding:5px 4px;border:1px solid var(--x-line);border-radius:8px;white-space:nowrap}" +
+    "#tab-metro .mt-s b{font-size:12.5px;font-weight:600;color:var(--x-text)}#tab-metro .mt-s i{font-style:normal;font-size:10.5px;color:var(--x-muted)}#tab-metro .mt-s .best{background:var(--x-gold-soft);border-color:var(--x-gold-line)}#tab-metro .mt-s .best b{color:var(--x-gold)}" +
+    "#tab-metro .mt-f{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:auto;padding-top:9px;border-top:1px solid var(--x-line);font-size:11.5px;color:var(--x-muted)}" +
+    "#tab-metro .mt-st{font-weight:600;white-space:nowrap}#tab-metro .mt-st.ok{color:var(--x-green)}#tab-metro .mt-st.low{color:var(--x-amber)}#tab-metro .mt-st.out{color:var(--x-red)}" +
+    "#tab-metro .mt-mv{font-size:11.5px;font-weight:600}#tab-metro .mt-mv.up{color:var(--x-red)}#tab-metro .mt-mv.dn{color:var(--x-green)}" +
+    "#tab-metro .mt-w{overflow-x:auto}html#aikm body #tab-metro table{width:100%;border-collapse:collapse;font-size:12.5px}html#aikm body #tab-metro th{text-align:left;padding:9px 10px;font-size:11.5px;font-weight:600;white-space:nowrap}html#aikm body #tab-metro td{padding:8px 10px;border-top:1px solid var(--x-line);vertical-align:middle;color:var(--x-text)}#tab-metro td.n,#tab-metro th.n{text-align:right !important;font-variant-numeric:tabular-nums;white-space:nowrap}" +
+    "#tab-metro .mt-e{padding:44px 16px;text-align:center;color:var(--x-text-2);font-size:13.5px;line-height:1.6}" +
+    "@media(max-width:900px){#tab-metro .mt-k{grid-template-columns:repeat(3,1fr)}#tab-metro .mt-count{margin-left:0;width:100%}}@media(max-width:560px){#tab-metro .mt-k{grid-template-columns:repeat(2,1fr)}#tab-metro .mt-g{grid-template-columns:1fr 1fr;gap:8px}#tab-metro .mt-c{padding:9px}}";
+
+  function row(a) {
+    var l = a[7] || [], best = a[5], low = a[5], at = 1; // best = cheapest slab you can really buy (slab qty not above the stock); low = cheapest slab of all (price moves)
+    l.forEach(function (x) { if (x[2] < low) low = x[2]; if (x[2] < best && (x[0] === l[0][0] || x[0] <= a[6])) { best = x[2]; at = x[0]; } });
+    return { c: String(a[0]), n: a[1], b: a[2], k: a[3], m: a[4], p: a[5], q: a[6], l: l, best: best, low: low, at: at, g: a[8], s: a[9], w: a[10], t: a[11], f: a[12],
+      off: a[4] > 0 ? Math.round((1 - best / a[4]) * 1000) / 10 : 0, oth: /^others?$/i.test(a[3] || ""), h: (a[1] + " " + a[2] + " " + a[0] + " " + a[3]).toLowerCase() };
+  }
+  function mv(r) { return r.w && r.t && Date.now() - r.t < DAY ? (r.low > r.w ? 1 : r.low < r.w ? -1 : 0) : 0; }
+  var F = {
+    in: ["In stock", "g", function (r) { return r.q > 0; }], out: ["Out of stock", "r", function (r) { return !(r.q > 0); }],
+    slab: ["With slab price", "o", function (r) { return r.q > 0 && r.l.length > 0; }], down: ["Price down · 24h", "g", function (r) { return mv(r) < 0; }],
+    up: ["Price up · 24h", "r", function (r) { return mv(r) > 0; }], off: ["20%+ off MRP", "o", function (r) { return r.q > 0 && r.off >= 20; }]
+  };
+  function pool() { return (S.rows || []).filter(function (r) { return S.oth || !r.oth; }); }
+  function list() {
+    var w = S.q.toLowerCase().split(/\s+/).filter(Boolean);
+    var a = pool().filter(function (r) { return (!S.brand || r.b === S.brand) && (!S.cat || r.k === S.cat) && (!S.f || F[S.f][2](r)) && w.every(function (x) { return r.h.indexOf(x) >= 0; }); });
+    var c = { off: function (x, y) { return y.off - x.off; }, lo: function (x, y) { return x.best - y.best; }, hi: function (x, y) { return y.best - x.best; }, q: function (x, y) { return y.q - x.q; } }[S.sort] || function (x, y) { return x.n.localeCompare(y.n); };
+    return a.sort(c);
+  }
+  function img(r) { var u = r.g ? (/^https?:/.test(r.g) ? r.g : S.meta.img + r.g) : ""; return u && !/comingsoon/i.test(u) ? '<img loading="lazy" src="' + esc(u) + '" alt="" onerror="this.replaceWith(\'No photo\')">' : "No photo"; }
+  function rng(x) { return x[1] == null || x[1] >= 900 ? x[0] + "+ pcs" : x[0] === x[1] ? x[0] + " pc" : x[0] + "–" + x[1] + " pcs"; }
+  function stk(r) { return r.q > 0 ? '<span class="mt-st ' + (r.q < 10 ? "low" : "ok") + '">' + num(r.q) + " in stock</span>" : '<span class="mt-st out">Out of stock</span>'; }
+  function move(r) { var m = mv(r); return m ? '<span class="mt-mv ' + (m > 0 ? "up" : "dn") + '">' + (m > 0 ? "▲ " : "▼ ") + inr(r.w) + " → " + inr(r.low) + "</span>" : ""; }
+  function slabH(r) { return r.l.length ? '<div class="mt-s">' + r.l.map(function (x) { return '<span class="' + (x[2] === r.best && r.l.length > 1 ? "best" : "") + '"><b>' + inr(x[2]) + "</b><i>" + rng(x) + "</i></span>"; }).join("") + "</div>" : ""; }
+  function link(r) { return '<a href="https://www.metrorrl.com/product/' + encodeURIComponent(r.s) + '" target="_blank" rel="noopener" title="Open on Metro">' + esc(r.n) + "</a>"; }
+  function card(r) {
+    return '<div class="mt-c"><div class="mt-i">' + img(r) + '</div><div class="mt-n">' + link(r) + '</div><div class="mt-m">' + esc(r.b) + " · " + esc(r.k) + "</div>" +
+      '<div class="mt-p"><b>' + inr(r.best) + "</b><s>" + (r.m ? inr(r.m) : "") + "</s>" + (r.off > 0 ? "<em>" + r.off + "% off</em>" : "") + (r.at > 1 ? '<span class="mt-m">at ' + num(r.at) + "+ pcs</span>" : "") + "</div>" + move(r) + slabH(r) +
+      '<div class="mt-f"><span>Code ' + esc(r.c) + "</span>" + stk(r) + "</div></div>";
+  }
+  function tr(r) {
+    return "<tr><td>" + link(r) + '<div class="mt-m">' + esc(r.b) + " · " + esc(r.k) + "</div></td><td>" + esc(r.c) + '</td><td class="n">' + (r.m ? inr(r.m) : "—") + '</td><td class="n"><b>' + inr(r.best) + "</b>" + (move(r) ? "<div>" + move(r) + "</div>" : "") + "</td><td>" + (r.l.length ? r.l.map(function (x) { return inr(x[2]) + " (" + rng(x) + ")"; }).join(" · ") : "—") + '</td><td class="n">' + (r.off > 0 ? r.off + "%" : "—") + '</td><td class="n">' + stk(r) + "</td></tr>";
+  }
+  function opts(sel, first, key, cur) {
+    var c = {}; pool().forEach(function (r) { if (r[key]) c[r[key]] = (c[r[key]] || 0) + 1; });
+    sel.innerHTML = '<option value="">' + first + " (" + num(Object.keys(c).length) + ")</option>" + Object.keys(c).sort(function (a, b) { return a.localeCompare(b); }).map(function (k) { return '<option value="' + esc(k) + '">' + esc(k) + " (" + c[k] + ")</option>"; }).join("");
+    sel.value = cur; if (sel.value !== cur) { sel.value = ""; S[key === "b" ? "brand" : "cat"] = ""; }
+  }
+  function render(keep) {
+    var box = $("mtList"); if (!box) return;
+    if (!S.rows) { box.innerHTML = '<div class="mt-e">' + (S.msg || "Loading Metro prices…") + "</div>"; return; }
+    if (!keep) {
+      S.shown = PAGE; var p = pool();
+      $("mtK").innerHTML = Object.keys(F).map(function (k) { return '<button type="button" data-f="' + k + '" class="' + F[k][1] + (S.f === k ? " on" : "") + '"><span>' + F[k][0] + "</span><b>" + num(p.filter(F[k][2]).length) + "</b></button>"; }).join("");
+      var hid = S.rows.length - S.rows.filter(function (r) { return !r.oth; }).length;
+      $("mtOth").textContent = (S.oth ? "Hide" : "Show") + " uncategorised (" + num(hid) + ")"; $("mtOth").classList.toggle("on", S.oth);
+      document.querySelectorAll("#tab-metro [data-v]").forEach(function (b) { b.classList.toggle("on", b.dataset.v === S.view); });
+    }
+    var a = list(), v = a.slice(0, S.shown), more = a.length - v.length;
+    $("mtCount").textContent = num(a.length) + " products";
+    box.innerHTML = !a.length ? '<div class="mt-e">Nothing matches. Clear the search or pick another box above.</div>' :
+      (S.view === "cards" ? '<div class="mt-g">' + v.map(card).join("") + "</div>" : '<div class="mt-w"><table class="data"><thead><tr><th>Product</th><th>Code</th><th class="n">MRP</th><th class="n">Best price</th><th>Slab prices</th><th class="n">Off MRP</th><th class="n">Stock</th></tr></thead><tbody>' + v.map(tr).join("") + "</tbody></table></div>") +
+      (more > 0 ? '<div style="text-align:center;padding:14px"><button type="button" class="mt-b" data-more>Show ' + Math.min(PAGE, more) + " more</button></div>" : "");
+  }
+  function info() { var m = S.meta; $("mtInfo").textContent = m ? "Metro " + m.storeName + " · prices as listed by Metro · updated " + ago(m.at) : ""; }
+  function unzip(bytes) { return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).json(); }
+  function use(meta, arr) { S.meta = meta; S.rows = arr.map(row); S.at = Date.now(); opts($("mtBrand"), "All brands", "b", S.brand); opts($("mtCat"), "All categories", "k", S.cat); info(); render(); }
+  function load(force) {
+    if (S.busy || (!force && S.rows && Date.now() - S.at < 30 * 6e4)) return Promise.resolve();
+    var d = mainDb(); if (!d) { setTimeout(function () { load(force); }, 800); return Promise.resolve(); }
+    S.busy = true;
+    return d.collection("aikm_admin").doc("metroCatalog").get().then(function (s) {
+      if (!s.exists) { S.msg = "No Metro prices yet. The first sync takes about 15–20 minutes."; render(); return; }
+      var m = s.data(); return unzip(m.gz.toUint8Array()).then(function (a) { use(m, a); });
+    }).catch(function (e) { S.msg = "Could not load Metro prices: " + esc(e.message || e) + ". Press Reload prices to try again."; if (!S.rows) render(); })
+      .then(function () { S.busy = false; });
+  }
+  function csv() {
+    if (!S.rows) return;
+    var q = function (v) { v = String(v == null ? "" : v); if (/^[=+\-@]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };
+    var t = [["Code", "Product", "Brand", "Category", "MRP", "Single price", "Best price", "Off MRP %", "Slab prices", "Stock"]].concat(list().map(function (r) { return [r.c, r.n, r.b, r.k, r.m, r.p, r.best, r.off, r.l.map(function (x) { return x[2] + " (" + rng(x) + ")"; }).join(" | "), r.q]; }));
+    var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + t.map(function (r) { return r.map(q).join(","); }).join("\r\n")], { type: "text/csv" }));
+    a.download = "Metro products " + new Date(Date.now() + 198e5).toISOString().slice(0, 10) + ".csv"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+  }
+  function syncNow() {
+    if (typeof window.aikmGhDispatch !== "function") return void alert("Please reload the console (Ctrl + Shift + R) and try again.");
+    var b = $("mtSync"), old = b.textContent; b.disabled = true; b.textContent = "Starting…";
+    Promise.resolve(window.aikmGhDispatch("metro-sync.yml", {})).then(function () { b.textContent = "Started · press Reload prices in 5 min"; setTimeout(function () { b.disabled = false; b.textContent = old; }, 3e5); })
+      .catch(function (e) { b.disabled = false; b.textContent = old; alert("Could not start the Metro sync: " + (e.message || e)); });
+  }
+  function mount() {
+    var bar = $("mainTabbar"), content = document.querySelector(".app-content"); if (!bar || !content || $("tab-metro")) return;
+    var st = document.createElement("style"); st.id = "aikmMetroCss"; st.textContent = CSS; document.head.appendChild(st);
+    var b = document.createElement("button"); b.className = "tabbtn"; b.dataset.tab = "metro"; b.innerHTML = '<i class="ti ti-building-store tab-ic"></i>Metro Products';
+    var after = bar.querySelector('[data-tab="lotsproducts"]'); after ? after.insertAdjacentElement("afterend", b) : bar.appendChild(b);
+    var sub = document.createElement("div"); sub.className = "subtabbar no-print"; sub.id = "subtab-metro"; sub.style.display = "none"; sub.innerHTML = '<span class="subtab-label">Metro Products</span>'; content.insertBefore(sub, content.firstChild);
+    var p = document.createElement("div"); p.id = "tab-metro"; p.className = "tabpanel";
+    p.innerHTML = '<div class="panel"><div class="mt-bar"><input type="text" id="mtQ" autocomplete="off" placeholder="Search name, brand or item code"><select id="mtBrand" aria-label="Brand"></select><select id="mtCat" aria-label="Category"></select>' +
+      '<select id="mtSort" aria-label="Sort"><option value="">Sort: A to Z</option><option value="off">Highest % off MRP</option><option value="lo">Lowest price</option><option value="hi">Highest price</option><option value="q">Most stock</option></select>' +
+      '<button type="button" class="mt-b" id="mtOth"></button><button type="button" class="mt-b" data-v="cards">Cards</button><button type="button" class="mt-b" data-v="table">Table</button><span class="mt-count" id="mtCount"></span></div>' +
+      '<div class="mt-bar"><span class="mt-m" id="mtInfo"></span><span style="flex:1"></span><button type="button" class="mt-b" id="mtReload">Reload prices</button><button type="button" class="mt-b" id="mtSync">Sync Metro now</button><button type="button" class="mt-b gold" id="mtCsv">Export Excel (CSV)</button></div>' +
+      '<div class="mt-k" id="mtK"></div><div id="mtList"></div></div>';
+    content.appendChild(p);
+    b.addEventListener("click", function () {
+      document.querySelectorAll(".tabbtn").forEach(function (x) { x.classList.remove("active"); }); document.querySelectorAll(".tabpanel").forEach(function (x) { x.classList.remove("active"); });
+      document.querySelectorAll(".subtabbar").forEach(function (x) { x.style.display = "none"; });
+      b.classList.add("active"); p.classList.add("active"); sub.style.display = "flex";
+      try { document.body.classList.remove("sidebar-open"); $("appSidebarBackdrop").classList.remove("show"); } catch (e) {}
+      render(); load(false);
+    });
+    var d; $("mtQ").addEventListener("input", function () { clearTimeout(d); d = setTimeout(function () { S.q = $("mtQ").value; render(); }, 180); });
+    [["mtBrand", "brand"], ["mtCat", "cat"], ["mtSort", "sort"]].forEach(function (x) { $(x[0]).addEventListener("change", function () { S[x[1]] = this.value; render(); }); });
+    $("mtOth").addEventListener("click", function () { S.oth = !S.oth; opts($("mtBrand"), "All brands", "b", S.brand); opts($("mtCat"), "All categories", "k", S.cat); render(); });
+    $("mtReload").addEventListener("click", function () { load(true); }); $("mtSync").addEventListener("click", syncNow); $("mtCsv").addEventListener("click", csv);
+    p.addEventListener("click", function (e) {
+      var t = e.target.closest("[data-f],[data-v],[data-more]"); if (!t) return;
+      if (t.dataset.f) { S.f = S.f === t.dataset.f ? "" : t.dataset.f; render(); }
+      else if (t.dataset.v) { S.view = t.dataset.v; try { localStorage.setItem("aikm_metro_view", S.view); } catch (x) {} render(); }
+      else { S.shown += PAGE; render(true); }
+    });
+    if (/[?&]tab=metro\b/.test(location.search) && !window.__aikmMetroPreview) setTimeout(function () { b.click(); }, 300);
+  }
+  window.__aikmMetroUse = function (meta, arr) { use(meta, arr); S.at = Date.now() + 9e8; }; // preview / test only
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount); else mount();
+})();
