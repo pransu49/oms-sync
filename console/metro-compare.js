@@ -111,9 +111,19 @@
     var ok = a.filter(function (x) { return x[1] != null && (x[2] == null || Number(x[2]) >= need(x)); }), low = ok.length ? Math.min.apply(null, ok.map(function (x) { return x[1]; })) : null, others = ok.filter(function (x) { return x[1] > low + .1; });
     return { a: a, low: low, win: low == null ? [] : ok.filter(function (x) { return x[1] <= low + .1; }).map(function (x) { return x[0]; }), save: others.length ? Math.min.apply(null, others.map(function (x) { return x[1]; })) - low : 0, code: code, name: g && g.name };
   }
+  // Metro gives barcodes since 23 Dec 2026: the LOTS product with the same barcode comes first. Pack count or MRP (over 10%) different = "Check these".
+  var bars = null, barsN = -1;
+  function byBarcode(r, x) {
+    if (!r.ea || !r.ea.length) return x;
+    if (!bars || barsN !== lotsN) { bars = {}; barsN = lotsN; lotsList().forEach(function (p) { var b = String(p.barcode || "").replace(/^0+/, ""); if (b.length >= 8) (bars[b] = bars[b] || []).push(p); }); }
+    var hit = []; r.ea.forEach(function (e) { (bars[e.replace(/^0+/, "")] || []).forEach(function (p) { if (hit.indexOf(p) < 0) hit.push(p); }); }); if (!hit.length) return x;
+    var ids = hit.map(function (p) { return key(p.code); }), p = hit[0], dm = p.mrp && r.m ? Math.abs(p.mrp - r.m) / Math.max(p.mrp, r.m) : 1;
+    var za = size(r.n), zb = size(p.name), zOk = za.n === zb.n && (za.u !== zb.u || !za.t || !zb.t || Math.abs(za.t - zb.t) / Math.max(za.t, zb.t) <= .1); // barcode reused for a pack or another size = a person checks
+    return { list: hit.map(function (p) { return { l: key(p.code), s: 1, clash: 0, dm: dm, pk: false, bar: 1 }; }).concat(x.list.filter(function (y) { return ids.indexOf(y.l) < 0; })).slice(0, 3), strong: hit.length === 1 && dm <= .1 && zOk, bar: 1 };
+  }
   function suggest() { fresh(); if (!M || !M.S.rows || !map || !lotsN || lotsN < 1) return null;
     if (sugg) return sugg; var f = buildMatcher(lotsList()), o = {};
-    M.S.rows.forEach(function (r) { if (!(r.q > 0)) return; var x = f(r); if (x.list.length) o[r.c] = x; }); return (sugg = o); }
+    M.S.rows.forEach(function (r) { if (!(r.q > 0)) return; var x = byBarcode(r, f(r)); if (x.list.length) o[r.c] = x; }); return (sugg = o); }
   function queue(kind) {
     var s = suggest() || {}; return M.S.rows.filter(function (r) {
       if (kind === "done") return !!map[r.c]; if (map[r.c] || !s[r.c]) return false;
@@ -176,7 +186,8 @@
   function lp(code) { return lots[key(code)] || { code: code, name: "LOTS " + code, slabs: [] }; }
   function im(u) { return '<span class="im">' + (u ? '<img loading="lazy" src="' + esc(u) + '" alt="" onerror="this.remove()">' : "No photo") + "</span>"; }
   function mP(r) { var u = r.g ? (/^https?:/.test(r.g) ? r.g : M.S.meta.img + r.g) : ""; return '<div class="p">' + im(/comingsoon/i.test(u) ? "" : u) + '<div><div class="nm"><a class="lots-go" href="https://www.metrorrl.com/product/' + encodeURIComponent(r.s) + '" target="_blank" rel="noopener" title="Open on Metro">' + esc(r.n) + '</a></div><div class="sm">MRP ' + inr(r.m) + " · Metro " + inr(mPr(r).p) + "</div></div></div>"; }
-  function lP(code, r) { var p = lp(code), d = p.mrp && r.m && Math.abs(p.mrp - r.m) > 1; return im(p.img) + '<div><div class="nm" data-lots="' + esc(p.code) + '">' + esc(p.name) + '</div><div class="sm">' + (d ? "<em>MRP " + inr(p.mrp) + "</em>" : "MRP " + inr(p.mrp)) + " · LOTS-GN " + inr(lotsAt(p)) + (l62[key(code)] ? " · LOTS-62 " + inr(lotsAt(l62[key(code)])) : "") + " · " + esc(p.code) + "</div></div>"; }
+  function lP(code, r) { var p = lp(code), d = p.mrp && r.m && Math.abs(p.mrp - r.m) > 1; return im(p.img) + '<div><div class="nm" data-lots="' + esc(p.code) + '">' + esc(p.name) + '</div><div class="sm">' + (d ? "<em>MRP " + inr(p.mrp) + "</em>" : "MRP " + inr(p.mrp)) + " · LOTS-GN " + inr(lotsAt(p)) + (l62[key(code)] ? " · LOTS-62 " + inr(lotsAt(l62[key(code)])) : "") + " · " + esc(p.code) + (sameBar(p, r) ? ' · <b style="color:var(--x-green);font-weight:600">Same barcode</b>' : "") + "</div></div>"; }
+  function sameBar(p, r) { var b = String(p.barcode || "").replace(/^0+/, ""); return b.length >= 8 && (r.ea || []).some(function (e) { return e.replace(/^0+/, "") === b; }); }
   function box() { var b = $("mcBg"); if (b) return b; b = document.createElement("div"); b.id = "mcBg"; b.innerHTML = '<div id="mcBox" role="dialog" aria-label="Match Metro with LOTS"><div class="h"><b>Match Metro with LOTS</b><span id="mcS"></span><button type="button" class="bt" data-a="x">Close</button></div><div class="t" id="mcT"></div><div id="mcL"></div><div class="f" id="mcB"></div></div>'; document.body.appendChild(b);
     b.addEventListener("click", onClick); b.addEventListener("change", onChange); document.addEventListener("keydown", onKey); if (window.aikmLotsLinks) new MutationObserver(window.aikmLotsLinks.soon).observe($("mcL"), { childList: true, subtree: true }); return b; }
   function onKey(e) { if (e.key === "Escape" && $("mcBg")) close(); }
@@ -194,7 +205,7 @@
     if (W.hand) return drawHand();
     if (!lotsN || lotsN < 1) { $("mcL").innerHTML = '<div class="em">LOTS products are still loading. Close this and try again in a few seconds.</div>'; return; }
     var a = rowsNow(), v = a.slice(0, W.shown), s = sugg || {};
-    $("mcS").textContent = W.kind === "strong" ? "Same brand, size and MRP. Check the pictures, tick, then approve." : W.kind === "maybe" ? "Size is the same, but the name, pack or MRP differs. Pick the right one." : "These are compared on the cards.";
+    $("mcS").textContent = W.kind === "strong" ? "Same barcode, or same brand, size and MRP. Check the pictures, tick, then approve." : W.kind === "maybe" ? "Size is the same, but the name, pack or MRP differs. Pick the right one." : "These are compared on the cards.";
     $("mcL").innerHTML = !a.length ? '<div class="em">' + (W.q ? "Nothing matches your search." : W.kind === "done" ? "Nothing approved yet. Start with “Same product”." : "All done here.") + "</div>" :
       '<div class="r hd"><span></span><span>Metro</span><span>LOTS</span><span></span></div>' + v.map(function (r) {
         var c = esc(r.c);

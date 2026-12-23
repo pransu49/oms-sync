@@ -1059,3 +1059,8 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   never build it from the name. `lots-price-sync/sync.js` saves main `aikm_admin/lotsLinks` {gz JSON {code: slug}} on every full run, kept OUT of
   lotsCatalog (egress). No slug = LOTS search by name. A few LOTS pages answer "not found" when signed out of LOTS.
   Firebase: 1 read (~100 KB) per console visit when one of those screens opens, 2 writes/day.
+- **Metro details: GST, HSN, barcode** (owner 23 Dec 2026, "fetch more product details like GST percentage"): `details()` in metro-sync.js takes them from the
+  SAME product list (`_custom_json.tax.igst/cess/hsn`, `external_ids.EANs`, attributes pack-size / shelf-life / food-type, country) - 0 extra Metro calls or
+  Firebase ops, page record ~+90 KB. New products get them on the daily FULL run. metroCatalog row [14..21] = gst, cess, hsn, barcodes "a,b", pack, shelf
+  months, v|n, country. metro-tab.js: card block, table columns, GST filter, search by barcode / HSN, CSV. metro-compare.js `byBarcode()`: LOTS product
+  with the same barcode is suggested first (strong only when pack count, size and MRP agree); still saved only after a person approves.
