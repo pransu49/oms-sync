@@ -73,9 +73,29 @@ async function readList(p, tab) {
   await p.goto(BASE + tab, { waitUntil: 'domcontentloaded' });
   await p.getByText(/Product Details/i).first().waitFor({ timeout: 45000 }).catch(() => {});
   await p.waitForTimeout(4000); await closePopups(p);
-  for (let i = 0; i < 8; i++) { await p.mouse.wheel(0, 4000); await p.waitForTimeout(700); }
   const total = await p.locator('body').innerText().then(t => { const m = t.match(new RegExp((tab === 'pending' ? 'Pending' : 'Ready to Ship') + '\\s*\\((\\d+)\\)', 'i')); return m ? +m[1] : null; }).catch(() => null);
-  const raw = await p.$$eval('tr', trs => trs.filter(tr => /Order ID:/.test(tr.innerText)).map(tr => [...tr.querySelectorAll('td')].map(td => td.innerText.trim())));
+  const grab = () => p.$$eval('tr', trs => trs.filter(tr => /Order ID:/.test(tr.innerText)).map(tr => [...tr.querySelectorAll('td')].map(td => td.innerText.trim())));
+  const seen = new Map(), add = (rs) => { let n = 0; for (const c of rs) { const k = (c.join('\n').match(/Order ID:\s*(\d+)/) || [])[1]; if (k && !seen.has(k)) { seen.set(k, c); n++; } } return n; };
+  // ALL orders (owner 23 Dec 2026, "read all orders"): Meesho loads more rows while you scroll and/or has page buttons.
+  for (let pg = 0; pg < 40; pg++) {
+    let still = 0;
+    for (let i = 0; i < 25 && still < 3; i++) {      // scroll the LAST row into view until no new rows come
+      still = add(await grab()) ? 0 : still + 1;
+      if (total && seen.size >= total) break;
+      await p.locator('tr').filter({ hasText: /Order ID:/ }).last().scrollIntoViewIfNeeded().catch(() => {});
+      await p.mouse.wheel(0, 3000); await p.waitForTimeout(900);
+    }
+    if (total && seen.size >= total) break;
+    // next page (MUI "Go to next page" / aria-label next / "Next"); stop when missing or disabled
+    const nx = p.locator('button[aria-label*="next" i], [role=button][aria-label*="next" i], button:has-text("Next")').first();
+    if (!(await nx.count()) || await nx.isDisabled().catch(() => true)) {
+      console.log('PAGER:', (await p.locator('[class*=agination], nav[aria-label*=agination]').allInnerTexts().catch(() => [])).join(' | ').slice(0, 300) || 'none found');
+      break;
+    }
+    const before = seen.size; await nx.click().catch(() => {}); await p.waitForTimeout(3500); await closePopups(p);
+    add(await grab()); if (seen.size === before) break;
+  }
+  const raw = [...seen.values()];
   const out = raw.map(c => {
     const all = c.join('\n'), oid = (all.match(/Order ID:\s*(\d+)/) || [])[1] || '';
     const pc = c.find(x => /Order ID:/.test(x)) || '', prod = pc.split(/\n?Order ID:/)[0].trim();
