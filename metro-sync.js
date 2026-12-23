@@ -44,6 +44,22 @@ async function open() {
 }
 const listPath = (page, size) => `/api/service/application/catalog/v1.0/products/?page_size=${size}&page_no=${page}&page_type=number&f=${encodeURIComponent('is_available:true')}`;
 
+// GST, HSN, barcode ... come inside the same product list (owner 23 Dec 2026) - no extra calls
+const DET = ['gt', 'cs', 'hs', 'ea', 'pk', 'sh', 'fd', 'co'];
+function details(i) {
+  const c = i._custom_json || {}, t = c.tax || {}, a = i.attributes || {}, e = (c.external_ids || {}).EANs || {};
+  const ean = [...new Set([e.primary, ...(e.values || [])].map((x) => String(x || '').trim()).filter((x) => /^\d{8,14}$/.test(x)))].slice(0, 4);
+  const months = Number(a['shelf-life-in-months']), food = String(a['food-type'] || '').toLowerCase();
+  const pct = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+  return {
+    gt: pct(t.igst), cs: pct(t.cess) || 0, hs: String(t.hsn || c.hsnCode || '').trim(), ea: ean.join(','),
+    pk: String(a['pack-size'] || '').trim().slice(0, 24), sh: months >= 0.5 ? Math.round(months) || 1 : 0,          // 0.03 months = not filled in by Metro
+    fd: /non.?veg|red.?dot|brown.?dot/.test(food) ? 'n' : /veg|green.?dot/.test(food) ? 'v' : '',
+    co: String(i.country_of_origin || '').trim().slice(0, 24),
+  };
+}
+const detOf = (x) => { const o = {}; DET.forEach((k) => { if (x[k] !== undefined) o[k] = x[k]; }); return o; };
+
 async function listAll() {
   const out = new Map();
   for (let p = 1; p < 400; p++) {
@@ -51,7 +67,7 @@ async function listAll() {
     if (!Array.isArray(j.items)) throw new Error('Metro website changed: no product list');
     for (const i of j.items) {
       if (out.has(i.uid)) continue;
-      out.set(i.uid, { u: i.uid, s: i.slug, z: (i.sizes || [])[0] || 'OS', c: String(i.item_code || i.uid), n: i.name || '', b: (i.brand || {}).name || '', k: ((i.categories || [])[0] || {}).name || 'Others', g: ((i.medias || [])[0] || {}).url || '' });
+      out.set(i.uid, { u: i.uid, s: i.slug, z: (i.sizes || [])[0] || 'OS', c: String(i.item_code || i.uid), n: i.name || '', b: (i.brand || {}).name || '', k: ((i.categories || [])[0] || {}).name || 'Others', g: ((i.medias || [])[0] || {}).url || '', ...details(i) });
     }
     if (p % 25 === 0) log(`  list page ${p}: ${out.size} of ${j.page.item_total}`);
     if (!j.page || !j.page.has_next) break;
@@ -105,11 +121,11 @@ function merge(old, base, pr, sl, now) {
   const prev = new Map(old.map((x) => [x.u, x])), out = [];
   for (const x of base) {
     const o = prev.get(x.u), v = pr.get(x.u);
-    if (v === undefined) { if (o) out.push(o); continue; }                      // no clear answer: keep what we had
+    if (v === undefined) { if (o) out.push({ ...o, ...detOf(x) }); continue; }                      // no clear answer: keep what we had
     if (v === null) {
       if (!o) continue;
       const oos = o.o || now;
-      if (now - oos < KEEP_OOS_DAYS * 864e5) out.push({ ...o, q: 0, o: oos });
+      if (now - oos < KEEP_OOS_DAYS * 864e5) out.push({ ...o, ...detOf(x), q: 0, o: oos });
       continue;
     }
     const n = { ...x, m: v.m, p: v.p, q: v.q, l: sl.get(x.u) || null, f: o ? o.f : now };
@@ -149,8 +165,9 @@ async function main() {
   if (!old.length) rows.forEach((x) => { x.f = 0; });
   // page copy: no web address parts, no robot fields
   const G = 'https://cdn.jiomartpartner.in/v2/jiomart-partner/jmp-pr/wrkr/products/pictures/item/free/original/';
-  const page = rows.map((x) => [x.c, x.n, x.b, x.k, x.m, x.p, x.q, x.l, x.g.startsWith(G) ? x.g.slice(G.length) : x.g, x.s, x.w || 0, x.t || 0, x.f || 0, x.o || 0]);
+  const page = rows.map((x) => [x.c, x.n, x.b, x.k, x.m, x.p, x.q, x.l, x.g.startsWith(G) ? x.g.slice(G.length) : x.g, x.s, x.w || 0, x.t || 0, x.f || 0, x.o || 0, x.gt === undefined ? null : x.gt, x.cs || 0, x.hs || '', x.ea || '', x.pk || '', x.sh || 0, x.fd || '', x.co || '']);
   const gzP = zlib.gzipSync(JSON.stringify(page), { level: 9 }), gzS = zlib.gzipSync(JSON.stringify(rows), { level: 9 });
+  log(`Details: GST ${rows.filter((x) => x.gt != null).length}, HSN ${rows.filter((x) => x.hs).length}, barcode ${rows.filter((x) => x.ea).length} of ${rows.length}`);
   log(`${rows.length} products, ${sl.size} with slabs, ${rows.filter((x) => x.t === now).length} price changes, page record ${Math.round(gzP.length / 1024)} KB, robot record ${Math.round(gzS.length / 1024)} KB`);
   if (Math.max(gzP.length, gzS.length) > 1000000) throw new Error('Metro list is too large for one Firebase record');
   if (dry) { log('DRY run - nothing saved'); return; }
@@ -158,5 +175,5 @@ async function main() {
   await col.doc('metroState').set({ gz: gzS, store: STORE, fullAt: full ? now : st.fullAt || 0, at: now });
   log('Saved to aikm_admin/metroCatalog');
 }
-module.exports = { merge, best };
+module.exports = { merge, best, details };
 if (require.main === module) main().then(() => process.exit(0)).catch((e) => { console.error('FAILED:', e.message); process.exit(1); });
