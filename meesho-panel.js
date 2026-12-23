@@ -91,11 +91,11 @@ async function readList(p, tab) {
   // ALL orders (owner 23 Dec 2026, "read all orders"): Meesho loads more rows while you scroll and/or has page buttons.
   for (let pg = 0; pg < 40; pg++) {
     let still = 0;
-    for (let i = 0; i < 25 && still < 3; i++) {      // scroll the LAST row into view until no new rows come
+    for (let i = 0; i < 40 && still < 5; i++) {     // 5 empty rounds (Vishal 23 Dec: stopped at 19 of 21 after 3)      // scroll the LAST row into view until no new rows come
       still = add(await grab()) ? 0 : still + 1;
       if (total && seen.size >= total) break;
       await p.locator('tr').filter({ hasText: /Order ID:/ }).last().scrollIntoViewIfNeeded().catch(() => {});
-      await p.mouse.wheel(0, 3000); await p.waitForTimeout(900);
+      await p.mouse.wheel(0, 3000); await p.waitForTimeout(1500);
     }
     if (total && seen.size >= total) break;
     // next page (MUI "Go to next page" / aria-label next / "Next"); stop when missing or disabled
