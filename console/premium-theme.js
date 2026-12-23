@@ -244,8 +244,73 @@
     if (tg && tg.parentNode) tg.parentNode.insertBefore(w, tg); else h.appendChild(w);
     return true;
   }
+  /* ===== AUTO-HIDE SIDE MENU (owner 23 Dec 2026, "make side menu hidden when not in use") =====
+     The menu slides out of sight; the page uses the full width. It slides back in when the mouse touches the LEFT EDGE of the
+     screen or the small navy tab on the left edge is clicked, and hides again 0.4 s after the mouse leaves it / a menu item is clicked.
+     Pin icon in the menu = keep it open (localStorage aikm_menu_pin = 1, shared by the console + Amazon page). Desktop only (> 900 px). 0 Firebase. */
+  function autoHide(o) {   // o = {on: () => bool, side: css sel, main: css sel, pre: css prefix, pinAt: () => element to put the pin in, pinTop: px}
+    if (window.__aikmAH) return; window.__aikmAH = 1;
+    var R = document.documentElement, PK = "aikm_menu_pin", t = 0;
+    var pinned = function () { try { return localStorage.getItem(PK) === "1"; } catch (e) { return false; } };
+    var A = o.pre.replace(/^html/, "html.aikm-ah"), S = A + " " + o.side, M = A + " " + o.main;
+    var st = document.createElement("style"); st.id = "aikmAhCss";
+    st.textContent = "@media (min-width:901px){" +
+      S + "{transform:translateX(-104%)!important;transition:transform .22s ease,box-shadow .22s ease!important;box-shadow:none!important;will-change:transform}" +
+      o.pre.replace(/^html/, "html.aikm-ah.aikm-ah-open") + " " + o.side + "{transform:none!important;box-shadow:18px 0 50px rgba(8,16,32,.38)!important}" +
+      M + "{margin-left:0!important;width:100%!important;max-width:100%!important;transition:none!important}" +
+      "html.aikm-ah #aikmEdge{display:block}" +
+      "html.aikm-ah #aikmMenuBtn{display:inline-flex}html.aikm-ah.aikm-ah-open #aikmMenuBtn{opacity:0;pointer-events:none}}" +
+      "#aikmEdge{display:none;position:fixed;left:0;top:0;bottom:0;width:10px;z-index:2147483000;background:transparent}" +
+      "#aikmMenuBtn{all:unset;display:none;position:fixed;left:0;top:50%;margin-top:-36px;z-index:2147483001;width:16px;height:72px;border-radius:0 11px 11px 0;cursor:pointer;" +
+        "align-items:center;justify-content:center;background:#0F1E35;box-shadow:0 6px 18px rgba(15,30,53,.28),inset -1px 0 0 rgba(201,162,75,.5);transition:opacity .15s,width .15s}" +
+      "#aikmMenuBtn:hover{width:22px}#aikmMenuBtn svg{width:12px;height:12px;stroke:#E7C866;stroke-width:2.6;fill:none;stroke-linecap:round;stroke-linejoin:round}" +
+      "html body #aikmPin#aikmPin{all:unset!important;position:absolute!important;right:12px!important;top:" + (o.pinTop || 24) + "px!important;z-index:5!important;cursor:pointer!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;width:28px!important;height:28px!important;border-radius:8px!important;color:rgba(255,255,255,.5)!important;background:transparent!important;box-shadow:none!important;border:0!important}" +
+      "html body #aikmPin#aikmPin:hover{background:rgba(255,255,255,.09)!important;color:#fff!important}html body #aikmPin#aikmPin.on{color:#E7C866!important;background:rgba(231,200,102,.15)!important}" +
+      "html body #aikmPin#aikmPin svg{width:15px;height:15px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}" +
+      "@media (max-width:900px){html body #aikmPin#aikmPin{display:none!important}}";
+    document.head.appendChild(st);
+    var edge = document.createElement("div"); edge.id = "aikmEdge"; document.body.appendChild(edge);
+    var btn = document.createElement("button"); btn.type = "button"; btn.id = "aikmMenuBtn"; btn.title = "Open menu";
+    btn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>'; document.body.appendChild(btn);
+    var PIN = '<svg viewBox="0 0 24 24"><path d="M9 4h6l-1 6 3 3H7l3-3z"/><path d="M12 13v7"/></svg>';
+    function open() { clearTimeout(t); R.classList.add("aikm-ah-open"); }
+    function close(ms) { clearTimeout(t); t = setTimeout(function () { R.classList.remove("aikm-ah-open"); }, ms == null ? 400 : ms); }
+    function sync() {
+      var on = o.on() && !pinned() && window.innerWidth > 900;
+      R.classList.toggle("aikm-ah", on); if (!on) R.classList.remove("aikm-ah-open");
+      if (st.parentNode !== document.head || document.head.lastElementChild !== st) document.head.appendChild(st);
+      var side = document.querySelector(o.side), at = side && o.pinAt(side);
+      if (at) {
+        var p = document.getElementById("aikmPin");
+        if (!p) { p = document.createElement("button"); p.type = "button"; p.id = "aikmPin"; p.innerHTML = PIN;
+          p.onclick = function (e) { e.stopPropagation(); try { localStorage.setItem(PK, pinned() ? "0" : "1"); } catch (x) {} sync(); }; }
+        if (p.parentNode !== at) at.appendChild(p);
+        p.classList.toggle("on", pinned());
+        p.title = pinned() ? "Menu stays open - click to auto-hide it" : "Keep the menu open";
+      }
+    }
+    edge.addEventListener("mouseenter", function () { if (R.classList.contains("aikm-ah")) open(); });
+    btn.addEventListener("click", function () { R.classList.contains("aikm-ah-open") ? close(0) : open(); });
+    document.addEventListener("mouseover", function (e) {
+      if (!R.classList.contains("aikm-ah-open")) return;
+      var side = document.querySelector(o.side);
+      if (side && (side.contains(e.target) || e.target === edge || e.target === btn)) open(); else close();
+    }, true);
+    document.addEventListener("click", function (e) {
+      if (!R.classList.contains("aikm-ah-open")) return;
+      var side = document.querySelector(o.side); if (!side) return;
+      if (!side.contains(e.target) && e.target !== btn && !btn.contains(e.target)) { close(0); return; }
+      var it = e.target.closest && e.target.closest(".tabbtn, .rtabbtn, .smn-p > button");   // a page / view picked: hide again
+      if (it && side.contains(it)) close(250);
+    }, true);
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") close(0); });
+    window.addEventListener("resize", sync);
+    sync(); var k = 0; (function loop() { try { sync(); } catch (e) {} setTimeout(loop, ++k < 30 ? 600 : 3000); })();
+  }
   function start() {
-    if (on) apply();
+    if (on) { apply();
+      autoHide({ on: function () { return root.classList.contains("aikm-prem"); }, side: ".app-shell > .app-sidebar", main: ".app-shell > .app-main",
+        pre: "html#aikm.aikm-prem body", pinAt: function (sd) { return sd; }, pinTop: 26 }); }
     var n = 0, t = setInterval(function () { if (headSwitch() || ++n > 60) clearInterval(t); }, 500); headSwitch();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();

@@ -1010,6 +1010,11 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   Page: views (incl. "You don't sell, LOTS has stock"), sort, all sellers per product,
   Excel (ASINs + All sellers), copy, "Send to Add ASIN". Firebase: a run ~30 reads + ~60-150 writes (SP-API project), pricing chunks cached between runs; page 1 read
   per open, 1 + parts per list, 1 per 8 s while a run is watched.
+- **Auto-hide side menu** (owner 23 Dec 2026, "make side menu hidden when not in use"): function `autoHide()` (same code in `premium-theme.js` for the
+  console New view and in `side-menu.js` for the Amazon page). Desktop (> 900 px): the menu slides out, the page uses the full width; it slides in when
+  the mouse touches the left screen edge (#aikmEdge, 10 px) or the small navy tab on the left edge (#aikmMenuBtn) is clicked, hides 0.4 s after the mouse
+  leaves / a menu item is clicked / Esc. Pin icon top-right of the menu (#aikmPin) = keep it open (localStorage `aikm_menu_pin` = 1, shared by both pages).
+  Classes on <html>: `aikm-ah` (auto-hide on), `aikm-ah-open`. Design only, 0 Firebase.
 - **Console menu groups** (owner 23 Dec 2026, "Metro sitting under Files, should be in Stock"): premium-theme.js GROUPS lists tab ids per group
   (Stock = lotsproducts, metro, omsorders); `placeLate()` + a MutationObserver move tabs that other files add AFTER the grouping into their group.
   New tab -> add its data-tab id to GROUPS.
