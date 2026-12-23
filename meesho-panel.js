@@ -68,11 +68,12 @@ const LIMIT = +(process.env.LIMIT || 0);   // 0 = all
 let BASE = 'https://supplier.meesho.com/panel/v3/new/fulfillment/1njbs/orders/';
 function setBase(u) { const m = String(u).match(/\/panel\/v3\/new\/[a-z-]+\/([a-z0-9]+)\//i); if (m) BASE = 'https://supplier.meesho.com/panel/v3/new/fulfillment/' + m[1] + '/orders/'; console.log('SUPPLIER CODE:', m ? m[1] : '(not found, using default)'); }
 const ORDERS = (process.env.ORDERS || '').split(/[\s,]+/).map(x => x.trim()).filter(Boolean);
-async function loadAllRows(p) {  // Meesho loads more rows while you scroll
-  let last = -1;
-  for (let i = 0; i < 40; i++) {
-    const n = await (await rows(p)).count(); if (n === last && i > 2) break; last = n;
-    await (await rows(p)).last().scrollIntoViewIfNeeded().catch(() => {}); await p.mouse.wheel(0, 3000); await p.waitForTimeout(900);
+async function loadAllRows(p, want) {  // Meesho loads more rows while you scroll (23 Dec 2026: stopped at 15 of 20 after 3 quick rounds)
+  let last = -1, still = 0;
+  for (let i = 0; i < 60 && still < 5; i++) {
+    const n = await (await rows(p)).count(); still = n === last ? still + 1 : 0; last = n;
+    if (want && want.size) { const txt = await p.locator('body').innerText().catch(() => ''); if ([...want].every(o => txt.includes(o))) break; }
+    await (await rows(p)).last().scrollIntoViewIfNeeded().catch(() => {}); await p.mouse.wheel(0, 3000); await p.waitForTimeout(1500);
   }
   return last;
 }
@@ -150,7 +151,7 @@ async function processOrders(p, ctx) {
   await p.getByText(/Product Details/i).first().waitFor({ timeout: 45000 }).catch(() => {});
   await p.waitForTimeout(5000); await closePopups(p);
   const want = new Set(done.accepted.concat(ORDERS));
-  await loadAllRows(p);
+  await loadAllRows(p, MODE === 'labels' ? new Set(ORDERS) : null);
   const all = await rows(p); const cnt = await all.count();
   console.log('READY TO SHIP ROWS:', cnt);
   for (let i = 0; i < cnt; i++) {
@@ -197,6 +198,10 @@ async function processOrders(p, ctx) {
       console.log('LABEL OK via', got, fs.statSync(f).size, 'bytes');
       done.labels.push({ oid, prod, f });
     } catch (e) { console.log('LABEL FAILED', oid, e.message.split('\n')[0]); done.failed.push(oid); await snap(p, 'label-fail-' + oid); await closePopups(p); }
+  }
+  if (MODE === 'labels') {   // asked for but not on the Ready to ship list -> say so (23 Dec 2026 a run ended with 0 labels and no reason)
+    const got = new Set(done.labels.map(x => x.oid).concat(done.failed));
+    for (const o of ORDERS) if (!got.has(o)) { console.log('NOT FOUND in Ready to ship:', o); done.failed.push(o); }
   }
   console.log('RESULT:', JSON.stringify({ accepted: done.accepted, labels: done.labels.map(x => x.oid), failed: done.failed }));
   const day = new Date(Date.now() + 19800000).toISOString().slice(0, 10);
