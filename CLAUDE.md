@@ -789,6 +789,10 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   select which one to print"): Upload (several at once) -> shrunk to max 1600 px JPEG < 900 KB -> main `aikm_admin/insertCard_<id>` {b data URL} +
   index `aikm_admin/insertCards` {c: JSON [{id,n,x,y,w,f,nm,r,at}]} (shared by every computer; browser Cache Storage `aikm-ic` keeps images).
   Name spot per card: click on the preview (x centre %, y bottom %), size f = % of card width, switch nm; uploads start with the name OFF.
+  NAME DRAWN INTO THE PICTURE (owner 23 Dec 2026, "name printing not aligned, fix permanently"): renderCard() draws card + name on ONE canvas
+  at the exact BASELINE (y = baseline %), font = Kalam 700 woff2 from jsDelivr @fontsource loaded via FontFace BEFORE drawing; preview and print use
+  the same picture (print = PNG blob, no HTML text, no web font in the print window). Built-in card spot measured on the PNG: dashes x 479-860, line
+  y 1435 of 1536 -> x 65.4, y 93.0, w 36, f 4.3. Index rows carry v 2; a saved "default" spot without v 2 (old box rule) is ignored. Never go back to HTML text over the card.
   Firebase: 1 read per pop-up open + 1 per image not cached; 2 writes per upload, 1 per spot change, 2 per delete.
 - **Speed fixes** (owner 9 Dec 2026, "tool lagging / slow - robot adding, mapping"). Measured first:
   PAGE: Sasta Store's snapshot = ~19 MB in ~96 pieces; the Firebase library (multi-tab persistence shared by ALL open tool tabs, "Failed to obtain

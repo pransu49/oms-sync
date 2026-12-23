@@ -17,7 +17,7 @@
   var IMG = "https://raw.githubusercontent.com/pransu49/oms-sync/main/console/assets/insert-card.png";
   var IMG2 = "https://cdn.jsdelivr.net/gh/pransu49/oms-sync@main/console/assets/insert-card.png";
   var PID = "aikm--order-file", LS = "aikm_packers", LSP = "aikm_ic_pick";
-  var DEF = { id: "default", n: "Thank You card", x: 65.25, y: 92.9, w: 37.5, f: 4.3, nm: 1, r: 1.5, builtIn: true };
+  var DEF = { id: "default", n: "Thank You card", x: 65.4, y: 93.0, w: 36, f: 4.3, nm: 1, r: 1.5, v: 2, builtIn: true };
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
   var names = function () { try { return JSON.parse(localStorage.getItem(LS) || "[]"); } catch (e) { return []; } };
   var saveName = function (n) { try { var a = names().filter(function (x) { return x.toLowerCase() !== n.toLowerCase(); }); a.unshift(n); localStorage.setItem(LS, JSON.stringify(a.slice(0, 20))); } catch (e) {} };
@@ -45,12 +45,12 @@
   async function loadIndex() {
     var d = await getDoc("insertCards"), list = [];
     try { list = d && d.c ? JSON.parse(d.c) : []; } catch (e) { list = []; }
-    var defOv = list.filter(function (c) { return c.id === "default"; })[0];
+    var defOv = list.filter(function (c) { return c.id === "default" && c.v === 2; })[0];   // older spots used the old (box) rule - ignored
     CARDS = [Object.assign({}, DEF, defOv || {}, { builtIn: true, n: DEF.n })].concat(list.filter(function (c) { return c.id !== "default"; }));
     IDX_LOADED = true;
   }
   async function saveIndex() {
-    var out = CARDS.map(function (c) { return { id: c.id, n: c.n, x: c.x, y: c.y, w: c.w, f: c.f, nm: c.nm, r: c.r, at: c.at || 0 }; });
+    var out = CARDS.map(function (c) { return { id: c.id, n: c.n, x: c.x, y: c.y, w: c.w, f: c.f, nm: c.nm, r: c.r, v: 2, at: c.at || 0 }; });
     await setDoc("insertCards", { c: JSON.stringify(out), at: Date.now() });
   }
   async function srcOf(c) {
@@ -120,13 +120,50 @@
   document.head.appendChild(css);
   var font = document.createElement("link"); font.rel = "stylesheet"; font.href = "https://fonts.googleapis.com/css2?family=Kalam:wght@700&display=swap"; document.head.appendChild(font);
 
-  /* name box: centre x %, bottom y %, width w %, font f % of card width */
-  function placeName(el, c, cardW, unit) {
-    el.style.left = (c.x - c.w / 2) + "%"; el.style.width = c.w + "%";
-    el.style.bottom = (100 - c.y) + "%"; el.style.top = "auto";
-    el.style.fontSize = (cardW * c.f / 100) + unit;
+  /* NAME IS DRAWN INTO THE PICTURE (owner 23 Dec 2026, "name printing not aligned, fix it permanently"):
+     before, the name was HTML text laid over the card - its position depended on the font's line box and on whether the
+     handwriting font had loaded in the print window, so it printed above / beside the dotted line. Now ONE canvas draws the
+     card + the name on its exact BASELINE (y = baseline % of card height, x = centre %, w = max width %, f = size % of width),
+     with the font file loaded first. Preview and print use the same picture, so what you see is what prints. */
+  var FONT = "AikmKalam", FONT_P = null;
+  function fontReady() {
+    if (FONT_P) return FONT_P;
+    FONT_P = new Promise(function (ok) {
+      try {
+        var ff = new FontFace(FONT, "url(https://cdn.jsdelivr.net/npm/@fontsource/kalam@5/files/kalam-latin-700-normal.woff2) format('woff2')", { weight: "700" });
+        var t = setTimeout(ok, 6000);
+        ff.load().then(function (f) { document.fonts.add(f); clearTimeout(t); ok(); }, function () { clearTimeout(t); ok(); });
+      } catch (e) { ok(); }
+    });
+    return FONT_P;
   }
-  function shrinkFit(el) { var f = parseFloat(el.style.fontSize), t = 0, u = el.style.fontSize.replace(/[\d.]/g, ""); while (el.scrollWidth > el.clientWidth + 1 && t++ < 20) { f *= 0.92; el.style.fontSize = f + u; } }
+  var IMGS = {};
+  function loadImg(src) {
+    if (IMGS[src]) return IMGS[src];
+    IMGS[src] = new Promise(function (ok, bad) {
+      var tries = [src].concat(src === IMG ? [IMG2] : []), i = 0;
+      (function go() {
+        var im = new Image(); if (!/^data:/.test(tries[i])) im.crossOrigin = "anonymous";
+        im.onload = function () { ok(im); };
+        im.onerror = function () { if (++i < tries.length) go(); else { delete IMGS[src]; bad(new Error("Card picture did not load")); } };
+        im.src = tries[i];
+      })();
+    });
+    return IMGS[src];
+  }
+  async function renderCard(c, src, name, maxW, ghost) {
+    var im = await loadImg(src); if (name) await fontReady();
+    var s = Math.min(1, maxW / im.naturalWidth), W = Math.round(im.naturalWidth * s), H = Math.round(im.naturalHeight * s);
+    var cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+    var g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, W, H); g.drawImage(im, 0, 0, W, H);
+    if (name) {
+      var fs = W * c.f / 100, maxw = W * c.w / 100;
+      g.textAlign = "center"; g.textBaseline = "alphabetic"; g.fillStyle = ghost ? "#B08A3A" : "#000";
+      for (var k = 0; k < 40; k++) { g.font = "700 " + fs.toFixed(2) + "px " + FONT + ", Kalam, 'Patrick Hand', cursive"; if (g.measureText(name).width <= maxw) break; fs *= 0.94; }
+      g.fillText(name, W * c.x / 100, H * c.y / 100);
+    }
+    return cv;
+  }
   /* n cards per A4 (printable 202 x 285 mm, gaps 4 x 3 mm): try every column count, keep the biggest card */
   var COUNTS = [1, 2, 4, 6, 8, 9, 12, 16];
   function layout(c, n) {
@@ -176,14 +213,14 @@
       }).join("") + '<div class="t up" id="icUp" title="Upload one or more banner images">' + UP + "<b>Upload</b><span>JPG / PNG</span></div>";
       CARDS.forEach(function (c) { if (!c.builtIn && !SRC[c.id]) srcOf(c).then(function () { if (document.getElementById("icOv")) { thumbs(); if (c.id === pick) draw(); } }).catch(function () {}); });
     }
+    var drawTok = 0;
     function draw() {
       var c = cur(), img = $("icImg"), nm = $("icNm");
       var s = c.builtIn ? IMG : SRC[c.id];
-      if (s && img.getAttribute("src") !== s) { img.onerror = c.builtIn ? function () { img.onerror = null; img.src = IMG2; } : null; img.src = s; }
       $("icNmOn").checked = !!c.nm; $("icFs").value = c.f; $("icFsV").textContent = (+c.f).toFixed(1);
       var n = $("icName").value.trim();
-      nm.style.display = c.nm ? "flex" : "none"; nm.textContent = n || "Packer name"; nm.className = "nm" + (n ? "" : " edit");
-      placeName(nm, c, $("icCard").clientWidth || 280, "px"); shrinkFit(nm);
+      nm.style.display = "none";
+      if (s) { var tk = ++drawTok; renderCard(c, s, c.nm ? (n || "Packer name") : "", 720, !n).then(function (cv) { if (tk === drawTok) img.src = cv.toDataURL("image/jpeg", 0.9); }).catch(function (e) { msg(e.message, true); }); }
       var pp = layout(c, +$("icSize").value), pg = Math.max(1, Math.min(50, +$("icPages").value || 1));
       [].forEach.call($("icSize").options, function (o) { var n = +o.value, L = layout(c, n); o.textContent = (n === 1 ? "1 per page · full A4" : n + " per page") + " · " + Math.round(L.W) + " × " + Math.round(L.H) + " mm"; });
       $("icHint").innerHTML = "<b>" + pp.n * pg + " cards</b> of “" + esc(c.n) + "”" + (c.nm ? " with " + (n ? "“" + esc(n) + "”" : "an empty name") : ", no name") + " · " + Math.round(pp.W) + " × " + Math.round(pp.H) + " mm each.";
@@ -230,7 +267,7 @@
       var c = cur(); if (!c.nm) return;
       var r = this.getBoundingClientRect();
       c.x = Math.max(c.w / 2, Math.min(100 - c.w / 2, (e.clientX - r.left) / r.width * 100));
-      c.y = Math.max(5, Math.min(100, (e.clientY - r.top) / r.height * 100 + 1.5));
+      c.y = Math.max(5, Math.min(99.5, (e.clientY - r.top) / r.height * 100));   // where you click = bottom of the letters
       draw(); saveSoon();
     });
     $("icNmOn").addEventListener("change", function () { cur().nm = this.checked ? 1 : 0; draw(); saveSoon(); });
@@ -247,8 +284,7 @@
       if (c.nm && n) saveName(n);
       printCards(c, c.builtIn ? IMG : SRC[c.id], c.nm ? n : "", +$("icSize").value, Math.max(1, Math.min(50, +$("icPages").value || 1)));
     };
-    $("icImg").addEventListener("load", draw);
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(draw);
+    fontReady().then(draw);
     thumbs(); draw(); setTimeout(function () { $("icName").focus(); }, 50);
     if (!IDX_LOADED) {
       msg("Loading saved cards…");
@@ -258,25 +294,26 @@
   }
 
   function printCards(c, src, name, perN, pages) {
-    var p = layout(c, perN), W = p.W, H = p.H;
-    var nameDiv = name ? '<div class="n" style="left:' + (c.x - c.w / 2) + "%;width:" + c.w + "%;bottom:" + (100 - c.y) + "%;font-size:" + (W * c.f / 100).toFixed(2) + 'mm"><span>' + esc(name) + "</span></div>" : "";
-    var card = '<div class="c"><img src="' + src + '"' + (c.builtIn ? " onerror=\"this.onerror=null;this.src='" + IMG2 + "'\"" : "") + ">" + nameDiv + "</div>";
-    var page = '<section class="p">' + new Array(p.n + 1).join(card) + "</section>";
-    var html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Insert cards · ' + esc(c.n) + (name ? " · " + esc(name) : "") + "</title>" +
-      '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kalam:wght@700&display=swap">' +
-      "<style>@page{size:A4;margin:0}html,body{margin:0;padding:0;background:#fff}" +
-      ".p{width:210mm;height:297mm;box-sizing:border-box;display:grid;grid-template-columns:repeat(" + p.cols + "," + W.toFixed(2) + "mm);grid-auto-rows:" + H.toFixed(2) + "mm;gap:3mm 4mm;justify-content:center;align-content:center;page-break-after:always;break-after:page}" +
-      ".p:last-child{page-break-after:auto;break-after:auto}" +
-      ".c{position:relative;width:" + W.toFixed(2) + "mm;height:" + H.toFixed(2) + "mm;outline:0.2mm dashed #bbb;overflow:hidden}.c img{width:100%;height:100%;display:block}" +
-      ".n{position:absolute;display:flex;align-items:flex-end;justify-content:center;font-family:'Kalam',cursive;font-weight:700;line-height:1;color:#000;white-space:nowrap;overflow:hidden}" +
-      "@media screen{body{background:#888}.p{background:#fff;margin:10px auto;box-shadow:0 2px 10px rgba(0,0,0,.3)}}</style></head><body>" +
-      new Array(pages + 1).join(page) +
-      "<script>(function(){var imgs=[].slice.call(document.images),left=imgs.length;function fit(){[].forEach.call(document.querySelectorAll('.n span'),function(s){var b=s.parentNode,f=parseFloat(getComputedStyle(b).fontSize),t=0;while(s.offsetWidth>b.clientWidth&&t++<20){f*=0.92;b.style.fontSize=f+'px'}})}" +
-      "function go(){fit();setTimeout(function(){window.print()},250)}var fr=document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve();" +
-      "imgs.forEach(function(i){if(i.complete)left--;else{i.onload=i.onerror=function(){if(--left<=0)fr.then(go)}}});if(left<=0)fr.then(go)})()<\/script></body></html>";
-    var wdw = window.open("", "_blank");
+    var wdw = window.open("", "_blank");   // opened at the click, else the browser blocks it
     if (!wdw) { alert("Please allow pop-ups for this site to print the cards."); return; }
-    wdw.document.open(); wdw.document.write(html); wdw.document.close();
+    wdw.document.write("<p style='font:16px sans-serif;padding:30px'>Preparing cards…</p>");
+    var p = layout(c, perN), W = p.W, H = p.H;
+    renderCard(c, src, name, 2000, false).then(function (cv) {
+      return new Promise(function (ok) { cv.toBlob(function (b) { ok(URL.createObjectURL(b)); }, "image/png"); });
+    }).then(function (url) {
+      var card = '<div class="c"><img src="' + url + '"></div>';
+      var page = '<section class="p">' + new Array(p.n + 1).join(card) + "</section>";
+      var html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Insert cards · ' + esc(c.n) + (name ? " · " + esc(name) : "") + "</title>" +
+        "<style>@page{size:A4;margin:0}html,body{margin:0;padding:0;background:#fff}" +
+        ".p{width:210mm;height:297mm;box-sizing:border-box;display:grid;grid-template-columns:repeat(" + p.cols + "," + W.toFixed(2) + "mm);grid-auto-rows:" + H.toFixed(2) + "mm;gap:3mm 4mm;justify-content:center;align-content:center;page-break-after:always;break-after:page}" +
+        ".p:last-child{page-break-after:auto;break-after:auto}" +
+        ".c{width:" + W.toFixed(2) + "mm;height:" + H.toFixed(2) + "mm;outline:0.2mm dashed #bbb;overflow:hidden}.c img{width:100%;height:100%;display:block}" +
+        "@media screen{body{background:#888}.p{background:#fff;margin:10px auto;box-shadow:0 2px 10px rgba(0,0,0,.3)}}</style></head><body>" +
+        new Array(pages + 1).join(page) +
+        "<script>(function(){var imgs=[].slice.call(document.images),left=imgs.length;function go(){setTimeout(function(){window.print()},200)}" +
+        "imgs.forEach(function(i){if(i.complete)left--;else{i.onload=i.onerror=function(){if(--left<=0)go()}}});if(left<=0)go()})()<\/script></body></html>";
+      wdw.document.open(); wdw.document.write(html); wdw.document.close();
+    }).catch(function (e) { try { wdw.document.body.innerHTML = "<p style='font:16px sans-serif;padding:30px;color:#B42318'>Could not prepare the cards: " + esc(e.message) + "</p>"; } catch (x) {} });
   }
 
   window.aikmInsertCard = open;
