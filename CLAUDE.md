@@ -1028,7 +1028,9 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   First full run 23 Dec 2026: 30,780 products read, 4,013 in stock at Ghaziabad, 1,047 with slabs, 21 min, page record 334 KB.
 - **Metro vs LOTS compare** (owner 23 Dec 2026, "Metro prices next to LOTS-GN and LOTS-62"): `console/metro-compare.js`, loader block at the end of
   `console/metro-tab.js` (keep it). Metro cards show Metro / LOTS-GN / LOTS-62 at the SAME quantity (box "Compare at N pcs", localStorage
-  `aikm_metro_cmpq`, default 12; a store with less stock than N can't win); LOTS Products cards + table get a "Metro Rs x" line. Metro has no barcodes:
+  `aikm_metro_cmpq`, default 12; a store with less stock than N can't win); LOTS Products cards + table get a "Metro Rs x" line. BEST PRICE is the DEFAULT
+  (owner 23 Dec 2026): each store's cheapest slab it has stock for, with the pcs needed under it; "Compare at my quantity" = the same-pcs mode
+  (localStorage `aikm_metro_cmpmode`). Metro has no barcodes:
   links are made ONLY by a person (window "Match with LOTS": Same product = same brand + total size + MRP + name score >= .66 and no variant word
   clash; Check these = weaker; search by hand). Never save a suggestion by itself. Main `aikm_admin/metroLotsMap` {m:{metroCode: lotsCode},
   no:{"metro_lots":1}}. LOTS prices = page's lotsVendor + localStorage aikmLots62Cache. Firebase: 1 read per console visit (+1 metroCatalog when the
