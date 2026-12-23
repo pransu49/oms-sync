@@ -59,8 +59,17 @@ async function listAll() {
   return [...out.values()];
 }
 // -> Map uid -> {m mrp, p price, q stock} | null (not in this store now). A product whose answer was an unknown error is left out of the Map.
+// Metro randomly answers "not serviceable" for ~5% of products that ARE in stock (23 Dec 2026): those are asked again up to 3 times.
 async function prices(items) {
   const out = new Map();
+  let again = await priceRound(items, out);
+  for (let t = 1; t <= 3 && again.length; t++) { log(`  asking again for ${again.length} products with an unclear answer (${t} of 3)`); await sleep(3000); again = await priceRound(again, out); }
+  again.forEach((x) => { if (x.ns) out.set(x.u, null); });   // same "not serviceable" 4 times = really not sold there
+  items.forEach((x) => { delete x.ns; });
+  return out;
+}
+async function priceRound(items, out) {
+  const again = [];
   for (let i = 0; i < items.length; i += PRICE_BATCH) {
     const part = items.slice(i, i + PRICE_BATCH);
     const j = await call('/api/service/application/graphql', { query: '{' + part.map((x, n) => `p${n}:productPrice(slug:${JSON.stringify(x.s)},size:${JSON.stringify(x.z)},storeId:${STORE}){price{effective marked} quantity store{uid}}`).join(' ') + '}' });
@@ -69,11 +78,12 @@ async function prices(items) {
     part.forEach((x, n) => {
       const v = j.data['p' + n], e = err['p' + n];
       if (v && v.price && v.store && v.store.uid === STORE) out.set(x.u, { m: v.price.marked, p: v.price.effective, q: v.quantity });
-      else if (/out of stock|not serviceable|not found/i.test(e || '')) out.set(x.u, null);
+      else if (/out of stock|not found/i.test(e || '')) out.set(x.u, null);
+      else { x.ns = /not serviceable/i.test(e || ''); again.push(x); }
     });
     if ((i / PRICE_BATCH) % 100 === 99) log(`  prices ${i + part.length} of ${items.length}`);
   }
-  return out;
+  return again;
 }
 async function slabs(rows) {
   const out = new Map();

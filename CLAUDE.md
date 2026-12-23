@@ -1010,6 +1010,7 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   catalogue, others = known products only; inputs mode full / dry on) and console tab `console/metro-tab.js` (loader block at the end of
   `refund-tab.js` - keep it; `?tab=metro`). No login: the shop's public feed (Fynd / "JioMart B2B"). ALWAYS price by storeId (455 = Ghaziabad, serves
   Noida): the list price and PIN-only prices come from other cities' stores. Slabs = POST /ext/bff/application/api/v1.0/check-ladders by PIN (201301);
-  never GraphQL productLadderPromotion (heavy, other store codes). metrorrl.com's robots rule asks bots to stay away: keep the pauses, never add
+  never GraphQL productLadderPromotion (heavy, other store codes). Metro randomly answers "not serviceable" for ~5% of
+  in-stock products: `prices()` re-asks up to 3 times before showing Out of stock - keep it. metrorrl.com's robots rule asks bots to stay away: keep the pauses, never add
   parallel calls. Data = ONE gzip doc main `aikm_admin/metroCatalog` + `metroState` (robot memory). Firebase: 2 reads + 2 writes per run, page 1 read per open.
   First full run 23 Dec 2026: 30,780 products read, 4,013 in stock at Ghaziabad, 1,047 with slabs, 21 min, page record 334 KB.
