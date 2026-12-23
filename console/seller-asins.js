@@ -172,6 +172,7 @@
       (L.length > show ? '<div style="text-align:center;padding:14px"><button type="button" class="sx-c" id="sxMore">Show ' + Math.min(150, L.length - show) + " more</button></div>" : "");
     var f = "Total = price + shipping. Extracted " + new Date(cur.at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) + ".";
     if (st.wide) f += " " + st.wide + " found by the wider search.";
+    if (st.left) f += " " + num(st.left) + " more catalogue products are still to be checked: extract again to continue.";
     if (st.pasted) f += " " + st.pastedIn + " of " + st.pasted + " pasted ASINs are sold by this seller now.";
     if (st.failed) f += " " + st.failed + " ASINs could not be checked; extract again to retry them.";
     if (st.late) f += " The search was stopped at its time limit.";

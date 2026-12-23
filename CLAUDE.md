@@ -995,6 +995,8 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   snapshot + the seller's earlier saved list + ASINs pasted by hand (Ctrl+A / Ctrl+C of the store page: links read from the pasted HTML) + "Wider search"
   (catalogue search by the seller's brands, max 80 brands x 5 pages, max 3,000 new ASINs), each CONFIRMED by a live getItemOffersBatch. AIKM's token runs
   at full speed, the other 4 at half so the sync robots keep their Amazon limit; 40 min time limit, then saves what it found.
+  `sellerx_<SELLER>_seen` {j: JSON {asin: day}} = checked in 14 days, seller not on it -> skipped, so the next run continues with the rest (stats.left).
+  First run 23 Dec 2026 (Dev Enterprises): 481 tracked + 423 by wider search = 904 products, 13 min, 15 reads / 90 writes.
   Output SP-API `spapiSnapshots/sellerx_<SELLER>` {run, parts, n, at, stats, miss, ours} + `sellerx_<SELLER>_<run>_<i>` {j JSON rows: a t b r rc k kc m i e g n
   o[[seller, price, ship, total, buybox, fba, hours]] s u} + `sellerx_index` + `sellerx_job_<req>` (progress). Page: views, sort, all sellers per product,
   Excel (ASINs + All sellers), copy, "Send to Add ASIN". Firebase: a run ~30 reads + ~60-150 writes (SP-API project), pricing chunks cached between runs; page 1 read

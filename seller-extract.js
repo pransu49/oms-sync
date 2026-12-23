@@ -106,7 +106,8 @@ const sells = (a) => !!(OFF[a] && OFF[a].o.some((o) => o[0] === SELLER));
   await job({ step: 'Reading sales rank, MRP and photos', pct: DEEP ? 32 : 85 }, true);
   await details(Object.keys(OFF).filter(sells));
 
-  let searched = 0, brands = [];
+  // wider search memory: ASINs checked in the last 14 days (seller not on them) are not checked again, so every run goes further
+  let searched = 0, left = 0, brands = [], seen = {}; const SEEN = COL.doc(`sellerx_${SELLER}_seen`), today = Math.floor(Date.now() / 864e5);
   if (DEEP) {
     const cnt = {}; Object.values(CAT).forEach((c) => { if (c.b) { const k = c.b.trim().toLowerCase(); (cnt[k] = cnt[k] || { b: c.b, n: 0 }).n++; } });
     brands = Object.values(cnt).sort((a, b) => b.n - a.n).map((x) => x.b);
@@ -115,13 +116,14 @@ const sells = (a) => !!(OFF[a] && OFF[a].o.some((o) => o[0] === SELLER));
       const have = new Set(brands.map((b) => b.toLowerCase())); Object.keys(m).sort((a, b) => m[b] - m[a]).forEach((b) => { if (!have.has(b.toLowerCase())) { have.add(b.toLowerCase()); brands.push(b); } });
     }
     brands = brands.filter((b) => !/^(generic|unbranded|unknown)$/i.test(b)).slice(0, MAX_BRANDS);
+    try { seen = JSON.parse(((await SEEN.get()).data() || {}).j || '{}'); Object.keys(seen).forEach((a) => { if (today - seen[a] > 14) delete seen[a]; }); } catch (e) { seen = {}; }
     const cand = new Set(), BQ = brands.slice(); let bd = 0;
     await Promise.all(clients.map(async (w) => { let b; while ((b = BQ.shift())) {
       let tok = null;
       for (let p = 0; p < PAGES; p++) { try {
         const q = { keywords: [b], brandNames: [b], marketplaceIds: [M], pageSize: 20, includedData: ['summaries'] }; if (tok) q.pageToken = tok;
         const r = await w.c.callAPI({ operation: 'searchCatalogItems', endpoint: 'catalogItems', options: { version: '2022-04-01' }, query: q });
-        (r.items || []).forEach((x) => { if (!OFF[x.asin] && !ours.has(x.asin)) cand.add(x.asin); });
+        (r.items || []).forEach((x) => { if (!OFF[x.asin] && !ours.has(x.asin) && !seen[x.asin]) cand.add(x.asin); });
         tok = (r.pagination || {}).nextToken; await sleep(1100); if (!tok) break;
       } catch (e) { console.warn('brand search', b, e.message || e); await sleep(2500); break; } }
       bd++; await job({ step: `Searching Amazon's catalogue by brand: ${bd} of ${brands.length} brands`, pct: Math.round(35 + 15 * bd / brands.length) });
@@ -129,6 +131,8 @@ const sells = (a) => !!(OFF[a] && OFF[a].o.some((o) => o[0] === SELLER));
     const list = [...cand].slice(0, MAX_NEW); searched = list.length;
     console.log('brands', brands.length, 'candidates', cand.size, 'checking', list.length);
     await checkOffers(list, 'Wider search', 50, 92);
+    left = cand.size - list.filter((a) => OFF[a]).length; list.forEach((a) => { if (OFF[a] && !sells(a)) seen[a] = today; });
+    await SEEN.set({ j: JSON.stringify(Object.fromEntries(Object.entries(seen).slice(-30000))) });
     await job({ step: 'Reading details of the new products found', pct: 94 }, true);
     await details(Object.keys(OFF).filter(sells));
   }
@@ -140,7 +144,7 @@ const sells = (a) => !!(OFF[a] && OFF[a].o.some((o) => o[0] === SELLER));
   rows.forEach((r) => { const b = Buffer.byteLength(JSON.stringify(r)) + 1; if (cur.length && size + b > PIECE) { parts.push(cur); cur = []; size = 2; } cur.push(r); size += b; }); if (cur.length) parts.push(cur);
   const run = Date.now().toString(36);
   for (let i = 0; i < parts.length; i++) await COL.doc(`sellerx_${SELLER}_${run}_${i}`).set({ j: JSON.stringify(parts[i]) });
-  const stats = { known: rows.filter((r) => r.s === 'k').length, pasted: PASTED.length, pastedIn: PASTED.length - miss.length, wide: rows.filter((r) => r.s === 'w').length, searched, brands: brands.length, failed, late: Date.now() >= DEADLINE ? 1 : 0, sec: Math.round((Date.now() - T0) / 1000) };
+  const stats = { known: rows.filter((r) => r.s === 'k').length, pasted: PASTED.length, pastedIn: PASTED.length - miss.length, wide: rows.filter((r) => r.s === 'w').length, searched, left, brands: brands.length, failed, late: Date.now() >= DEADLINE ? 1 : 0, sec: Math.round((Date.now() - T0) / 1000) };
   await meta.set({ seller: SELLER, run, parts: parts.length, n: rows.length, at: Date.now(), stats, miss: miss.slice(0, 500), ours: ourIds });
   await COL.doc('sellerx_index').set({ s: { [SELLER]: { n: rows.length, at: Date.now() } } }, { merge: true });
   if (old && old.run) for (let i = 0; i < (old.parts || 0); i++) await COL.doc(`sellerx_${SELLER}_${old.run}_${i}`).delete().catch(() => {});
