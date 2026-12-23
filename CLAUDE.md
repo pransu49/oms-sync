@@ -561,6 +561,9 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   Self-Ship Settings boxes "ProShip / Lorrigo weight disputes (Rs), last 14 days" (proshipSettings wdP / wdL). To ship KPIs "Avg shipping · ProShip (all-in)"
   + "Avg shipping · Lorrigo (all-in)" = (freight r + rc + disputes) / shipments booked in 14 days (cancelled left out); the per-account average used for
   unshipped orders' profit is the same all-in cost. proship.yml modes `feediag` (read-only: charge fields) + `rcfill` (one-off rc backfill, 30 days).
+  COURIER-WISE LABELS (owner 23 Dec 2026, "ATS labels at one go, Shadowfax at one go, product name sorting"): nimbus_labels.py sorts the label PDF by
+  courier group (ATS / Amazon -> Shadowfax -> others A-Z) then product A-Z (single-product first). Shipped / Delivered / RTO tabs: chip row #hubCour
+  "Courier · All / ATS N / Shadowfax N / ..." (selCour) filters the table; rows sorted the same way. Pick a courier -> tick all -> Download labels. 0 Firebase.
 - **NimbusPost + Zippy switched OFF** (owner 13 Nov 2026 — ProShip ships everything): `nimbus-sync.yml` runs only by hand (no schedule / workflow_run);
   `oms-push-tracking.yml` now follows ProShip's scheduled status refresh (workflow_run on 'ProShip', gate = upstream event `schedule`);
   NimbusPost / Zippy pills, panels and the "Upload NimbusPost export" button are hidden by CSS in `console/proship-tab.js` (`aikm-ship-off-css`).

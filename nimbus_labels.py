@@ -2,7 +2,7 @@
 # Builds ONE shipping-label PDF for an SLA date, straight from NimbusPost:
 #   - orders come from OMS Guru (Amazon self-ship, chosen SLA date / account)
 #   - labels come from NimbusPost (Amazon Shipping labels by direct link, other couriers via the label API)
-#   - labels are sorted A->Z by product (single-product orders first, then multi-product)
+#   - labels are sorted by courier (ATS, Shadowfax, others), then A->Z by product (single-product orders first, then multi-product)
 #   - product name + QTY are printed in the empty part of every label (like the Label Printer tool)
 #   - the PDF is saved to Cloud Storage and a 24-hour download link is written back to the console
 # Started by the console ("Download labels") through GitHub Actions, so it keeps running even if the
@@ -533,10 +533,18 @@ def main():
     ids = [k for k in ship if not (only_new and k in printed)]
     skipped_old = len(ship) - len(ids)
 
+    # owner 23 Dec 2026: courier-wise first (all ATS / Amazon labels together, then Shadowfax, then the rest A-Z),
+    # inside each courier A->Z by product name (single-product orders first), so packers work one courier pile at a time
+    def cgroup(oid):
+        c = str((ship.get(oid) or {}).get('courier') or '').lower()
+        if re.search(r'\bats\b|amazon|amz', c): return (0, 'ats')
+        if 'shadowfax' in c: return (1, 'shadowfax')
+        if not c: return (9, '')
+        return (2, re.sub(r'\s.*', '', c))
     def key(oid):
         it = orders[oid]['items']
         names = ' | '.join(sorted(clean(n).lower() for n, _ in it))
-        return (1 if len(it) > 1 else 0, names, sum(q for _, q in it), oid)
+        return (cgroup(oid), 1 if len(it) > 1 else 0, names, sum(q for _, q in it), oid)
     ids.sort(key=key)
     if not ids:
         note('done', step='Nothing new to print.' if skipped_old else 'None of these orders are shipped in NimbusPost or ProShip yet.', count=0, url='',

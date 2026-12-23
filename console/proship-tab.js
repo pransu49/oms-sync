@@ -101,6 +101,11 @@
       "html#aikm body #hubShipTable .hs-acc,html#aikm body #hubShipTable .hs-cour,html#aikm body #hubShipTable .hs-buy span,html#aikm body #hubShipTable .hs-time span{display:block;font-size:10.5px;color:#8B909B;margin-top:2px;letter-spacing:.02em;}" +
       "html#aikm body #hubShipTable .hs-acc{text-transform:uppercase;font-weight:600;}" +
       "html#aikm body #hubShipTable .hs-cour{font-weight:600;color:#B08A36;}" +
+      ".hub-cour{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 10px;}" +
+      ".hub-cour-l{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#8B909B;margin-right:4px;}" +
+      ".hub-cour button{height:30px;padding:0 12px;border-radius:999px;border:1px solid #E3E6EC;background:#fff;color:#1F2A44;font-weight:600;font-size:12.5px;cursor:pointer;}" +
+      ".hub-cour button.on{background:#0F1F3D;border-color:#0F1F3D;color:#F5D98B;}" +
+      ".hub-cour-h{font-size:11.5px;color:#8B909B;margin-left:6px;}" +
       "html#aikm body #hubShipTable .hs-buy{max-width:200px;}html#aikm body #hubShipTable .hs-buy b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}" +
       "html#aikm body #hubShipTable .hs-buy span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}" +
       "html#aikm body #hubShipTable .hs-it{max-width:340px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500;}" +
@@ -525,6 +530,7 @@
     if (isOpen()) setTimeout(function () { hookPanel(); hookIdx(); fillSettings(); pickupNote(); showConn(); build(); }, 0);
 
     /* ---------- pending self-ship pool (same rules as the NimbusPost / Zippy files) ---------- */
+    var selCour = "";
     var pool = [], lastRows = [], selDate = "all", selAcct = "", selQ = "", busy = false, jobRes = {};
     var view = "toship", shipRows = [], pSort = 0; // pSort: 0 = default, 1 = profit low->high, -1 = high->low
     var VIEWS = [["toship", "To ship"], ["hold", "On hold"], ["cancelreq", "Cancel requests"], ["failed", "Failed"], ["fake", "Fake ship"], ["shipped", "Shipped"], ["delivered", "Delivered"], ["rto", "RTO / Cancelled"]];
@@ -866,7 +872,22 @@
         if (selDate === "overdue") return r.sla && r.sla < recentCut();
         if (selDate === "none") return !r.sla;
         return r.sla === selDate;
-      }).sort(function (a, b) { return (b.v.t || 0) - (a.v.t || 0); });
+      });
+      /* owner 23 Dec 2026: courier-wise (ATS / Amazon, Shadowfax, others A-Z) + product name A-Z inside each courier, chips to pick one courier,
+         so "tick all -> Download labels" gives all ATS labels at one go, then all Shadowfax ones (label PDF keeps the same order) */
+      var cg = function (v) { var c = String(v.c || "").toLowerCase(); return /\bats\b|amazon|amz/.test(c) ? "0ATS" : /shadowfax/.test(c) ? "1Shadowfax" : c ? "2" + (String(v.c).split(/\s+/)[0]) : "9Other"; };
+      var cCount = {}; rows.forEach(function (r) { var g = cg(r.v); cCount[g] = (cCount[g] || 0) + 1; });
+      if (selCour && !cCount[selCour]) selCour = "";
+      if (selCour) rows = rows.filter(function (r) { return cg(r.v) === selCour; });
+      var pn = function (r) { var k = Object.keys(r.items); return (k.length > 1 ? "1" : "0") + k.map(function (x) { return x.toLowerCase(); }).sort().join(" | "); };
+      rows.sort(function (a, b) { var ga = cg(a.v), gb = cg(b.v); if (ga !== gb) return ga < gb ? -1 : 1; var na = pn(a), nb = pn(b); return na < nb ? -1 : na > nb ? 1 : (b.v.t || 0) - (a.v.t || 0); });
+      (function () { var w = $("hubShipWrap"), bar = $("hubCour"); if (!w) return;
+        if (!bar) { bar = document.createElement("div"); bar.id = "hubCour"; bar.className = "hub-cour"; w.insertBefore(bar, w.firstChild);
+          bar.addEventListener("click", function (e) { var b = e.target.closest("[data-cg]"); if (!b) return; selCour = b.dataset.cg; shipSel = {}; pickRows(); }); }
+        var tot = Object.keys(cCount).reduce(function (s, k) { return s + cCount[k]; }, 0);
+        bar.innerHTML = '<span class="hub-cour-l">Courier</span><button type="button" data-cg="" class="' + (selCour ? "" : "on") + '">All \u00b7 ' + tot + "</button>" +
+          Object.keys(cCount).sort().map(function (g) { return '<button type="button" data-cg="' + esc(g) + '" class="' + (selCour === g ? "on" : "") + '">' + esc(g.slice(1)) + " \u00b7 " + cCount[g] + "</button>"; }).join("") +
+          '<span class="hub-cour-h">Sorted courier-wise, then by product. Pick a courier \u2192 tick all \u2192 Download labels.</span>'; })();
       var B = { pickup: 0, pfail: 0, transit: 0, ofd: 0, issue: 0 }; rows.forEach(function (r) { B[bucketOf(r.v)]++; });
       $("psKpis").innerHTML = kpi("Orders", rows.length, "") +
         (view === "shipped" ? kpi("Pickup pending", B.pickup, B.pickup ? "nb-warnk" : "", "Not picked up yet (incl. Out for pickup)") + kpi("In transit", B.transit, "nb-ok") +
