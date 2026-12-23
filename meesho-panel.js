@@ -4,7 +4,7 @@
 // MODE=check : reads the panel home (pending orders, labels to download, stock alerts) and sends it to Telegram. Changes nothing.
 // MODE=process: accepts pending orders (LIMIT, 0 = all) and downloads their labels -> one PDF (Telegram + console).
 // Console tab "Meesho" (console/meesho-direct.js) starts these runs and reads ONE main-Firebase doc aikm_admin/meeshoDirect
-//   {a:{<acct>:{live{st,mode,msg,run,at}, check{pending,labels,oos,low,name,at}, run{at,accepted[],labels[[oid,prod]],failed[],file,name}, login{ok,at}}}, at}
+//   {a:{<acct>:{live{st,mode,msg,run,at}, check{pending,labels,oos,low,name,at}, lists{j: JSON {pending:[[oid,prod,sku,qty,dispatch,sla,label,courier]], rts:[...]}, pendTotal, rtsTotal, at}, run{at,accepted[],labels[[oid,prod]],failed[],file,name}, login{ok,at}}}, at}
 // Label PDF = labelFiles/meesho_<run>_<i> {b bytes, i, n, name, job, at} (same pieces as the ProShip labels; old ones deleted after 2 days).
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
@@ -67,6 +67,28 @@ const BASE = 'https://supplier.meesho.com/panel/v3/new/fulfillment/1njbs/orders/
 async function rows(p) { return p.locator('tr').filter({ hasText: /Order ID:/ }); }
 async function snap(p, n) { try { await p.screenshot({ path: n + '.png', fullPage: false }); } catch (_) {} return n + '.png'; }
 async function closePopups(p) { for (const t of [/^Close$/i, /^Got it$/i, /^Skip$/i, /^Not now$/i]) { const b = p.getByRole('button', { name: t }); if (await b.count()) await b.first().click().catch(() => {}); } await p.keyboard.press('Escape').catch(() => {}); }
+/* Read-only: the order rows of one Meesho Orders tab (pending / ready-to-ship). Columns after the sub-order ID:
+   SKU, Meesho ID, Qty, Size, Dispatch date (+ SLA tag), Action (Accept / "Label Downloaded|Not Downloaded" + courier). */
+async function readList(p, tab) {
+  await p.goto(BASE + tab, { waitUntil: 'domcontentloaded' });
+  await p.getByText(/Product Details/i).first().waitFor({ timeout: 45000 }).catch(() => {});
+  await p.waitForTimeout(4000); await closePopups(p);
+  for (let i = 0; i < 8; i++) { await p.mouse.wheel(0, 4000); await p.waitForTimeout(700); }
+  const total = await p.locator('body').innerText().then(t => { const m = t.match(new RegExp((tab === 'pending' ? 'Pending' : 'Ready to Ship') + '\\s*\\((\\d+)\\)', 'i')); return m ? +m[1] : null; }).catch(() => null);
+  const raw = await p.$$eval('tr', trs => trs.filter(tr => /Order ID:/.test(tr.innerText)).map(tr => [...tr.querySelectorAll('td')].map(td => td.innerText.trim())));
+  const out = raw.map(c => {
+    const all = c.join('\n'), oid = (all.match(/Order ID:\s*(\d+)/) || [])[1] || '';
+    const pc = c.find(x => /Order ID:/.test(x)) || '', prod = pc.split(/\n?Order ID:/)[0].trim();
+    const i = c.findIndex(x => /^\d+_\d+$/.test(x)), at = k => (i >= 0 ? (c[i + k] || '') : '');
+    const disp = at(5), act = at(6);
+    const dd = (disp.match(/\d{1,2} [A-Z][a-z]{2}/) || [''])[0], sla = disp.replace(dd, '').trim();
+    const lbl = /Not Downloaded/i.test(act) ? 0 : /Downloaded/i.test(act) ? 1 : null;
+    const cour = act.split('\n').map(x => x.trim()).filter(x => x && !/^(Label|Downloaded|Not Downloaded|Accept|Cancel)$/i.test(x)).join(' ');
+    return [oid, prod, at(1), +at(3) || 1, dd, sla, lbl, cour];
+  }).filter(r => r[0]);
+  console.log('LIST', tab, 'rows', out.length, 'of', total);
+  return { rows: out, total };
+}
 async function processOrders(p, ctx) {
   if (!loggedIn(p.url())) { await tg('⚠️ Meesho (' + ACCT + '): not signed in on the office PC. Run "Meesho login setup".'); throw new Error('not logged in'); }
   const done = { accepted: [], labels: [], failed: [] };
@@ -213,8 +235,14 @@ const loggedIn = (u) => /supplier\.meesho\.com\/panel/.test(u) && !/login/i.test
   const name = (txt.match(/Welcome back,\s*([^!\n]+)/i) || [])[1] || ACCT;
   console.log('CHECK:', JSON.stringify(r), 'NAME:', name);
   await saveStatus({ check: { ...r, name: name.trim(), at: Date.now() }, login: { ok: true, at: Date.now() } });
+  // order lists (read only): pending + ready to ship with label downloaded / not
+  try {
+    const pd = await readList(p, 'pending'), rt = await readList(p, 'ready-to-ship');
+    await saveStatus({ lists: { j: JSON.stringify({ pending: pd.rows, rts: rt.rows }), pendTotal: pd.total, rtsTotal: rt.total, at: Date.now() } });
+    r.rts = rt.rows.length; r.dl = rt.rows.filter(x => x[6] === 1).length;
+  } catch (e) { console.log('order lists skipped:', e.message); }
   await p.screenshot({ path: 'meesho-home.png' });
-  await tg(`🟣 Meesho test (${name}) — from office PC\nPending orders: ${r.pending ?? '?'}\nLabels to download: ${r.labels ?? '?'}\nOut of stock: ${r.oos ?? '?'} · Low stock: ${r.low ?? '?'}\n(Read only — nothing changed)`, 'meesho-home.png');
+  await tg(`🟣 Meesho test (${name}) — from office PC\nPending orders: ${r.pending ?? '?'}\nLabels to download: ${r.labels ?? '?'}\nOut of stock: ${r.oos ?? '?'} · Low stock: ${r.low ?? '?'}` + (r.rts != null ? `\nReady to ship: ${r.rts} (label downloaded ${r.dl}, not ${r.rts - r.dl})` : '') + `\n(Read only — nothing changed)`, 'meesho-home.png');
   await ctx.close();
   await live('done', 'Finished');
 })().catch(async e => { console.log('ERROR', e.message);

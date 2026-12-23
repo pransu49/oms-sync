@@ -7,7 +7,7 @@
   if (window.__aikmMeeshoDirect) return; window.__aikmMeeshoDirect = 1;
   var $ = function (i) { return document.getElementById(i); };
   var ACCT = "noworry", WF = "meesho-panel.yml";
-  var S = { doc: null, unsub: null, started: 0, startMode: "", lim: "0" };
+  var S = { doc: null, unsub: null, started: 0, startMode: "", lim: "0", view: "rts", lf: "all" };
   function esc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function ago(t) { if (!t) return "never"; var m = Math.round((Date.now() - t) / 6e4); return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 2880 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " days ago"; }
   function when(t) { return t ? new Date(t).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" }) : ""; }
@@ -33,6 +33,9 @@
     "#tab-meeshod .md-live.run{background:rgba(245,158,11,.10);border-color:rgba(245,158,11,.35)}#tab-meeshod .md-live.bad{background:rgba(220,38,38,.08);border-color:rgba(220,38,38,.3)}#tab-meeshod .md-live.ok{background:rgba(22,163,74,.08);border-color:rgba(22,163,74,.3)}" +
     "html#aikm body #tab-meeshod table{width:100%;border-collapse:collapse;font-size:12.5px}html#aikm body #tab-meeshod th{text-align:left;padding:8px 10px;font-size:11.5px;font-weight:600}html#aikm body #tab-meeshod td{padding:7px 10px;border-top:1px solid var(--x-line);color:var(--x-text)}" +
     "html#aikm body #tab-meeshod .md-lim{width:70px !important;min-height:36px !important;margin:0 !important;text-align:center}" +
+    "html#aikm body #tab-meeshod .md-chip{display:inline-flex !important;align-items:center !important;gap:6px !important;min-height:32px !important;padding:4px 12px !important;margin:0 !important;border-radius:999px !important;border:1px solid var(--x-line) !important;background:var(--x-surface) !important;color:var(--x-text-2) !important;font-size:12px !important;font-weight:600 !important;cursor:pointer !important;box-shadow:none !important}" +
+    "html#aikm body #tab-meeshod .md-chip.on{background:#0F1E35 !important;border-color:#0F1E35 !important;color:#fff !important}#tab-meeshod .md-chip b{font-weight:700}" +
+    "#tab-meeshod .md-sep{width:1px;height:22px;background:var(--x-line)}#tab-meeshod .md-tag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;font-size:10.5px;font-weight:600;background:rgba(217,119,6,.12);color:var(--x-amber)}#tab-meeshod .md-tag.r{background:rgba(220,38,38,.1);color:var(--x-red)}" +
     "@media (max-width:760px){#tab-meeshod .md-k{grid-template-columns:repeat(2,minmax(0,1fr))}#tab-meeshod .md-k div:nth-child(2){border-right:0}}";
 
   function start(mode, extra, label) {
@@ -56,6 +59,28 @@
       var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(ps.map(function (x) { return x.b.toUint8Array(); }), { type: "application/pdf" }));
       a.download = ps[0].name || "Meesho labels.pdf"; document.body.appendChild(a); a.click(); a.remove();
     }).catch(function (e) { alert(e.message || e); }).then(function () { btn.disabled = false; btn.textContent = old; });
+  }
+
+  /* Orders on Meesho (read by "Check now"): Ready to ship with label downloaded / not, and Pending (not accepted yet). */
+  function ordersCard(a) {
+    var L = a.lists || {}, d = {}; try { d = JSON.parse(L.j || "{}"); } catch (e) {}
+    var rts = d.rts || [], pend = d.pending || [];
+    if (!L.at) return '<div class="md-card"><h3>Orders on Meesho</h3><div class="md-m">Press “Check now” to see which orders are waiting and which labels are already downloaded.</div></div>';
+    var dl = rts.filter(function (r) { return r[6] === 1; }), nd = rts.filter(function (r) { return r[6] !== 1; });
+    var rows = S.view === "pending" ? pend : S.lf === "dl" ? dl : S.lf === "nd" ? nd : rts;
+    var chip = function (k, v, lbl, n, attr) { return '<button type="button" class="md-chip' + (v ? " on" : "") + '" ' + attr + '="' + k + '">' + lbl + " <b>" + n + "</b></button>"; };
+    var more = function (tot, n) { return tot && tot > n ? '<div class="md-m" style="margin-top:8px">Showing ' + n + " of " + tot + " — the rest are on Meesho's next page.</div>" : ""; };
+    var tag = function (sla) { return sla ? ' <span class="md-tag' + (/breach/i.test(sla) ? " r" : "") + '">' + esc(sla) + "</span>" : ""; };
+    var body = rows.map(function (r) {
+      var lab = S.view === "pending" ? '<span class="md-m">Not accepted yet</span>' : r[6] === 1 ? '<span style="color:var(--x-green);font-weight:600">Downloaded</span>' : '<span style="color:var(--x-red);font-weight:600">Not downloaded</span>';
+      return "<tr><td>" + esc(r[0]) + "</td><td>" + esc(r[1]) + '</td><td class="md-m">' + esc(r[2]) + '</td><td style="text-align:center">' + esc(r[3]) + "</td><td>" + esc(r[4]) + tag(r[5]) + "</td><td>" + lab + "</td><td>" + esc(r[7] || "") + "</td></tr>";
+    }).join("");
+    return '<div class="md-card"><h3>Orders on Meesho <span class="md-m" style="font-weight:400">· read ' + ago(L.at) + "</span></h3>" +
+      '<div class="md-row" style="margin-bottom:10px">' + chip("rts", S.view === "rts", "Ready to ship", L.rtsTotal != null ? L.rtsTotal : rts.length, "data-mv") + chip("pending", S.view === "pending", "Pending (not accepted)", L.pendTotal != null ? L.pendTotal : pend.length, "data-mv") +
+        (S.view === "rts" ? '<span class="md-sep"></span>' + chip("all", S.lf === "all", "All", rts.length, "data-lf") + chip("dl", S.lf === "dl", "Label downloaded", dl.length, "data-lf") + chip("nd", S.lf === "nd", "Label not downloaded", nd.length, "data-lf") : "") +
+        '<span style="flex:1"></span>' + (rows.length ? '<button type="button" class="md-b" id="mdCopy">Copy ' + rows.length + " order IDs</button>" : "") + "</div>" +
+      (rows.length ? '<div style="overflow-x:auto;max-height:460px"><table><thead><tr><th>Order ID</th><th>Product</th><th>SKU</th><th style="text-align:center">Qty</th><th>Dispatch by</th><th>Label</th><th>Courier</th></tr></thead><tbody>' + body + "</tbody></table></div>" : '<div class="md-m">No orders here.</div>') +
+      more(S.view === "pending" ? L.pendTotal : L.rtsTotal, S.view === "pending" ? pend.length : rts.length) + "</div>";
   }
 
   function render() {
@@ -83,6 +108,7 @@
       '<div class="md-k">' + k(ck.pending ? "a" : "", "Pending orders", ck.pending) + k(ck.labels ? "a" : "", "Labels to download", ck.labels) +
         k(ck.oos ? "r" : "", "Out of stock", ck.oos) + k("", "Low stock", ck.low) + "</div>" +
       '<div class="md-m" style="margin:-6px 0 14px">' + (ck.at ? "Meesho panel read " + ago(ck.at) + " · " + when(ck.at) : "Press “Check now” to read your Meesho panel (changes nothing).") + "</div>" +
+      ordersCard(a) +
       '<div class="md-card"><h3>Accept orders + download labels</h3>' +
         '<div class="md-row"><span class="md-m">Orders to accept</span><input type="number" min="0" class="md-lim" id="mdLim" value="' + esc(S.lim) + '" title="0 = all pending orders"><span class="md-m">(0 = all pending)</span>' +
         '<span style="flex:1"></span><button type="button" class="md-b gold" id="mdRun"' + (busy ? " disabled" : "") + ">Accept + download labels</button></div>" +
@@ -102,6 +128,14 @@
     $("mdRun").onclick = function () {
       var n = Math.max(0, parseInt($("mdLim").value, 10) || 0);
       if (confirm("Accept " + (n ? n : "ALL") + " pending Meesho order" + (n === 1 ? "" : "s") + " and download the labels?\n\nThis accepts the orders on Meesho for real.")) start("process", { limit: String(n) }, "Accept + labels");
+    };
+    [].forEach.call(p.querySelectorAll("[data-mv]"), function (b) { b.onclick = function () { S.view = b.getAttribute("data-mv"); render(); }; });
+    [].forEach.call(p.querySelectorAll("[data-lf]"), function (b) { b.onclick = function () { S.lf = b.getAttribute("data-lf"); render(); }; });
+    if ($("mdCopy")) $("mdCopy").onclick = function () {
+      var d = {}; try { d = JSON.parse(((A().lists || {}).j) || "{}"); } catch (e) {}
+      var rows = S.view === "pending" ? d.pending || [] : (d.rts || []).filter(function (r) { return S.lf === "dl" ? r[6] === 1 : S.lf === "nd" ? r[6] !== 1 : true; });
+      var t = rows.map(function (r) { return r[0]; }).join("\n");
+      (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast(rows.length + " order IDs copied"); }, function () { prompt("Copy:", t); });
     };
     if ($("mdDl")) $("mdDl").onclick = function () { download(rn.file, this); };
   }
