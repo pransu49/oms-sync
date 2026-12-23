@@ -1026,6 +1026,12 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   in-stock products: `prices()` re-asks up to 3 times before showing Out of stock - keep it. metrorrl.com's robots rule asks bots to stay away: keep the pauses, never add
   parallel calls. Data = ONE gzip doc main `aikm_admin/metroCatalog` + `metroState` (robot memory). Firebase: 2 reads + 2 writes per run, page 1 read per open.
   First full run 23 Dec 2026: 30,780 products read, 4,013 in stock at Ghaziabad, 1,047 with slabs, 21 min, page record 334 KB.
+- **Metro in the Amazon mapping window** (owner 23 Dec 2026, "deploy Metro mapping in mapping window"): `console/metro-map.js`, loader block
+  `aikmMetroMapJs` in amazon-name-search.js (after the Auto map loader - keep it). Adds vendor "Metro Wholesale" to the page's `pbVend` (NEW object so
+  pbPrepped rebuilds; re-added after every loadPurchaseVendors) from main `aikm_admin/metroCatalog`: items `metro:<code>`, cost = best Metro slab within
+  stock, MRP from Metro, no GST/HSN/barcode. Shows in "Search LOTS + all vendors" and under its own chip; cards get photo, stock, slab, "Open Metro".
+  Saving = the page's normal saveSpapiVendor record (vendorName "Metro Wholesale", billNo "Metro <code>") -> robots use vendor.cost like any vendor.
+  Saved cost does NOT follow later Metro price changes (re-save). Firebase: 1 read of metroCatalog per page visit, only when the mapping window opens.
 - **Metro vs LOTS compare** (owner 23 Dec 2026, "Metro prices next to LOTS-GN and LOTS-62"): `console/metro-compare.js`, loader block at the end of
   `console/metro-tab.js` (keep it). Metro cards show Metro / LOTS-GN / LOTS-62 at the SAME quantity (box "Compare at N pcs", localStorage
   `aikm_metro_cmpq`, default 12; a store with less stock than N can't win); LOTS Products cards + table get a "Metro Rs x" line. BEST PRICE is the DEFAULT

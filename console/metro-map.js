@@ -1,0 +1,114 @@
+/* Metro products in the Amazon mapping window (owner 23 Dec 2026, "deploy Metro mapping as well in mapping window").
+   Metro Wholesale (Ghaziabad store, aikm_admin/metroCatalog written by metro-sync.js) is added to the mapping window as one more
+   vendor, "Metro Wholesale", next to the purchase-bill vendors: its products show up in the normal search ("Search LOTS + all vendors")
+   and under its own vendor chip. Picking one saves the page's normal VENDOR record (saveSpapiVendor) with
+   cost = Metro's best price you can really buy (slab within stock), MRP from Metro, billNo "Metro <code>" - so robots, profit and
+   Self-Ship use it like any vendor mapping (vendor.cost). Metro has no GST / HSN / barcode: shown as "—".
+   The saved cost does not follow later Metro price changes (same as purchase-bill vendors: re-save to update).
+   Firebase: 1 read of metroCatalog per page visit, only when the mapping window is first opened. */
+(function () {
+  if (window.__aikmMetroMap) return; window.__aikmMetroMap = 1;
+  var NAME = "Metro Wholesale", MV = null, loading = null, injectedFor = null;
+
+  function ready() { try { return typeof pbVend !== "undefined" && typeof pbVK === "function" && typeof fbDb !== "undefined" && fbDb; } catch (e) { return false; } }
+  function unzip(bytes) { return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).json(); }
+  /* Metro row (metro-sync.js): [code, name, brand, category, mrp, price, stock, slabs[[min,max,price]], img, slug, ...] */
+  function item(a, day, imgBase) {
+    var l = a[7] || [], best = a[5], at = 1;
+    l.forEach(function (x) { if (x[2] < best && (x[0] === l[0][0] || x[0] <= a[6])) { best = x[2]; at = x[0]; } });
+    var code = String(a[0]), cost = Math.round(Number(best) * 100) / 100;
+    return { key: "metro:" + code, n: 1, date: day, billNo: "Metro " + code, name: a[1] || code, pack: "", cost: cost, ex: cost,
+      gst: "", hsn: "", mrp: Number(a[4]) || 0, barcode: "",
+      _metro: { img: a[8] ? (/^https?:/.test(a[8]) ? a[8] : (imgBase || "") + a[8]) : "", code: code, slug: a[9] || "", stock: Number(a[6]) || 0, single: Number(a[5]) || 0, at: at, slabs: l, brand: a[2] || "" } };
+  }
+  function load() {
+    if (MV) return Promise.resolve(MV);
+    if (loading) return loading;
+    loading = fbDb.collection("aikm_admin").doc("metroCatalog").get().then(function (s) {
+      if (!s.exists) return null;
+      var m = s.data(), day = "";
+      try { var t = m.at || m.savedAt || m.t; day = t ? new Date(typeof t === "number" ? t : t.toMillis ? t.toMillis() : t).toISOString().slice(0, 10) : ""; } catch (e) {}
+      return unzip(m.gz.toUint8Array()).then(function (rows) {
+        var items = {};
+        rows.forEach(function (a) { if (!a || !(Number(a[5]) > 0) || /^others?$/i.test(a[3] || "")) return; var it = item(a, day, m.img); items[it.key] = it; });
+        MV = { name: NAME, items: items, list: Object.keys(items).map(function (k) { return items[k]; }).sort(function (x, y) { return x.name.localeCompare(y.name); }) };
+        return MV;
+      });
+    }).catch(function (e) { console.warn("Metro for mapping:", e); loading = null; return null; });
+    return loading;
+  }
+  /* add Metro to the page's vendor list; a NEW pbVend object so the page's search cache (pbPrepped) rebuilds */
+  function inject() {
+    if (!MV || !ready() || !pbVend) return false;
+    if (injectedFor === pbVend && pbVend[pbVK(NAME)] === MV) return false;
+    var o = {}; Object.keys(pbVend).forEach(function (k) { o[k] = pbVend[k]; }); o[pbVK(NAME)] = MV;
+    pbVend = o; injectedFor = o;
+    try { if (Array.isArray(spVendors) && spVendors.indexOf(NAME) < 0) { spVendors.push(NAME); spVendors.sort(function (a, b) { return a.localeCompare(b); }); } } catch (e) {}
+    try { renderVendorList(); } catch (e) {}
+    return true;
+  }
+  /* "N items from Metro Wholesale · prices from the latest purchase bill" -> Metro wording */
+  var hdObs = null;
+  function watchHead() {
+    var box = document.getElementById("spapiMatchModalResults");
+    if (!box || hdObs) return;
+    hdObs = new MutationObserver(function () {
+      var h = box.querySelector(".mm-vhd");
+      if (h && /from Metro Wholesale · prices from the latest purchase bill/.test(h.innerHTML)) h.innerHTML = h.innerHTML.replace("prices from the latest purchase bill", "Metro Ghaziabad prices (best slab within stock)");
+    });
+    hdObs.observe(box, { childList: true });
+  }
+  function refreshOpenWindow() {
+    try { var m = document.getElementById("spapiMatchModal"); if (m && getComputedStyle(m).display !== "none" && spapiMatchModalAsin) spapiMatchModalDoSearch(); } catch (e) {}
+  }
+  function go() { watchHead(); return load().then(function () { if (inject()) refreshOpenWindow(); }); }
+
+  /* Metro card in the mapping window: photo-less card with Metro price, slab, stock and a link to Metro */
+  function patchCard() {
+    if (typeof mmVendorCard !== "function" || mmVendorCard.__metro) return;
+    var orig = mmVendorCard;
+    var fn = function (it) {
+      var h = orig.apply(this, arguments);
+      if (!it || !it._metro) return h;
+      var x = it._metro, slab = x.at > 1 ? "best at " + x.at + "+ pcs" : "single price";
+      return h.replace('title="From purchase bills"', 'title="Metro Wholesale · Ghaziabad store prices"')
+        .replace(/<div class="mm-img empty"><i class="ti ti-file-invoice"><\/i><\/div>/, x.img && !/comingsoon/i.test(x.img)
+          ? '<div class="mm-img"><img loading="lazy" src="' + String(x.img).replace(/"/g, "%22") + '" alt="" onerror="this.parentNode.classList.add(\'empty\');this.replaceWith(\'METRO\')"></div>'
+          : '<div class="mm-img empty"><span style="font:700 10px Lexend,sans-serif;color:#0F1E35;letter-spacing:.04em">METRO</span></div>')
+        .replace(/ · HSN [^<]*? · GST %/, " · Code " + x.code + (x.brand ? " · " + String(x.brand).replace(/[<>&"]/g, "") : ""))
+        .replace(/<i>Cost incl\. GST<\/i>/, "<i>Metro price · " + slab + "</i>")
+        .replace(/<span class="mm-slab"><i>ex-GST<\/i>[^<]*<\/span>/, "")
+        .replace(/<span class="mm-slab"><i>Last bill<\/i>[^<]*<\/span>/, it.date ? '<span class="mm-slab"><i>Price date</i>' + it.date + "</span>" : "")
+        .replace(/<span class="mm-slab"><i>Bought<\/i>[^<]*<\/span>/, "")
+        .replace(/(<div class="mm-slabs">)/, '$1<span class="mm-slab" title="Stock at Metro Ghaziabad"><i>Stock</i>' + (x.stock > 0 ? x.stock : "Out") + "</span>" +
+          (x.slug ? '<a class="mm-slab" href="https://www.metrorrl.com/product/' + encodeURIComponent(x.slug) + '" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="text-decoration:none"><i>Open</i>Metro ↗</a>' : ""));
+    };
+    fn.__metro = 1;
+    try { mmVendorCard = fn; } catch (e) {}
+  }
+  /* page functions are reloaded / re-run: keep Metro in after every vendor reload */
+  function patchLoader() {
+    if (typeof loadPurchaseVendors !== "function" || loadPurchaseVendors.__metro) return;
+    var orig = loadPurchaseVendors;
+    var fn = function () { return Promise.resolve(orig.apply(this, arguments)).then(function (v) { if (MV) { inject(); return pbVend; } return v; }); };
+    fn.__metro = 1;
+    try { loadPurchaseVendors = fn; } catch (e) {}
+  }
+  function patchOpen() {
+    if (typeof openSpapiMatchModal !== "function" || openSpapiMatchModal.__metro) return;
+    var orig = openSpapiMatchModal;
+    var fn = function () { var r = orig.apply(this, arguments); go(); return r; };
+    Object.keys(orig).forEach(function (k) { try { fn[k] = orig[k]; } catch (e) {} });
+    fn.__metro = 1;
+    try { openSpapiMatchModal = fn; window.openSpapiMatchModal = fn; } catch (e) {}
+  }
+  (function boot(n) {
+    if (!ready()) { if (n < 120) setTimeout(function () { boot(n + 1); }, 1000); return; }
+    patchCard(); patchLoader(); patchOpen();
+    /* other blocks wrap openSpapiMatchModal later: re-check for a while, and inject whenever pbVend is replaced */
+    var k = 0, iv = setInterval(function () { patchCard(); patchLoader(); patchOpen(); if (MV) inject(); if (++k > 120) clearInterval(iv); }, 1500);
+    /* the mapping window can also be opened by code that kept an old reference: watch for it to show */
+    document.addEventListener("click", function () { setTimeout(function () { var m = document.getElementById("spapiMatchModal"); if (m && getComputedStyle(m).display !== "none") go(); }, 300); }, true);
+  })(0);
+  window.aikmMetroMap = { load: load, inject: inject };
+})();
