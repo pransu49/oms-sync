@@ -162,10 +162,11 @@
     doc: '<path d="M14 3H6a2 2 0 00-2 2v14a2 2 0 002 2h12a2 2 0 002-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>',
     alert: '<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/>',
     shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+    store: '<path d="M3 9l1.5-5h15L21 9M4 9v11h16V9"/><path d="M3 9a3 3 0 006 0 3 3 0 006 0 3 3 0 006 0M9 20v-6h6v6"/>',
     dot: '<circle cx="12" cy="12" r="3"/>'
   };
   function icoFor(b, t) {
-    var id = b.id || "", k = /moq/i.test(id + t) ? "box" : /loss → price|price up/i.test(t) ? "up" : /in loss|llOpen/i.test(id + t) ? "down" : /no orders|noOpen/i.test(id + t) ? "moon" :
+    var id = b.id || "", k = /sxOpen/.test(id) ? "store" : /moq/i.test(id + t) ? "box" : /loss → price|price up/i.test(t) ? "up" : /in loss|llOpen/i.test(id + t) ? "down" : /no orders|noOpen/i.test(id + t) ? "moon" :
       /auto map|amOpen/i.test(id + t) ? "wand" : /robot status|rsOpen/i.test(id + t) ? "pulse" : /price|psOpen/i.test(id + t) ? "tag" : /buy box/i.test(t) ? "trophy" :
       /new listing|nlOpen/i.test(id + t) ? "doc" : /fix cost|cfOpen|attention|atOpen/i.test(id + t) ? "alert" : /brand/i.test(t) ? "shield" : "dot";
     return '<span class="aks-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + ICO[k] + "</svg></span>";

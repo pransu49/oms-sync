@@ -2848,7 +2848,7 @@
 (function () {
   if (window.__aikmSimpleMenu) return; window.__aikmSimpleMenu = 1;
   var MENUS = [
-    { k: "list", t: "List", ids: ["aaOpen", "nlOpen", "moqOpen", "baOpen"] },
+    { k: "list", t: "List", ids: ["aaOpen", "nlOpen", "moqOpen", "sxOpen", "baOpen"] },
     { k: "fix", t: "Fix", ids: ["cfOpen", "llOpen", "amOpen", "noOpen"] },
     { k: "price", t: "Prices & robot", ids: ["psOpen", "lrOpen", "rsOpen"] }
   ];
@@ -2956,6 +2956,17 @@
     var __u = "https://cdn.jsdelivr.net/gh/pransu49/oms-sync@" + ref + "/console/competitor-sellers.js" + (ref === "main" ? "?v=" + Math.floor(Date.now() / 6e5) : ""); if (ref === "main") { fetch("https://raw.githubusercontent.com/pransu49/oms-sync/main/console/competitor-sellers.js?t=" + Math.floor(Date.now() / 6e4)).then(function (r) { if (!r.ok) throw 0; return r.text(); }).then(function (t) { s.src = URL.createObjectURL(new Blob([t], { type: "text/javascript" })); }).catch(function () { s.src = __u; }); } else s.src = __u; s.onerror = function () { if (ref !== "main") { s.remove(); add("main"); } }; document.head.appendChild(s); }
   var done = false, t = setTimeout(function () { if (!done) { done = true; add("main"); } }, 4000);
   fetch("https://api.github.com/repos/pransu49/oms-sync/commits?path=console/competitor-sellers.js&per_page=1")
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (j) { if (done) return; done = true; clearTimeout(t); add(j && j[0] && j[0].sha ? j[0].sha : "main"); })
+    .catch(function () { if (!done) { done = true; clearTimeout(t); add("main"); } });
+} catch (e) {} })();
+
+/* ===== DO NOT REMOVE — loads "Seller ASINs" (console/seller-asins.js, owner 23 Dec 2026) ===== */
+(function () { try { if (document.getElementById("aikmSellerAsinsJs")) return;
+  function add(ref) { if (document.getElementById("aikmSellerAsinsJs")) return; var s = document.createElement("script"); s.id = "aikmSellerAsinsJs"; s.defer = true;
+    var __u = "https://cdn.jsdelivr.net/gh/pransu49/oms-sync@" + ref + "/console/seller-asins.js" + (ref === "main" ? "?v=" + Math.floor(Date.now() / 6e5) : ""); if (ref === "main") { fetch("https://raw.githubusercontent.com/pransu49/oms-sync/main/console/seller-asins.js?t=" + Math.floor(Date.now() / 6e4)).then(function (r) { if (!r.ok) throw 0; return r.text(); }).then(function (t) { s.src = URL.createObjectURL(new Blob([t], { type: "text/javascript" })); }).catch(function () { s.src = __u; }); } else s.src = __u; s.onerror = function () { if (ref !== "main") { s.remove(); add("main"); } }; document.head.appendChild(s); }
+  var done = false, t = setTimeout(function () { if (!done) { done = true; add("main"); } }, 4000);
+  fetch("https://api.github.com/repos/pransu49/oms-sync/commits?path=console/seller-asins.js&per_page=1")
     .then(function (r) { return r.ok ? r.json() : null; })
     .then(function (j) { if (done) return; done = true; clearTimeout(t); add(j && j[0] && j[0].sha ? j[0].sha : "main"); })
     .catch(function () { if (!done) { done = true; clearTimeout(t); add("main"); } });

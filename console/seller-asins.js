@@ -1,0 +1,266 @@
+/* ===== SELLER ASINs (owner 23 Dec 2026, "create a tool to extract sellers ASIN with complete details and deploy it on the Amazon page").
+   Button "Seller ASINs" (#sxOpen, LIST group). Type a seller ID / store link -> robot seller-extract.js (workflow seller-extract.yml, official SP-API
+   only) -> product list: sales rank, price, shipping, total, Buy Box, every other seller, our price, MRP, barcode, weight. Excel download, copy ASINs,
+   send ticked ones to Add ASIN. Amazon has no API that lists another seller's store: the robot takes the products our accounts track + ASINs pasted here
+   (copying the open store page works: links are read from the paste) + a catalogue search by brand ("Wider search").
+   Firebase: open = 1 read (sellerx_index); a list = 1 + parts reads (~1-2); a run = page 1 read per 8 s while waiting. 0 writes from the page.
+   Loaded by the block "aikmSellerAsinsJs" in amazon-name-search.js. ===== */
+(function () {
+  if (window.__aikmSellerAsins) return; window.__aikmSellerAsins = true;
+  var REPO = "pransu49/oms-sync", WF = "seller-extract.yml", JK = "aikm_sx_job";
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+  var rs = function (v) { return v == null ? "—" : "₹" + (Math.round(v * 100) % 100 ? (+v).toFixed(2) : Math.round(v).toLocaleString("en-IN")); };
+  var num = function (v) { return v == null ? "—" : Number(v).toLocaleString("en-IN"); };
+  var ACC = { praso: "Praso", sastastore: "Sasta Store", vishal: "Vishal E-Commerce", munda: "Ecommerce Munda", aikm: "AIKM Pharma" };
+  var col = function () { return fbDbSpapi.collection("spapiSnapshots"); };
+  var cur = null, rows = [], ours = {}, view = "all", q = "", sk = "r", sd = 1, tick = {}, openRow = {}, show = 150, pasted = [], IDX = {}, busy = false;
+
+  var css = document.createElement("style"); css.id = "aikmSxCss";
+  css.textContent =
+    ".sx-ov{position:fixed;inset:0;background:rgba(10,23,48,.55);z-index:1500;display:none;align-items:center;justify-content:center;padding:16px}" +
+    ".sx-box{background:#FBF8F2;border-radius:16px;width:min(1440px,97vw);height:min(940px,95vh);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 30px 80px rgba(10,23,48,.4);font:13px Inter,sans-serif;color:#0F1E35}" +
+    ".sx-box *{box-sizing:border-box}.sx-box [hidden]{display:none!important}" +
+    ".sx-h{background:linear-gradient(180deg,#0A1730,#112544);color:#fff;padding:16px 24px;display:flex;align-items:center;gap:14px}" +
+    ".sx-h h3{margin:0;font:600 18px Lexend,Inter,sans-serif;color:#fff}.sx-h .s{font-size:12px;color:rgba(255,255,255,.7);margin-top:3px}" +
+    ".sx-x{all:unset;cursor:pointer;margin-left:auto;width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.08);font-size:18px}" +
+    ".sx-f{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:14px 24px;background:#fff;border-bottom:1px solid #E7E1D3}" +
+    ".sx-in{height:40px;border:1.33px solid #E7E1D3;border-radius:10px;padding:0 13px;font:14px Inter,sans-serif;background:#fff;color:#0F1E35;outline:none}.sx-in:focus{border-color:#C9A24B}" +
+    ".sx-go{all:unset;box-sizing:border-box;cursor:pointer;height:40px;padding:0 20px;border-radius:10px;background:linear-gradient(135deg,#F0D795,#C9A24B 55%,#A88232);color:#0F1E35;font:700 13.5px Inter,sans-serif;display:inline-flex;align-items:center}.sx-go[disabled]{opacity:.5;cursor:not-allowed}" +
+    ".sx-c{all:unset;box-sizing:border-box;cursor:pointer;height:36px;padding:0 13px;border-radius:9px;border:1.33px solid #E7E1D3;background:#fff;font:600 12.5px Inter,sans-serif;color:#0F1E35;display:inline-flex;align-items:center;gap:7px;white-space:nowrap}" +
+    ".sx-c.on{background:#0F1E35;border-color:#0F1E35;color:#fff}.sx-c i{font-style:normal;background:#F4EEDF;color:#0F1E35;border-radius:10px;padding:1px 7px;font-size:11px}.sx-c.on i{background:#C9A24B}.sx-c[disabled]{opacity:.45;cursor:not-allowed}" +
+    ".sx-go:focus-visible,.sx-c:focus-visible,.sx-x:focus-visible{outline:2px solid #C9A24B;outline-offset:2px}" +
+    ".sx-ck{display:inline-flex;gap:7px;align-items:center;font-size:13px;cursor:pointer}" +
+    ".sx-p{padding:12px 24px;background:#fff;border-bottom:1px solid #E7E1D3}.sx-p textarea{width:100%;height:76px;border:1.33px dashed #C9A24B;border-radius:10px;padding:10px 12px;font:13px Inter,sans-serif;color:#0F1E35;background:#FFFDF8;outline:none;resize:vertical}" +
+    ".sx-p p{margin:0 0 8px;color:#4A4F5C;line-height:1.55}.sx-p .n{margin-top:6px;font-weight:600}" +
+    ".sx-j{padding:12px 24px;background:#FFFBEF;border-bottom:1px solid #EADFBF;font-weight:600}.sx-j.bad{background:#FFF1F0;color:#B42318}.sx-bar{height:6px;border-radius:6px;background:#EFE6CD;margin-top:8px;overflow:hidden}.sx-bar i{display:block;height:100%;background:#C9A24B}" +
+    ".sx-t{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px 24px}" +
+    ".sx-s{flex:1;overflow:auto;padding:0 24px 22px;min-height:0}" +
+    ".sx-tb{width:100%;min-width:1080px;table-layout:fixed;border-collapse:separate;border-spacing:0;background:#fff;border:1px solid #E7E1D3;border-radius:12px}" +
+    ".sx-tb th{position:sticky;top:0;z-index:2;background:#F7F3EA;font:600 11.5px Inter,sans-serif;color:#5B6270;padding:11px 10px;border-bottom:1px solid #E7E1D3;text-align:right}" +
+    ".sx-tb th[data-k]{cursor:pointer}.sx-tb th.on{color:#0F1E35}.sx-tb td{padding:10px;border-bottom:1px solid #F1ECE0;text-align:right;vertical-align:middle;font-variant-numeric:tabular-nums}" +
+    ".sx-tb th.l,.sx-tb td.l{text-align:left}.sx-tb tr.r:hover td{background:#FFFCF5}.sx-pr{display:flex;gap:11px;align-items:center;min-width:0}.sx-pr img,.sx-pr .ni{width:46px;height:46px;object-fit:contain;border-radius:8px;border:1px solid #F1ECE0;background:#fff;flex:none}" +
+    ".sx-nm{font-weight:600;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.sx-sb{font-size:11.5px;color:#6B7280;margin-top:3px}.sx-sb a{color:#1D4ED8;text-decoration:none}" +
+    ".sx-tb td b{font-size:14px}.sx-tb td small{display:block;font-size:11.5px;color:#6B7280;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
+    ".sx-g{color:#166534}.sx-r{color:#B42318}.sx-lk{all:unset;cursor:pointer;color:#1D4ED8;font-weight:600}.sx-lk:focus-visible{outline:2px solid #C9A24B}" +
+    ".sx-sub{padding:4px 10px 12px 46px!important;background:#FBF8F2;text-align:left!important}.sx-sub table{width:100%;max-width:860px;border-collapse:collapse}.sx-sub td,.sx-sub th{position:static;background:none;padding:6px 10px;border-bottom:1px solid #EFE9DB;text-align:right}.sx-sub td:first-child,.sx-sub th:first-child{text-align:left}.sx-sub tr.me td{font-weight:700}" +
+    ".sx-e{padding:46px 20px;text-align:center;color:#6B7280;line-height:1.7}.sx-ft{padding:9px 24px;border-top:1px solid #EFE9DB;background:#fff;font-size:12px;color:#5B6270}" +
+    ".sx-to{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#0F1E35;color:#fff;padding:10px 16px;border-radius:9px;font:600 13px Inter,sans-serif;z-index:2100}.sx-to.bad{background:#B42318}" +
+    "@media(max-width:760px){.sx-ov{padding:0}.sx-box{width:100vw;height:100vh;border-radius:0}.sx-f,.sx-t,.sx-p,.sx-j,.sx-s,.sx-h{padding-left:14px;padding-right:14px}.sx-f .sx-in{width:100%!important}}";
+  document.head.appendChild(css);
+  function toast(t, bad) { var d = document.createElement("div"); d.className = "sx-to" + (bad ? " bad" : ""); d.textContent = t; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 4200); }
+
+  /* ---------- helpers ---------- */
+  function sellerIn(t) {   // seller ID or any Amazon store link (me= / seller= / merchant=)
+    t = String(t || "").trim(); var m = t.match(/[?&](?:me|seller|merchant|m|smid)=(A[A-Z0-9]{9,15})(?![A-Z0-9])/i) || t.match(/p_6(?:%3A|:)(A[A-Z0-9]{9,15})/i) || t.match(/^(A[A-Z0-9]{9,15})$/i);
+    return m ? m[1].toUpperCase() : "";
+  }
+  function asinsIn(t) {   // from links (also %2Fdp%2F ones), data-asin, or plain ASINs
+    var out = [], seen = {}, add = function (a) { a = a.toUpperCase(); if (!seen[a]) { seen[a] = 1; out.push(a); } }, m, re;
+    t = String(t || "").replace(/[\u200B-\u200F\u202A-\u202E\u2060\uFEFF]/g, "");
+    re = /(?:\/|%2F)(?:dp|gp(?:\/|%2F)product|gp(?:\/|%2F)aw(?:\/|%2F)d)(?:\/|%2F)([A-Z0-9]{10})(?![A-Z0-9])/gi; while ((m = re.exec(t))) add(m[1]);
+    re = /(?:^|[^A-Z0-9])(B0[A-Z0-9]{8})(?![A-Z0-9])/g; while ((m = re.exec(t))) add(m[1]);
+    return out;
+  }
+  var ourName = function (id) { for (var a in ours) if (ours[a] === id) return ACC[a] || a; return ""; };
+  var nameOf = function (id) { var o = ourName(id); if (o) return o; try { return (typeof getSpapiSellerName === "function" && getSpapiSellerName(id)) || id; } catch (e) { return id; } };
+  function prep(L) {
+    L.forEach(function (r) {
+      r.me = r.o.find(function (o) { return o[0] === cur.seller; }) || []; r.low = r.o[0] || []; r.bb = r.o.filter(function (o) { return o[4]; });
+      r.us = r.o.find(function (o) { return ourName(o[0]); }) || null; r.tot = r.me[3]; r.lt = r.low[3]; r.ns = r.o.length; r.ut = r.us ? r.us[3] : null; r.meBB = !!r.me[4];
+    }); return L;
+  }
+
+  /* ---------- load a saved list ---------- */
+  function openSeller(id) {
+    cur = { seller: id }; rows = []; tick = {}; openRow = {}; show = 150; q = ""; $("sxQ").value = ""; view = "all"; $("sxId").value = id;
+    $("sxS").innerHTML = '<div class="sx-e">Loading the saved list…</div>'; $("sxT").hidden = true;
+    return col().doc("sellerx_" + id).get().then(function (d) {
+      if (!d.exists) { draw(); return; }
+      var m = d.data();
+      return Promise.all(Array.from({ length: m.parts || 0 }, function (_, i) { return col().doc("sellerx_" + id + "_" + m.run + "_" + i).get(); })).then(function (ds) {
+        if (!cur || cur.seller !== id) return;
+        var L = []; ds.forEach(function (x) { if (!x.exists) throw new Error("the list was just replaced — open it again"); L = L.concat(JSON.parse(x.data().j)); });
+        cur = m; ours = m.ours || {}; rows = prep(L); draw();
+      });
+    }).catch(function (e) { $("sxS").innerHTML = '<div class="sx-e">Could not load: ' + esc(e.message || e) + "</div>"; });
+  }
+  function recent() {
+    var k = Object.keys(IDX).sort(function (a, b) { return IDX[b].at - IDX[a].at; });
+    $("sxRec").hidden = !k.length;
+    $("sxRec").innerHTML = '<option value="">Saved sellers (' + k.length + ")</option>" + k.map(function (s) { return '<option value="' + s + '">' + esc(nameOf(s)) + " · " + IDX[s].n + " products</option>"; }).join("");
+  }
+  function loadIdx() { return col().doc("sellerx_index").get().then(function (d) { IDX = (d.exists && d.data().s) || {}; recent(); }).catch(function () {}); }
+
+  /* ---------- start the robot ---------- */
+  function token() {
+    return fbDb.collection("aikm_admin").doc("ghSync").get().then(function (d) { return (d.exists && d.data().token) || ""; }).catch(function () { return ""; })
+      .then(function (t) { return String(t).replace(/^\s*bearer\s+/i, "").trim(); });
+  }
+  function status(h, pct, bad) { var j = $("sxJ"); j.hidden = !h; j.className = "sx-j" + (bad ? " bad" : ""); j.innerHTML = h ? h + (pct != null ? '<div class="sx-bar"><i style="width:' + Math.max(3, pct) + '%"></i></div>' : "") : ""; }
+  function setBusy(b) { busy = b; $("sxGo").disabled = b; $("sxGo").textContent = b ? "Extracting…" : "Extract ASINs"; }
+  function start() {
+    var id = sellerIn($("sxId").value); if (!id) { toast("Paste the seller's store link or seller ID (starts with A)", true); $("sxId").focus(); return; }
+    var req = "x" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), deep = $("sxDeep").checked;
+    setBusy(true); status("Starting the robot…", 2);
+    token().then(function (tok) {
+      if (!tok) throw new Error("GitHub key not found. Press any “Sync” button once in the console, then try again.");
+      return fetch("https://api.github.com/repos/" + REPO + "/actions/workflows/" + WF + "/dispatches", { method: "POST",
+        headers: { Accept: "application/vnd.github+json", Authorization: "Bearer " + tok, "Content-Type": "application/json" },
+        body: JSON.stringify({ ref: "main", inputs: { seller: id, asins: pasted.slice(0, 3000).join(","), deep: deep ? "on" : "off", req_id: req } }) });
+    }).then(function (r) {
+      if (r.status !== 204) throw new Error("GitHub answered " + r.status);
+      var j = { req: req, seller: id, t: Date.now() }; try { localStorage.setItem(JK, JSON.stringify(j)); } catch (e) {}
+      watch(j);
+    }).catch(function (e) { setBusy(false); status("Could not start: " + esc(e.message || e), null, true); });
+  }
+  function watch(j) {
+    setBusy(true);
+    var end = function () { try { localStorage.removeItem(JK); } catch (e) {} setBusy(false); };
+    (function poll() {
+      col().doc("sellerx_job_" + j.req).get().then(function (d) {
+        var v = d.exists ? d.data() : null, min = Math.floor((Date.now() - j.t) / 60e3), el = min ? min + " min" : "just started";
+        if (v && v.status === "done") { end(); status(""); toast("✓ " + v.found + " products found"); loadIdx(); return openSeller(j.seller).then(head); }
+        if (v && v.status === "failed") { end(); return status("The robot stopped: " + esc(v.error || "unknown error") + ". Try again.", null, true); }
+        if (Date.now() - j.t > 70 * 60e3 || (v && Date.now() - v.at > 15 * 60e3)) { end(); return status("The robot stopped answering. Press Extract ASINs to run it again.", null, true); }
+        status(esc(v ? v.step : "Waiting for the robot to start (about 1 minute)") + (v && v.found ? " · <b>" + v.found + " products so far</b>" : "") + " · " + el + ". You can close this window; it keeps running.", v ? v.pct : 2);
+        setTimeout(poll, $("sxOv").style.display === "flex" ? 8000 : 30000);
+      }).catch(function () { setTimeout(poll, 15000); });
+    })();
+  }
+
+  /* ---------- list ---------- */
+  var VIEWS = {
+    all: ["All", function () { return true; }], no: ["You don't sell", function (r) { return !r.us; }], low: ["Cheaper than you", function (r) { return r.us && r.tot < r.ut; }],
+    bb: ["Has Buy Box", function (r) { return r.meBB; }], nobb: ["No Buy Box winner", function (r) { return !r.bb.length; }]
+  };
+  function shown() {
+    var L = rows.filter(VIEWS[view][1]);
+    if (q) { var w = q.toLowerCase().split(/\s+/); L = L.filter(function (r) { var t = (r.a + " " + r.t + " " + r.b + " " + (r.e || "") + " " + (r.rc || "")).toLowerCase(); return w.every(function (x) { return t.indexOf(x) >= 0; }); }); }
+    return L.sort(function (x, y) { var a = x[sk], b = y[sk]; if (a == null) return b == null ? 0 : 1; if (b == null) return -1; return typeof a === "string" ? sd * a.localeCompare(b) : sd * (a - b); });
+  }
+  function rowHtml(r) {
+    var bb = r.bb.map(function (o) { return o[0] === cur.seller ? "This seller" : nameOf(o[0]); }).join(", ");
+    var h = '<tr class="r"><td class="l"><input type="checkbox" data-t="' + r.a + '" aria-label="Select ' + r.a + '"' + (tick[r.a] ? " checked" : "") + '></td><td class="l"><div class="sx-pr">' +
+      (r.i ? '<img loading="lazy" alt="" src="' + esc(r.i) + '">' : '<span class="ni"></span>') + '<div style="min-width:0"><div class="sx-nm" title="' + esc(r.t) + '">' + esc(r.t || r.a) + '</div><div class="sx-sb"><a href="https://www.amazon.in/dp/' + r.a + '" target="_blank" rel="noopener">' + r.a + "</a>" + (r.b ? " · " + esc(r.b) : "") + (r.g ? " · " + (r.g >= 1000 ? +(r.g / 1000).toFixed(2) + " kg" : r.g + " g") : "") + "</div></div></div></td>" +
+      "<td><b>" + num(r.r) + '</b><small title="' + esc(r.rc) + '">' + esc(r.rc || "no rank") + "</small></td>" +
+      "<td><b>" + rs(r.tot) + "</b><small>" + rs(r.me[1]) + (r.me[2] ? " + " + rs(r.me[2]) + " ship" : ", free ship") + "</small></td>" +
+      "<td><b>" + rs(r.lt) + '</b><small title="' + esc(nameOf(r.low[0])) + '">' + esc(r.low[0] === cur.seller ? "This seller" : nameOf(r.low[0])) + "</small></td>" +
+      "<td><b>" + (r.bb.length ? rs(Math.min.apply(null, r.bb.map(function (o) { return o[3]; }))) : "—") + "</b><small" + (r.meBB ? ' class="sx-g"' : "") + ' title="' + esc(bb) + '">' + esc(bb || "no winner") + "</small></td>" +
+      "<td>" + (r.us ? '<b class="' + (r.ut <= r.tot ? "sx-g" : "sx-r") + '">' + rs(r.ut) + "</b><small>" + esc(ourName(r.us[0])) + "</small>" : "<small>" + (r.u ? "listed, not live" : "not listed") + "</small>") + "</td>" +
+      "<td>" + rs(r.m) + '</td><td><button type="button" class="sx-lk" data-o="' + r.a + '" aria-expanded="' + !!openRow[r.a] + '">' + r.ns + (openRow[r.a] ? " ▴" : " ▾") + "</button></td></tr>";
+    if (openRow[r.a]) h += '<tr><td colspan="9" class="sx-sub"><table><tr><th>Seller</th><th>Price</th><th>Shipping</th><th>Total</th><th>Buy Box</th><th>Shipped by</th></tr>' +
+      r.o.map(function (o) { return "<tr" + (o[0] === cur.seller ? ' class="me"' : "") + '><td><a class="sx-lk" target="_blank" rel="noopener" href="https://www.amazon.in/sp?seller=' + o[0] + '">' + esc(nameOf(o[0])) + "</a>" + (ourName(o[0]) ? " (you)" : "") + "</td><td>" + rs(o[1]) + "</td><td>" + (o[2] ? rs(o[2]) : "free") + "</td><td>" + rs(o[3]) + "</td><td>" + (o[4] ? "✓" : "") + "</td><td>" + (o[5] ? "Amazon (FBA)" : "Seller") + "</td></tr>"; }).join("") +
+      "</table>" + (r.n > r.ns && r.n > 20 ? "<div class=\"sx-sb\">Amazon gives at most 20 offers per product; this one has " + r.n + ".</div>" : "") + '<div class="sx-sb">' + (r.k ? "Rank " + num(r.k) + " in " + esc(r.kc) : "") + (r.e ? (r.k ? " · " : "") + "Barcode " + esc(r.e) : "") + "</div></td></tr>";
+    return h;
+  }
+  function draw() {
+    var has = rows.length > 0; $("sxT").hidden = !has;
+    if (!has) {
+      $("sxFt").textContent = "";
+      $("sxS").innerHTML = '<div class="sx-e">' + (cur && cur.at ? "<b>No live products found for this seller.</b><br>Paste ASINs from their store with “Add ASINs from the store page”, then extract again." :
+        cur ? "<b>This seller has not been extracted yet.</b><br>Press “Extract ASINs”." : "<b>Paste a seller's Amazon store link or seller ID above, then press “Extract ASINs”.</b><br>You get each product's sales rank, price, shipping, Buy Box holder and every other seller on it.") + "</div>"; return;
+    }
+    var L = shown(), nT = Object.keys(tick).length, st = cur.stats || {};
+    $("sxCh").innerHTML = Object.keys(VIEWS).map(function (k) { return '<button type="button" class="sx-c' + (view === k ? " on" : "") + '" data-v="' + k + '">' + VIEWS[k][0] + " <i>" + rows.filter(VIEWS[k][1]).length + "</i></button>"; }).join("");
+    $("sxCp").textContent = "Copy ASINs · " + (nT || L.length); $("sxAdd").textContent = "Send to Add ASIN" + (nT ? " · " + nT : ""); $("sxAdd").disabled = !nT;
+    var th = function (k, t, l) { return '<th data-k="' + k + '" tabindex="0" aria-sort="' + (sk === k ? (sd > 0 ? "ascending" : "descending") : "none") + '" class="' + (l ? "l " : "") + (sk === k ? "on" : "") + '">' + t + (sk === k ? (sd > 0 ? " ▲" : " ▼") : "") + "</th>"; };
+    var all = L.length && L.every(function (r) { return tick[r.a]; });
+    $("sxS").innerHTML = '<table class="sx-tb"><colgroup><col style="width:40px"><col><col style="width:128px"><col style="width:134px"><col style="width:134px"><col style="width:140px"><col style="width:120px"><col style="width:74px"><col style="width:78px"></colgroup><thead><tr><th class="l"><input type="checkbox" id="sxAll" aria-label="Select all shown"' + (all ? " checked" : "") + "></th>" +
+      th("t", "Product", 1) + th("r", "Sales rank") + th("tot", "Their total") + th("lt", "Lowest total") + "<th>Buy Box</th>" + th("ut", "Your total") + th("m", "MRP") + th("ns", "Sellers") + "</tr></thead><tbody>" +
+      (L.length ? L.slice(0, show).map(rowHtml).join("") : '<tr><td colspan="9" class="sx-e">Nothing in this view.</td></tr>') + "</tbody></table>" +
+      (L.length > show ? '<div style="text-align:center;padding:14px"><button type="button" class="sx-c" id="sxMore">Show ' + Math.min(150, L.length - show) + " more</button></div>" : "");
+    var f = "Total = price + shipping. Extracted " + new Date(cur.at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) + ".";
+    if (st.wide) f += " " + st.wide + " found by the wider search.";
+    if (st.pasted) f += " " + st.pastedIn + " of " + st.pasted + " pasted ASINs are sold by this seller now.";
+    if (st.failed) f += " " + st.failed + " ASINs could not be checked; extract again to retry them.";
+    if (st.late) f += " The search was stopped at its time limit.";
+    $("sxFt").textContent = f + " Products outside your accounts and this search may be missing.";
+  }
+
+  /* ---------- actions ---------- */
+  function picked() { var L = rows.filter(function (r) { return tick[r.a]; }); return L.length ? L : shown(); }
+  function copy() { var t = picked().map(function (r) { return r.a; }); navigator.clipboard.writeText(t.join("\n")).then(function () { toast("✓ " + t.length + " ASINs copied"); }, function () { toast("Copy was blocked by the browser", true); }); }
+  function toAdd() {
+    var t = rows.filter(function (r) { return tick[r.a]; }).map(function (r) { return r.a; }), b = $("aaOpen"); if (!t.length || !b) return;
+    $("sxOv").style.display = "none"; b.click();
+    setTimeout(function () { var ta = $("aaAsin"); if (!ta) return toast("Add ASIN did not open", true); ta.value = t.join("\n"); ta.dispatchEvent(new Event("input", { bubbles: true })); toast(t.length + (t.length === 1 ? " ASIN" : " ASINs") + " placed in Add ASIN — check cost and price there"); }, 350);
+  }
+  var XLS = null;
+  function lib() {
+    if (window.XLSX && window.XLSX.utils) return Promise.resolve(window.XLSX); if (XLS) return XLS;
+    XLS = new Promise(function (ok, bad) { var s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"; s.onload = function () { ok(window.XLSX); }; s.onerror = function () { XLS = null; bad(new Error("Excel library could not load")); }; document.head.appendChild(s); });
+    return XLS;
+  }
+  function excel() {
+    var L = picked();
+    lib().then(function (X) {
+      var bbn = function (r) { return r.bb.map(function (o) { return nameOf(o[0]); }).join(", ") || "None"; };
+      var A = [["ASIN", "Product", "Brand", "Sales rank", "Rank category", "Sub-category rank", "Sub-category", "Their price", "Their shipping", "Their total", "Sellers", "Lowest total", "Lowest seller", "Buy Box seller", "Your total", "Your account", "MRP", "Barcode", "Weight (g)", "Amazon link"]]
+        .concat(L.map(function (r) { return [r.a, r.t, r.b, r.r, r.rc, r.k, r.kc, r.me[1], r.me[2], r.tot, r.ns, r.lt, nameOf(r.low[0]), bbn(r), r.ut, r.us ? ourName(r.us[0]) : "", r.m, r.e || "", r.g, "https://www.amazon.in/dp/" + r.a]; }));
+      var B = [["ASIN", "Product", "Seller", "Seller ID", "Price", "Shipping", "Total", "Buy Box", "Shipped by"]];
+      L.forEach(function (r) { r.o.forEach(function (o) { B.push([r.a, r.t, nameOf(o[0]), o[0], o[1], o[2], o[3], o[4] ? "Yes" : "No", o[5] ? "Amazon (FBA)" : "Seller"]); }); });
+      var wb = X.utils.book_new(), mk = function (D, w, n) { var ws = X.utils.aoa_to_sheet(D); ws["!cols"] = w.map(function (x) { return { wch: x }; }); ws["!autofilter"] = { ref: ws["!ref"] };
+        D[0].forEach(function (_, c) { ws[X.utils.encode_cell({ r: 0, c: c })].s = { font: { bold: true, color: { rgb: "FFFFFF" } }, fill: { fgColor: { rgb: "0F1E35" } } }; }); X.utils.book_append_sheet(wb, ws, n); };
+      mk(A, [13, 50, 16, 11, 22, 11, 22, 10, 10, 10, 8, 10, 24, 28, 10, 18, 8, 15, 10, 36], "ASINs"); mk(B, [13, 44, 28, 18, 9, 9, 9, 9, 14], "All sellers");
+      X.writeFile(wb, "Seller " + nameOf(cur.seller).replace(/[^A-Za-z0-9 _-]/g, "") + " " + new Date(cur.at).toISOString().slice(0, 10) + ".xlsx");
+    }).catch(function (e) { toast(e.message || String(e), true); });
+  }
+
+  /* ---------- window ---------- */
+  function shell() {
+    if ($("sxOv")) return;
+    var ov = document.createElement("div"); ov.id = "sxOv"; ov.className = "sx-ov";
+    ov.innerHTML = '<div class="sx-box" role="dialog" aria-modal="true" aria-labelledby="sxTi"><div class="sx-h"><div><h3 id="sxTi">Seller ASINs</h3><div class="s">Get any Amazon seller\'s products with rank, price and all sellers.</div></div><button type="button" class="sx-x" id="sxX" aria-label="Close">×</button></div>' +
+      '<div class="sx-f"><input class="sx-in" id="sxId" style="width:390px" aria-label="Seller store link or seller ID" placeholder="Seller store link or seller ID" autocomplete="off" spellcheck="false"><button type="button" class="sx-go" id="sxGo">Extract ASINs</button>' +
+      '<label class="sx-ck" title="Also searches Amazon\'s catalogue for the brands this seller sells"><input type="checkbox" id="sxDeep" checked> Wider search (finds more, slower)</label><button type="button" class="sx-c" id="sxPb">Add ASINs from the store page</button>' +
+      '<select class="sx-in" id="sxRec" aria-label="Saved sellers" style="margin-left:auto;max-width:300px" hidden></select></div>' +
+      '<div class="sx-p" id="sxP" hidden><p><b>For the seller\'s full store:</b> open their store on Amazon, press Ctrl+A then Ctrl+C (Mac: Cmd+A, Cmd+C), click in the box and paste. Repeat for each page; the ASINs add up. Then press Extract ASINs.</p><textarea id="sxPa" aria-label="Paste store page or ASINs" placeholder="Paste the store page, product links or ASINs here"></textarea><div class="n" id="sxPn"></div></div>' +
+      '<div class="sx-j" id="sxJ" role="status" hidden></div><div class="sx-t" id="sxT" hidden><span id="sxCh" style="display:flex;gap:8px;flex-wrap:wrap;flex:1 0 100%"></span><input class="sx-in" id="sxQ" style="height:36px;width:300px" aria-label="Search this list" placeholder="Search this list">' +
+      '<span style="flex:1"></span><button type="button" class="sx-c" id="sxNm">Save seller name</button><button type="button" class="sx-c" id="sxCp"></button><button type="button" class="sx-c" id="sxAdd"></button><button type="button" class="sx-c" id="sxXl">Download Excel</button></div><div class="sx-s" id="sxS"></div><div class="sx-ft" id="sxFt"></div></div>';
+    document.body.appendChild(ov);
+    var close = function () { ov.style.display = "none"; };
+    var addP = function (t) { var n = 0, had = {}; pasted.forEach(function (a) { had[a] = 1; }); asinsIn(t).forEach(function (a) { if (!had[a]) { had[a] = 1; pasted.push(a); n++; } }); countP(n); };
+    var countP = function (n) { $("sxPn").innerHTML = pasted.length ? pasted.length + (pasted.length === 1 ? " ASIN" : " ASINs") + " ready" + (n != null ? " (" + n + " new)" : "") + (pasted.length > 3000 ? " — the first 3,000 are used" : "") + ' · <button type="button" class="sx-lk" id="sxPc">Clear</button>' : n === 0 ? "No ASINs found in that paste." : ""; };
+    ov.addEventListener("click", function (e) {
+      var t = e.target, c;
+      if (t === ov || t.closest("#sxX")) return close();
+      if (t.closest("#sxGo")) return busy || start();
+      if (t.closest("#sxPb")) { $("sxP").hidden = !$("sxP").hidden; if (!$("sxP").hidden) $("sxPa").focus(); return; }
+      if (t.closest("#sxPc")) { pasted = []; $("sxPa").value = ""; return countP(); }
+      if ((c = t.closest("[data-v]"))) { view = c.dataset.v; show = 150; return draw(); }
+      if ((c = t.closest("[data-k]"))) return sortBy(c.dataset.k);
+      if ((c = t.closest("[data-o]"))) { openRow[c.dataset.o] = !openRow[c.dataset.o]; return keep(); }
+      if (t.closest("#sxMore")) { show += 150; return keep(); }
+      if (t.closest("#sxCp")) return copy();
+      if (t.closest("#sxAdd")) return toAdd();
+      if (t.closest("#sxXl")) return excel();
+      if (t.closest("#sxNm") && typeof editSpapiSellerName === "function") return Promise.resolve(editSpapiSellerName(cur.seller)).then(function () { head(); recent(); draw(); });
+      if (t.id === "sxAll") { shown().forEach(function (r) { if (t.checked) tick[r.a] = 1; else delete tick[r.a]; }); return keep(); }
+      if (t.dataset && t.dataset.t) { if (t.checked) tick[t.dataset.t] = 1; else delete tick[t.dataset.t]; keep(); }
+    });
+    $("sxPa").addEventListener("paste", function (e) { var d = e.clipboardData; if (!d) return; e.preventDefault(); addP((d.getData("text/html") || "") + "\n" + (d.getData("text/plain") || "")); this.value = ""; });
+    $("sxPa").addEventListener("change", function () { addP(this.value); });
+    $("sxRec").addEventListener("change", function () { if (this.value) { var v = this.value; this.value = ""; openSeller(v).then(head); } });
+    $("sxId").addEventListener("keydown", function (e) { if (e.key === "Enter" && !busy) start(); });
+    $("sxQ").addEventListener("input", function () { q = this.value.trim(); show = 150; draw(); });
+    ov.addEventListener("keydown", function (e) { var c = e.target.closest && e.target.closest("th[data-k]"); if (c && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); sortBy(c.dataset.k); } });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && ov.style.display === "flex") close(); });
+    draw();
+  }
+  function sortBy(k) { if (sk === k) sd = -sd; else { sk = k; sd = k === "r" || k === "t" ? 1 : -1; } show = 150; draw(); }
+  function keep() { var s = $("sxS"), y = s.scrollTop; draw(); s.scrollTop = y; }
+  function head() { $("sxTi").textContent = "Seller ASINs" + (cur ? " · " + nameOf(cur.seller) : ""); }
+  function open() {
+    shell(); $("sxOv").style.display = "flex"; if (!cur) $("sxId").focus(); loadIdx();
+    if (!busy) { var j = null; try { j = JSON.parse(localStorage.getItem(JK) || "null"); } catch (e) {} if (j && j.req) watch(j); }
+  }
+  window.aikmSellerAsinsOpen = open; window.aikmSxTest = { asinsIn: asinsIn, sellerIn: sellerIn };
+  function place() {
+    if ($("sxOpen")) return true;
+    var ref = $("moqOpen") || $("nlOpen") || $("aaOpen"); if (!ref || !ref.parentNode) return false;
+    var b = document.createElement("button"); b.type = "button"; b.id = "sxOpen"; b.className = ref.id === "aaOpen" ? "" : ref.className; b.title = "Extract any seller's ASINs with rank, price and all sellers"; b.textContent = "Seller ASINs"; b.onclick = open;
+    ref.parentNode.insertBefore(b, ref.nextSibling); return true;
+  }
+  var n = 0, iv = setInterval(function () { if (place() || ++n > 120) clearInterval(iv); }, 1000);
+})();

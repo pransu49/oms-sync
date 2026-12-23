@@ -984,4 +984,14 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   Download = Amazon's template `console/assets/moq-template.xlsx` (raw GitHub, jsDelivr fallback) filled via xlsx-js-style, sheet "Template" rows 2+:
   A merchant token (SP-API spapiSnapshots/ourSellers ids[acct]) / B title / C Merchant / E ASIN / F SKU / G price / H recommended / I MOQ.
   File "MOQ <account> <date>.xlsx". Firebase: 1 main + 1 SP-API read per open (5 min cache), 0 writes.
-
+- **Seller ASINs** (owner 23 Dec 2026, "create a tool to extract sellers ASIN with complete details and deploy it on /pages/amazon"):
+  `console/seller-asins.js`, loader block `aikmSellerAsinsJs` in amazon-name-search.js (after Competitor sellers - keep it); button "Seller ASINs"
+  (#sxOpen, LIST group in MENUS, icon `store` in side-menu.js). Seller ID / store link -> robot `seller-extract.js` + `seller-extract.yml` (on command only,
+  read-only, official SP-API ONLY - never fetch amazon.in pages). Amazon has NO API that lists another seller's store, so ASINs = our 5 accounts' pricing
+  snapshot + the seller's earlier saved list + ASINs pasted by hand (Ctrl+A / Ctrl+C of the store page: links read from the pasted HTML) + "Wider search"
+  (catalogue search by the seller's brands, max 80 brands x 5 pages, max 3,000 new ASINs), each CONFIRMED by a live getItemOffersBatch. AIKM's token runs
+  at full speed, the other 4 at half so the sync robots keep their Amazon limit; 40 min time limit, then saves what it found.
+  Output SP-API `spapiSnapshots/sellerx_<SELLER>` {run, parts, n, at, stats, miss, ours} + `sellerx_<SELLER>_<run>_<i>` {j JSON rows: a t b r rc k kc m i e g n
+  o[[seller, price, ship, total, buybox, fba, hours]] s u} + `sellerx_index` + `sellerx_job_<req>` (progress). Page: views, sort, all sellers per product,
+  Excel (ASINs + All sellers), copy, "Send to Add ASIN". Firebase: a run ~30 reads + ~60-150 writes (SP-API project), pricing chunks cached between runs; page 1 read
+  per open, 1 + parts per list, 1 per 8 s while a run is watched.
