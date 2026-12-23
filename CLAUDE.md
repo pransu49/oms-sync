@@ -1045,3 +1045,8 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   `aikm_admin/meeshoDirect` {a:{<acct>:{live, check, run, login}}}; merged label PDF = `labelFiles/meesho_<run>_<i>` (same pieces as ProShip, 2 days).
   Firebase: ~3-5 writes per run, tab 1 listener only while open. Auto-run NOT switched on (label download not proven yet). Old OMS Guru robot
   `marketplace-pack.yml` still packs Meesho at 11:30 - do not run both on the same orders.
+- **LOTS titles open the LOTS page** (owner 23 Dec 2026, "like Metro does"): `console/lots-links.js`, loader block at the end of `console/metro-tab.js`
+  (keep it). LOTS Products cards + table and the "Match with LOTS" window. LOTS's page address (`slug`) differs from the name for ~75% of products -
+  never build it from the name. `lots-price-sync/sync.js` saves main `aikm_admin/lotsLinks` {gz JSON {code: slug}} on every full run, kept OUT of
+  lotsCatalog (egress). No slug = LOTS search by name. A few LOTS pages answer "not found" when signed out of LOTS.
+  Firebase: 1 read (~100 KB) per console visit when one of those screens opens, 2 writes/day.
