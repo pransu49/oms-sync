@@ -64,6 +64,17 @@
   }
   var ourName = function (id) { for (var a in ours) if (ours[a] === id) return ACC[a] || a; return ""; };
   var nameOf = function (id) { var o = ourName(id); if (o) return o; try { return (typeof getSpapiSellerName === "function" && getSpapiSellerName(id)) || id; } catch (e) { return id; } };
+  /* LOTS price list (already on the page, 0 reads) by barcode: cost = best slab, MRP. Amazon never gives MRP for listings that are not ours. */
+  var lotsMap = null, lotsN = 0, bc = function (x) { return String(x || "").replace(/\D/g, "").replace(/^0+/, ""); };
+  function lotsFill() {
+    var P = []; try { P = (typeof lotsVendor !== "undefined" && lotsVendor && lotsVendor.products) || []; if (!Array.isArray(P)) P = Object.values(P); } catch (e) {}
+    if (!lotsMap || P.length !== lotsN) { lotsMap = {}; lotsN = P.length; P.forEach(function (x) { var k = bc(x.barcode); if (k.length >= 8) lotsMap[k] = x; }); }
+    rows.forEach(function (r) {
+      var x = lotsMap[bc(r.e)], c = x ? (x.slabs || []).map(function (y) { return +y.price; }).filter(function (y) { return y > 0; }) : [];
+      r.lc = c.length ? Math.min.apply(null, c) : null; r.lm = x && +x.mrp > 0 ? +x.mrp : null; r.lq = x ? +x.qty || 0 : 0; r.ln = x ? x.name : "";
+      r.pk = /pack of\s*[2-9]|pack of\s*1\d|\bset of\b|combo|\bx\s*[2-9]\b|\([2-9]\s*(?:x|\*)/i.test(r.t || "");
+    });
+  }
   function prep(L) {
     L.forEach(function (r) {
       r.me = r.o.find(function (o) { return o[0] === cur.seller; }) || []; r.low = r.o[0] || []; r.bb = r.o.filter(function (o) { return o[4]; });
@@ -131,7 +142,7 @@
 
   /* ---------- list ---------- */
   var VIEWS = {
-    all: ["All", function () { return true; }], no: ["You don't sell", function (r) { return !r.us; }], low: ["Cheaper than you", function (r) { return r.us && r.tot < r.ut; }],
+    all: ["All", function () { return true; }], no: ["You don't sell", function (r) { return !r.us; }], lots: ["You don't sell, LOTS has stock", function (r) { return !r.us && r.lq > 0; }], low: ["Cheaper than you", function (r) { return r.us && r.tot < r.ut; }],
     bb: ["Has Buy Box", function (r) { return r.meBB; }], nobb: ["No Buy Box winner", function (r) { return !r.bb.length; }]
   };
   function shown() {
@@ -148,7 +159,7 @@
       "<td><b>" + rs(r.lt) + '</b><small title="' + esc(nameOf(r.low[0])) + '">' + esc(r.low[0] === cur.seller ? "This seller" : nameOf(r.low[0])) + "</small></td>" +
       "<td><b>" + (r.bb.length ? rs(Math.min.apply(null, r.bb.map(function (o) { return o[3]; }))) : "—") + "</b><small" + (r.meBB ? ' class="sx-g"' : "") + ' title="' + esc(bb) + '">' + esc(bb || "no winner") + "</small></td>" +
       "<td>" + (r.us ? '<b class="' + (r.ut <= r.tot ? "sx-g" : "sx-r") + '">' + rs(r.ut) + "</b><small>" + esc(ourName(r.us[0])) + "</small>" : "<small>" + (r.u ? "listed, not live" : "not listed") + "</small>") + "</td>" +
-      "<td>" + rs(r.m) + '</td><td><button type="button" class="sx-lk" data-o="' + r.a + '" aria-expanded="' + !!openRow[r.a] + '">' + r.ns + (openRow[r.a] ? " ▴" : " ▾") + "</button></td></tr>";
+      "<td" + (r.ln ? ' title="LOTS: ' + esc(r.ln) + " · stock " + r.lq + '"' : "") + "><b>" + rs(r.lc) + "</b><small>" + (r.lc == null ? "not in LOTS" : r.pk ? "1 unit, check pack" : r.lm ? "MRP " + rs(r.lm) : "") + '</small></td><td><button type="button" class="sx-lk" data-o="' + r.a + '" aria-expanded="' + !!openRow[r.a] + '">' + r.ns + (openRow[r.a] ? " ▴" : " ▾") + "</button></td></tr>";
     if (openRow[r.a]) h += '<tr><td colspan="9" class="sx-sub"><table><tr><th>Seller</th><th>Price</th><th>Shipping</th><th>Total</th><th>Buy Box</th><th>Shipped by</th></tr>' +
       r.o.map(function (o) { return "<tr" + (o[0] === cur.seller ? ' class="me"' : "") + '><td><a class="sx-lk" target="_blank" rel="noopener" href="https://www.amazon.in/sp?seller=' + o[0] + '">' + esc(nameOf(o[0])) + "</a>" + (ourName(o[0]) ? " (you)" : "") + "</td><td>" + rs(o[1]) + "</td><td>" + (o[2] ? rs(o[2]) : "free") + "</td><td>" + rs(o[3]) + "</td><td>" + (o[4] ? "✓" : "") + "</td><td>" + (o[5] ? "Amazon (FBA)" : "Seller") + "</td></tr>"; }).join("") +
       "</table>" + (r.n > r.ns && r.n > 20 ? "<div class=\"sx-sb\">Amazon gives at most 20 offers per product; this one has " + r.n + ".</div>" : "") + '<div class="sx-sb">' + (r.k ? "Rank " + num(r.k) + " in " + esc(r.kc) : "") + (r.e ? (r.k ? " · " : "") + "Barcode " + esc(r.e) : "") + "</div></td></tr>";
@@ -161,16 +172,17 @@
       $("sxS").innerHTML = '<div class="sx-e">' + (cur && cur.at ? "<b>No live products found for this seller.</b><br>Paste ASINs from their store with “Add ASINs from the store page”, then extract again." :
         cur ? "<b>This seller has not been extracted yet.</b><br>Press “Extract ASINs”." : "<b>Paste a seller's Amazon store link or seller ID above, then press “Extract ASINs”.</b><br>You get each product's sales rank, price, shipping, Buy Box holder and every other seller on it.") + "</div>"; return;
     }
+    lotsFill();
     var L = shown(), nT = Object.keys(tick).length, st = cur.stats || {};
     $("sxCh").innerHTML = Object.keys(VIEWS).map(function (k) { return '<button type="button" class="sx-c' + (view === k ? " on" : "") + '" data-v="' + k + '">' + VIEWS[k][0] + " <i>" + rows.filter(VIEWS[k][1]).length + "</i></button>"; }).join("");
     $("sxCp").textContent = "Copy ASINs · " + (nT || L.length); $("sxAdd").textContent = "Send to Add ASIN" + (nT ? " · " + nT : ""); $("sxAdd").disabled = !nT;
     var th = function (k, t, l) { return '<th data-k="' + k + '" tabindex="0" aria-sort="' + (sk === k ? (sd > 0 ? "ascending" : "descending") : "none") + '" class="' + (l ? "l " : "") + (sk === k ? "on" : "") + '">' + t + (sk === k ? (sd > 0 ? " ▲" : " ▼") : "") + "</th>"; };
     var all = L.length && L.every(function (r) { return tick[r.a]; });
-    $("sxS").innerHTML = '<table class="sx-tb"><colgroup><col style="width:40px"><col><col style="width:128px"><col style="width:134px"><col style="width:134px"><col style="width:140px"><col style="width:120px"><col style="width:74px"><col style="width:78px"></colgroup><thead><tr><th class="l"><input type="checkbox" id="sxAll" aria-label="Select all shown"' + (all ? " checked" : "") + "></th>" +
-      th("t", "Product", 1) + th("r", "Sales rank") + th("tot", "Their total") + th("lt", "Lowest total") + "<th>Buy Box</th>" + th("ut", "Your total") + th("m", "MRP") + th("ns", "Sellers") + "</tr></thead><tbody>" +
+    $("sxS").innerHTML = '<table class="sx-tb"><colgroup><col style="width:40px"><col><col style="width:128px"><col style="width:134px"><col style="width:134px"><col style="width:140px"><col style="width:120px"><col style="width:128px"><col style="width:78px"></colgroup><thead><tr><th class="l"><input type="checkbox" id="sxAll" aria-label="Select all shown"' + (all ? " checked" : "") + "></th>" +
+      th("t", "Product", 1) + th("r", "Sales rank") + th("tot", "Their total") + th("lt", "Lowest total") + "<th>Buy Box</th>" + th("ut", "Your total") + th("lc", "LOTS cost") + th("ns", "Sellers") + "</tr></thead><tbody>" +
       (L.length ? L.slice(0, show).map(rowHtml).join("") : '<tr><td colspan="9" class="sx-e">Nothing in this view.</td></tr>') + "</tbody></table>" +
       (L.length > show ? '<div style="text-align:center;padding:14px"><button type="button" class="sx-c" id="sxMore">Show ' + Math.min(150, L.length - show) + " more</button></div>" : "");
-    var f = "Total = price + shipping. Extracted " + new Date(cur.at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) + ".";
+    var f = "Total = price + shipping. LOTS cost is matched by barcode. Extracted " + new Date(cur.at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) + ".";
     if (st.wide) f += " " + st.wide + " found by the wider search.";
     if (st.left) f += " " + num(st.left) + " more catalogue products are still to be checked: extract again to continue.";
     if (st.pasted) f += " " + st.pastedIn + " of " + st.pasted + " pasted ASINs are sold by this seller now.";
@@ -197,13 +209,13 @@
     var L = picked();
     lib().then(function (X) {
       var bbn = function (r) { return r.bb.map(function (o) { return nameOf(o[0]); }).join(", ") || "None"; };
-      var A = [["ASIN", "Product", "Brand", "Sales rank", "Rank category", "Sub-category rank", "Sub-category", "Their price", "Their shipping", "Their total", "Sellers", "Lowest total", "Lowest seller", "Buy Box seller", "Your total", "Your account", "MRP", "Barcode", "Weight (g)", "Amazon link"]]
-        .concat(L.map(function (r) { return [r.a, r.t, r.b, r.r, r.rc, r.k, r.kc, r.me[1], r.me[2], r.tot, r.ns, r.lt, nameOf(r.low[0]), bbn(r), r.ut, r.us ? ourName(r.us[0]) : "", r.m, r.e || "", r.g, "https://www.amazon.in/dp/" + r.a]; }));
+      var A = [["ASIN", "Product", "Brand", "Sales rank", "Rank category", "Sub-category rank", "Sub-category", "Their price", "Their shipping", "Their total", "Sellers", "Lowest total", "Lowest seller", "Buy Box seller", "Your total", "Your account", "LOTS cost (1 unit)", "LOTS MRP", "LOTS stock", "LOTS product", "Barcode", "Weight (g)", "Amazon link"]]
+        .concat(L.map(function (r) { return [r.a, r.t, r.b, r.r, r.rc, r.k, r.kc, r.me[1], r.me[2], r.tot, r.ns, r.lt, nameOf(r.low[0]), bbn(r), r.ut, r.us ? ourName(r.us[0]) : "", r.lc, r.lm, r.lc == null ? null : r.lq, r.ln, r.e || "", r.g, "https://www.amazon.in/dp/" + r.a]; }));
       var B = [["ASIN", "Product", "Seller", "Seller ID", "Price", "Shipping", "Total", "Buy Box", "Shipped by"]];
       L.forEach(function (r) { r.o.forEach(function (o) { B.push([r.a, r.t, nameOf(o[0]), o[0], o[1], o[2], o[3], o[4] ? "Yes" : "No", o[5] ? "Amazon (FBA)" : "Seller"]); }); });
       var wb = X.utils.book_new(), mk = function (D, w, n) { var ws = X.utils.aoa_to_sheet(D); ws["!cols"] = w.map(function (x) { return { wch: x }; }); ws["!autofilter"] = { ref: ws["!ref"] };
         D[0].forEach(function (_, c) { ws[X.utils.encode_cell({ r: 0, c: c })].s = { font: { bold: true, color: { rgb: "FFFFFF" } }, fill: { fgColor: { rgb: "0F1E35" } } }; }); X.utils.book_append_sheet(wb, ws, n); };
-      mk(A, [13, 50, 16, 11, 22, 11, 22, 10, 10, 10, 8, 10, 24, 28, 10, 18, 8, 15, 10, 36], "ASINs"); mk(B, [13, 44, 28, 18, 9, 9, 9, 9, 14], "All sellers");
+      mk(A, [13, 50, 16, 11, 22, 11, 22, 10, 10, 10, 8, 10, 24, 28, 10, 18, 10, 9, 9, 34, 15, 10, 36], "ASINs"); mk(B, [13, 44, 28, 18, 9, 9, 9, 9, 14], "All sellers");
       X.writeFile(wb, "Seller " + nameOf(cur.seller).replace(/[^A-Za-z0-9 _-]/g, "") + " " + new Date(cur.at).toISOString().slice(0, 10) + ".xlsx");
     }).catch(function (e) { toast(e.message || String(e), true); });
   }

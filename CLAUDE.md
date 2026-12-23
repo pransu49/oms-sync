@@ -998,6 +998,7 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   `sellerx_<SELLER>_seen` {j: JSON {asin: day}} = checked in 14 days, seller not on it -> skipped, so the next run continues with the rest (stats.left).
   First run 23 Dec 2026 (Dev Enterprises): 481 tracked + 423 by wider search = 904 products, 13 min, 15 reads / 90 writes.
   Output SP-API `spapiSnapshots/sellerx_<SELLER>` {run, parts, n, at, stats, miss, ours} + `sellerx_<SELLER>_<run>_<i>` {j JSON rows: a t b r rc k kc m i e g n
-  o[[seller, price, ship, total, buybox, fba, hours]] s u} + `sellerx_index` + `sellerx_job_<req>` (progress). Page: views, sort, all sellers per product,
+  o[[seller, price, ship, total, buybox, fba, hours]] s u} + `sellerx_index` + `sellerx_job_<req>` (progress). Amazon gives no MRP for listings that are not ours (m always empty): LOTS cost / MRP / stock come from the page's lotsVendor by barcode (`lotsFill()`).
+  Page: views (incl. "You don't sell, LOTS has stock"), sort, all sellers per product,
   Excel (ASINs + All sellers), copy, "Send to Add ASIN". Firebase: a run ~30 reads + ~60-150 writes (SP-API project), pricing chunks cached between runs; page 1 read
   per open, 1 + parts per list, 1 per 8 s while a run is watched.
