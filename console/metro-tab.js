@@ -19,7 +19,7 @@
     "html#aikm body #tab-metro .mt-b{display:inline-flex !important;align-items:center !important;gap:6px !important;min-height:36px !important;padding:6px 13px !important;border-radius:9px !important;border:1px solid var(--x-line) !important;background:var(--x-surface) !important;color:var(--x-text) !important;font-size:12px !important;font-weight:600 !important;cursor:pointer !important;box-shadow:none !important}" +
     "html#aikm body #tab-metro .mt-b.gold{background:#D4AF37 !important;border-color:#D4AF37 !important;color:#0F1E35 !important}" +
     "html#aikm body #tab-metro .mt-b.on{background:var(--x-gold-soft) !important;border-color:var(--x-gold-line) !important;color:var(--x-gold) !important}" +
-    "#tab-metro .mt-k{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));border:1px solid var(--x-line);border-radius:12px;background:var(--x-surface);overflow:hidden;margin-bottom:14px}" +
+    "#tab-metro .mt-k{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));border:1px solid var(--x-line);border-radius:12px;background:var(--x-surface);overflow:hidden;margin-bottom:14px}" +
     "html#aikm body #tab-metro .mt-k button{display:flex !important;flex-direction:column !important;align-items:flex-start !important;gap:3px !important;padding:11px 14px !important;margin:0 !important;border:0 !important;border-right:1px solid var(--x-line) !important;border-radius:0 !important;background:transparent !important;cursor:pointer !important;text-align:left !important;box-shadow:none !important;min-height:0 !important}" +
     "html#aikm body #tab-metro .mt-k button:last-child{border-right:0 !important}" +
     "html#aikm body #tab-metro .mt-k button.on{background:var(--x-gold-soft) !important;box-shadow:inset 0 -2px 0 var(--x-gold) !important}" +
@@ -43,7 +43,7 @@
     "#tab-metro .mt-mv{font-size:11.5px;font-weight:600}#tab-metro .mt-mv.up{color:var(--x-red)}#tab-metro .mt-mv.dn{color:var(--x-green)}" +
     "#tab-metro .mt-w{overflow-x:auto}html#aikm body #tab-metro table{width:100%;border-collapse:collapse;font-size:12.5px}html#aikm body #tab-metro th{text-align:left;padding:9px 10px;font-size:11.5px;font-weight:600;white-space:nowrap}html#aikm body #tab-metro td{padding:8px 10px;border-top:1px solid var(--x-line);vertical-align:middle;color:var(--x-text)}#tab-metro td.n,#tab-metro th.n{text-align:right !important;font-variant-numeric:tabular-nums;white-space:nowrap}" +
     "#tab-metro .mt-e{padding:44px 16px;text-align:center;color:var(--x-text-2);font-size:13.5px;line-height:1.6}" +
-    "@media(max-width:900px){#tab-metro .mt-k{grid-template-columns:repeat(4,1fr)}#tab-metro .mt-count{margin-left:0;width:100%}}@media(max-width:560px){#tab-metro .mt-k{grid-template-columns:repeat(2,1fr)}#tab-metro .mt-g{grid-template-columns:1fr 1fr;gap:8px}#tab-metro .mt-c{padding:9px}}";
+    "@media(max-width:900px){#tab-metro .mt-k{grid-template-columns:repeat(3,1fr)}#tab-metro .mt-count{margin-left:0;width:100%}}@media(max-width:560px){#tab-metro .mt-k{grid-template-columns:repeat(2,1fr)}#tab-metro .mt-g{grid-template-columns:1fr 1fr;gap:8px}#tab-metro .mt-c{padding:9px}}";
 
   var A = window.aikmMetro = { S: S, X: null, render: function () { render(); }, load: load }; // console/metro-compare.js plugs in here (A.X)
   function row(a) {
@@ -63,6 +63,7 @@
     in: ["In stock", "g", function (r) { return r.q > 0; }], out: ["Out of stock", "r", function (r) { return !(r.q > 0); }],
     up: ["Price up · 24h", "r", function (r) { return mv(r) > 0; }], down: ["Price down · 24h", "g", function (r) { return mv(r) < 0; }],
     al: ["Stock alerts · 24h", "a", function (r) { return !!sa(r); }], nw: ["New · 7 days", "o", function (r) { return isNew(r); }],
+    lw: ["Lowest on Metro", "g", function (r) { return !!A.X && A.X.low(r) > 0; }], // Metro cheaper than both LOTS stores (owner 24 Dec 2026)
     slab: ["With slab price", "o", function (r) { return r.q > 0 && r.l.length > 0; }], off: ["20%+ off MRP", "o", function (r) { return r.q > 0 && r.off >= 20; }],
     aO: ["out", "r", function (r) { return sa(r) === "o"; }, 1], aB: ["back", "g", function (r) { return sa(r) === "b"; }, 1], aC: ["±50", "", function (r) { return sa(r) === "u" || sa(r) === "d"; }, 1]
   };
@@ -70,7 +71,7 @@
   function list() {
     var w = S.q.toLowerCase().split(/\s+/).filter(Boolean);
     var a = pool().filter(function (r) { return (!S.brand || r.b === S.brand) && (!S.cat || r.k === S.cat) && (!S.gst || gTxt(r) === S.gst) && (!S.f || F[S.f][2](r)) && (!A.X || A.X.pass(r)) && w.every(function (x) { return r.h.indexOf(x) >= 0; }); });
-    var c = { chg: function (x, y) { return Math.abs(pct(y)) - Math.abs(pct(x)); }, off: function (x, y) { return y.off - x.off; }, lo: function (x, y) { return x.best - y.best; }, hi: function (x, y) { return y.best - x.best; }, q: function (x, y) { return y.q - x.q; } }[S.sort || (S.f === "up" || S.f === "down" ? "chg" : "")] || function (x, y) { return x.n.localeCompare(y.n); };
+    var c = { lw: function (x, y) { return A.X.low(y) - A.X.low(x); }, chg: function (x, y) { return Math.abs(pct(y)) - Math.abs(pct(x)); }, off: function (x, y) { return y.off - x.off; }, lo: function (x, y) { return x.best - y.best; }, hi: function (x, y) { return y.best - x.best; }, q: function (x, y) { return y.q - x.q; } }[S.sort || (S.f === "lw" ? "lw" : S.f === "up" || S.f === "down" ? "chg" : "")] || function (x, y) { return x.n.localeCompare(y.n); };
     return a.sort(c);
   }
   function img(r) { var u = r.g ? (/^https?:/.test(r.g) ? r.g : S.meta.img + r.g) : ""; return u && !/comingsoon/i.test(u) ? '<img loading="lazy" src="' + esc(u) + '" alt="" onerror="this.replaceWith(\'No photo\')">' : "No photo"; }
@@ -93,7 +94,7 @@
       '<div class="mt-f"><span>Code ' + esc(r.c) + "</span>" + stk(r) + "</div></div>";
   }
   function tr(r) {
-    return "<tr><td>" + link(r) + '<div class="mt-m">' + veg(r) + esc(r.b) + " · " + esc(r.k) + (extra(r) ? " · " + esc(extra(r)) : "") + "</div></td><td>" + esc(r.c) + '<div class="mt-m">' + esc(r.ea[0] || "") + '</div></td><td class="n">' + (gTxt(r) || "—") + "</td><td>" + esc(r.hs || "—") + '</td><td class="n">' + (r.m ? inr(r.m) : "—") + '</td><td class="n"><b>' + inr(r.best) + "</b>" + (move(r) ? "<div>" + move(r) + "</div>" : "") + "</td><td>" + (r.l.length ? r.l.map(function (x) { return inr(x[2]) + " (" + rng(x) + ")"; }).join(" · ") : "—") + '</td><td class="n">' + (r.off > 0 ? r.off + "%" : "—") + '</td><td class="n">' + stk(r) + (saH(r) ? "<div>" + saH(r) + "</div>" : "") + "</td></tr>";
+    return "<tr><td>" + link(r) + '<div class="mt-m">' + veg(r) + esc(r.b) + " · " + esc(r.k) + (extra(r) ? " · " + esc(extra(r)) : "") + "</div></td><td>" + esc(r.c) + '<div class="mt-m">' + esc(r.ea[0] || "") + '</div></td><td class="n">' + (gTxt(r) || "—") + "</td><td>" + esc(r.hs || "—") + '</td><td class="n">' + (r.m ? inr(r.m) : "—") + '</td><td class="n"><b>' + inr(r.best) + "</b>" + (move(r) ? "<div>" + move(r) + "</div>" : "") + "</td>" + (A.X ? '<td class="n">' + A.X.cell(r) + "</td>" : "") + "<td>" + (r.l.length ? r.l.map(function (x) { return inr(x[2]) + " (" + rng(x) + ")"; }).join(" · ") : "—") + '</td><td class="n">' + (r.off > 0 ? r.off + "%" : "—") + '</td><td class="n">' + stk(r) + (saH(r) ? "<div>" + saH(r) + "</div>" : "") + "</td></tr>";
   }
   function opts(sel, first, key, cur) {
     var c = {}; pool().forEach(function (r) { if (r[key]) c[r[key]] = (c[r[key]] || 0) + 1; });
@@ -112,8 +113,8 @@
       S.shown = PAGE; var p = pool();
       var nOf = function (k) { return num(p.filter(F[k][2]).length); };
       $("mtK").innerHTML = Object.keys(F).filter(function (k) { return !F[k][3]; }).map(function (k) {
-        var sub = k === "al" ? '<i class="mt-ch">' + ["aO", "aB", "aC"].map(function (x) { return '<u data-f="' + x + '" class="' + F[x][1] + (S.f === x ? " on" : "") + '">' + nOf(x) + " " + F[x][0] + "</u>"; }).join("") + "</i>" : "";
-        return '<button type="button" data-f="' + k + '" class="' + F[k][1] + (S.f === k || (sub && /^a[OBC]$/.test(S.f)) ? " on" : "") + '"><span>' + F[k][0] + "</span><b>" + nOf(k) + "</b>" + sub + "</button>"; }).join("");
+        var sub = k === "al" ? '<i class="mt-ch">' + ["aO", "aB", "aC"].map(function (x) { return '<u data-f="' + x + '" class="' + F[x][1] + (S.f === x ? " on" : "") + '">' + nOf(x) + " " + F[x][0] + "</u>"; }).join("") + "</i>" : k === "lw" && A.X ? '<i class="mt-ch"><u title="Metro products matched with LOTS">of ' + num(p.filter(A.X.linked).length) + " matched</u></i>" : "";
+        return '<button type="button" data-f="' + k + '" class="' + F[k][1] + (S.f === k || (k === "al" && /^a[OBC]$/.test(S.f)) ? " on" : "") + '"><span>' + F[k][0] + "</span><b>" + nOf(k) + "</b>" + sub + "</button>"; }).join("");
       var hid = S.rows.length - S.rows.filter(function (r) { return !r.oth; }).length;
       $("mtOth").textContent = (S.oth ? "Hide" : "Show") + " uncategorised (" + num(hid) + ")"; $("mtOth").classList.toggle("on", S.oth);
       document.querySelectorAll("#tab-metro [data-v]").forEach(function (b) { b.classList.toggle("on", b.dataset.v === S.view); });
@@ -121,7 +122,7 @@
     var a = list(), v = a.slice(0, S.shown), more = a.length - v.length;
     $("mtCount").textContent = num(a.length) + " products";
     box.innerHTML = !a.length ? '<div class="mt-e">Nothing matches. Clear the search or pick another box above.</div>' :
-      (S.view === "cards" ? '<div class="mt-g">' + v.map(card).join("") + "</div>" : '<div class="mt-w"><table class="data"><thead><tr><th>Product</th><th>Code · Barcode</th><th class="n">GST</th><th>HSN</th><th class="n">MRP</th><th class="n">Best price</th><th>Slab prices</th><th class="n">Off MRP</th><th class="n">Stock</th></tr></thead><tbody>' + v.map(tr).join("") + "</tbody></table></div>") +
+      (S.view === "cards" ? '<div class="mt-g">' + v.map(card).join("") + "</div>" : '<div class="mt-w"><table class="data"><thead><tr><th>Product</th><th>Code · Barcode</th><th class="n">GST</th><th>HSN</th><th class="n">MRP</th><th class="n">Best price</th>' + (A.X ? '<th class="n">LOTS best</th>' : "") + '<th>Slab prices</th><th class="n">Off MRP</th><th class="n">Stock</th></tr></thead><tbody>' + v.map(tr).join("") + "</tbody></table></div>") +
       (more > 0 ? '<div style="text-align:center;padding:14px"><button type="button" class="mt-b" data-more>Show ' + Math.min(PAGE, more) + " more</button></div>" : "");
   }
   function info() { var m = S.meta; $("mtInfo").textContent = m ? "Metro " + m.storeName + " · reference prices, buy from LOTS first · updated " + ago(m.at) : ""; }

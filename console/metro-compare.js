@@ -1,5 +1,5 @@
 /* Metro vs LOTS-GN vs LOTS-62 price compare (owner 23 Dec 2026). Works on the Metro Products tab (console/metro-tab.js) and adds a Metro line on LOTS Products.
-   A Metro product is linked to a LOTS product ONLY after a person approves it (suggestions are never saved by themselves).
+   SAME BARCODE = linked by itself (owner 24 Dec 2026), worked out live by autoMap(), never saved. Everything else is linked only after a person approves it.
    Links: main aikm_admin/metroLotsMap {m:{<Metro code>:"<LOTS code>"}, no:{"<Metro code>_<LOTS code>":1}}. 1 read per console visit, 1 write per approval batch. */
 (function () {
   if (window.__aikmMetroCmp) return; window.__aikmMetroCmp = 1;
@@ -90,7 +90,7 @@
   }
   function save(links, nos) { // links {metro: lots | null}
     var o = { at: Date.now() }, D = firebase.firestore.FieldValue.delete();
-    if (links) { o.m = {}; Object.keys(links).forEach(function (k) { o.m[k] = links[k] == null ? D : links[k]; }); }
+    if (links && Object.keys(links).length) { o.m = {}; /* never send an empty m: a merge with {} wipes every saved link */ Object.keys(links).forEach(function (k) { o.m[k] = links[k] == null ? D : links[k]; }); }
     if (nos) { o.no = {}; nos.forEach(function (k) { o.no[k] = 1; }); }
     return ref().set(o, { merge: true }).then(function () {
       if (links) Object.keys(links).forEach(function (k) { if (links[k] == null) delete map[k]; else map[k] = links[k]; }); if (nos) nos.forEach(function (k) { no[k] = 1; });
@@ -106,29 +106,45 @@
   function atTxt() { return best ? "best price" : "at " + qty + " pcs"; }
   function need(x) { return best ? Math.max(1, x[3]) : qty; }
   function cmp(r) {
-    var code = map && map[r.c]; if (!code) return null; fresh();
+    if (!map) return null; fresh(); var code = linkOf(r.c); if (!code) return null;
     var g = lots[key(code)], h = l62[key(code)], x0 = mPr(r), x1 = lPr(g), x2 = lPr(h), a = [["Metro", x0.p, r.q, x0.f], ["LOTS-GN", x1.p, g ? g.qty : 0, x1.f], ["LOTS-62", x2.p, h ? h.qty : 0, x2.f]];
     // LOTS FIRST (owner 23 Dec 2026, "Metro data is not reliable, keep on priority LOTS"): the pick is always LOTS-GN / LOTS-62; Metro is only a reference
     var can = function (x) { return x[1] != null && (x[2] == null || Number(x[2]) >= need(x)); }, ok = a.slice(1).filter(can), low = ok.length ? Math.min.apply(null, ok.map(function (x) { return x[1]; })) : null, others = ok.filter(function (x) { return x[1] > low + .1; });
     var mOk = can(a[0]) && r.q > 0, less = mOk && low != null && low - a[0][1] > .1 ? Math.round((low - a[0][1]) * 100) / 100 : 0;
-    return { a: a, low: low, win: low == null ? [] : ok.filter(function (x) { return x[1] <= low + .1; }).map(function (x) { return x[0]; }), save: others.length ? others[0][1] - low : 0, mOk: mOk, less: less, code: code, name: g && g.name };
+    return { a: a, low: low, win: low == null ? [] : ok.filter(function (x) { return x[1] <= low + .1; }).map(function (x) { return x[0]; }), save: others.length ? others[0][1] - low : 0, mOk: mOk, less: less, pct: less ? Math.round(less / low * 1000) / 10 : 0, code: code, name: g && g.name };
   }
-  // Metro gives barcodes since 23 Dec 2026: the LOTS product with the same barcode comes first. Pack count or MRP (over 10%) different = "Check these".
-  var bars = null, barsN = -1;
+  // SAME BARCODE = SAME PRODUCT (owner 24 Dec 2026 "if barcode is same it should automatch"). Kept back for a person ("Check these"): the barcode is on 2+ LOTS
+  // products, or the MRP differs AND (pack/size differs, no word in common, or MRP over 40% apart) = LOTS box of 12 vs one piece, or a wrong barcode in a catalogue.
+  var bars = null, barsN = -1, au = null, auK = "";
+  function bare(b) { return String(b || "").replace(/^0+/, ""); }
+  function barHits(r) {
+    if (!r.ea || !r.ea.length) return [];
+    if (!bars || barsN !== lotsN) { bars = {}; barsN = lotsN; lotsList().forEach(function (p) { var b = bare(p.barcode); if (b.length >= 8) (bars[b] = bars[b] || []).push(p); }); }
+    var hit = []; r.ea.forEach(function (e) { (bars[bare(e)] || []).forEach(function (p) { if (hit.indexOf(p) < 0) hit.push(p); }); }); return hit;
+  }
+  function barSame(r, p) {
+    var a = Number(r.m) || 0, b = Number(p.mrp) || 0, dm = a && b ? Math.abs(a - b) / Math.max(a, b) : null; if (dm != null && dm <= .025) return true;
+    var x = size(r.n), y = size(p.name), both = x.t && y.t && x.u === y.u && x.u;
+    if (both ? Math.abs(x.t - y.t) / Math.max(x.t, y.t) > .1 : x.n !== y.n) return false; if (dm != null && dm > .4) return false;
+    var w = words(p.name); return words(r.n).some(function (i) { return w.some(function (j) { return i.slice(0, 3) === j.slice(0, 3); }); });
+  }
+  function autoMap() {
+    var k = lotsN + ":" + (M.S.at || 0) + ":" + Object.keys(no).length; if (au && auK === k) return au; auK = k; au = {};
+    if (lotsN > 0) (M.S.rows || []).forEach(function (r) { var h = barHits(r); if (h.length === 1 && !no[r.c + "_" + key(h[0].code)] && barSame(r, h[0])) au[r.c] = key(h[0].code); });
+    return au;
+  }
+  function linkOf(c) { return map[c] || autoMap()[c] || null; }
   function byBarcode(r, x) {
-    if (!r.ea || !r.ea.length) return x;
-    if (!bars || barsN !== lotsN) { bars = {}; barsN = lotsN; lotsList().forEach(function (p) { var b = String(p.barcode || "").replace(/^0+/, ""); if (b.length >= 8) (bars[b] = bars[b] || []).push(p); }); }
-    var hit = []; r.ea.forEach(function (e) { (bars[e.replace(/^0+/, "")] || []).forEach(function (p) { if (hit.indexOf(p) < 0) hit.push(p); }); }); if (!hit.length) return x;
+    var hit = barHits(r); if (!hit.length) return x;
     var ids = hit.map(function (p) { return key(p.code); }), p = hit[0], dm = p.mrp && r.m ? Math.abs(p.mrp - r.m) / Math.max(p.mrp, r.m) : 1;
-    var za = size(r.n), zb = size(p.name), zOk = za.n === zb.n && (za.u !== zb.u || !za.t || !zb.t || Math.abs(za.t - zb.t) / Math.max(za.t, zb.t) <= .1); // barcode reused for a pack or another size = a person checks
-    return { list: hit.map(function (p) { return { l: key(p.code), s: 1, clash: 0, dm: dm, pk: false, bar: 1 }; }).concat(x.list.filter(function (y) { return ids.indexOf(y.l) < 0; })).slice(0, 3), strong: hit.length === 1 && dm <= .1 && zOk, bar: 1 };
+    return { list: hit.map(function (p) { return { l: key(p.code), s: 1, clash: 0, dm: dm, pk: false, bar: 1 }; }).concat(x.list.filter(function (y) { return ids.indexOf(y.l) < 0; })).slice(0, 3), strong: false, bar: 1 };
   }
   function suggest() { fresh(); if (!M || !M.S.rows || !map || !lotsN || lotsN < 1) return null;
     if (sugg) return sugg; var f = buildMatcher(lotsList()), o = {};
     M.S.rows.forEach(function (r) { if (!(r.q > 0)) return; var x = byBarcode(r, f(r)); if (x.list.length) o[r.c] = x; }); return (sugg = o); }
   function queue(kind) {
     var s = suggest() || {}; return M.S.rows.filter(function (r) {
-      if (kind === "done") return !!map[r.c]; if (map[r.c] || !s[r.c]) return false;
+      if (kind === "done") return !!linkOf(r.c); if (linkOf(r.c) || !s[r.c]) return false;
       var l = s[r.c].list.filter(function (x) { return !no[r.c + "_" + x.l]; }); return l.length && (kind === "strong" ? s[r.c].strong && l[0] === s[r.c].list[0] : !(s[r.c].strong && l[0] === s[r.c].list[0]));
     });
   }
@@ -151,10 +167,13 @@
   function winTxt(c) { return c.win.length === 1 ? c.win[0] : c.win.length ? "LOTS (both same)" : c.mOk ? "LOTS out of stock, Metro has it" : "Out of stock"; }
   function verdict(c) {
     if (!c.win.length) return (best ? "LOTS out of stock" : "LOTS does not have " + qty + " pcs") + (c.mOk ? " · Metro has it" : "");
-    return "<b>Buy from " + (c.win.length === 1 ? c.win[0] : "LOTS (both same)") + "</b>" + (c.less ? '<br><em>Metro shows ' + inr(c.less) + " less. Confirm first.</em>" : "");
+    return "<b>Buy from " + (c.win.length === 1 ? c.win[0] : "LOTS (both same)") + "</b>" + (c.less ? '<br><em>Metro shows ' + inr(c.less) + " (" + c.pct + "%) less. Confirm first.</em>" : "");
   }
-  var F = { "": ["Compare with LOTS: all"], lots: ["Buy from LOTS (any)", function (c) { return c && c.win.length > 0; }], gn: ["Buy from LOTS-GN", function (c) { return c && c.win.length === 1 && c.win[0] === "LOTS-GN"; }], l62: ["Buy from LOTS-62", function (c) { return c && c.win.length === 1 && c.win[0] === "LOTS-62"; }], metro: ["Metro shows a lower price", function (c) { return c && c.less > 0; }], only: ["LOTS out of stock, Metro has it", function (c) { return c && !c.win.length && c.mOk; }], done: ["Matched with LOTS", function (c) { return !!c; }], not: ["Not matched", function (c) { return !c; }] };
+  var F = { "": ["Compare with LOTS: all"], lots: ["Buy from LOTS (any)", function (c) { return c && c.win.length > 0; }], gn: ["Buy from LOTS-GN", function (c) { return c && c.win.length === 1 && c.win[0] === "LOTS-GN"; }], l62: ["Buy from LOTS-62", function (c) { return c && c.win.length === 1 && c.win[0] === "LOTS-62"; }], metro: ["Lowest on Metro", function (c) { return c && c.less > 0; }], only: ["LOTS out of stock, Metro has it", function (c) { return c && !c.win.length && c.mOk; }], done: ["Matched with LOTS", function (c) { return !!c; }], not: ["Not matched", function (c) { return !c; }] };
   var X = {
+    low: function (r) { var c = cmp(r); return c && c.less > 0 ? c.pct : 0; }, // "Lowest on Metro" box: Metro in stock and under both LOTS stores
+    linked: function (r) { return !!cmp(r); },
+    cell: function (r) { var c = cmp(r); if (!c) return map ? '<button type="button" class="mc-l" data-mc="' + esc(r.c) + '">Match</button>' : "—"; return (c.low == null ? '<span class="mt-m">Out of stock</span>' : "<b>" + inr(c.low) + '</b><div class="mt-m">' + winTxt(c) + "</div>") + (c.less ? '<div class="mt-m" style="color:var(--x-amber)">Metro ' + inr(c.less) + " less</div>" : ""); },
     pass: function (r) { return !want || F[want][1](cmp(r)); },
     card: function (r) {
       if (!map) return ""; var c = cmp(r); if (!c) return '<button type="button" class="mc-l" data-mc="' + esc(r.c) + '">Match with LOTS</button>';
@@ -163,8 +182,9 @@
     },
     head: ["Compared at", "LOTS code", "LOTS-GN price", "LOTS-GN from pcs", "LOTS-62 price", "LOTS-62 from pcs", "Metro price (reference)", "Metro from pcs", "Buy from", "Metro lower by"],
     csv: function (r) { var c = cmp(r); var m = mPr(r); return c ? [atTxt(), c.code, c.a[1][1], c.a[1][3], c.a[2][1], c.a[2][3], m.p, m.f, winTxt(c), c.less || ""] : [atTxt(), "", "", "", "", "", m.p, m.f, "Not matched", ""]; },
-    ready: function () { if (!M) attach(); loadMap().then(redraw); }
+    ready: function () { if (!M) attach(); loadMap().then(redraw); if (!lotsList().length) waitLots(0); }
   };
+  function waitLots(i) { if (lotsList().length) return redraw(); if (i < 60) setTimeout(function () { waitLots(i + 1); }, 1000); } // LOTS list arrives after Metro: match again
   function redraw() { if (M) { bar(); M.render(); } lotsTab(); }
   function bar() {
     var s = $("mtX"); if (!s) return;
@@ -177,7 +197,7 @@
       $("mcOpen").addEventListener("click", function () { open("strong"); });
       $("tab-metro").addEventListener("click", function (e) { var b = e.target.closest("[data-mc]"); if (b) byHand(b.dataset.mc); }); }
     if (!M.S.rows || !map) return; fresh();
-    var n = {}; M.S.rows.forEach(function (r) { var c = cmp(r); Object.keys(F).forEach(function (k) { if (k && F[k][1](c)) n[k] = (n[k] || 0) + 1; }); });
+    var n = {}; M.S.rows.forEach(function (r) { if (r.oth && !M.S.oth) return; var c = cmp(r); Object.keys(F).forEach(function (k) { if (k && F[k][1](c)) n[k] = (n[k] || 0) + 1; }); });
     $("mcF").innerHTML = Object.keys(F).map(function (k) { return '<option value="' + k + '">' + F[k][0] + (k ? " (" + num(n[k]) + ")" : "") + "</option>"; }).join(""); $("mcF").value = want;
   }
 
@@ -196,7 +216,7 @@
   function byHand(code) { var r = M.S.rows.filter(function (x) { return x.c === code; })[0]; if (!r) return; fresh(); W = { kind: "hand", q: "", tick: {}, pick: {}, shown: 40, hand: r, wait: false }; box(); tools(); draw(); }
   function tools() {
     if (W.hand) { $("mcT").innerHTML = '<input type="text" id="mcQs" autocomplete="off" placeholder="Search LOTS by name, code or barcode">'; $("mcQs").focus(); $("mcQs").addEventListener("input", function () { W.q = this.value; draw(); }); return; }
-    $("mcT").innerHTML = [["strong", "Same product"], ["maybe", "Check these"], ["done", "Approved"]].map(function (k) { return '<button type="button" class="bt' + (W.kind === k[0] ? " on" : "") + '" data-k="' + k[0] + '">' + k[1] + " · " + num(queue(k[0]).length) + "</button>"; }).join("") + '<input type="text" id="mcQs" autocomplete="off" placeholder="Search Metro products" value="' + esc(W.q) + '">';
+    $("mcT").innerHTML = [["strong", "Same product"], ["maybe", "Check these"], ["done", "Matched"]].map(function (k) { return '<button type="button" class="bt' + (W.kind === k[0] ? " on" : "") + '" data-k="' + k[0] + '">' + k[1] + " · " + num(queue(k[0]).length) + "</button>"; }).join("") + '<input type="text" id="mcQs" autocomplete="off" placeholder="Search Metro products" value="' + esc(W.q) + '">';
     $("mcQs").addEventListener("input", function () { W.q = this.value; W.shown = 40; draw(); });
   }
   function rowsNow() { var w = W.q.toLowerCase().split(/\s+/).filter(Boolean); return queue(W.kind).filter(function (r) { return w.every(function (x) { return r.h.indexOf(x) >= 0; }); }); }
@@ -205,23 +225,23 @@
     if (W.hand) return drawHand();
     if (!lotsN || lotsN < 1) { $("mcL").innerHTML = '<div class="em">LOTS products are still loading. Close this and try again in a few seconds.</div>'; return; }
     var a = rowsNow(), v = a.slice(0, W.shown), s = sugg || {};
-    $("mcS").textContent = W.kind === "strong" ? "Same barcode, or same brand, size and MRP. Check the pictures, tick, then approve." : W.kind === "maybe" ? "Size is the same, but the name, pack or MRP differs. Pick the right one." : "These are compared on the cards.";
-    $("mcL").innerHTML = !a.length ? '<div class="em">' + (W.q ? "Nothing matches your search." : W.kind === "done" ? "Nothing approved yet. Start with “Same product”." : "All done here.") + "</div>" :
+    $("mcS").textContent = W.kind === "strong" ? "Same brand, size and MRP. Check the pictures, tick, then approve." : W.kind === "maybe" ? "The name, pack, size or MRP differs. Pick the right one." : "Same barcode is matched by itself. The rest you approved.";
+    $("mcL").innerHTML = !a.length ? '<div class="em">' + (W.q ? "Nothing matches your search." : W.kind === "done" ? "Nothing matched yet. Start with “Same product”." : "All done here.") + "</div>" :
       '<div class="r hd"><span></span><span>Metro</span><span>LOTS</span><span></span></div>' + v.map(function (r) {
         var c = esc(r.c);
-        if (W.kind === "done") return '<div class="r"><span></span>' + mP(r) + '<div class="p">' + lP(map[r.c], r) + '</div><div class="ac"><button type="button" class="bt" data-u="' + c + '">Remove</button></div></div>';
+        if (W.kind === "done") return '<div class="r"><span></span>' + mP(r) + '<div class="p">' + lP(linkOf(r.c), r) + '</div><div class="ac"><button type="button" class="bt" data-u="' + c + '">Remove</button></div></div>';
         var l = s[r.c].list.filter(function (x) { return !no[r.c + "_" + x.l]; }); if (W.kind === "strong") l = l.slice(0, 1); var pk = W.pick[r.c] || l[0].l;
         return '<div class="r"><input type="checkbox" data-t="' + c + '" aria-label="Tick"' + (W.tick[r.c] ? " checked" : "") + ">" + mP(r) + "<div>" + l.map(function (x) { return l.length > 1 ? '<label class="p"><input type="radio" name="mc' + c + '" data-r="' + c + '" value="' + esc(x.l) + '"' + (x.l === pk ? " checked" : "") + ">" + lP(x.l, r) + "</label>" : '<div class="p">' + lP(x.l, r) + "</div>"; }).join("") + '</div><div class="ac"><button type="button" class="bt go" data-ok="' + c + '">Approve</button><button type="button" class="bt" data-no="' + c + '">Not same</button></div></div>';
       }).join("") + (a.length > v.length ? '<div style="text-align:center;padding:14px"><button type="button" class="bt" data-more>Show ' + Math.min(40, a.length - v.length) + " more</button></div>" : "");
     foot(a);
   }
   function foot(a) {
-    if (W.kind === "done") { $("mcB").innerHTML = num(a.length) + " approved"; return; }
+    if (W.kind === "done") { var h = a.filter(function (r) { return map[r.c]; }).length; $("mcB").innerHTML = num(a.length - h) + " matched by barcode · " + num(h) + " approved by you"; return; }
     var n = a.filter(function (r) { return W.tick[r.c]; }).length;
     $("mcB").innerHTML = "<span>" + num(n) + ' ticked</span><span style="flex:1"></span><button type="button" class="bt" data-a="all">Tick shown (' + Math.min(W.shown, a.length) + ')</button><button type="button" class="bt go" data-a="ok"' + (n ? "" : " disabled") + ">Approve " + num(n) + " ticked</button>";
   }
   function drawHand() {
-    var r = W.hand, w = W.q.toLowerCase().split(/\s+/).filter(Boolean), cur = map[r.c], L;
+    var r = W.hand, w = W.q.toLowerCase().split(/\s+/).filter(Boolean), cur = linkOf(r.c), L;
     if (w.length) L = lotsList().filter(function (p) { var h = (p.name + " " + p.brand + " " + p.code + " " + (p.barcode || "")).toLowerCase(); return w.every(function (x) { return h.indexOf(x) >= 0; }); }).slice(0, 60).map(function (p) { return key(p.code); });
     else L = (lotsN > 0 ? buildMatcher(lotsList())(r).list : []).map(function (x) { return x.l; });
     if (cur && L.indexOf(key(cur)) < 0 && !w.length) L.unshift(key(cur));
@@ -239,7 +259,7 @@
     else if (d.more !== undefined) { W.shown += 40; var t = $("mcL").scrollTop; draw(); $("mcL").scrollTop = t; }
     else if (d.ok) { o[d.ok] = chosen(d.ok); run(save(o), after); }
     else if (d.no) { var l = sugg[d.no].list; run(save(null, (W.kind === "strong" ? l.slice(0, 1) : l).map(function (x) { return d.no + "_" + x.l; })), after); }
-    else if (d.u) { o[d.u] = null; run(save(o), after); }
+    else if (d.u) { var cu = linkOf(d.u); if (map[d.u]) o[d.u] = null; run(save(o, [d.u + "_" + key(cu)]), after); } // also "not same", else the barcode would link it again
     else if (d.h) { o[W.hand.c] = d.h; run(save(o), close); }
     else if (d.a === "all") { rowsNow().slice(0, W.shown).forEach(function (r) { W.tick[r.c] = 1; }); var y = $("mcL").scrollTop; draw(); $("mcL").scrollTop = y; }
     else if (d.a === "ok") { rowsNow().forEach(function (r) { if (W.tick[r.c]) o[r.c] = chosen(r.c); }); run(save(o), function () { W.tick = {}; after(); }); }
@@ -248,14 +268,14 @@
 
   /* ---------- 6) Metro line on LOTS Products ---------- */
   var rev = null, revN = "", lt = 0;
-  function reverse() { var k = Object.keys(map).length + ":" + (M.S.at || 0) + ":" + (best ? "b" : qty); if (rev && revN === k) return rev; revN = k; rev = {}; var by = {}; M.S.rows.forEach(function (r) { by[r.c] = r; }); Object.keys(map).forEach(function (c) { if (!by[c]) return; var x = key(map[c]); if (!rev[x] || mPr(by[c]).p < mPr(rev[x]).p) rev[x] = by[c]; }); return rev; }
+  function reverse() { var k = Object.keys(map).length + ":" + Object.keys(autoMap()).length + ":" + (M.S.at || 0) + ":" + (best ? "b" : qty); if (rev && revN === k) return rev; revN = k; rev = {}; M.S.rows.forEach(function (r) { var l = linkOf(r.c), x = l && key(l); if (x && (!rev[x] || mPr(r).p < mPr(rev[x]).p)) rev[x] = r; }); return rev; }
   function line(p) {
-    var r = reverse()[key(p.code)]; if (!r) return ""; var c = cmp(r); if (!c) return "";
+    fresh(); var r = reverse()[key(p.code)]; if (!r) return ""; var c = cmp(r); if (!c) return "";
     return '<div class="mtl" title="' + esc(r.n + " · Metro price is for reference only") + '"><span>Metro (reference) ' + inr(c.a[0][1]) + (best ? (c.a[0][3] > 1 ? " at " + num(c.a[0][3]) + "+ pcs" : "") : " at " + qty + " pcs") + "</span><em>" + (r.q > 0 ? c.less ? inr(c.less) + " less, confirm first" : num(r.q) + " in stock" : "Out of stock") + "</em></div>";
   }
   function lotsTab() {
     var tab = $("tab-lotsproducts"); if (!tab || !tab.classList.contains("active") || !M) return;
-    if (!map) return void loadMap().then(function () { if (map) lotsTab(); }); if (!Object.keys(map).length && !tab.querySelector(".mtl")) return;
+    if (!map) return void loadMap().then(function () { if (map) lotsTab(); });
     if (!M.S.rows) return void M.load(false).then(function () { if (M.S.rows) lotsTab(); });
     var page; try { page = getFilteredLotsProducts().slice(lotsProductsPage * LOTS_PAGE_SIZE, (lotsProductsPage + 1) * LOTS_PAGE_SIZE); } catch (e) { return; }
     function put(box, p, old) { var h = p ? line(p) : ""; if ((box.dataset.mtl || "") === h && (!h || old)) return; box.dataset.mtl = h; if (old) old.remove(); return h; }
