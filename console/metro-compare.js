@@ -79,9 +79,10 @@
   function db() { try { return typeof fbDb !== "undefined" && fbDb ? fbDb : null; } catch (e) { return null; } }
   function lotsList() { try { return (typeof lotsVendor !== "undefined" && lotsVendor.products) || []; } catch (e) { return []; } }
   function ref() { return db().collection("aikm_admin").doc("metroLotsMap"); }
+  var l62ok = false, l62at = 0, cc = null; // cc = cmp() results of this redraw (fresh() per row made one redraw take 8 s)
   function fresh() {
     var L = lotsList(); if (L.length !== lotsN) { lotsN = L.length; lots = {}; L.forEach(function (p) { lots[key(p.code)] = p; }); sugg = null; }
-    if (!Object.keys(l62).length) try { ((JSON.parse(localStorage.getItem("aikmLots62Cache") || "{}")).products || []).forEach(function (p) { l62[key(p.code)] = p; }); } catch (e) {}
+    if (!l62ok && Date.now() - l62at > 3000) try { l62at = Date.now(); ((JSON.parse(localStorage.getItem("aikmLots62Cache") || "{}")).products || []).forEach(function (p) { l62[key(p.code)] = p; l62ok = true; }); } catch (e) {}
   }
   function loadMap() {
     if (map || busyMap) return Promise.resolve(); if (!db()) return new Promise(function (ok) { setTimeout(ok, 800); }).then(loadMap);
@@ -92,7 +93,7 @@
     var o = { at: Date.now() }, D = firebase.firestore.FieldValue.delete();
     if (links && Object.keys(links).length) { o.m = {}; /* never send an empty m: a merge with {} wipes every saved link */ Object.keys(links).forEach(function (k) { o.m[k] = links[k] == null ? D : links[k]; }); }
     if (nos) { o.no = {}; nos.forEach(function (k) { o.no[k] = 1; }); }
-    return ref().set(o, { merge: true }).then(function () {
+    return ref().set(o, { merge: true }).then(function () { cc = null;
       if (links) Object.keys(links).forEach(function (k) { if (links[k] == null) delete map[k]; else map[k] = links[k]; }); if (nos) nos.forEach(function (k) { no[k] = 1; });
     });
   }
@@ -106,7 +107,11 @@
   function atTxt() { return best ? "best price" : "at " + qty + " pcs"; }
   function need(x) { return best ? Math.max(1, x[3]) : qty; }
   function cmp(r) {
-    if (!map) return null; fresh(); var code = linkOf(r.c); if (!code) return null;
+    if (!map) return null; if (!cc) { fresh(); autoMap(); cc = {}; setTimeout(function () { cc = null; }, 0); }
+    return cc[r.c] !== undefined ? cc[r.c] : (cc[r.c] = cmp1(r));
+  }
+  function cmp1(r) {
+    var code = linkOf(r.c); if (!code) return null;
     var g = lots[key(code)], h = l62[key(code)], x0 = mPr(r), x1 = lPr(g), x2 = lPr(h), a = [["Metro", x0.p, r.q, x0.f], ["LOTS-GN", x1.p, g ? g.qty : 0, x1.f], ["LOTS-62", x2.p, h ? h.qty : 0, x2.f]];
     // LOTS FIRST (owner 23 Dec 2026, "Metro data is not reliable, keep on priority LOTS"): the pick is always LOTS-GN / LOTS-62; Metro is only a reference
     var can = function (x) { return x[1] != null && (x[2] == null || Number(x[2]) >= need(x)); }, ok = a.slice(1).filter(can), low = ok.length ? Math.min.apply(null, ok.map(function (x) { return x[1]; })) : null, others = ok.filter(function (x) { return x[1] > low + .1; });
@@ -135,7 +140,7 @@
     if (lotsN > 0) (M.S.rows || []).forEach(function (r) { var h = barHits(r); if (h.length === 1 && !no[r.c + "_" + key(h[0].code)] && barSame(r, h[0])) au[r.c] = key(h[0].code); });
     return au;
   }
-  function linkOf(c) { return map[c] || autoMap()[c] || null; }
+  function linkOf(c) { return map[c] || (cc && au ? au : autoMap())[c] || null; }
   function byBarcode(r, x) {
     var hit = barHits(r); if (!hit.length) return x;
     var ids = hit.map(function (p) { return key(p.code); }), p = hit[0], dm = p.mrp && r.m ? Math.abs(p.mrp - r.m) / Math.max(p.mrp, r.m) : 1;
@@ -188,7 +193,7 @@
     ready: function () { if (!M) attach(); loadMap().then(redraw); if (!lotsList().length) waitLots(0); }
   };
   function waitLots(i) { if (lotsList().length) return redraw(); if (i < 60) setTimeout(function () { waitLots(i + 1); }, 1000); } // LOTS list arrives after Metro: match again
-  function redraw() { if (M) { bar(); M.render(); } lotsTab(); }
+  function redraw() { cc = null; if (M) { bar(); M.render(); } lotsTab(); }
   function bar() {
     var s = $("mtX"); if (!s) return;
     if (!s.dataset.b) { s.dataset.b = 1; s.style.display = "contents";
