@@ -123,6 +123,7 @@
     var hit = []; r.ea.forEach(function (e) { (bars[bare(e)] || []).forEach(function (p) { if (hit.indexOf(p) < 0) hit.push(p); }); }); return hit;
   }
   function barSame(r, p) {
+    var lp0 = bestOf((p.slabs || []).map(function (q) { return [q.min, q.max, q.price]; }), null, null).p, mp0 = r.best; if (lp0 && ((r.m && lp0 > r.m * 1.02) || (mp0 && Math.max(lp0, mp0) / Math.min(lp0, mp0) > 2))) return false; // LOTS price is for a multi-pack (Aashirvaad 10 kg Pk3, MRP of one)
     var a = Number(r.m) || 0, b = Number(p.mrp) || 0, dm = a && b ? Math.abs(a - b) / Math.max(a, b) : null; if (dm != null && dm <= .025) return true;
     var x = size(r.n), y = size(p.name), both = x.t && y.t && x.u === y.u && x.u;
     if (both ? Math.abs(x.t - y.t) / Math.max(x.t, y.t) > .1 : x.n !== y.n) return false; if (dm != null && dm > .4) return false;
@@ -288,6 +289,6 @@
     if (!$("aikmMetroCmpCss")) { var s = document.createElement("style"); s.id = "aikmMetroCmpCss"; s.textContent = CSS; document.head.appendChild(s); }
     M.X = X; if (M.S.rows) X.ready();
     var t = $("tab-lotsproducts"); if (t && !t.dataset.mcO) { t.dataset.mcO = 1; new MutationObserver(soon).observe(t, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] }); soon(); } }
-  window.__aikmMetroCmpTest = { suggest: suggest, queue: queue, setMap: function (m) { map = m; redraw(); }, noSave: function () { save = function (l, n) { if (l) Object.keys(l).forEach(function (k) { if (l[k] == null) delete map[k]; else map[k] = l[k]; }); if (n) n.forEach(function (k) { no[k] = 1; }); return Promise.resolve(); }; } }; // preview / test only
+  window.__aikmMetroCmpTest = { autoMap: autoMap, suggest: suggest, queue: queue, setMap: function (m) { map = m; redraw(); }, noSave: function () { save = function (l, n) { if (l) Object.keys(l).forEach(function (k) { if (l[k] == null) delete map[k]; else map[k] = l[k]; }); if (n) n.forEach(function (k) { no[k] = 1; }); return Promise.resolve(); }; } }; // preview / test only
   attach();
 })();

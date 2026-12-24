@@ -1084,6 +1084,6 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   `spapi-sync.yml` (Praso, started by cron-job.org) starts metro-sync when its last run is 4.5+ h old, 7 AM-10 PM IST - keep that step. 0 extra Firebase per run.
 - **Same barcode = matched by itself + "Lowest on Metro" box** (owner 24 Dec 2026): replaces "links are made ONLY by a person" for barcodes. metro-compare.js
   `autoMap()` works the link out live from Metro barcodes vs lotsVendor `barcode` (NOT saved; a saved link in metroLotsMap.m wins, "Remove" writes `no`). Left in
-  "Check these" by `barSame()`: barcode on 2+ LOTS products, or MRP differs AND pack / size differs, no common word, or MRP over 40% apart (LOTS box of 12 vs one
+  "Check these" by `barSame()`: barcode on 2+ LOTS products, LOTS price above the Metro MRP or 2x apart from Metro (LOTS "Pk3" with the MRP of one), or MRP differs AND pack / size differs, no common word, or MRP over 40% apart (LOTS box of 12 vs one
   piece, wrong barcodes such as Henko powder = Exo liquid). Name-only suggestions still need a person. Never send `m:{}` in a merge set (wipes all links).
   metro-tab.js tile `lw` = Metro in stock and cheaper than BOTH LOTS stores among matched products, biggest % first; table column "LOTS best". LOTS stays the pick. 0 extra Firebase.
