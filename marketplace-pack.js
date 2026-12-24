@@ -236,6 +236,11 @@ async function packBatch(vids) {
   const j1 = r1.json && r1.json.id ? await waitTask(r1.json, 300) : r1.json;
   let html = bodyOf(j1, r1);
   const removed = [], notes = [];
+  // OMS REFUSED (owner 24 Dec 2026, 33 orders "no label after 15 minutes"; also 19 Dec): OMS sometimes answers "Pack Orders" with an
+  // order page instead of starting the task. It was logged as "sent" and the robot waited 15 min for nothing. Now = not packed -> retried.
+  if (!(r1.json && r1.json.id) && !/Pack Orders in Progress|OrderExtraSkuDetailsForm|InvoiceNewOrdersForm/i.test(html)) {
+    return { ok: false, reason: 'OMS did not accept the Pack command (session refused): ' + clean(cheerio.load(html).text()).slice(0, 120), removed };
+  }
   // step 1b — OMS may ask to confirm box size / weight (already filled from OMS product data)
   for (let guard = 0; guard < 2; guard++) {
     const $x = cheerio.load(html);
@@ -354,7 +359,7 @@ async function main() {
       await status({ state: 'running', step: `Packing ${part[0].account} — ${part.length} orders` });
       let res;
       try { res = await packBatch(part.map((o) => o.vid)); } catch (e) { res = { ok: false, reason: 'Pack request error: ' + e.message }; }
-      if (!res.ok && /session|login/i.test(res.reason || '')) { await login(); await getToken(); res = await packBatch(part.map((o) => o.vid)); }
+      if (!res.ok && /session|login/i.test(res.reason || '')) { console.log('  OMS refused - waiting 90 s, signing in again, retrying once'); await sleep(90000); await login(); await getToken(); res = await packBatch(part.map((o) => o.vid)); }
       (res.removed || []).forEach((rm) => { const o = part.find((x) => x.vid === rm.vid); if (o) o.packError = rm.reason; });
       if (!res.ok) part.forEach((o) => { if (!o.packError) o.packError = res.reason; });
       console.log(`Batch ${part[0].account} ×${part.length}: ${res.ok ? 'sent — ' + res.msg : 'NOT packed — ' + res.reason}`);

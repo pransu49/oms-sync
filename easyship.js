@@ -468,7 +468,7 @@ async function main() {
       try { res = await packBatch(part.map((o) => o.vid), g.slotDate); }
       catch (e) { res = { ok: false, reason: 'Pack request error: ' + e.message }; }
       if (!res.ok && /\b50[234]\b|Temporarily Unavailable|busy/i.test(res.reason || '')) { await sleep(30000); res = await packBatch(part.map((o) => o.vid), g.slotDate); }
-      if (!res.ok && /session|login/i.test(res.reason || '')) { await login(); await getToken(); res = await packBatch(part.map((o) => o.vid), g.slotDate); }
+      if (!res.ok && /session|login|did not show the Easy Ship pickup-slot/i.test(res.reason || '')) { console.log('  OMS refused - waiting 90 s, signing in again, retrying once'); await sleep(90000); await login(); await getToken(); res = await packBatch(part.map((o) => o.vid), g.slotDate); }
       batchNotes.push({ account: ACCOUNTS[g.cc], slotDate: g.slotDate, orders: part.length, ok: res.ok, reason: res.reason || '', msg: res.msg || '' });
       (res.removed || []).forEach((rm) => { const o = part.find((x) => x.vid === rm.vid); if (o) o.packError = rm.reason; });
       if (!res.ok) part.forEach((o) => { if (!o.packError) o.packError = res.reason; });
