@@ -55,7 +55,7 @@
   function mv(r) { return r.w && r.t && Date.now() - r.t < DAY ? (r.low > r.w ? 1 : r.low < r.w ? -1 : 0) : 0; }
   // daily changes like LOTS Products (owner 24 Dec 2026): v = [o out | b back | u up | d down, from, to, when]
   function sa(r) { return r.v && Date.now() - r.v[3] < DAY ? r.v[0] : ""; }
-  function isNew(r) { return r.f && Date.now() - r.f < 7 * DAY; }
+  function isNew(r) { return r.f > 1798027200000 && Date.now() - r.f < 7 * DAY; } // first seen on the set-up day (23 Dec 2026, before 12:00 UTC) = not new
   function pct(r) { return mv(r) ? Math.round((r.low / r.w - 1) * 1000) / 10 : 0; }
   function saTxt(r) { var t = sa(r), f = r.v && num(r.v[1]), n = r.v && num(r.v[2]); return !t ? "" : t === "o" ? "Went out of stock (was " + f + ")" : t === "b" ? "Back in stock (" + n + " units)" : "Stock " + (t === "u" ? "+" : "−") + num(Math.abs(r.v[2] - r.v[1])) + " (" + f + " → " + n + ")"; }
   function saH(r) { var t = sa(r); return t ? '<span class="mt-sa ' + t + '" title="' + ago(r.v[3]) + '">' + saTxt(r) + "</span>" : ""; }
