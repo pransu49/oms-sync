@@ -1072,3 +1072,8 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   rules above): metro-compare.js `cmp()` picks only between LOTS-GN and LOTS-62 ("Buy from ..."), columns LOTS-GN / LOTS-62 / Metro (grey); a lower Metro
   price is only a note "Metro shows Rs x less. Confirm first."; never colour Metro as the winner. metro-map.js: `pbPrepped()` leaves Metro out, so the
   mapping search and Auto map rank LOTS + purchase bills only; Metro's best 3 are added below them. Never let Metro outrank LOTS. 0 Firebase.
+- **Metro daily changes like LOTS** (owner 24 Dec 2026, "daily price change update like LOTS and stock update, price up & down"): metro-sync.js saves per product
+  `v` [o out | b back | u +50 | d -50, from, to, when] (metroCatalog row [22]) next to the price move w / t; every product whose price moved or that vanished is
+  asked a SECOND time a minute later (`suspects()`) - only confirmed changes are saved. metro-tab.js tiles: Price up / down 24h, Stock alerts 24h (out / back / +-50
+  chips), New 7 days; up / down lists sort by biggest change; CSV has old price, change %, stock alert. STARTER: GitHub's timer ran only 2 of 4 times, so
+  `spapi-sync.yml` (Praso, started by cron-job.org) starts metro-sync when its last run is 4.5+ h old, 7 AM-10 PM IST - keep that step. 0 extra Firebase per run.

@@ -48,6 +48,22 @@ jobs:
             gh api -X POST "repos/${{ github.repository }}/actions/workflows/$w/dispatches" -f ref=main -f 'inputs[mode]=fast' && echo "$w: started (last run ${age}s ago)"
           done
 
+      # Owner 24 Dec 2026 (daily Metro price + stock changes): GitHub's timer ran the Metro sync only 2 of 4 times a day.
+      # 7 AM - 10 PM IST: start it when its last run is 4.5+ h old (= ~4 runs a day).
+      - name: Start the Metro price sync if GitHub's timer skipped it
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          h=$(TZ=Asia/Kolkata date +%-H); if [ "$h" -lt 7 ] || [ "$h" -ge 22 ]; then echo "night - skip"; exit 0; fi
+          last=$(gh api "repos/${{ github.repository }}/actions/workflows/metro-sync.yml/runs?per_page=5" -q '[.workflow_runs[] | {s: .status, t: .created_at}]') || exit 0
+          busy=$(echo "$last" | jq '[.[] | select(.s != "completed")] | length')
+          newest=$(echo "$last" | jq -r '.[0].t // "1970-01-01T00:00:00Z"')
+          age=$(( $(date -u +%s) - $(date -u -d "$newest" +%s) ))
+          if [ "$busy" != "0" ] || [ "$age" -lt 16200 ]; then echo "metro: running, or last run ${age}s ago - skip"; exit 0; fi
+          gh api -X POST "repos/${{ github.repository }}/actions/workflows/metro-sync.yml/dispatches" -f ref=main && echo "metro: started (last run ${age}s ago)"
+
       - uses: actions/setup-node@v4
         with:
           node-version: '20'

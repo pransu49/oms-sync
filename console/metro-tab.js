@@ -19,7 +19,7 @@
     "html#aikm body #tab-metro .mt-b{display:inline-flex !important;align-items:center !important;gap:6px !important;min-height:36px !important;padding:6px 13px !important;border-radius:9px !important;border:1px solid var(--x-line) !important;background:var(--x-surface) !important;color:var(--x-text) !important;font-size:12px !important;font-weight:600 !important;cursor:pointer !important;box-shadow:none !important}" +
     "html#aikm body #tab-metro .mt-b.gold{background:#D4AF37 !important;border-color:#D4AF37 !important;color:#0F1E35 !important}" +
     "html#aikm body #tab-metro .mt-b.on{background:var(--x-gold-soft) !important;border-color:var(--x-gold-line) !important;color:var(--x-gold) !important}" +
-    "#tab-metro .mt-k{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border:1px solid var(--x-line);border-radius:12px;background:var(--x-surface);overflow:hidden;margin-bottom:14px}" +
+    "#tab-metro .mt-k{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));border:1px solid var(--x-line);border-radius:12px;background:var(--x-surface);overflow:hidden;margin-bottom:14px}" +
     "html#aikm body #tab-metro .mt-k button{display:flex !important;flex-direction:column !important;align-items:flex-start !important;gap:3px !important;padding:11px 14px !important;margin:0 !important;border:0 !important;border-right:1px solid var(--x-line) !important;border-radius:0 !important;background:transparent !important;cursor:pointer !important;text-align:left !important;box-shadow:none !important;min-height:0 !important}" +
     "html#aikm body #tab-metro .mt-k button:last-child{border-right:0 !important}" +
     "html#aikm body #tab-metro .mt-k button.on{background:var(--x-gold-soft) !important;box-shadow:inset 0 -2px 0 var(--x-gold) !important}" +
@@ -30,6 +30,8 @@
     "#tab-metro .mt-i{height:112px;border-radius:9px;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden;color:#8a93a3;font-size:11.5px}" +
     "#tab-metro .mt-i img{max-width:100%;max-height:108px;object-fit:contain}" +
     "#tab-metro .mt-n{font-size:13.5px;font-weight:500;line-height:1.35;color:var(--x-text);min-height:36px}#tab-metro .mt-n a{color:inherit;text-decoration:none}#tab-metro .mt-n a:hover{text-decoration:underline}" +
+    "#tab-metro .mt-ch{display:flex;gap:4px;flex-wrap:wrap;font-style:normal}#tab-metro .mt-ch u{text-decoration:none;font-size:11px;font-weight:600;padding:1px 6px;border-radius:6px;background:var(--x-surface-2);color:var(--x-text-2);white-space:nowrap}#tab-metro .mt-ch u.r{color:var(--x-red)}#tab-metro .mt-ch u.g{color:var(--x-green)}#tab-metro .mt-ch u.on{box-shadow:inset 0 0 0 1px var(--x-gold)}" +
+    "#tab-metro .mt-sa{font-size:11.5px;font-weight:600;color:var(--x-text-2)}#tab-metro .mt-sa.o{color:var(--x-red)}#tab-metro .mt-sa.b{color:var(--x-green)}" +
     "#tab-metro .mt-d{display:grid;grid-template-columns:1fr 1.25fr;gap:7px 10px;padding-top:9px;border-top:1px solid var(--x-line)}#tab-metro .mt-d span{display:block;font-size:10.5px;color:var(--x-muted);margin-bottom:1px}#tab-metro .mt-d b{display:block;font-size:12px;font-weight:500;color:var(--x-text);font-variant-numeric:tabular-nums}#tab-metro .mt-d .w{grid-column:1/-1}#tab-metro .mt-d .x{font-size:11.5px;color:var(--x-text-2)}" +
     "#tab-metro .mt-v{display:inline-block;width:9px;height:9px;margin-right:6px;border:1.5px solid #1E7B4F;border-radius:2px;background:radial-gradient(#1E7B4F 45%,transparent 50%);vertical-align:-1px}#tab-metro .mt-v.n{border-color:#B3261E;background:radial-gradient(#B3261E 45%,transparent 50%)}" +
     "#tab-metro .mt-m{font-size:11.5px;color:var(--x-muted)}" +
@@ -41,32 +43,40 @@
     "#tab-metro .mt-mv{font-size:11.5px;font-weight:600}#tab-metro .mt-mv.up{color:var(--x-red)}#tab-metro .mt-mv.dn{color:var(--x-green)}" +
     "#tab-metro .mt-w{overflow-x:auto}html#aikm body #tab-metro table{width:100%;border-collapse:collapse;font-size:12.5px}html#aikm body #tab-metro th{text-align:left;padding:9px 10px;font-size:11.5px;font-weight:600;white-space:nowrap}html#aikm body #tab-metro td{padding:8px 10px;border-top:1px solid var(--x-line);vertical-align:middle;color:var(--x-text)}#tab-metro td.n,#tab-metro th.n{text-align:right !important;font-variant-numeric:tabular-nums;white-space:nowrap}" +
     "#tab-metro .mt-e{padding:44px 16px;text-align:center;color:var(--x-text-2);font-size:13.5px;line-height:1.6}" +
-    "@media(max-width:900px){#tab-metro .mt-k{grid-template-columns:repeat(3,1fr)}#tab-metro .mt-count{margin-left:0;width:100%}}@media(max-width:560px){#tab-metro .mt-k{grid-template-columns:repeat(2,1fr)}#tab-metro .mt-g{grid-template-columns:1fr 1fr;gap:8px}#tab-metro .mt-c{padding:9px}}";
+    "@media(max-width:900px){#tab-metro .mt-k{grid-template-columns:repeat(4,1fr)}#tab-metro .mt-count{margin-left:0;width:100%}}@media(max-width:560px){#tab-metro .mt-k{grid-template-columns:repeat(2,1fr)}#tab-metro .mt-g{grid-template-columns:1fr 1fr;gap:8px}#tab-metro .mt-c{padding:9px}}";
 
   var A = window.aikmMetro = { S: S, X: null, render: function () { render(); }, load: load }; // console/metro-compare.js plugs in here (A.X)
   function row(a) {
     var l = a[7] || [], best = a[5], low = a[5], at = 1; // best = cheapest slab you can really buy (slab qty not above the stock); low = cheapest slab of all (price moves)
     l.forEach(function (x) { if (x[2] < low) low = x[2]; if (x[2] < best && (x[0] === l[0][0] || x[0] <= a[6])) { best = x[2]; at = x[0]; } });
-    return { c: String(a[0]), n: a[1], b: a[2], k: a[3], m: a[4], p: a[5], q: a[6], l: l, best: best, low: low, at: at, g: a[8], s: a[9], w: a[10], t: a[11], f: a[12], gt: a[14] == null ? null : a[14], cs: a[15] || 0, hs: a[16] || "", ea: a[17] ? String(a[17]).split(",") : [], pk: a[18] || "", sh: a[19] || 0, fd: a[20] || "", co: a[21] || "",
+    return { c: String(a[0]), n: a[1], b: a[2], k: a[3], m: a[4], p: a[5], q: a[6], l: l, best: best, low: low, at: at, g: a[8], s: a[9], w: a[10], t: a[11], f: a[12], gt: a[14] == null ? null : a[14], cs: a[15] || 0, hs: a[16] || "", ea: a[17] ? String(a[17]).split(",") : [], pk: a[18] || "", sh: a[19] || 0, fd: a[20] || "", co: a[21] || "", v: a[22] || null,
       off: a[4] > 0 ? Math.round((1 - best / a[4]) * 1000) / 10 : 0, oth: /^others?$/i.test(a[3] || ""), h: (a[1] + " " + a[2] + " " + a[0] + " " + a[3] + " " + (a[16] || "") + " " + (a[17] || "")).toLowerCase() };
   }
   function mv(r) { return r.w && r.t && Date.now() - r.t < DAY ? (r.low > r.w ? 1 : r.low < r.w ? -1 : 0) : 0; }
+  // daily changes like LOTS Products (owner 24 Dec 2026): v = [o out | b back | u up | d down, from, to, when]
+  function sa(r) { return r.v && Date.now() - r.v[3] < DAY ? r.v[0] : ""; }
+  function isNew(r) { return r.f && Date.now() - r.f < 7 * DAY; }
+  function pct(r) { return mv(r) ? Math.round((r.low / r.w - 1) * 1000) / 10 : 0; }
+  function saTxt(r) { var t = sa(r), f = r.v && num(r.v[1]), n = r.v && num(r.v[2]); return !t ? "" : t === "o" ? "Went out of stock (was " + f + ")" : t === "b" ? "Back in stock (" + n + " units)" : "Stock " + (t === "u" ? "+" : "−") + num(Math.abs(r.v[2] - r.v[1])) + " (" + f + " → " + n + ")"; }
+  function saH(r) { var t = sa(r); return t ? '<span class="mt-sa ' + t + '" title="' + ago(r.v[3]) + '">' + saTxt(r) + "</span>" : ""; }
   var F = {
     in: ["In stock", "g", function (r) { return r.q > 0; }], out: ["Out of stock", "r", function (r) { return !(r.q > 0); }],
-    slab: ["With slab price", "o", function (r) { return r.q > 0 && r.l.length > 0; }], down: ["Price down · 24h", "g", function (r) { return mv(r) < 0; }],
-    up: ["Price up · 24h", "r", function (r) { return mv(r) > 0; }], off: ["20%+ off MRP", "o", function (r) { return r.q > 0 && r.off >= 20; }]
+    up: ["Price up · 24h", "r", function (r) { return mv(r) > 0; }], down: ["Price down · 24h", "g", function (r) { return mv(r) < 0; }],
+    al: ["Stock alerts · 24h", "a", function (r) { return !!sa(r); }], nw: ["New · 7 days", "o", function (r) { return isNew(r); }],
+    slab: ["With slab price", "o", function (r) { return r.q > 0 && r.l.length > 0; }], off: ["20%+ off MRP", "o", function (r) { return r.q > 0 && r.off >= 20; }],
+    aO: ["out", "r", function (r) { return sa(r) === "o"; }, 1], aB: ["back", "g", function (r) { return sa(r) === "b"; }, 1], aC: ["±50", "", function (r) { return sa(r) === "u" || sa(r) === "d"; }, 1]
   };
   function pool() { return (S.rows || []).filter(function (r) { return S.oth || !r.oth; }); }
   function list() {
     var w = S.q.toLowerCase().split(/\s+/).filter(Boolean);
     var a = pool().filter(function (r) { return (!S.brand || r.b === S.brand) && (!S.cat || r.k === S.cat) && (!S.gst || gTxt(r) === S.gst) && (!S.f || F[S.f][2](r)) && (!A.X || A.X.pass(r)) && w.every(function (x) { return r.h.indexOf(x) >= 0; }); });
-    var c = { off: function (x, y) { return y.off - x.off; }, lo: function (x, y) { return x.best - y.best; }, hi: function (x, y) { return y.best - x.best; }, q: function (x, y) { return y.q - x.q; } }[S.sort] || function (x, y) { return x.n.localeCompare(y.n); };
+    var c = { chg: function (x, y) { return Math.abs(pct(y)) - Math.abs(pct(x)); }, off: function (x, y) { return y.off - x.off; }, lo: function (x, y) { return x.best - y.best; }, hi: function (x, y) { return y.best - x.best; }, q: function (x, y) { return y.q - x.q; } }[S.sort || (S.f === "up" || S.f === "down" ? "chg" : "")] || function (x, y) { return x.n.localeCompare(y.n); };
     return a.sort(c);
   }
   function img(r) { var u = r.g ? (/^https?:/.test(r.g) ? r.g : S.meta.img + r.g) : ""; return u && !/comingsoon/i.test(u) ? '<img loading="lazy" src="' + esc(u) + '" alt="" onerror="this.replaceWith(\'No photo\')">' : "No photo"; }
   function rng(x) { return x[1] == null || x[1] >= 900 ? x[0] + "+ pcs" : x[0] === x[1] ? x[0] + " pc" : x[0] + "–" + x[1] + " pcs"; }
   function stk(r) { return r.q > 0 ? '<span class="mt-st ' + (r.q < 10 ? "low" : "ok") + '">' + num(r.q) + " in stock</span>" : '<span class="mt-st out">Out of stock</span>'; }
-  function move(r) { var m = mv(r); return m ? '<span class="mt-mv ' + (m > 0 ? "up" : "dn") + '">' + (m > 0 ? "▲ " : "▼ ") + inr(r.w) + " → " + inr(r.low) + "</span>" : ""; }
+  function move(r) { var m = mv(r); return m ? '<span class="mt-mv ' + (m > 0 ? "up" : "dn") + '">' + (m > 0 ? "▲ " : "▼ ") + inr(r.w) + " → " + inr(r.low) + " (" + (m > 0 ? "+" : "−") + Math.abs(pct(r)) + "%) · " + ago(r.t) + "</span>" : ""; }
   function slabH(r) { return r.l.length ? '<div class="mt-s">' + r.l.map(function (x) { return '<span class="' + (x[2] === r.best && r.l.length > 1 ? "best" : "") + '"><b>' + inr(x[2]) + "</b><i>" + rng(x) + "</i></span>"; }).join("") + "</div>" : ""; }
   function link(r) { return '<a href="https://www.metrorrl.com/product/' + encodeURIComponent(r.s) + '" target="_blank" rel="noopener" title="Open on Metro">' + esc(r.n) + "</a>"; }
   function gTxt(r) { return r.gt == null ? "" : r.gt + "%" + (r.cs ? " + " + r.cs + "% cess" : ""); }
@@ -79,11 +89,11 @@
   }
   function card(r) {
     return '<div class="mt-c"><div class="mt-i">' + img(r) + '</div><div class="mt-n">' + link(r) + '</div><div class="mt-m">' + veg(r) + esc(r.b) + " · " + esc(r.k) + "</div>" +
-      '<div class="mt-p"><b>' + inr(r.best) + "</b><s>" + (r.m ? inr(r.m) : "") + "</s>" + (r.off > 0 ? "<em>" + r.off + "% off</em>" : "") + (r.at > 1 ? '<span class="mt-m">at ' + num(r.at) + "+ pcs</span>" : "") + "</div>" + move(r) + slabH(r) + (A.X ? A.X.card(r) : "") + det(r) +
+      '<div class="mt-p"><b>' + inr(r.best) + "</b><s>" + (r.m ? inr(r.m) : "") + "</s>" + (r.off > 0 ? "<em>" + r.off + "% off</em>" : "") + (r.at > 1 ? '<span class="mt-m">at ' + num(r.at) + "+ pcs</span>" : "") + "</div>" + move(r) + saH(r) + slabH(r) + (A.X ? A.X.card(r) : "") + det(r) +
       '<div class="mt-f"><span>Code ' + esc(r.c) + "</span>" + stk(r) + "</div></div>";
   }
   function tr(r) {
-    return "<tr><td>" + link(r) + '<div class="mt-m">' + veg(r) + esc(r.b) + " · " + esc(r.k) + (extra(r) ? " · " + esc(extra(r)) : "") + "</div></td><td>" + esc(r.c) + '<div class="mt-m">' + esc(r.ea[0] || "") + '</div></td><td class="n">' + (gTxt(r) || "—") + "</td><td>" + esc(r.hs || "—") + '</td><td class="n">' + (r.m ? inr(r.m) : "—") + '</td><td class="n"><b>' + inr(r.best) + "</b>" + (move(r) ? "<div>" + move(r) + "</div>" : "") + "</td><td>" + (r.l.length ? r.l.map(function (x) { return inr(x[2]) + " (" + rng(x) + ")"; }).join(" · ") : "—") + '</td><td class="n">' + (r.off > 0 ? r.off + "%" : "—") + '</td><td class="n">' + stk(r) + "</td></tr>";
+    return "<tr><td>" + link(r) + '<div class="mt-m">' + veg(r) + esc(r.b) + " · " + esc(r.k) + (extra(r) ? " · " + esc(extra(r)) : "") + "</div></td><td>" + esc(r.c) + '<div class="mt-m">' + esc(r.ea[0] || "") + '</div></td><td class="n">' + (gTxt(r) || "—") + "</td><td>" + esc(r.hs || "—") + '</td><td class="n">' + (r.m ? inr(r.m) : "—") + '</td><td class="n"><b>' + inr(r.best) + "</b>" + (move(r) ? "<div>" + move(r) + "</div>" : "") + "</td><td>" + (r.l.length ? r.l.map(function (x) { return inr(x[2]) + " (" + rng(x) + ")"; }).join(" · ") : "—") + '</td><td class="n">' + (r.off > 0 ? r.off + "%" : "—") + '</td><td class="n">' + stk(r) + (saH(r) ? "<div>" + saH(r) + "</div>" : "") + "</td></tr>";
   }
   function opts(sel, first, key, cur) {
     var c = {}; pool().forEach(function (r) { if (r[key]) c[r[key]] = (c[r[key]] || 0) + 1; });
@@ -100,7 +110,10 @@
     if (!S.rows) { box.innerHTML = '<div class="mt-e">' + (S.msg || "Loading Metro prices…") + "</div>"; return; }
     if (!keep) {
       S.shown = PAGE; var p = pool();
-      $("mtK").innerHTML = Object.keys(F).map(function (k) { return '<button type="button" data-f="' + k + '" class="' + F[k][1] + (S.f === k ? " on" : "") + '"><span>' + F[k][0] + "</span><b>" + num(p.filter(F[k][2]).length) + "</b></button>"; }).join("");
+      var nOf = function (k) { return num(p.filter(F[k][2]).length); };
+      $("mtK").innerHTML = Object.keys(F).filter(function (k) { return !F[k][3]; }).map(function (k) {
+        var sub = k === "al" ? '<i class="mt-ch">' + ["aO", "aB", "aC"].map(function (x) { return '<u data-f="' + x + '" class="' + F[x][1] + (S.f === x ? " on" : "") + '">' + nOf(x) + " " + F[x][0] + "</u>"; }).join("") + "</i>" : "";
+        return '<button type="button" data-f="' + k + '" class="' + F[k][1] + (S.f === k || (sub && /^a[OBC]$/.test(S.f)) ? " on" : "") + '"><span>' + F[k][0] + "</span><b>" + nOf(k) + "</b>" + sub + "</button>"; }).join("");
       var hid = S.rows.length - S.rows.filter(function (r) { return !r.oth; }).length;
       $("mtOth").textContent = (S.oth ? "Hide" : "Show") + " uncategorised (" + num(hid) + ")"; $("mtOth").classList.toggle("on", S.oth);
       document.querySelectorAll("#tab-metro [data-v]").forEach(function (b) { b.classList.toggle("on", b.dataset.v === S.view); });
@@ -127,8 +140,8 @@
   function bcTxt(v) { return v ? { t: v } : ""; } // barcodes: Excel must keep every digit
   function csv() {
     if (!S.rows) return;
-    var q = function (v) { if (v && v.t) return '"=""' + v.t + '"""'; v = String(v == null ? "" : v); if (/^[=+\-@]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };
-    var t = [["Code", "Product", "Brand", "Category", "MRP", "Single price", "Best price", "Off MRP %", "Slab prices", "Stock", "GST %", "Cess %", "HSN", "Barcode", "Other barcodes", "Pack size", "Shelf life (months)", "Food type", "Country"].concat(A.X ? A.X.head : [])].concat(list().map(function (r) { return [r.c, r.n, r.b, r.k, r.m, r.p, r.best, r.off, r.l.map(function (x) { return x[2] + " (" + rng(x) + ")"; }).join(" | "), r.q, r.gt, r.cs || "", r.hs, bcTxt(r.ea[0]), bcTxt(r.ea.slice(1).join(" ")), r.pk, r.sh || "", r.fd === "v" ? "Veg" : r.fd === "n" ? "Non-veg" : "", r.co].concat(A.X ? A.X.csv(r) : []); }));
+    var q = function (v) { if (v && v.t) return '"=""' + v.t + '"""'; v = String(v == null ? "" : v); if (/^[=+\-@]/.test(v) && isNaN(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };
+    var t = [["Code", "Product", "Brand", "Category", "MRP", "Single price", "Best price", "Off MRP %", "Slab prices", "Stock", "GST %", "Cess %", "HSN", "Barcode", "Other barcodes", "Pack size", "Shelf life (months)", "Food type", "Country", "Old price (24h)", "Price change %", "Stock alert (24h)"].concat(A.X ? A.X.head : [])].concat(list().map(function (r) { return [r.c, r.n, r.b, r.k, r.m, r.p, r.best, r.off, r.l.map(function (x) { return x[2] + " (" + rng(x) + ")"; }).join(" | "), r.q, r.gt, r.cs || "", r.hs, bcTxt(r.ea[0]), bcTxt(r.ea.slice(1).join(" ")), r.pk, r.sh || "", r.fd === "v" ? "Veg" : r.fd === "n" ? "Non-veg" : "", r.co, mv(r) ? r.w : "", mv(r) ? pct(r) : "", saTxt(r)].concat(A.X ? A.X.csv(r) : []); }));
     var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + t.map(function (r) { return r.map(q).join(","); }).join("\r\n")], { type: "text/csv" }));
     a.download = "Metro products " + new Date(Date.now() + 198e5).toISOString().slice(0, 10) + ".csv"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
   }
@@ -146,7 +159,7 @@
     var sub = document.createElement("div"); sub.className = "subtabbar no-print"; sub.id = "subtab-metro"; sub.style.display = "none"; sub.innerHTML = '<span class="subtab-label">Metro Products</span>'; content.insertBefore(sub, content.firstChild);
     var p = document.createElement("div"); p.id = "tab-metro"; p.className = "tabpanel";
     p.innerHTML = '<div class="panel"><div class="mt-bar"><input type="text" id="mtQ" autocomplete="off" placeholder="Search name, brand, item code, barcode or HSN"><select id="mtBrand" aria-label="Brand"></select><select id="mtCat" aria-label="Category"></select><select id="mtGst" aria-label="GST rate"></select>' +
-      '<select id="mtSort" aria-label="Sort"><option value="">Sort: A to Z</option><option value="off">Highest % off MRP</option><option value="lo">Lowest price</option><option value="hi">Highest price</option><option value="q">Most stock</option></select>' +
+      '<select id="mtSort" aria-label="Sort"><option value="">Sort: A to Z</option><option value="off">Highest % off MRP</option><option value="lo">Lowest price</option><option value="hi">Highest price</option><option value="q">Most stock</option><option value="chg">Biggest price change</option></select>' +
       '<button type="button" class="mt-b" id="mtOth"></button><button type="button" class="mt-b" data-v="cards">Cards</button><button type="button" class="mt-b" data-v="table">Table</button><span class="mt-count" id="mtCount"></span></div>' +
       '<div class="mt-bar"><span id="mtX"></span><span class="mt-m" id="mtInfo"></span><span style="flex:1"></span><button type="button" class="mt-b" id="mtReload">Reload prices</button><button type="button" class="mt-b" id="mtSync">Sync Metro now</button><button type="button" class="mt-b gold" id="mtCsv">Export Excel (CSV)</button></div>' +
       '<div class="mt-k" id="mtK"></div><div id="mtList"></div></div>';

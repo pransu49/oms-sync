@@ -116,6 +116,25 @@ async function slabs(rows) {
 }
 const best = (x) => Math.min(x.p, ...(x.l || []).map((a) => a[2]));
 
+// daily stock alerts, same rules as LOTS (owner 24 Dec 2026): went out of stock / back in stock / changed by 50+ -> v [type o|b|u|d, from, to, when]
+const BIG = 50, KEEP_EV = 2 * 864e5;
+function stockEvent(o, q, now) {
+  const was = Number(o.q) || 0; q = Number(q) || 0;
+  if (was > 0 && q <= 0) return ['o', was, 0, now];
+  if (was <= 0 && q > 0) return ['b', 0, q, now];
+  if (Math.abs(q - was) >= BIG) return [q > was ? 'u' : 'd', was, q, now];
+  return o.v && now - o.v[3] < KEEP_EV ? o.v : null;
+}
+const withEvent = (n, ev) => { delete n.v; if (ev) n.v = ev; return n; };
+// products whose price moved or that vanished since the last run: Metro sometimes gives a different answer a minute later, so ask again
+function suspects(old, base, pr, sl) {
+  const prev = new Map(old.map((x) => [x.u, x]));
+  return base.filter((x) => {
+    const o = prev.get(x.u), v = pr.get(x.u); if (!o || !(o.q > 0) || v === undefined) return false;
+    return v === null || !(v.q > 0) || Math.abs(best({ ...v, l: sl.get(x.u) }) - best(o)) >= 0.1;
+  });
+}
+
 // old rows + this run's answers -> new rows (exported for the test)
 function merge(old, base, pr, sl, now) {
   const prev = new Map(old.map((x) => [x.u, x])), out = [];
@@ -125,13 +144,13 @@ function merge(old, base, pr, sl, now) {
     if (v === null) {
       if (!o) continue;
       const oos = o.o || now;
-      if (now - oos < KEEP_OOS_DAYS * 864e5) out.push({ ...o, ...detOf(x), q: 0, o: oos });
+      if (now - oos < KEEP_OOS_DAYS * 864e5) out.push(withEvent({ ...o, ...detOf(x), q: 0, o: oos }, stockEvent(o, 0, now)));
       continue;
     }
     const n = { ...x, m: v.m, p: v.p, q: v.q, l: sl.get(x.u) || null, f: o ? o.f : now };
     delete n.o; delete n.w; delete n.t;
     if (o) { const a = best(o), b = best(n); /* Metro's slab prices flip by 1-2 paise between calls: under 10 paise = no change */ if (Math.abs(a - b) >= 0.1) { n.w = a; n.t = now; } else if (o.w && Math.abs(o.w - b) >= 0.1 && now - o.t < 7 * 864e5) { n.w = o.w; n.t = o.t; } }
-    out.push(n);
+    out.push(withEvent(n, o ? stockEvent(o, v.q, now) : null));
   }
   return out;
 }
@@ -160,13 +179,22 @@ async function main() {
   log(`In stock at ${STORE_NAME}: ${live.length} (before: ${wasLive})`);
   if (live.length < 300 || live.length < wasLive * 0.5) throw new Error(`Only ${live.length} products in stock (before ${wasLive}) - not saving, to keep the good data`);
   const sl = await slabs(live);
+  const sus = suspects(old, base, pr, sl);
+  if (sus.length && sus.length < 1500) {
+    await sleep(60000);
+    const p2 = await prices(sus), s2 = await slabs(sus.filter((x) => p2.get(x.u)).map((x) => ({ ...x, ...p2.get(x.u) })));
+    sus.forEach((x) => { if (!p2.has(x.u)) return; pr.set(x.u, p2.get(x.u)); sl.delete(x.u); if (s2.has(x.u)) sl.set(x.u, s2.get(x.u)); });
+    log(`Checked ${sus.length} changed products a second time: ${suspects(old, sus, pr, sl).length} real changes`);
+  }
   const rows = merge(old, base, pr, sl, now);
   // first full run: everything is "new" - do not show 4,000 new products
   if (!old.length) rows.forEach((x) => { x.f = 0; });
   // page copy: no web address parts, no robot fields
   const G = 'https://cdn.jiomartpartner.in/v2/jiomart-partner/jmp-pr/wrkr/products/pictures/item/free/original/';
-  const page = rows.map((x) => [x.c, x.n, x.b, x.k, x.m, x.p, x.q, x.l, x.g.startsWith(G) ? x.g.slice(G.length) : x.g, x.s, x.w || 0, x.t || 0, x.f || 0, x.o || 0, x.gt === undefined ? null : x.gt, x.cs || 0, x.hs || '', x.ea || '', x.pk || '', x.sh || 0, x.fd || '', x.co || '']);
+  const page = rows.map((x) => [x.c, x.n, x.b, x.k, x.m, x.p, x.q, x.l, x.g.startsWith(G) ? x.g.slice(G.length) : x.g, x.s, x.w || 0, x.t || 0, x.f || 0, x.o || 0, x.gt === undefined ? null : x.gt, x.cs || 0, x.hs || '', x.ea || '', x.pk || '', x.sh || 0, x.fd || '', x.co || '', x.v || 0]);
   const gzP = zlib.gzipSync(JSON.stringify(page), { level: 9 }), gzS = zlib.gzipSync(JSON.stringify(rows), { level: 9 });
+  { const ev = rows.filter((x) => x.v && x.v[3] === now).map((x) => x.v[0]), c = (t) => ev.filter((e) => e === t).length, up = rows.filter((x) => x.t === now && best(x) > x.w).length;
+    log(`Changes: price up ${up}, down ${rows.filter((x) => x.t === now).length - up}; out of stock ${c('o')}, back ${c('b')}, stock +/-50 ${c('u') + c('d')}; new ${rows.filter((x) => x.f === now).length}`); }
   log(`Details: GST ${rows.filter((x) => x.gt != null).length}, HSN ${rows.filter((x) => x.hs).length}, barcode ${rows.filter((x) => x.ea).length} of ${rows.length}`);
   log(`${rows.length} products, ${sl.size} with slabs, ${rows.filter((x) => x.t === now).length} price changes, page record ${Math.round(gzP.length / 1024)} KB, robot record ${Math.round(gzS.length / 1024)} KB`);
   if (Math.max(gzP.length, gzS.length) > 1000000) throw new Error('Metro list is too large for one Firebase record');
@@ -175,5 +203,5 @@ async function main() {
   await col.doc('metroState').set({ gz: gzS, store: STORE, fullAt: full ? now : st.fullAt || 0, at: now });
   log('Saved to aikm_admin/metroCatalog');
 }
-module.exports = { merge, best, details };
+module.exports = { merge, best, details, suspects };
 if (require.main === module) main().then(() => process.exit(0)).catch((e) => { console.error('FAILED:', e.message); process.exit(1); });
