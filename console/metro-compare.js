@@ -110,8 +110,9 @@
     var g = lots[key(code)], h = l62[key(code)], x0 = mPr(r), x1 = lPr(g), x2 = lPr(h), a = [["Metro", x0.p, r.q, x0.f], ["LOTS-GN", x1.p, g ? g.qty : 0, x1.f], ["LOTS-62", x2.p, h ? h.qty : 0, x2.f]];
     // LOTS FIRST (owner 23 Dec 2026, "Metro data is not reliable, keep on priority LOTS"): the pick is always LOTS-GN / LOTS-62; Metro is only a reference
     var can = function (x) { return x[1] != null && (x[2] == null || Number(x[2]) >= need(x)); }, ok = a.slice(1).filter(can), low = ok.length ? Math.min.apply(null, ok.map(function (x) { return x[1]; })) : null, others = ok.filter(function (x) { return x[1] > low + .1; });
-    var mOk = can(a[0]) && r.q > 0, less = mOk && low != null && low - a[0][1] > .1 ? Math.round((low - a[0][1]) * 100) / 100 : 0;
-    return { a: a, low: low, win: low == null ? [] : ok.filter(function (x) { return x[1] <= low + .1; }).map(function (x) { return x[0]; }), save: others.length ? others[0][1] - low : 0, mOk: mOk, less: less, pct: less ? Math.round(less / low * 1000) / 10 : 0, code: code, name: g && g.name };
+    var odd = low != null && r.m > 0 && low > r.m * 1.5; // LOTS price far above the MRP of one = LOTS sells a multi-pack, prices can't be compared
+    var mOk = can(a[0]) && r.q > 0, less = !odd && mOk && low != null && low - a[0][1] > .1 ? Math.round((low - a[0][1]) * 100) / 100 : 0;
+    return { a: a, low: low, win: low == null ? [] : ok.filter(function (x) { return x[1] <= low + .1; }).map(function (x) { return x[0]; }), save: others.length ? others[0][1] - low : 0, mOk: mOk, odd: odd, less: less, pct: less ? Math.round(less / low * 1000) / 10 : 0, code: code, name: g && g.name };
   }
   // SAME BARCODE = SAME PRODUCT (owner 24 Dec 2026 "if barcode is same it should automatch"). Kept back for a person ("Check these"): the barcode is on 2+ LOTS
   // products, or the MRP differs AND (pack/size differs, no word in common, or MRP over 40% apart) = LOTS box of 12 vs one piece, or a wrong barcode in a catalogue.
@@ -168,13 +169,14 @@
   function winTxt(c) { return c.win.length === 1 ? c.win[0] : c.win.length ? "LOTS (both same)" : c.mOk ? "LOTS out of stock, Metro has it" : "Out of stock"; }
   function verdict(c) {
     if (!c.win.length) return (best ? "LOTS out of stock" : "LOTS does not have " + qty + " pcs") + (c.mOk ? " · Metro has it" : "");
+    if (c.odd) return "<em>LOTS price looks like a multi-pack. Check this match.</em>";
     return "<b>Buy from " + (c.win.length === 1 ? c.win[0] : "LOTS (both same)") + "</b>" + (c.less ? '<br><em>Metro shows ' + inr(c.less) + " (" + c.pct + "%) less. Confirm first.</em>" : "");
   }
   var F = { "": ["Compare with LOTS: all"], lots: ["Buy from LOTS (any)", function (c) { return c && c.win.length > 0; }], gn: ["Buy from LOTS-GN", function (c) { return c && c.win.length === 1 && c.win[0] === "LOTS-GN"; }], l62: ["Buy from LOTS-62", function (c) { return c && c.win.length === 1 && c.win[0] === "LOTS-62"; }], metro: ["Lowest on Metro", function (c) { return c && c.less > 0; }], only: ["LOTS out of stock, Metro has it", function (c) { return c && !c.win.length && c.mOk; }], done: ["Matched with LOTS", function (c) { return !!c; }], not: ["Not matched", function (c) { return !c; }] };
   var X = {
     low: function (r) { var c = cmp(r); return c && c.less > 0 ? c.pct : 0; }, // "Lowest on Metro" box: Metro in stock and under both LOTS stores
     linked: function (r) { return !!cmp(r); },
-    cell: function (r) { var c = cmp(r); if (!c) return map ? '<button type="button" class="mc-l" data-mc="' + esc(r.c) + '">Match</button>' : "—"; return (c.low == null ? '<span class="mt-m">Out of stock</span>' : "<b>" + inr(c.low) + '</b><div class="mt-m">' + winTxt(c) + "</div>") + (c.less ? '<div class="mt-m" style="color:var(--x-amber)">Metro ' + inr(c.less) + " less</div>" : ""); },
+    cell: function (r) { var c = cmp(r); if (!c) return map ? '<button type="button" class="mc-l" data-mc="' + esc(r.c) + '">Match</button>' : "—"; return (c.low == null ? '<span class="mt-m">Out of stock</span>' : "<b>" + inr(c.low) + '</b><div class="mt-m">' + (c.odd ? "multi-pack? Check match" : winTxt(c)) + "</div>") + (c.less ? '<div class="mt-m" style="color:var(--x-amber)">Metro ' + inr(c.less) + " less</div>" : ""); },
     pass: function (r) { return !want || F[want][1](cmp(r)); },
     card: function (r) {
       if (!map) return ""; var c = cmp(r); if (!c) return '<button type="button" class="mc-l" data-mc="' + esc(r.c) + '">Match with LOTS</button>';
