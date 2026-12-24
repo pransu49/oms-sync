@@ -1087,3 +1087,9 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   "Check these" by `barSame()`: barcode on 2+ LOTS products, LOTS price above the Metro MRP or 2x apart from Metro (LOTS "Pk3" with the MRP of one), or MRP differs AND pack / size differs, no common word, or MRP over 40% apart (LOTS box of 12 vs one
   piece, wrong barcodes such as Henko powder = Exo liquid). Name-only suggestions still need a person. Never send `m:{}` in a merge set (wipes all links).
   metro-tab.js tile `lw` = Metro in stock and cheaper than BOTH LOTS stores among matched products, biggest % first; table column "LOTS best". LOTS stays the pick. 0 extra Firebase.
+- **Metro: only what the website really sells** (owner 24 Dec 2026, item 491538329 "not getting search but our tool is showing"): the stock feed (`productPrice` by storeId)
+  also answers for ~3,165 products metrorrl.com does NOT sell at PIN 201301 (search finds nothing, page "Sold Out"). metro-sync.js `orderable()` reads the website's own list
+  (`/ext/catalogueDiscovery/api/search/v1.0/products/`, page_type=cursor + page_id = next_id, 100 per page, ~15 calls; page_no is ignored there; other sizes sit in
+  `_custom_json.variants`), `markOnline()` sets `y` (metroCatalog row [23]): 1 = sold at our PIN, 0 = not sold online, null = not known. Listed but sold out / dropped from the
+  list = out of stock. List unreadable or incomplete = earlier answers kept. metro-tab.js hides y 0 everywhere (tiles, compare, barcode match) behind "Show not sold online (N)";
+  metro-map.js skips them. Check 24 Dec: 15 of 15 products outside the list were not orderable, 6 of 6 inside were. 0 extra Firebase.
