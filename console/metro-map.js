@@ -30,7 +30,7 @@
       try { var t = m.at || m.savedAt || m.t; day = t ? new Date(typeof t === "number" ? t : t.toMillis ? t.toMillis() : t).toISOString().slice(0, 10) : ""; } catch (e) {}
       return unzip(m.gz.toUint8Array()).then(function (rows) {
         var items = {};
-        rows.forEach(function (a) { if (!a || !(Number(a[5]) > 0) || /^others?$/i.test(a[3] || "")) return; var it = item(a, day, m.img); items[it.key] = it; });
+        rows.forEach(function (a) { if (!a || a[23] === 0 /* not sold on metrorrl.com at our PIN */ || !(Number(a[5]) > 0) || /^others?$/i.test(a[3] || "")) return; var it = item(a, day, m.img); items[it.key] = it; });
         MV = { name: NAME, items: items, list: Object.keys(items).map(function (k) { return items[k]; }).sort(function (x, y) { return x.name.localeCompare(y.name); }) };
         return MV;
       });

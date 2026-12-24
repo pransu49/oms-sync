@@ -74,6 +74,42 @@ async function listAll() {
   }
   return [...out.values()];
 }
+// What metrorrl.com really SELLS at the PIN (owner 24 Dec 2026, 491538329: feed said 768 in stock, website search found nothing, page "Sold Out").
+// The website's own search list = the only products that can be ordered. -> Map item code -> true (can order) | false (listed, sold out); null = no clear list
+async function orderable() {
+  const out = new Map(); let nx = '', got = 0, tot = 0;
+  try {
+    for (let p = 1; p < 80; p++) {
+      const j = await call(`/ext/catalogueDiscovery/api/search/v1.0/products/?page_size=100&page_type=cursor${nx ? '&page_id=' + encodeURIComponent(nx) : ''}`);
+      if (!Array.isArray(j.items) || !j.page) throw new Error('no product list');
+      tot = j.page.item_total; got += j.items.length;
+      for (const i of j.items) {
+        const c = i._custom_json || {}, st = (c.network || {}).storeId;
+        if (st && Number(st) !== STORE) continue;
+        const code = String(i.item_code || ''); if (code && !out.has(code)) out.set(code, !!i.sellable);
+        for (const v of c.variants || []) for (const x of v.items || []) if (x.item && x.item.item_code) out.set(String(x.item.item_code), !!x.item.inventory);   // other sizes sit inside one item
+      }
+      nx = j.page.next_id; if (!j.page.has_next || !nx) break;
+    }
+  } catch (e) { log(`Website list not readable (${e.message}) - keeping the earlier answer`); return null; }
+  const can = [...out.values()].filter(Boolean).length;
+  log(`Metro website sells at PIN ${PIN}: ${out.size} products, ${can} can be ordered now`);
+  if (got < tot * 0.95 || can < 200) { log(`Website list looks incomplete (${got} of ${tot}) - keeping the earlier answer`); return null; }
+  return out;
+}
+// y: 1 = sold on the website at our PIN, 0 = only in the store's stock feed (cannot be ordered). Listed but sold out, or gone from the website = out of stock.
+function markOnline(old, base, pr, web) {
+  const prev = new Map(old.map((x) => [x.u, x])), y = new Map();
+  base.forEach((x) => {
+    const o = prev.get(x.u), was = o ? o.y : undefined;
+    if (!web) { if (was !== undefined) y.set(x.u, was); return; }
+    const w = web.get(x.c);
+    if (w === true) y.set(x.u, 1);
+    else if (w === false || was === 1) { y.set(x.u, 1); pr.set(x.u, null); }
+    else y.set(x.u, 0);
+  });
+  return y;
+}
 // -> Map uid -> {m mrp, p price, q stock} | null (not in this store now). A product whose answer was an unknown error is left out of the Map.
 // Metro randomly answers "not serviceable" for ~5% of products that ARE in stock (23 Dec 2026): those are asked again up to 3 times.
 async function prices(items) {
@@ -186,12 +222,17 @@ async function main() {
     sus.forEach((x) => { if (!p2.has(x.u)) return; pr.set(x.u, p2.get(x.u)); sl.delete(x.u); if (s2.has(x.u)) sl.set(x.u, s2.get(x.u)); });
     log(`Checked ${sus.length} changed products a second time: ${suspects(old, sus, pr, sl).length} real changes`);
   }
+  const web = await orderable();
+  const y = markOnline(old, base, pr, web);
   const rows = merge(old, base, pr, sl, now);
+  rows.forEach((x) => { delete x.y; if (y.has(x.u)) x.y = y.get(x.u); });
+  { const on = rows.filter((x) => x.y === 1), off = rows.filter((x) => x.y === 0); log(`Can be ordered: ${on.filter((x) => x.q > 0).length} in stock, ${on.filter((x) => !(x.q > 0)).length} out of stock; not sold on the website: ${off.length}`);
+    if (web) { const have = new Set(rows.map((x) => x.c)), miss = [...web].filter(([c, v]) => v && !have.has(c)); log(`Sold on the website but not in our list: ${miss.length} ${miss.slice(0, 8).map((m) => m[0]).join(' ')}`); } }
   // first full run: everything is "new" - do not show 4,000 new products
   if (!old.length) rows.forEach((x) => { x.f = 0; });
   // page copy: no web address parts, no robot fields
   const G = 'https://cdn.jiomartpartner.in/v2/jiomart-partner/jmp-pr/wrkr/products/pictures/item/free/original/';
-  const page = rows.map((x) => [x.c, x.n, x.b, x.k, x.m, x.p, x.q, x.l, x.g.startsWith(G) ? x.g.slice(G.length) : x.g, x.s, x.w || 0, x.t || 0, x.f || 0, x.o || 0, x.gt === undefined ? null : x.gt, x.cs || 0, x.hs || '', x.ea || '', x.pk || '', x.sh || 0, x.fd || '', x.co || '', x.v || 0]);
+  const page = rows.map((x) => [x.c, x.n, x.b, x.k, x.m, x.p, x.q, x.l, x.g.startsWith(G) ? x.g.slice(G.length) : x.g, x.s, x.w || 0, x.t || 0, x.f || 0, x.o || 0, x.gt === undefined ? null : x.gt, x.cs || 0, x.hs || '', x.ea || '', x.pk || '', x.sh || 0, x.fd || '', x.co || '', x.v || 0, x.y === undefined ? null : x.y]);
   const gzP = zlib.gzipSync(JSON.stringify(page), { level: 9 }), gzS = zlib.gzipSync(JSON.stringify(rows), { level: 9 });
   { const ev = rows.filter((x) => x.v && x.v[3] === now).map((x) => x.v[0]), c = (t) => ev.filter((e) => e === t).length, up = rows.filter((x) => x.t === now && best(x) > x.w).length;
     log(`Changes: price up ${up}, down ${rows.filter((x) => x.t === now).length - up}; out of stock ${c('o')}, back ${c('b')}, stock +/-50 ${c('u') + c('d')}; new ${rows.filter((x) => x.f === now).length}`); }
@@ -203,5 +244,5 @@ async function main() {
   await col.doc('metroState').set({ gz: gzS, store: STORE, fullAt: full ? now : st.fullAt || 0, at: now });
   log('Saved to aikm_admin/metroCatalog');
 }
-module.exports = { merge, best, details, suspects };
+module.exports = { merge, best, details, suspects, markOnline };
 if (require.main === module) main().then(() => process.exit(0)).catch((e) => { console.error('FAILED:', e.message); process.exit(1); });

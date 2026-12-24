@@ -116,7 +116,7 @@
     // LOTS FIRST (owner 23 Dec 2026, "Metro data is not reliable, keep on priority LOTS"): the pick is always LOTS-GN / LOTS-62; Metro is only a reference
     var can = function (x) { return x[1] != null && (x[2] == null || Number(x[2]) >= need(x)); }, ok = a.slice(1).filter(can), low = ok.length ? Math.min.apply(null, ok.map(function (x) { return x[1]; })) : null, others = ok.filter(function (x) { return x[1] > low + .1; });
     var odd = low != null && r.m > 0 && low > r.m * 1.5; // LOTS price far above the MRP of one = LOTS sells a multi-pack, prices can't be compared
-    var mOk = can(a[0]) && r.q > 0, less = !odd && mOk && low != null && low - a[0][1] > .1 ? Math.round((low - a[0][1]) * 100) / 100 : 0;
+    var mOk = !r.no && can(a[0]) && r.q > 0, less = !odd && mOk && low != null && low - a[0][1] > .1 ? Math.round((low - a[0][1]) * 100) / 100 : 0;
     return { a: a, low: low, win: low == null ? [] : ok.filter(function (x) { return x[1] <= low + .1; }).map(function (x) { return x[0]; }), save: others.length ? others[0][1] - low : 0, mOk: mOk, odd: odd, less: less, pct: less ? Math.round(less / low * 1000) / 10 : 0, code: code, name: g && g.name };
   }
   // SAME BARCODE = SAME PRODUCT (owner 24 Dec 2026 "if barcode is same it should automatch"). Kept back for a person ("Check these"): the barcode is on 2+ LOTS
@@ -146,8 +146,9 @@
     var ids = hit.map(function (p) { return key(p.code); }), p = hit[0], dm = p.mrp && r.m ? Math.abs(p.mrp - r.m) / Math.max(p.mrp, r.m) : 1;
     return { list: hit.map(function (p) { return { l: key(p.code), s: 1, clash: 0, dm: dm, pk: false, bar: 1 }; }).concat(x.list.filter(function (y) { return ids.indexOf(y.l) < 0; })).slice(0, 3), strong: false, bar: 1 };
   }
+  var suggAt = 0;
   function suggest() { fresh(); if (!M || !M.S.rows || !map || !lotsN || lotsN < 1) return null;
-    if (sugg) return sugg; var f = buildMatcher(lotsList()), o = {};
+    if (sugg && suggAt === M.S.at) return sugg; suggAt = M.S.at; var f = buildMatcher(lotsList()), o = {};
     M.S.rows.forEach(function (r) { if (!(r.q > 0)) return; var x = byBarcode(r, f(r)); if (x.list.length) o[r.c] = x; }); return (sugg = o); }
   function queue(kind) {
     var s = suggest() || {}; return M.S.rows.filter(function (r) {
