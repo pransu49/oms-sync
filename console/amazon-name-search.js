@@ -2803,6 +2803,37 @@
     .catch(function () { if (!done) { done = true; clearTimeout(t); add("main"); } });
 } catch (e) {} })();
 
+/* ===== Buy Box GAINED / LOST from the ROBOT (owner 24 Dec 2026, "Buy Box gained and lost count always showing same"):
+   the page used to work these out itself and save them in aikm_admin/spapiBuyboxHistory - changes were noticed only when somebody opened the
+   page, and the save often never reached Firebase (Sasta's last saved change: 15 Dec), so every open re-found the SAME ASINs = same numbers.
+   Now the robot stamps each change in spapiSnapshots/<acct>_bbState {s: JSON {asin:[held 1/0, changed-at ms]}} and this block replaces
+   window.remarkFor to read it (Gained / Lost = changed in the last 6 hours). 1 SP-API read per account per 5 min. Keep this block. ===== */
+(function () { try {
+  var S = {}, at = {}, busy = {}, SIX = 6 * 3600e3;
+  var acct = function () { return typeof spapiCurrentAccount !== "undefined" ? spapiCurrentAccount || "default" : "default"; };
+  var sdb = function () { return typeof fbDbSpapi !== "undefined" ? fbDbSpapi : null; };
+  function ago(ms) { var m = Math.round((Date.now() - ms) / 6e4); return m < 1 ? "just now" : m < 60 ? m + "m ago" : Math.round(m / 60) + "h ago"; }
+  function redraw() { try { if (typeof renderSpapiKpis === "function") renderSpapiKpis(); if (typeof spDirty !== "undefined") spDirty.pricing = true; if (typeof spActiveTab !== "undefined" && spActiveTab === "pricing" && typeof spRender === "function") spRender(); } catch (e) {} }
+  function load(a) {
+    if (busy[a] || !sdb() || (at[a] && Date.now() - at[a] < 3e5)) return; busy[a] = 1;
+    sdb().collection("spapiSnapshots").doc(a + "_bbState").get().then(function (d) {
+      var m = {}; try { m = JSON.parse((d.exists && d.data().s) || "{}"); } catch (e) {}
+      S[a] = m; at[a] = Date.now(); busy[a] = 0; redraw(); }).catch(function () { busy[a] = 0; });
+  }
+  window.remarkFor = function (asin, offers) {
+    try { var dups = typeof bbDuplicateSellers === "function" ? bbDuplicateSellers(offers) : [];
+      if (dups.length) return { key: "duplicate", text: "⧉ " + dups.map(function (d) { return d.name + " ×" + d.count; }).join(", ") }; } catch (e) {}
+    var a = acct(); load(a);
+    var has = typeof bbWeHoldIt === "function" ? bbWeHoldIt(offers) : false, m = S[a], r = m && m[asin];
+    var recent = r && r[1] > 0 && Date.now() - r[1] < SIX && (r[0] === 1) === has;
+    if (has && recent) return { key: "gained", text: "🆕 Buy Box gained " + ago(r[1]) };
+    if (has) return { key: "holding", text: "✓ Buy Box held" };
+    if (recent) return { key: "lost", text: "⚠ Buy Box lost " + ago(r[1]) };
+    return null;
+  };
+  setInterval(function () { var a = acct(); if (at[a] && Date.now() - at[a] >= 3e5) load(a); }, 6e4);
+} catch (e) {} })();
+
 /* ===== Amazon weight on the Inventory tab (owner 23 Dec 2026, "share me weight available in Amazon listing, deploy on Amazon listing"):
    the robot (syncAmazonBrands, full runs) saves Amazon's PACKAGE weight per ASIN in spapiSnapshots/<acct>_brands b = {asin:[brand, barcode, grams]}.
    Each Inventory row gets a "⚖ 1.09 kg" pill under the stock (grey "weight not on Amazon" when Amazon has none). 1 SP-API read per account

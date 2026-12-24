@@ -164,6 +164,11 @@
   listing's old TOTAL price on the kept listing when profit stays >= 15 (source `dup-old-price`). First write 20 Dec 2026: 66 + 96 = 162 queued.
   Findings 20 Dec: held fell 503 -> 417 on 17 Dec (Sasta, cause unknown) and all accounts -137 on 19 Dec (duplicate-cleanup day; 451 of 638
   cleaned ASINs not held by any of our accounts). `tools/dup-bb.js` + `dup-bb.yml` = read-only cleanup vs Buy Box check. ~25 reads (+~600 with write).
+- **Buy Box Gained / Lost tiles from the ROBOT** (owner 24 Dec 2026, "gained and lost count always showing same"): the page used to detect changes
+  itself (aikm_admin/spapiBuyboxHistory) - only while somebody had the page open, and its saves mostly never landed (Sasta last saved change 15 Dec),
+  so each open re-found the same ASINs. Now `spapi-sync.js` (after bbDaily) keeps `spapiSnapshots/<acct>_bbState` {s: JSON {asin:[held 1/0, changed-at]}}
+  (stamped by the robot; offer gone = lost; first run stamps 0) and block "Buy Box GAINED / LOST from the ROBOT" in amazon-name-search.js replaces
+  window.remarkFor (6-hour window). Read-only check `bbhist-diag.yml` (old history doc). Firebase: robot +1 read + <=1 write per run (SP-API), page 1 read / account / 5 min.
 - **Buy Box column split** (owner 28 Nov 2026, "Not selling 225 in the column, KPI 27"): block at the end of `amazon-name-search.js` wraps `cmApply` for
   "pricing": "You're not selling" becomes "Not selling · in stock" (= the KPI: in stock, no active offer) or "Out of stock" (Amazon hides 0-stock offers). Keep it.
 - **Max order quantity** (owner 1 Dec 2026, "min and max order quantity", both Add ASIN + existing listings): Amazon has only a MAXIMUM per

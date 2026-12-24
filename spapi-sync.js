@@ -1515,6 +1515,25 @@ async function syncCompetitivePricing(asinList) {
     const pct = kh + kn ? Math.round(kh / (kh + kn) * 1000) / 10 : null;
     await dbMain.collection('aikm_admin').doc('bbDaily').set({ [ACCOUNT_LABEL]: { [today]: { held: buyBoxHeld, lost: buyBoxLost, none: buyBoxNone, orders, kh, kn, pct, at: Date.now() } } }, { merge: true });
   } catch (e) { console.warn('Daily Buy Box numbers not saved:', e.message || e); }
+  // Buy Box GAINED / LOST memory (owner 24 Dec 2026, "Buy Box gained and lost count always the same"): the page used to work these out itself
+  // from aikm_admin/spapiBuyboxHistory, so a change was only noticed when somebody opened the page, and its save often never reached Firebase
+  // (Sasta's last saved change was 15 Dec) -> every page open re-found the same ASINs "changed just now" = same numbers every time.
+  // Now the robot keeps ONE small doc spapiSnapshots/<acct>_bbState {s: JSON {asin: [held 1/0, changed-at ms (0 = never seen change)]}}
+  // and stamps the time IT saw the change. 1 read + at most 1 write per run (only when something changed).
+  try {
+    const ref = db.collection('spapiSnapshots').doc(`${ACCOUNT_LABEL}_bbState`);
+    let st = {}; try { st = JSON.parse(((await ref.get()).data() || {}).s || '{}'); } catch (e) { st = {}; }
+    const first = !Object.keys(st).length, now = Date.now(), seen = {}; let gained = 0, lostN = 0, dirty = false;
+    const mine = (o) => o && o.sellerId && (OUR_SELLER_IDS.has(o.sellerId) || o.isMine);
+    Object.values(SNAP.pricing || {}).forEach((e) => { if (!e || !e.asin || (e.account && e.account !== ACCOUNT_LABEL)) return;
+      const offs = e.offers || []; if (!offs.some(mine) && !st[e.asin]) return;   // ASINs we sell (or sold: offer gone = lost)
+      const h = offs.some((o) => o.isBuyBoxWinner && mine(o)) ? 1 : 0, old = st[e.asin]; seen[e.asin] = 1;
+      if (!old) { st[e.asin] = [h, 0]; dirty = true; }
+      else if (old[0] !== h) { st[e.asin] = [h, first ? 0 : now]; dirty = true; if (h) gained++; else lostN++; } });
+    Object.keys(st).forEach((a) => { if (!seen[a] && now - (st[a][1] || 0) > 7 * 864e5) { delete st[a]; dirty = true; } });
+    if (dirty) await ref.set({ s: JSON.stringify(st), at: now, v: 1 });
+    console.log(`Buy Box changes this run: gained ${gained}, lost ${lostN} (memory ${Object.keys(st).length} ASINs)`);
+  } catch (e) { console.warn('Buy Box gained/lost memory not saved:', e.message || e); }
 }
 
 // ── RELIST ROBOT: "Not selling" listings are relisted under a new SKU ────────────────────
