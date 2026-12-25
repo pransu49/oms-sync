@@ -87,3 +87,12 @@ jobs:
             .cache/snap-chunks.json
             .cache/oms-chunks.json
           key: bigdata-${{ hashFiles('.cache/snap-chunks.json', '.cache/oms-chunks.json') }}
+
+      # Free-quota brake (owner 25 Dec 2026, quota.js): add this run's Firebase use to the daily counter spapiSnapshots/_quota
+      - name: Count Firebase use (free quota)
+        if: always()
+        continue-on-error: true
+        shell: bash
+        env:
+          FIREBASE_SERVICE_ACCOUNT_SPAPI: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SPAPI }}
+        run: node tools/quota-flush.js || true

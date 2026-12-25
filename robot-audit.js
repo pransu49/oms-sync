@@ -38,12 +38,30 @@ async function loadSnap(acct) {
   }
   return out;
 }
-// Read saver (27 Oct 2026): read only price changes applied in the last 24 h (~20 documents) instead of
-// every robot price record ever saved (~400) - once per check, shared by both accounts.
-let recentPU = null;
-async function recentPriceDocs() {
-  if (!recentPU) recentPU = spa.collection('spapiPriceUpdates').where('appliedAt', '>=', admin.firestore.Timestamp.fromMillis(now - 864e5)).get()
-    .then((q) => q.docs).catch((e) => { console.warn('Robot price changes not read:', e.message || e); return []; });
+// Read saver (27 Oct 2026): read only price changes applied in the last 24 h instead of every robot price record ever saved.
+// Read saver 2 (owner 25 Dec 2026, SP-API project hit the free 50,000 reads/day): "last 24 h" had grown to ~1,100 price records
+// (owner / bb-lost / loss-raise pushes) and the watchdog re-read them on EVERY hourly check = ~26,000 reads a day. Now it reads only
+// records applied SINCE ITS LAST CHECK (state.puAt, 10 min overlap) and keeps the robot's own ones of the last 24 h in its state doc
+// (state.pu {docId: [account, sku, appliedAt, oldPrice, newPrice]}). Only source 'robot' records are used, so the memory stays tiny.
+let recentPU = null, PU_MEM = null, PU_AT = 0;
+async function recentPriceDocs(st) {
+  if (!recentPU) recentPU = (async () => {
+    const mem = Object.assign({}, (st && st.pu) || {});
+    const from = Math.max(now - 864e5, ((st && st.puAt) || 0) - 10 * 60e3);
+    try {
+      const q = await spa.collection('spapiPriceUpdates').where('appliedAt', '>=', admin.firestore.Timestamp.fromMillis(from)).get();
+      console.log(`Price records read: ${q.size} (applied since ${new Date(from).toISOString()})`);
+      q.docs.forEach((d) => {
+        const x = d.data(); if (x.source !== 'robot') return;
+        const t = x.appliedAt && x.appliedAt.toMillis ? x.appliedAt.toMillis() : 0; if (!t) return;
+        mem[d.id] = [x.account, x.sku, t, x.oldPrice || 0, x.newPrice || 0];
+      });
+      PU_AT = now;
+    } catch (e) { console.warn('Robot price changes not read:', e.message || e); PU_AT = (st && st.puAt) || 0; }
+    Object.keys(mem).forEach((k) => { if (now - mem[k][2] > 864e5) delete mem[k]; });
+    PU_MEM = mem;
+    return Object.values(mem).map((r) => ({ account: r[0], sku: r[1], source: 'robot', appliedAtMs: r[2], oldPrice: r[3], newPrice: r[4] }));
+  })();
   return recentPU;
 }
 async function loadLots() {
@@ -76,6 +94,8 @@ function lotsFor(asin, L) {
 }
 
 (async () => {
+  // Free-quota brake (owner 25 Dec 2026, quota.js): this is a check only - skip it when the SP-API project is close to its free daily limit
+  { const Q = await require('./quota').spapiQuota(spa); if (Q.level !== 'ok' && process.env.GITHUB_EVENT_NAME !== 'workflow_dispatch') { console.log('Skipped to save the free Firebase quota (' + Q.level + ' mode).'); return; } }
   const L = await loadLots();
   if (Object.keys(L.lots).length < 500) { console.log('Watchdog: LOTS catalogue looks incomplete - skipped this check.'); return; }
   // OMS Guru blocked orders per ASIN (from the OMS stock robot's last run)
@@ -159,9 +179,9 @@ function lotsFor(asin, L) {
     // 3 + 4: robot price changes in the last 24 h
     const bySku = Object.fromEntries(self.map((i) => [i.sku, i]));
     const below = [], bigCut = [];
-    (await recentPriceDocs()).forEach((d) => {
-      const x = d.data(); if (x.account !== acct || x.source !== 'robot') return;
-      const t = x.appliedAt && x.appliedAt.toMillis ? x.appliedAt.toMillis() : 0;
+    (await recentPriceDocs(st)).forEach((x) => {
+      if (x.account !== acct || x.source !== 'robot') return;
+      const t = x.appliedAtMs || 0;
       if (!t || now - t > 864e5 || !(x.newPrice > 0)) return;
       const i = bySku[x.sku]; if (!i || Math.abs((i.price || 0) - x.newPrice) > 0.5) return;      // price changed since - not the robot's any more
       const l = lotsFor(i.asin, L);
@@ -222,6 +242,6 @@ function lotsFor(asin, L) {
   console.log(`Watchdog: ${findings.length} problem(s) found, ${report.length} to report. ` + Object.entries(summary).map(([a, s]) => `${a}: ${s.inStock} in stock, ${s.oos} out of stock`).join(' · '));
   findings.forEach((f) => console.log('  -', f.text.replace(/<[^>]+>/g, '').split('\n')[0]));
   if (process.env.DRY_RUN === 'true') { console.log('TEST - not sent, state not saved. Would send:\n' + report.map((f) => f.text.replace(/<[^>]+>/g, '')).join('\n---\n')); return; }
-  await stateRef.set({ at: now, seen, counts: summary, reported, findings: findings.map((f) => ({ key: f.key, n: f.n || 0, text: f.text.replace(/<[^>]+>/g, '') })) });
+  await stateRef.set({ at: now, seen, counts: summary, reported, pu: PU_MEM || st.pu || {}, puAt: PU_AT || st.puAt || 0, findings: findings.map((f) => ({ key: f.key, n: f.n || 0, text: f.text.replace(/<[^>]+>/g, '') })) });
   if (report.length) await notify(`🛡 <b>ROBOT WATCHDOG</b>\n${LINE}\n${report.map((f) => f.text).join(`\n${LINE}\n`)}\n${LINE}\nOpen the Amazon page → 🤖 Robot changes to see what the robot did.`, { html: true, cat: 'pricing' });
 })().catch((e) => { console.error('Watchdog failed:', e.message || e); process.exitCode = 1; });

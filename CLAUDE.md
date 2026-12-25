@@ -262,6 +262,14 @@
   lastStockPush 15% (NO console file reads them); pricing offers 74% + relist 19%.
   Rule: a doc that is rewritten often must be SMALL, and every open browser tab re-downloads each changed doc. Never make a frequently
   changed doc bigger; split it instead. Check with `egress-diag.yml` before shipping anything that grows a snapshot or an index.
+- **Free-quota brake** (owner 25 Dec 2026, billing OFF -> SP-API project blocked "RESOURCE_EXHAUSTED: Quota exceeded" 10 AM-1:30 PM IST, all
+  syncs + stock push stopped): (1) the watchdog (`robot-audit.js`) re-read ~1,100 spapiPriceUpdates of the last 24 h on every hourly check
+  (~26,000 reads/day = the biggest user); it now reads only records applied since its last check and keeps the robot's own ones in its state
+  doc (`robotAudit.pu` / `puAt`). (2) `quota.js` + `tools/quota-flush.js`: fb-meter.js / spapi-sync.js write `.fbmeter.jsonl` at exit, the LAST
+  step of spapi-sync*.yml, robot-audit.yml, overdue-check.yml, oms-inventory-push.yml adds it to ONE doc `spapiSnapshots/_quota` {day (US Pacific),
+  r, w, d, runs}. Robots read it first: SAVE (robot reads >= 30,000 or writes/deletes >= 13,000) = quick syncs every 30 min, full every 2 h,
+  watchdog / overdue-check / loss-raise skip; STOP (>= 38,000 / 16,500) = one quick sync per account per hour (minute < 15), checks skip.
+  Browser reads are NOT counted (limits leave ~12,000 for them). QUOTA_GUARD=off disables. New robot on the SP-API project: add the quota-flush step.
 - **Usage meter**: every robot prints `FBMETER ...` (from `fb-meter.js`, first line of each script) and the sync prints
   `FIREBASE OPS` + `FIREBASE OPS BY COLLECTION` — use these to estimate before shipping. `usage-diag.yml` (manual) prints hourly
   Firestore ops per project from Cloud Monitoring.

@@ -31,6 +31,7 @@ const FB_OPS = { spapi: { r: 0, w: 0, d: 0 }, main: { r: 0, w: 0, d: 0 } }, FB_C
   const oGetAll = F.Firestore.prototype.getAll;
   if (oGetAll) F.Firestore.prototype.getAll = function (...a) { const fs = this; a.filter((x) => x && x.path).forEach((x) => tally(fs, colOf(x), 'r')); return oGetAll.apply(this, a); };
   process.on('exit', () => {
+    try { require('fs').appendFileSync('.fbmeter.jsonl', JSON.stringify({ p: 'spapi', r: FB_OPS.spapi.r, w: FB_OPS.spapi.w, d: FB_OPS.spapi.d }) + '\n'); } catch (e) {}   // free-quota counter (quota.js)
     console.log(`FIREBASE OPS ${process.env.ACCOUNT_LABEL || 'praso'} ${process.env.SYNC_MODE || 'full'} | spapi r=${FB_OPS.spapi.r} w=${FB_OPS.spapi.w} d=${FB_OPS.spapi.d} | main r=${FB_OPS.main.r} w=${FB_OPS.main.w} d=${FB_OPS.main.d}`);
     console.log('FIREBASE OPS BY COLLECTION ' + Object.entries(FB_COL).sort((x, y) => y[1] - x[1]).map(([k, n]) => `${k}=${n}`).join(' '));
   });
@@ -3841,12 +3842,23 @@ async function publishListingIndex() {
 }
 
 async function run() {
+  // Free-quota brake (owner 25 Dec 2026, quota.js): near the SP-API project's free daily limit the syncs slow down instead of
+  // running into "Quota exceeded" (which stopped ALL accounts for hours, incl. the stock push).
+  const Q = await require('./quota').spapiQuota(db), minute = new Date().getUTCMinutes();
+  if (Q.level === 'stop') {
+    if (minute >= 15) { console.log('Free quota nearly used up - this run is SKIPPED (one sync per account per hour until 1:30 PM IST).'); return; }
+    if (SYNC_MODE === 'full') { SYNC_MODE = 'fast'; process.env.QUOTA_NOFULL = '1'; }
+    console.log('Free quota nearly used up - QUICK sync only (stock + orders), full sync waits until the quota resets.');
+  } else if (Q.level === 'save') {
+    if (SYNC_MODE === 'fast' && minute % 30 >= 15) { console.log('Free quota saver: this quick sync is SKIPPED (every 30 min in saver mode).'); return; }
+    FULL_DUE_MS[ACCOUNT_LABEL] = 2 * (FULL_DUE_MS[ACCOUNT_LABEL] || 55 * 60e3);
+  }
   await apiGuard.load();
   try { await runSync(); } finally { await apiGuard.save(); await flushActLog(); }
 }
 
 async function runSync() {
-  if (SYNC_MODE === 'fast') {
+  if (SYNC_MODE === 'fast' && !process.env.QUOTA_NOFULL) {
     try {
       const m = (await db.collection(SNAP_COL).doc(`${ACCOUNT_LABEL}_meta`).get()).data() || {};
       const due = FULL_DUE_MS[ACCOUNT_LABEL] || 65 * 60e3, age = m.fullSyncedAt ? Date.now() - m.fullSyncedAt : Infinity;

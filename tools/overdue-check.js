@@ -1,3 +1,4 @@
+try { require('../fb-meter'); } catch (e) {} // Firebase usage meter (counts only)
 // Read-only check (owner 19 Nov 2026): every OMS Amazon order marked "Shipped" WITHOUT an AWB in OMS (the "OMS says Shipped, but no AWB"
 // rows in Self-Ship) -> what Amazon says (SP-API snapshot of all accounts) + whether any of our couriers has an AWB for it.
 // Prints counts per verdict + the order ids (no buyer details). WRITE=on saves the verdicts in main aikm_admin/shipCheck so the console
@@ -13,6 +14,8 @@ async function json(db, col, id) {
   try { const d = await db.collection(col).doc(id).get(); if (!d.exists) return {}; return d.get('data') ? JSON.parse(d.get('data')) : (d.get('orders') || {}); } catch (e) { return {}; }
 }
 (async () => {
+  // Free-quota brake (owner 25 Dec 2026, quota.js): this is a check only - skip it when the SP-API project is close to its free daily limit
+  { const Q = await require('../quota').spapiQuota(sp); if (Q.level !== 'ok' && process.env.GITHUB_EVENT_NAME !== 'workflow_dispatch') { console.log('Skipped to save the free Firebase quota (' + Q.level + ' mode).'); return; } }
   const days = +(process.env.DAYS || 10), from = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
   const want = {};
   (await require('../oms-chunks').cachedChunks(oms.collection('aikm_admin').doc('omsOrders').collection('chunks'))).forEach((d) => (d.get('orders') || []).forEach((o) => {

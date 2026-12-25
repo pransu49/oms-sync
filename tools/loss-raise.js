@@ -1,3 +1,4 @@
+try { require('../fb-meter'); } catch (e) {} // Firebase usage meter (counts only)
 // LOSS ORDER -> RAISE PRICE robot (owner 18 Dec 2026: "for all accounts, where any order is loss making, increase the sale price of that
 // ASIN and show me the details on the tool. Loss calculated from OMS and our tool both"; rule: self-ship profit below Rs 40, Easy Ship /
 // other below Rs 15; new price = the Rs 20 profit price).
@@ -33,6 +34,8 @@ function acctOf(ch) { const n = String(ch || '').replace(/\s*-\s*(Amazon).*$/i, 
   return ACCTS.find((k) => n === k) || ACCTS.find((k) => n.indexOf(k) === 0 || k.indexOf(n) === 0) || ''; }
 
 (async () => {
+  // Free-quota brake (owner 25 Dec 2026, quota.js): this is a check only - skip it when the SP-API project is close to its free daily limit
+  { const Q = await require('../quota').spapiQuota(sp); if (Q.level !== 'ok' && process.env.GITHUB_EVENT_NAME !== 'workflow_dispatch') { console.log('Skipped to save the free Firebase quota (' + Q.level + ' mode).'); return; } }
   // once an hour: the workflow runs every 30 min (slots :10-:19 and :40-:49 UTC) - take only the :10 one, unless started by hand
   const m = new Date().getUTCMinutes();
   if (process.env.GITHUB_EVENT_NAME !== 'workflow_dispatch' && process.env.FORCE !== 'on' && m >= 30) { console.log('loss-raise: runs once an hour - skipped this slot'); process.exit(0); }
