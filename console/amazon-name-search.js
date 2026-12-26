@@ -3490,7 +3490,10 @@
     T + ">.ap-tsearch input::placeholder{color:#9AA0AB!important}" +
     T + ">.ap-tsearch .ux-s{position:absolute!important;left:12px!important;top:50%!important;transform:translateY(-50%)!important;color:#C9A24B!important;display:inline-flex!important;pointer-events:none}" +
     T + ">.ap-tsearch button{all:unset;cursor:pointer;color:#9AA0AB;font-size:14px;padding:2px 4px}" + T + ">.ap-tsearch button:hover{color:#0F1E35}" + T + ">.ap-tsearch button[hidden]{display:none}" +
-    T + ">.ap-tsearch kbd{display:none!important}";
+    T + ">.ap-tsearch kbd{display:none!important}" +
+    /* side menu mode: the EASY MENU rule (flex-basis 240px, doubled classes) became the box HEIGHT in the column menu - owner 26 Dec 2026 "fix this search box" */
+    "html body.aks-on .ap-top .ap-act .ap-act-in.ap-act-in.ap-act-in>.ap-tsearch.ap-tsearch.ap-tsearch{flex:none!important;height:38px!important;min-height:0!important;max-height:38px!important;width:100%!important;min-width:0!important;max-width:none!important;margin:0 0 10px!important}" +
+    "html body.aks-on .ap-top .ap-act .ap-act-in.ap-act-in>.ap-tsearch.ap-tsearch input{text-align:left!important;width:100%!important}";
   document.head.appendChild(st);
   var ICO = '<span class="ux-s"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></span>';
   function tick() {

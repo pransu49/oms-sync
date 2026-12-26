@@ -1267,3 +1267,5 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
 - **Search in the tab bar** (owner 26 Dec 2026, "move search option here"): block "SEARCH IN THE TAB BAR" at the end of `amazon-name-search.js` (keep it) MOVES the one
   search box #apTopQ (.ap-tsearch) into #spapiRtabbar (class `ap-tabsrch`, CSS order:99 = far right after the count; never re-move it by DOM order - the count block
   moves #apTabCnt last). Side menu mode: back in `.ap-act-in`. Orders / Inventory toolbars no longer show their own search (replaces that part of the 26 Dec Orders block). 0 Firebase.
+  SIDE MENU FIX (owner 26 Dec 2026): EASY MENU's `flex:0 1 240px` (doubled classes) became the search box HEIGHT in the column side menu (~380 px tall box);
+  the same block now forces flex:none / 38 px / full width under `html body.aks-on` with tripled classes.
