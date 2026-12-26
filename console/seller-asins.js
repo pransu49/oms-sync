@@ -34,6 +34,8 @@
     ".sx-c{all:unset;box-sizing:border-box;cursor:pointer;height:36px;padding:0 13px;border-radius:9px;border:1.33px solid #E7E1D3;background:#fff;font:600 12.5px Inter,sans-serif;color:#0F1E35;display:inline-flex;align-items:center;gap:7px;white-space:nowrap}" +
     ".sx-c.on{background:#0F1E35;border-color:#0F1E35;color:#fff}.sx-c i{font-style:normal;background:#F4EEDF;color:#0F1E35;border-radius:10px;padding:1px 7px;font-size:11px}.sx-c.on i{background:#C9A24B}.sx-c[disabled]{opacity:.45;cursor:not-allowed}" +
     ".sx-go:focus-visible,.sx-c:focus-visible,.sx-x:focus-visible{outline:2px solid #C9A24B;outline-offset:2px}" +
+    ".sx-tb td.sx-mc small{max-width:150px;margin-left:auto}.sx-mp{all:unset;box-sizing:border-box;cursor:pointer;margin-top:5px;height:24px;padding:0 10px;border-radius:7px;font:600 11.5px Inter,sans-serif;border:1px solid #D9CFB8;color:#5B4A1F;background:#fff;display:inline-flex;align-items:center}" +
+    ".sx-mp.no{background:#0F1E35;color:#fff;border-color:#0F1E35}.sx-mp:hover{filter:brightness(1.06)}.sx-am{background:linear-gradient(135deg,#F0D795,#C9A24B 55%,#A88232)!important;color:#0F1E35!important;border-color:transparent!important;font-weight:700!important}" +
     ".sx-md{display:inline-flex;background:#F4EEDF;border-radius:10px;padding:3px;gap:2px}.sx-md button{all:unset;cursor:pointer;height:34px;padding:0 14px;border-radius:8px;font:600 13px Inter,sans-serif;color:#5B6270;display:inline-flex;align-items:center}" +
     ".sx-md button.on{background:#0F1E35;color:#fff}.sx-md button:focus-visible{outline:2px solid #C9A24B}.sx-brand #sxDeep,.sx-brand label.sx-ck{display:none!important}" +
     ".sx-ck{display:inline-flex;gap:7px;align-items:center;font-size:13px;cursor:pointer}" +
@@ -78,6 +80,18 @@
   var nameOf = function (id) { if (isBrandKey(id)) return "Brand: " + ((IDX[id] && IDX[id].nm) || (cur && cur.seller === id && cur.brand) || id.slice(2)); var o = ourName(id); if (o) return o; try { return (typeof getSpapiSellerName === "function" && getSpapiSellerName(id)) || id; } catch (e) { return id; } };
   /* LOTS price list (already on the page, 0 reads) by barcode: cost = best slab, MRP. Amazon never gives MRP for listings that are not ours. */
   var lotsMap = null, lotsN = 0, bc = function (x) { return String(x || "").replace(/\D/g, "").replace(/^0+/, ""); };
+  /* MAP / AUTO MAP (owner 26 Dec 2026, "deploy an option to map / auto map with LOTS, Metro and vendors"): the saved ASIN mapping (page's
+     STORE.asinLotsMap - the same record the robots use) wins over the barcode guess. Map = the page's own mapping window (LOTS, purchase-bill
+     vendors, Metro) above this window; Auto map = auto-map.js with this list's unmapped products + Amazon's barcode for each. */
+  function mapInfo(a) {
+    var M = {}; try { M = STORE.asinLotsMap || {}; } catch (e) {} var rec = M[a]; if (!rec) return null;
+    var o = { name: rec.name || rec.item || "", cost: null, mrp: null, src: rec.vendorName || "LOTS" };
+    try { var x = resolveSpapiLotsMatch(rec.name || "", a), lp = x && x.code && lotsPriceByCode[x.code];
+      if (x && x.name) o.name = x.name;
+      if (lp) { var sl = bestSlabFor(lp.slabs); o.cost = sl ? sl.price : null; o.mrp = parseFloat(lp.mrp) || null; o.src = lp.vendorName || o.src; } } catch (e) {}
+    if (o.cost == null) { var c = +(rec.unitCost || rec.cost || (rec.vendor || {}).cost); if (c > 0) o.cost = c; }
+    return o;
+  }
   function lotsFill() {
     var P = []; try { P = (typeof lotsVendor !== "undefined" && lotsVendor && lotsVendor.products) || []; if (!Array.isArray(P)) P = Object.values(P); } catch (e) {}
     if (!lotsMap || P.length !== lotsN) { lotsMap = {}; lotsN = P.length; P.forEach(function (x) { var k = bc(x.barcode); if (k.length >= 8) lotsMap[k] = x; }); }
@@ -85,6 +99,8 @@
       var x = lotsMap[bc(r.e)], c = x ? (x.slabs || []).map(function (y) { return +y.price; }).filter(function (y) { return y > 0; }) : [];
       r.lc = c.length ? Math.min.apply(null, c) : null; r.lm = x && +x.mrp > 0 ? +x.mrp : null; r.lq = x ? +x.qty || 0 : 0; r.ln = x ? x.name : "";
       r.pk = /pack of\s*[2-9]|pack of\s*1\d|\bset of\b|combo|\bx\s*[2-9]\b|\([2-9]\s*(?:x|\*)/i.test(r.t || "");
+      var mi = mapInfo(r.a); r.mp = !!mi; r.mn = mi ? mi.name : ""; r.ms = mi ? mi.src : "";
+      if (mi) { r.bcl = r.lc; if (mi.cost != null) r.lc = mi.cost; if (mi.mrp) r.lm = mi.mrp; r.ln = mi.name || r.ln; }
     });
   }
   function prep(L) {
@@ -190,7 +206,7 @@
   function doHtml(r) {
     var a = ACT[r.act] || ACT.nosell, h = '<span class="sx-st ' + a[0] + '">' + a[1] + "</span>", w = "", u = r.us, acc = ACC[r.ua] || r.ua, tn = r.tg ? (r.tg[0] === cur.seller ? "this seller" : nameOf(r.tg[0])) : "";
     if (r.act === "nosell") {
-      w = r.lc != null ? "LOTS cost <b>" + rs(r.lc) + "</b>" + (r.lq > 0 ? ", stock " + num(r.lq) : ", out of stock") + " · they sell at <b>" + rs(r.tot) + "</b> total" : "Not in LOTS · they sell at <b>" + rs(r.tot) + "</b> total";
+      w = r.mp && r.lc != null ? "Mapped cost <b>" + rs(r.lc) + "</b> (" + esc(r.ms) + ")" : r.lc != null ? "LOTS cost <b>" + rs(r.lc) + "</b>" + (r.lq > 0 ? ", stock " + num(r.lq) : ", out of stock") + " · they sell at <b>" + rs(r.tot) + "</b> total" : "Not in LOTS · they sell at <b>" + rs(r.tot) + "</b> total";
       return h + '<div class="sx-why">' + w + '</div><button type="button" class="sx-add1" data-add1="' + r.a + '">List it in Add ASIN</button>';
     }
     if (r.act === "nolive") return h + '<div class="sx-why">Our listing is out of stock or blocked on Amazon. Restock or relist it to sell.</div>';
@@ -204,6 +220,12 @@
     var bx = typeof window.aikmPriceBox === "function" ? window.aikmPriceBox(r.a, r.ua) : "";
     return h + '<div class="sx-why">' + w + "</div>" + bt + bx;
   }
+  function costCell(r) {
+    var t = r.mp ? "Mapped: " + (r.mn || "") + " (" + r.ms + ")" : r.ln ? "LOTS by barcode: " + r.ln + " · stock " + r.lq + " (not saved as mapping)" : "";
+    return '<td class="sx-mc"' + (t ? ' title="' + esc(t) + '"' : "") + "><b>" + rs(r.lc) + "</b>" +
+      (r.mp ? '<small class="sx-g">✓ Mapped · ' + esc(r.ms) + "</small>" : "<small>" + (r.lc != null ? "LOTS by barcode" + (r.pk ? ", 1 unit" : "") : "Not mapped") + "</small>") +
+      '<button type="button" class="sx-mp' + (r.mp ? "" : " no") + '" data-map="' + r.a + '">' + (r.mp ? "Change" : "Map") + "</button></td>";
+  }
   function rowHtml(r) {
     var bb = r.bb.map(function (o) { return o[0] === cur.seller ? "This seller" : nameOf(o[0]); }).join(", ");
     var h = '<tr class="r"><td class="l"><input type="checkbox" data-t="' + r.a + '" aria-label="Select ' + r.a + '"' + (tick[r.a] ? " checked" : "") + '></td><td class="l"><div class="sx-pr">' +
@@ -213,7 +235,7 @@
       "<td><b>" + rs(r.lt) + '</b><small title="' + esc(nameOf(r.low[0])) + '">' + esc(r.low[0] === cur.seller ? "This seller" : nameOf(r.low[0])) + "</small></td>" +
       "<td><b>" + (r.bb.length ? rs(Math.min.apply(null, r.bb.map(function (o) { return o[3]; }))) : "—") + "</b><small" + (r.meBB ? ' class="sx-g"' : "") + ' title="' + esc(bb) + '">' + esc(bb || "no winner") + "</small></td>" +
       "<td>" + (r.us ? '<b class="' + (r.ut <= r.tot ? "sx-g" : "sx-r") + '">' + rs(r.ut) + "</b><small>" + esc(ourName(r.us[0])) + "</small>" : "<small>" + (r.u ? "listed, not live" : "not listed") + "</small>") + "</td>" +
-      "<td" + (r.ln ? ' title="LOTS: ' + esc(r.ln) + " · stock " + r.lq + '"' : "") + "><b>" + rs(r.lc) + "</b><small>" + (r.lc == null ? "not in LOTS" : r.pk ? "1 unit, check pack" : r.lm ? "MRP " + rs(r.lm) : "") + '</small></td><td><button type="button" class="sx-lk" data-o="' + r.a + '" aria-expanded="' + !!openRow[r.a] + '">' + r.ns + (openRow[r.a] ? " ▴" : " ▾") + "</button></td><td class=\"sx-do\">" + doHtml(r) + "</td></tr>";
+      costCell(r) + '<td><button type="button" class="sx-lk" data-o="' + r.a + '" aria-expanded="' + !!openRow[r.a] + '">' + r.ns + (openRow[r.a] ? " ▴" : " ▾") + "</button></td><td class=\"sx-do\">" + doHtml(r) + "</td></tr>";
     if (openRow[r.a]) h += '<tr><td colspan="10" class="sx-sub"><table><tr><th>Seller</th><th>Price</th><th>Shipping</th><th>Total</th><th>Buy Box</th><th>Shipped by</th></tr>' +
       r.o.map(function (o) { return "<tr" + (o[0] === cur.seller ? ' class="me"' : "") + '><td><a class="sx-lk" target="_blank" rel="noopener" href="https://www.amazon.in/sp?seller=' + o[0] + '">' + esc(nameOf(o[0])) + "</a>" + (ourName(o[0]) ? " (you)" : "") + "</td><td>" + rs(o[1]) + "</td><td>" + (o[2] ? rs(o[2]) : "free") + "</td><td>" + rs(o[3]) + "</td><td>" + (o[4] ? "✓" : "") + "</td><td>" + (o[5] ? "Amazon (FBA)" : "Seller") + "</td></tr>"; }).join("") +
       "</table>" + (r.n > r.ns && r.n > 20 ? "<div class=\"sx-sb\">Amazon gives at most 20 offers per product; this one has " + r.n + ".</div>" : "") + '<div class="sx-sb">' + (r.k ? "Rank " + num(r.k) + " in " + esc(r.kc) : "") + (r.e ? (r.k ? " · " : "") + "Barcode " + esc(r.e) : "") + "</div></td></tr>";
@@ -233,7 +255,7 @@
     var th = function (k, t, l) { return '<th data-k="' + k + '" tabindex="0" aria-sort="' + (sk === k ? (sd > 0 ? "ascending" : "descending") : "none") + '" class="' + (l ? "l " : "") + (sk === k ? "on" : "") + '">' + t + (sk === k ? (sd > 0 ? " ▲" : " ▼") : "") + "</th>"; };
     var all = L.length && L.every(function (r) { return tick[r.a]; });
     $("sxS").innerHTML = '<table class="sx-tb"><colgroup><col style="width:40px"><col><col style="width:128px"><col style="width:134px"><col style="width:134px"><col style="width:140px"><col style="width:120px"><col style="width:128px"><col style="width:70px"><col style="width:320px"></colgroup><thead><tr><th class="l"><input type="checkbox" id="sxAll" aria-label="Select all shown"' + (all ? " checked" : "") + "></th>" +
-      th("t", "Product", 1) + th("r", "Sales rank") + th("tot", cur.brand ? "Best other seller" : "Their total") + th("lt", "Lowest total") + "<th>Buy Box</th>" + th("ut", "Your total") + th("lc", "LOTS cost") + th("ns", "Sellers") + th("gap", "What to do", 1) + "</tr></thead><tbody>" +
+      th("t", "Product", 1) + th("r", "Sales rank") + th("tot", cur.brand ? "Best other seller" : "Their total") + th("lt", "Lowest total") + "<th>Buy Box</th>" + th("ut", "Your total") + th("lc", "Cost / mapping") + th("ns", "Sellers") + th("gap", "What to do", 1) + "</tr></thead><tbody>" +
       (L.length ? L.slice(0, show).map(rowHtml).join("") : '<tr><td colspan="10" class="sx-e">Nothing in this view.</td></tr>') + "</tbody></table>" +
       (L.length > show ? '<div style="text-align:center;padding:14px"><button type="button" class="sx-c" id="sxMore">Show ' + Math.min(150, L.length - show) + " more</button></div>" : "");
     var f = "Total = price + shipping. LOTS cost is matched by barcode. Extracted " + new Date(cur.at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) + ".";
@@ -292,7 +314,7 @@
       '<select class="sx-in" id="sxRec" aria-label="Saved sellers" style="margin-left:auto;max-width:300px" hidden></select></div>' +
       '<div class="sx-p" id="sxP" hidden><p><b>For the seller\'s full store:</b> open their store on Amazon, press Ctrl+A then Ctrl+C (Mac: Cmd+A, Cmd+C), click in the box and paste. Repeat for each page; the ASINs add up. Then press Extract ASINs.</p><textarea id="sxPa" aria-label="Paste store page or ASINs" placeholder="Paste the store page, product links or ASINs here"></textarea><div class="n" id="sxPn"></div></div>' +
       '<div class="sx-j" id="sxJ" role="status" hidden></div><div class="sx-t" id="sxT" hidden><span id="sxCh" style="display:flex;gap:8px;flex-wrap:wrap;flex:1 0 100%"></span><input class="sx-in" id="sxQ" style="height:36px;width:300px" aria-label="Search this list" placeholder="Search this list">' +
-      '<span style="flex:1"></span><button type="button" class="sx-c" id="sxNm">Save seller name</button><button type="button" class="sx-c" id="sxCp"></button><button type="button" class="sx-c" id="sxAdd"></button><button type="button" class="sx-c" id="sxXl">Download Excel</button></div><div class="sx-s" id="sxS"></div><div class="sx-ft" id="sxFt"></div></div>';
+      '<span style="flex:1"></span><button type="button" class="sx-c" id="sxNm">Save seller name</button><button type="button" class="sx-c sx-am" id="sxAm" title="Map the products in this list to LOTS, Metro or purchase-bill vendors. Same barcode = exact match on top; the rest get suggestions you accept.">Auto map</button><button type="button" class="sx-c" id="sxCp"></button><button type="button" class="sx-c" id="sxAdd"></button><button type="button" class="sx-c" id="sxXl">Download Excel</button></div><div class="sx-s" id="sxS"></div><div class="sx-ft" id="sxFt"></div></div>';
     document.body.appendChild(ov);
     var close = function () { ov.style.display = "none"; };
     var addP = function (t) { var n = 0, had = {}; pasted.forEach(function (a) { had[a] = 1; }); asinsIn(t).forEach(function (a) { if (!had[a]) { had[a] = 1; pasted.push(a); n++; } }); countP(n); };
@@ -309,6 +331,8 @@
       if ((c = t.closest("[data-o]"))) { openRow[c.dataset.o] = !openRow[c.dataset.o]; return keep(); }
       if (t.closest("#sxMore")) { show += 150; return keep(); }
       if ((c = t.closest("[data-beat]"))) { if (typeof window.aikmPriceType === "function") window.aikmPriceType(c.dataset.ba, c.dataset.beat); return; }
+      if ((c = t.closest("[data-map]"))) return openMap(c.getAttribute("data-map"));
+      if (t.closest("#sxAm")) return autoMap();
       if ((c = t.closest("[data-add1]"))) { tick = {}; tick[c.dataset.add1] = 1; return toAdd(); }
       if (t.closest(".pe-box")) return;
       if (t.closest("#sxCp")) return copy();
@@ -328,6 +352,27 @@
     setMode(mode); draw();
   }
   function sortBy(k) { if (sk === k) sd = -sd; else { sk = k; sd = k === "r" || k === "t" ? 1 : -1; } show = 150; draw(); }
+  function openMap(a) {
+    if (typeof openSpapiMatchModal !== "function") return toast("Mapping window not ready - reload the page", true);
+    var r = rows.find(function (x) { return x.a === a; }) || {}, before = JSON.stringify(mapInfo(a));
+    openSpapiMatchModal(a); var mm = $("spapiMatchModal"); if (mm) mm.style.zIndex = "1700";
+    setTimeout(function () { var tt = $("spapiMatchModalTitle"); if (tt && r.t && /^ASIN:/.test(tt.textContent)) tt.textContent = r.t;
+      var i = $("spapiMatchModalInput"); if (i && !i.value && r.t && !r.mp) { i.value = (r.e && String(r.e).replace(/\D/g, "").length >= 8 ? String(r.e).replace(/\D/g, "") : r.t.split(/[|,(]/)[0].trim().slice(0, 60)); i.dispatchEvent(new Event("input", { bubbles: true })); } }, 150);
+    var n = 0, seen = false, tw = setInterval(function () { var m2 = $("spapiMatchModal"); if (!m2) { if (++n > 20) clearInterval(tw); return; }
+      if (getComputedStyle(m2).display !== "none") { seen = true; return; } if (!seen) { if (++n > 20) clearInterval(tw); return; } clearInterval(tw); m2.style.zIndex = "";
+      setTimeout(function () { var after = JSON.stringify(mapInfo(a)); lotsFill(); keep();
+        toast(after !== before && after !== "null" ? "✓ Mapping saved - cost updated" : "Mapping not saved - press Map again and then Save mapping", after === before || after === "null"); }, 400); }, 300);
+  }
+  function autoMap() {
+    if (!window.aikmAutoMapOpen) return toast("Auto map still loading - try again in a few seconds", true);
+    var L = rows.filter(function (r) { return !r.mp; }).sort(function (a, b) { return (a.r == null) - (b.r == null) || (a.r || 0) - (b.r || 0); });
+    if (!L.length) return toast("Every product in this list is mapped already");
+    var label = (cur.brand ? "Brand " + cur.brand : nameOf(cur.seller)) + " · not mapped (" + L.length + ")";
+    window.aikmAutoMapOpen({ label: label, noStock: true, items: L.map(function (r) { return { asin: r.a, name: r.t, img: r.i, quantity: 0, price: r.lt || 0, ean: r.e || "" }; }) });
+    var o = $("amOv"); if (o) o.style.zIndex = "1600";
+    var back = function () { window.removeEventListener("aikm-automap-closed", back); if (o) o.style.zIndex = ""; lotsFill(); keep(); };
+    window.addEventListener("aikm-automap-closed", back);
+  }
   function keep() { var s = $("sxS"), y = s.scrollTop; draw(); s.scrollTop = y; }
   function setMode(m) {
     mode = m === "brand" ? "brand" : "seller"; try { localStorage.setItem("aikm_sx_mode", mode); } catch (e) {}

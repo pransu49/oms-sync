@@ -58,7 +58,7 @@
       var A = String(x.asin).toUpperCase(); if (seen[A] || map[A] || map[x.asin]) return; seen[A] = 1;
       var r = { asin: A, sku: x.sku, name: x.name || "", img: x.img || "", stock: +x.quantity || 0, price: +x.price || 0, sold: x.sold, pack: packOf(x.name), cands: [], type: "none", pick: 0, qty: 1 };
       // exact
-      var ex = null, bc = ean[A];
+      var ex = null, bc = ean[A] || (x.ean ? strip(x.ean) : "");   // Seller ASINs passes Amazon's barcode with each product (owner 26 Dec 2026)
       if (byAsin[A]) ex = cand(byAsin[A], "LOTS product has this ASIN", 1);
       else if (bc && byBc[bc] && byBc[bc].length === 1) ex = cand(byBc[bc][0], "Same barcode " + bc + " (LOTS)", 1);
       else if (bc && vByBc[bc] && vByBc[bc].length) ex = cand(vByBc[bc].sort(function (p, q2) { return String(q2.it.date || "").localeCompare(String(p.it.date || "")); })[0], "Same barcode " + bc + " (" + vByBc[bc][0].vendorName + " bill)", 1);
@@ -239,7 +239,7 @@
         var opts = r.cands.length ? r.cands.map(function (c, i) { return optHtml(r, c, i); }).join("") : '<span class="am-tag oo">No LOTS / vendor product with a similar name</span>';
         return '<tr class="' + (sel.has(r.asin) ? "sel" : "") + '">' + (canAcc ? '<td><input type="checkbox" class="am-cb" data-cb="' + r.asin + '"' + (sel.has(r.asin) ? " checked" : "") + "></td>" : "") +
           '<td><div class="am-p">' + (r.img ? '<img src="' + esc(r.img) + '" loading="lazy" alt="">' : '<span class="ph"></span>') + "<div><b>" + esc(r.name) + "</b><small>" + r.asin + " · " + esc(r.sku || "") + "</small>" +
-          (r.pack > 1 ? '<span class="am-tag pk">Pack of ' + r.pack + "</span>" : "") + '<span class="am-tag ' + (r.stock > 0 ? "st" : "oo") + '">' + (SRC ? "OMS stock " + r.stock : r.stock > 0 ? r.stock + " on Amazon" : "0 on Amazon") + "</span>" + (r.sold ? '<span class="am-tag st">' + r.sold + " sold 30d</span>" : "") + (r.price ? '<span class="am-tag oo">₹' + r.price + "</span>" : "") + "</div></div></td>" +
+          (r.pack > 1 ? '<span class="am-tag pk">Pack of ' + r.pack + "</span>" : "") + '<span class="am-tag ' + (r.stock > 0 ? "st" : "oo") + '">' + (SRC ? (SRC.noStock ? "Not ours yet" : "OMS stock " + r.stock) : r.stock > 0 ? r.stock + " on Amazon" : "0 on Amazon") + "</span>" + (r.sold ? '<span class="am-tag st">' + r.sold + " sold 30d</span>" : "") + (r.price ? '<span class="am-tag oo">₹' + r.price + "</span>" : "") + "</div></div></td>" +
           '<td><div class="am-c">' + opts + "</div></td>" +
           '<td>' + (r.cands.length ? '<label class="am-qty"><span>Qty</span><input type="number" min="1" max="999" value="' + r.qty + '" data-qty="' + r.asin + '"></label>' : "") + "</td>" +
           '<td><div class="am-act">' + (r.cands.length && canAcc ? '<button type="button" class="am-btn sm nv" data-acc="' + r.asin + '">✓ Accept</button>' : "") +

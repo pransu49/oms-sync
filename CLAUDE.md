@@ -1045,6 +1045,12 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   `<acct>_brands` listings of the brand + the earlier list; every one checked live (getItemOffersBatch); kept = >= 1 seller and catalogue brand matches
   (`brandOk`: same letters ignoring case/accents/spaces, or one starts with the other at 4+ letters). No wider search / seen memory in brand mode.
   Page: "Their total" -> "Best other seller" (Buy Box winner not ours, else cheapest not ours); What to do / price box as in working mode.
+- **Seller ASINs: Map / Auto map** (owner 26 Dec 2026, "deploy an option to map / auto map with LOTS, Metro and vendors"): column "Cost / mapping"
+  (`costCell()` in seller-asins.js): saved mapping (`mapInfo()` = STORE.asinLotsMap -> resolveSpapiLotsMatch -> lotsPriceByCode best slab, else rec unitCost)
+  wins over the barcode guess; "Map" / "Change" = page's openSpapiMatchModal(asin) at z 1700 (search pre-filled with Amazon's barcode, else the title),
+  row refreshes on close. Gold "Auto map" = window.aikmAutoMapOpen({label, noStock, items[{asin,name,img,price,ean}]}) for unmapped rows (amOv raised to z 1600);
+  auto-map.js uses item `ean` as the barcode when the account's `<acct>_brands` has none, and shows "Not ours yet" instead of OMS stock (noStock).
+  Saves = the page's normal mapping records (robots / Add ASIN cost use them). 0 extra Firebase reads; 1 write per mapping saved.
 - **Vendor has stock** (owner 26 Dec 2026, "some products are OOS in LOTS but other vendors can supply them - when we update stock from OMS the robot
   marks them OOS again"): `console/vendor-stock.js` (loader block `aikmVendorStockJs` at the end of `amazon-name-search.js` - keep it) adds "+ Vendor has stock"
   under the stock of every self-ship Inventory row and every OMS inventory row; marked = green pill (× removes). Main `aikm_admin/vendorStock` {s:{ASIN:{at,by,n}}}.
