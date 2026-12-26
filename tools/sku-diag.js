@@ -17,6 +17,12 @@ const COL = sp.collection('spapiSnapshots');
     for (const x of hit) {
       const del = (await main.collection('spapiListingDeletions').doc(`${A}_${String(x.sku).replace(/\//g, '%2F')}`).get()).data();
       console.log(`  ROW sku=${x.sku} asin=${x.asin} qty=${x.quantity} status=${x.status || ''} price=${x.price} open=${x.openDate || ''} fc=${x.fulfillmentChannel || ''} lastStockPush=${JSON.stringify(x.lastStockPush || null)}`);
+      const su = (await sp.collection('spapiStockUpdates').doc(`${A}_${String(x.sku).replace(/\//g, '%2F')}`).get()).data();
+      const sh = ((await COL.doc(`${A}_stockHold`).get()).data() || {}).h || {};
+      const vs = ((await main.collection('aikm_admin').doc('vendorStock').get()).data() || {}).s || {};
+      const ic = (await main.collection('aikm_admin').doc('invCentral').get()).data() || {};
+      const ts = (v) => v && v.toDate ? v.toDate().toISOString() : v;
+      console.log(`     stockUpdate=${su ? JSON.stringify({ qty: su.qty, hold: su.hold, st: su.status, err: su.error, at: ts(su.requestedAt || su.at), done: ts(su.appliedAt || su.doneAt) }) : 'none'} hold=${JSON.stringify(sh[x.sku] || null)} vendorStock=${JSON.stringify(vs[x.asin] || null)} centralLive=${!!(ic.live || {})[A]}`);
       console.log(`     deletion=${del ? JSON.stringify({ st: del.status, src: del.source, err: del.error, at: del.requestedAt && del.requestedAt.toDate ? del.requestedAt.toDate().toISOString() : del.requestedAt, done: del.doneAt }) : 'none'} userDeleted=${JSON.stringify((ud.s || {})[x.sku] || null)} listingIndex=${JSON.stringify((li.skus || {})[x.sku] || null)}`);
     }
     Object.entries(ud.s || {}).filter(([s, v]) => Q.includes(String(v && v.a || '').toUpperCase()) || Q.includes(s.toUpperCase())).forEach(([s, v]) => console.log(`  USERDELETED ${s} ${JSON.stringify(v)}`));
