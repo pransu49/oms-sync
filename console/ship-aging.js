@@ -17,6 +17,28 @@
   function esc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function nid(v) { return String(v || "").replace(/^`+/, "").replace(/^#/, "").replace(/\s+/g, "").trim(); }
   function fmtD(ms) { return ms ? new Date(ms).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : "—"; }
+  /* LAST SCAN (owner 26 Dec 2026, "highlight the last scan details"): main aikm_admin/lastScan {s: JSON {AWB: [time ms, location, remark]}}
+     written by proship.js sync (ProShip order_history / Lorrigo trackingEvents, newest event). Read once when Shipment Tracking is open,
+     again at most every 10 min (1 read, ~100-300 KB). "No update" counts from the last scan when we have one. */
+  var SCAN = {}, scanAt = 0, scanBusy = false;
+  function loadScan() {
+    var d = typeof fbDb !== "undefined" && fbDb ? fbDb : null; if (!d || scanBusy || Date.now() - scanAt < 600000) return;
+    if (!document.querySelector("#ndDaysPanel")) return;
+    scanBusy = true;
+    d.collection("aikm_admin").doc("lastScan").get().then(function (x) {
+      try { SCAN = x.exists ? JSON.parse(x.get("s") || "{}") : {}; } catch (e) { SCAN = {}; }
+      scanAt = Date.now(); scanBusy = false; cache = null; addBtn(); if (document.getElementById("agModal")) draw(); if (document.getElementById("kdModal")) kdDraw();
+    }, function (e) { scanBusy = false; scanAt = Date.now() - 480000; console.log("lastScan:", e && e.message); });
+  }
+  function fmtT(ms) { return new Date(ms).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }); }
+  function sinceTxt(ms) { var h = Math.floor((Date.now() - ms) / 36e5); return h < 1 ? "just now" : h < 24 ? h + " h ago" : Math.floor(h / 24) + " d ago"; }
+  function scanOf(awb) { var x = SCAN[String(awb || "")]; return x && x[0] ? x : null; }
+  function scanCell(r) {
+    var x = r.ls, d = r.still, cls = d >= 7 ? "red" : d >= 3 ? "amber" : "ok";
+    if (!x) return '<td class="ag-ls"><div class="ag-lsb ' + cls + '"><b>' + (scanAt ? "No scan from courier" : "Loading…") + '</b><span class="ag-lsd">' + d + " d without update</span></div></td>";
+    return '<td class="ag-ls"><div class="ag-lsb ' + cls + '"><div class="ag-lst"><b>' + esc(fmtT(x[0])) + '</b><span class="ag-lsd">' + esc(sinceTxt(x[0])) + "</span></div>" +
+      (x[2] ? '<div class="ag-lsr">' + esc(x[2]) + "</div>" : "") + (x[1] ? '<div class="ag-lsl">📍 ' + esc(x[1]) + "</div>" : "") + "</div></td>";
+  }
   function account(ch) { return String(ch || "").replace(/\s*-\s*(Amazon|Meesho|Flipkart|Snapdeal|Shopify).*$/i, "").trim(); }
   function pretty(st) { st = String(st || "Booked").replace(/_/g, " ").toLowerCase().replace(/\b\w/g, function (c) { return c.toUpperCase(); }); return st === "Order Placed" ? "Pickup pending" : st; }
   /* open = not delivered, not cancelled, not back with us */
@@ -45,7 +67,7 @@
       var L = lines[nid(k)] || [], o = L[0] || {};
       var prod = L.filter(function (x) { return !/cancel/i.test(x.status || ""); }).map(function (x) { return (x.productName || x.sku || "") + ((parseInt(x.qty, 10) || 1) > 1 ? " ×" + x.qty : ""); }).join(" + ");
       out.push({ id: k, a: String(v.a), c: v.c || "ProShip", ty: ty, st: pretty(v.st), t: v.t, age: Math.floor((now - v.t) / DAY),
-        idle: v.u ? Math.floor((now - v.u) / DAY) : null, still: Math.floor((now - (v.u || v.t)) / DAY), lg: v.g === "L", acct: v.ac || account(o.channel) || "", prod: prod, city: o.buyerCity || "", pin: o.buyerPincode || "" });
+        idle: v.u ? Math.floor((now - v.u) / DAY) : null, ls: scanOf(v.a), still: Math.floor((now - ((scanOf(v.a) || [])[0] || v.u || v.t)) / DAY), lg: v.g === "L", acct: v.ac || account(o.channel) || "", prod: prod, city: o.buyerCity || "", pin: o.buyerPincode || "" });
     });
     out.sort(function (a, b) { return b.age - a.age; });
     cache = out; cacheKey = key; return out;
@@ -59,7 +81,7 @@
       if (S.type !== "all" && r.ty !== S.type) return false;
       if (S.courier && r.c !== S.courier) return false;
       if (S.acct && r.acct !== S.acct) return false;
-      if (q && [r.a, r.id, r.prod, r.st, r.c, r.acct, r.city, r.pin].join(" ").toLowerCase().indexOf(q) < 0) return false;
+      if (q && [r.a, r.id, r.prod, r.st, r.c, r.acct, r.city, r.pin, r.ls ? r.ls[1] + " " + r.ls[2] : ""].join(" ").toLowerCase().indexOf(q) < 0) return false;
       return true;
     });
   }
@@ -85,7 +107,7 @@
     var h = '<i class="ti ti-hourglass-high"></i> Delayed shipments' + (window.__psIdx ? ' <span class="ag-n">' + n + ' · 15d+</span>' : "");
     if (b.innerHTML !== h) b.innerHTML = h;
   }
-  setInterval(addBtn, 2000);
+  setInterval(function () { addBtn(); loadScan(); }, 2000);
   document.addEventListener("aikm-proship-idx", function () { cache = null; addBtn(); if (document.getElementById("agModal")) draw(); });
 
   /* ---------- pop-up ---------- */
@@ -142,22 +164,22 @@
         '<td class="ag-p">' + (r.prod ? esc(r.prod) : '<span class="ag-s">—</span>') + (r.city ? '<div class="ag-s">' + esc(r.city) + (r.pin ? ", " + esc(r.pin) : "") + "</div>" : "") + "</td>" +
         "<td>" + esc(r.c) + '</td><td><span class="ag-st t-' + r.ty + '">' + esc(r.st) + "</span></td>" +
         "<td>" + fmtD(r.t) + '</td><td class="num"><span class="ag-age ' + cls + '">' + r.age + " d</span></td>" +
-        '<td class="num">' + (r.still + " d") + "</td></tr>";
+        scanCell(r) + "</tr>";
     }).join("");
 
     body.innerHTML =
       '<div class="ag-row">' + ageChips + '<span class="ag-sp"></span>' + sel("agCourier", S.courier, couriers, "All couriers") + sel("agAcct", S.acct, accts, "All accounts") +
-        '<input type="search" id="agQ" placeholder="Search AWB, order, product, city…" value="' + esc(S.q) + '"></div>' +
+        '<input type="search" id="agQ" placeholder="Search AWB, order, product, city, scan place…" value="' + esc(S.q) + '"></div>' +
       '<div class="ag-row">' + typeChips + "</div>" +
       '<div class="ag-sec">Courier-wise · click a number to open that list</div>' + matrix +
       '<div class="ag-bar"><div><b>' + list.length + "</b> shipment" + (list.length === 1 ? "" : "s") + (S.band ? " · " + S.band + " days" : " · " + S.min + "+ days") + (S.courier ? " · " + esc(S.courier) : "") +
         (S.band || S.courier ? ' <button type="button" class="ag-link" id="agClr">clear</button>' : "") + (nSel ? " · <b>" + nSel + "</b> ticked" : "") + "</div>" +
         '<div class="ag-acts"><button type="button" class="ag-btn" id="agCopy">⧉ Copy AWBs</button><button type="button" class="ag-btn" id="agMsg">✉ Copy message for courier</button>' +
         '<button type="button" class="ag-btn gold" id="agCsv">⤓ Download for courier</button></div></div>' +
-      '<div class="ag-tw"><table class="ag-tb"><thead><tr><th><input type="checkbox" id="agAll"></th><th>AWB</th><th>Order · account</th><th>Product · city</th><th>Courier</th><th>Status now</th><th>Booked</th><th>Age</th><th title="Days since the status last changed">No update</th></tr></thead><tbody>' +
+      '<div class="ag-tw"><table class="ag-tb"><thead><tr><th><input type="checkbox" id="agAll"></th><th>AWB</th><th>Order · account</th><th>Product · city</th><th>Courier</th><th>Status now</th><th>Booked</th><th>Age</th><th title="Newest courier scan: time, what happened, where">Last scan</th></tr></thead><tbody>' +
       (rows || '<tr><td colspan="9" class="ag-empty">No shipments match.</td></tr>') + "</tbody></table>" +
       (list.length > S.shown ? '<div class="ag-more"><button type="button" class="ag-btn" id="agMore">Show 200 more (' + (list.length - S.shown) + " left)</button></div>" : "") + "</div>" +
-      '<div class="ag-foot">Open parcels are kept 60 days. "No update" = days since the courier status last changed (since booking if it never changed). Product and city show only for orders still in OMS (~15 days).</div>';
+      '<div class="ag-foot">Open parcels are kept 60 days. "Last scan" = the courier\'s newest tracking scan (time, remark, location), refreshed every 30 min; amber = 3+ days old, red = 7+ days. "No update" days count from it (from booking if there is no scan). Product and city show only for orders still in OMS (~15 days).</div>';
 
     body.querySelectorAll("[data-stuck]").forEach(function (b) { b.onclick = function () { S.stuck = true; S.band = ""; S.courier = ""; S.shown = 200; draw(); }; });
     body.querySelectorAll("[data-min]").forEach(function (b) { b.onclick = function () { S.stuck = false; S.min = +b.dataset.min; S.band = ""; S.shown = 200; save(); draw(); }; });
@@ -199,18 +221,19 @@
         " booked between " + fmtD(oldest.t) + " and " + fmtD(newest.t) + " (now " + newest.age + "–" + oldest.age + " days old) are";
       out.push("Dear " + c + " team,\n\nThe following " + (one ? "shipment" : R.length + " shipments") + when + " still NOT delivered. Please share the current status / proof of delivery for each AWB," +
         " and for any parcel that cannot be traced, mark it LOST and process our claim.\n\n" +
-        R.map(function (r, i) { return (i + 1) + ". AWB " + r.a + " · Order " + r.id + " · booked " + fmtD(r.t) + " (" + r.age + " d) · " + r.st; }).join("\n") +
+        R.map(function (r, i) { return (i + 1) + ". AWB " + r.a + " · Order " + r.id + " · booked " + fmtD(r.t) + " (" + r.age + " d) · " + r.st +
+          (r.ls ? " · last scan " + fmtT(r.ls[0]) + (r.ls[2] ? " - " + r.ls[2] : "") + (r.ls[1] ? " at " + r.ls[1] : "") : " · no scan yet"); }).join("\n") +
         "\n\nPlease reply with an update within 48 hours.\n\nRegards,\nAIKM Pharma Pvt Ltd");
     });
     return out.join("\n\n--------------------\n\n");
   }
   function csv(L, label) {
     if (!L.length) { toast("Nothing to download"); return; }
-    var cols = ["AWB", "Order ID", "Courier", "Account", "Booked on", "Age (days)", "Status now", "No update (days)", "Problem", "Product", "City", "Pincode"];
+    var cols = ["AWB", "Order ID", "Courier", "Account", "Booked on", "Age (days)", "Status now", "No update (days)", "Last scan time", "Last scan remark", "Last scan location", "Problem", "Product", "City", "Pincode"];
     var TN = { pickup: "Not picked up", transit: "Stuck in transit", ndr: "Out for delivery / NDR", rto: "RTO not received", lost: "Lost / damaged - claim" };
     var q = function (v) { v = String(v == null ? "" : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
     var lines = [cols.join(",")].concat(L.map(function (r) {
-      return [r.a, r.id, r.c, r.acct, new Date(r.t).toLocaleDateString("en-GB"), r.age, r.st, r.still, TN[r.ty] || "", r.prod, r.city, r.pin].map(q).join(",");
+      return [r.a, r.id, r.c, r.acct, new Date(r.t).toLocaleDateString("en-GB"), r.age, r.st, r.still, r.ls ? fmtT(r.ls[0]) : "", r.ls ? r.ls[2] : "", r.ls ? r.ls[1] : "", TN[r.ty] || "", r.prod, r.city, r.pin].map(q).join(",");
     }));
     var cs = Object.keys(groupByCourier(L)), name = (label || "Delayed shipments") + " " + (cs.length === 1 ? cs[0] + " " : "") + L.length + " AWBs " + new Date().toISOString().slice(0, 10) + ".csv";
     var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv" })); a.download = name;
@@ -243,7 +266,7 @@
       var r = x.r || {}, L = lines[nid(r.o)] || [], o = L[0] || {}, v = idx[r.o] || {};
       var t = x.cr && x.cr.getTime ? x.cr.getTime() : (r.cr ? Date.parse(r.cr) : 0);
       return { a: String(r.a || ""), id: String(r.o || ""), c: r.c || "—", st: r.st || r.b || "", t: t, age: t ? Math.floor((now - t) / DAY) : "",
-        idle: v.u ? Math.floor((now - v.u) / DAY) : null, acct: r.pt || account(o.channel) || "", city: o.buyerCity || "", pin: o.buyerPincode || "",
+        idle: v.u ? Math.floor((now - v.u) / DAY) : null, ls: scanOf(r.a), still: Math.floor((now - ((scanOf(r.a) || [])[0] || v.u || t || now)) / DAY), acct: r.pt || account(o.channel) || "", city: o.buyerCity || "", pin: o.buyerPincode || "",
         prod: L.filter(function (y) { return !/cancel/i.test(y.status || ""); }).map(function (y) { return (y.productName || y.sku || "") + ((parseInt(y.qty, 10) || 1) > 1 ? " ×" + y.qty : ""); }).join(" + "),
         day: t ? new Date(t).toLocaleDateString("en-CA") : "" };
     }).sort(function (p, q) { return (q.age || 0) - (p.age || 0); });
@@ -291,14 +314,14 @@
         (K.c || K.acct || K.day ? ' <button type="button" class="ag-link" id="kdClr">clear filters</button>' : "") + "</div>" +
         '<div class="ag-acts"><button type="button" class="ag-btn" id="kdTbl">Filter the table below</button><button type="button" class="ag-btn" id="kdCopy">⧉ Copy AWBs</button>' +
         '<button type="button" class="ag-btn gold" id="kdCsv">⤓ Download</button></div></div>' +
-      '<div class="ag-tw"><table class="ag-tb"><thead><tr><th>AWB</th><th>Order · account</th><th>Product · city</th><th>Courier</th><th>Status now</th><th>Booked</th><th>Age</th><th title="Days since the status last changed">No update</th></tr></thead><tbody>' +
+      '<div class="ag-tw"><table class="ag-tb"><thead><tr><th>AWB</th><th>Order · account</th><th>Product · city</th><th>Courier</th><th>Status now</th><th>Booked</th><th>Age</th><th title="Newest courier scan: time, what happened, where">Last scan</th></tr></thead><tbody>' +
       (shown.map(function (r) {
         var cls = r.age >= 21 ? "red" : r.age >= 10 ? "amber" : "";
         return '<tr><td class="mono">' + esc(r.a || "—") + (r.a ? '<button type="button" class="ag-cp" data-cp="' + esc(r.a) + '" title="Copy AWB">⧉</button>' : "") + "</td>" +
           '<td class="mono">' + esc(r.id) + '<div class="ag-s">' + esc(r.acct) + "</div></td>" +
           '<td class="ag-p">' + (r.prod ? esc(r.prod) : '<span class="ag-s">—</span>') + (r.city ? '<div class="ag-s">' + esc(r.city) + (r.pin ? ", " + esc(r.pin) : "") + "</div>" : "") + "</td>" +
           "<td>" + esc(r.c) + '</td><td><span class="ag-st">' + esc(pretty(r.st)) + "</span></td><td>" + fmtD(r.t) + '</td><td class="num"><span class="ag-age ' + cls + '">' + (r.age === "" ? "—" : r.age + " d") + "</span></td>" +
-          '<td class="num">' + (r.still + " d") + "</td></tr>";
+          scanCell(r) + "</tr>";
       }).join("") || '<tr><td colspan="8" class="ag-empty">No shipments here.</td></tr>') + "</tbody></table>" +
       (list.length > K.shown ? '<div class="ag-more"><button type="button" class="ag-btn" id="kdMore">Show 200 more (' + (list.length - K.shown) + " left)</button></div>" : "") + "</div>";
     var tog = function (attr, key) { body.querySelectorAll("[data-" + attr + "]").forEach(function (b) { b.onclick = function () { var v = b.getAttribute("data-" + attr); K[key] = K[key] === v ? "" : v; K.shown = 200; kdDraw(); }; }); };
@@ -348,6 +371,11 @@
     ".ag-cp{all:unset;cursor:pointer;margin-left:5px;color:var(--x-muted,#98a2b3)}.ag-cp:hover{color:#B8912B}" +
     ".ag-st{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:600;background:#EEF4FF;color:#3538CD;white-space:nowrap}" +
     ".ag-st.t-pickup{background:#FEF0C7;color:#93370D}.ag-st.t-ndr{background:#F4EBFF;color:#6941C6}.ag-st.t-rto{background:#FFEAD5;color:#C4320A}.ag-st.t-lost{background:#FEE4E2;color:#B42318}" +
+    ".ag-ls{min-width:210px;max-width:290px}.ag-lsb{border-left:3px solid #12B76A;background:#ECFDF3;border-radius:6px;padding:5px 8px;line-height:1.3}" +
+    ".ag-lsb.amber{border-color:#F79009;background:#FFFAEB}.ag-lsb.red{border-color:#D92D20;background:#FEF3F2}" +
+    ".ag-lst{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.ag-lst b{font-size:12.5px;color:#101828}" +
+    ".ag-lsd{font-size:11px;font-weight:700;white-space:nowrap}.ag-lsb.ok .ag-lsd{color:#067647}.ag-lsb.amber .ag-lsd{color:#B54708}.ag-lsb.red .ag-lsd{color:#B42318}" +
+    ".ag-lsb>b{font-size:12px;color:#475467;margin-right:6px}.ag-lsr{font-size:12px;color:#344054;margin-top:2px}.ag-lsl{font-size:11.5px;color:#667085;margin-top:1px}" +
     ".ag-age{font-weight:700}.ag-age.amber{color:#B54708}.ag-age.red{color:#B42318}.ag-empty{text-align:center;color:var(--x-muted,#667085);padding:18px}.ag-more{text-align:center;padding:10px}" +
     ".ag-foot{font-size:11px;color:var(--x-muted,#667085)}" +
     ".kd-eye{position:absolute;top:7px;right:7px;z-index:2;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:7px;color:var(--x-muted,#667085);background:var(--x-surface,#fff);border:1px solid var(--x-line,#e5e7eb);opacity:.75;cursor:pointer;transition:all .15s}" +

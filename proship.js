@@ -189,6 +189,24 @@ async function mergeIndex(fn) {
   });
   return out;
 }
+// LAST SCAN (owner 26 Dec 2026, "highlight the last scan details"): newest courier scan of every OPEN shipment, kept in its OWN small doc
+// main aikm_admin/lastScan {s: JSON {AWB: [time ms, location, remark]}, wideAt} - NOT in proshipIndex (that doc is near 1 MB and every open
+// console tab re-downloads it on each change). The console reads lastScan only on the Shipment Tracking screen. 1 read + <=1 write per sync.
+const scanRef = () => db.collection('aikm_admin').doc('lastScan');
+let SCAN = null, SCAN0 = '', SCAN_WIDE_AT = 0;
+async function readScan() { if (SCAN) return SCAN; try { const d = await scanRef().get(); SCAN0 = d.exists ? String(d.get('s') || '{}') : '{}'; SCAN = JSON.parse(SCAN0); SCAN_WIDE_AT = (d.exists && d.get('wideAt')) || 0; } catch (e) { SCAN = {}; SCAN0 = '{}'; } return SCAN; }
+function noteScan(awb, t, loc, rem) { if (!SCAN || !awb || !(t > 0)) return; const p = SCAN[awb]; if (p && p[0] > t) return; SCAN[awb] = [t, clip(loc || '', 50), clip(rem || '', 70)]; }
+async function writeScan(idx, wide) {
+  if (!SCAN) return; const open = {}; Object.keys(idx).forEach((k) => { const v = idx[k]; if (v && v.a && (!DONE[v.s] || v.s === 'lost')) open[String(v.a)] = 1; });
+  Object.keys(SCAN).forEach((a) => { if (!open[a]) delete SCAN[a]; });
+  const js = JSON.stringify(SCAN); if (js === SCAN0 && !wide) return;
+  const doc = { s: js, n: Object.keys(SCAN).length, at: now() }; if (wide) doc.wideAt = Date.now();
+  await scanRef().set(doc, { merge: true }); SCAN0 = js; console.log(`LAST SCAN saved for ${doc.n} open shipments (${Math.round(js.length / 1024)} KB)`);
+}
+// Newest event of ProShip's order_history: [time, location, remark]
+function psLastScan(o) { let ev = null; (o.order_history || []).forEach((h) => { const t = Date.parse(h && (h.timestamp || h.creationDate)); if (!isNaN(t) && (!ev || t >= ev[0])) ev = [t, h.currentLocation || '', h.remark || h.orderStatusDescription || '']; });
+  if (!ev) { const t = Date.parse(o.lastStatusUpdateTime); if (!isNaN(t)) ev = [t, '', String(o.orderStatus || '')]; } return ev; }
+
 async function readJsonDoc(col, id) {
   const d = await db.collection(col).doc(id).get(); if (!d.exists) return {};
   try { return d.get('data') ? JSON.parse(d.get('data')) : (d.get('orders') || {}); } catch (e) { return d.get('orders') || {}; }
@@ -509,16 +527,21 @@ async function modeSync() {
   fb();
   const idx = await readIndex();
   // Lorrigo AWBs (g:'L', owner 22 Dec 2026) are refreshed from Lorrigo's own order list - never looked for in ProShip's list
-  try { await syncLorrigo(idx); } catch (e) { console.log('LORRIGO SYNC failed (ProShip sync goes on):', e.message); }
+  await readScan();
+  // once a day, when open parcels have no last scan yet (stuck longer than the normal 6-day window), read 30 days instead of 6
+  const noScan = Object.keys(idx).filter((k) => idx[k] && idx[k].a && !DONE[idx[k].s] && !SCAN[String(idx[k].a)]).length;
+  const wide = noScan > 0 && Date.now() - SCAN_WIDE_AT > 20 * 3600e3, WIN = wide ? 30 : 6;
+  if (wide) console.log(`LAST SCAN: ${noScan} open shipments without a scan yet - reading ${WIN} days this run`);
+  try { await syncLorrigo(idx, WIN); } catch (e) { console.log('LORRIGO SYNC failed (ProShip sync goes on):', e.message); }
   const open = Object.keys(idx).filter((k) => idx[k] && idx[k].a && !DONE[idx[k].s] && idx[k].g !== 'L');
-  if (!open.length) { console.log('SYNC — no live ProShip shipments (nothing to check, 0 ProShip calls).'); return; }
+  if (!open.length) { console.log('SYNC — no live ProShip shipments (nothing to check, 0 ProShip calls).'); try { await writeScan(idx, wide); } catch (e) { console.log('LAST SCAN save failed:', e.message); } return; }
   await signin();
   const byAwb = {}; open.forEach((k) => { byAwb[String(idx[k].a)] = k; });
   const day = (off) => new Date(Date.now() + 5.5 * 3600e3 + off * 864e5).toISOString().slice(0, 10);
   let changed = 0, seen = 0; const upd = {};
   // ~1,500 shipments a day: up to 20,000 rows (400 pages). Stops early once every open AWB has been seen.
   for (let offset = 0; offset < 20000; offset += 50) {
-    const j = await getWithBody('/api/order/external/details', { updated_from: day(-6), updated_to: day(1), offset, limit: 50 });
+    const j = await getWithBody('/api/order/external/details', { updated_from: day(-WIN), updated_to: day(1), offset, limit: 50 });
     const rows = (j && j.data) || [];
     if (!rows.length && offset === 0 && j && j.message) throw new Error('ProShip order list: ' + clip(j.message, 200));
     if (offset === 0 && rows[0] && process.env.PS_DEBUG_KEYS) { // one-off: which fields hold the freight charge
@@ -527,6 +550,7 @@ async function modeSync() {
     }
     rows.forEach((o) => {
       const k = byAwb[String(o.awbNumber || '')]; if (!k) return; seen++;
+      const ls = psLastScan(o); if (ls) noteScan(String(o.awbNumber), ls[0], ls[1], ls[2]);
       const st = clip(o.orderStatus || '', 40), s = bucket(NaN, st), c = courierOf(o.courierDetail);
       // real freight ProShip charged (merchantPricing.price = freight incl. GST), kept as r for the console's profit + average
       const mp = o.merchantPricing || {}, fr = r2(num(mp.price || mp.freightTotalWithTax || 0));
@@ -544,17 +568,20 @@ async function modeSync() {
       if (v.st !== u.st || v.s !== u.s) v.u = Date.now(); v.s = u.s; v.st = u.st; if (u.c && !v.c) v.c = u.c; if (u.r > 0) v.r = u.r; if (u.rc > 0) v.rc = u.rc; });
   });
   console.log(`SYNC DONE — ${open.length} live AWBs, ${seen} found in ProShip's list, ${changed} changed.`);
+  Object.keys(upd).forEach((k) => { idx[k].s = upd[k].s; });
+  try { await writeScan(idx, wide); } catch (e) { console.log('LAST SCAN save failed:', e.message); }
   const stc = {}; Object.keys(idx).forEach((k) => { const v = idx[k], st = (upd[k] && upd[k].st) || v.st || '?'; const key = (v.s === 'cancelled' ? 'CANCELLED/' : '') + st; stc[key] = (stc[key] || 0) + 1; }); console.log('STATUS COUNTS', JSON.stringify(stc));
   const fa = {}; Object.keys(idx).forEach((k) => { const v = idx[k], r = (upd[k] && upd[k].r) || v.r; if (r > 0) (fa[v.ac || '?'] = fa[v.ac || '?'] || []).push(r); });
   Object.keys(fa).forEach((a) => console.log(`AVG FREIGHT ${a}: Rs ${r2(fa[a].reduce((x, y) => x + y, 0) / fa[a].length)} over ${fa[a].length} shipments (min ${Math.min(...fa[a])}, max ${Math.max(...fa[a])})`));
 }
 
 // Lorrigo status refresh: its order list, orders UPDATED in the last 6 days (100 per call), matched by AWB. 0 extra Firebase reads.
-async function syncLorrigo(idx) {
+async function syncLorrigo(idx, win) {
   const open = Object.keys(idx).filter((k) => idx[k] && idx[k].a && idx[k].g === 'L' && !DONE[idx[k].s]);
   if (!open.length) { console.log('LORRIGO SYNC — no live Lorrigo shipments.'); return; }
   if (!LG.has()) { console.log('LORRIGO SYNC — ' + open.length + ' live Lorrigo AWBs but no LORRIGO_API_KEY: skipped'); return; }
-  const live = await LG.updatedSince(6, 150);
+  const live = await LG.updatedSince(win || 6, win > 6 ? 400 : 150);
+  Object.keys(live).forEach((a) => { const e = live[a].ev; if (e) noteScan(a, e[0], e[1], e[2]); });
   const upd = {}; let seen = 0;
   open.forEach((k) => { const o = live[String(idx[k].a)]; if (!o) return; seen++;
     const st = clip(LG.stWord(o.status), 40), s = LG.bucket(o.status);
@@ -566,7 +593,7 @@ async function syncLorrigo(idx) {
       if ((u.s === 'rto' || u.s === 'rto_delivered') && !(v.rc > 0)) v.rc = v.rq > 0 ? v.rq : (v.r > 0 ? v.r : 0); });
   });
   Object.keys(upd).forEach((k) => { idx[k].s = upd[k].s; idx[k].st = upd[k].st; });
-  console.log(`LORRIGO SYNC — ${open.length} live Lorrigo AWBs, ${seen} in Lorrigo's list (updated last 6 days), ${Object.keys(upd).length} changed.`);
+  console.log(`LORRIGO SYNC — ${open.length} live Lorrigo AWBs, ${seen} in Lorrigo's list (updated last ${win || 6} days), ${Object.keys(upd).length} changed.`);
 }
 
 // One-off (owner 6 Dec 2026): put back shipments booked 15-60 days ago that are still NOT delivered (the index used to drop

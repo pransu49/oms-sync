@@ -623,6 +623,14 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   NO TRACKING UPDATE 3+ DAYS (owner 26 Dec 2026): amber button "No tracking update · N 3d+" (#agStuck) next to Delayed shipments opens the same pop-up
   with S.stuck = open parcels whose status has not changed for 3+ days (r.still = days since proshipIndex `u`, else since booking `t`); chip
   "No tracking update 3+ days" in the age row. First count 26 Dec: 554 (ProShip 354, Lorrigo 200 - all Lorrigo ones "Pickup scheduled"). 0 Firebase.
+  LAST SCAN (owner 26 Dec 2026, "highlight the last scan details"): proship.js sync saves the NEWEST courier scan of every open parcel
+  (ProShip order_history[] max timestamp: currentLocation + remark/orderStatusDescription; Lorrigo trackingEvents[]: location + description)
+  in its OWN doc main `aikm_admin/lastScan` {s: JSON {AWB: [time ms, location, remark]}, n, wideAt} - never in proshipIndex (near 1 MB, re-downloaded
+  by every open tab). Only open parcels kept; written only when changed. Once a day, if open parcels have no scan yet, the sync reads 30 days
+  instead of 6 (`wideAt`). ship-aging.js reads it on Shipment Tracking (1 read, max every 10 min): "Last scan" column (time + "N d ago",
+  remark, 📍 location; green < 3 d, amber 3+, red 7+) in the Delayed / No tracking update pop-up AND the KPI card lists; "No update" days count
+  from the scan time; CSV + courier message carry it. Read-only check: proship.yml mode `scandiag` (field names only, buyer fields never printed).
+  Firebase: sync +1 read + <=1 write per run (~48 + 48/day main), console 1 read per Tracking visit.
 - **KPI card lists** (owner 6 Dec 2026, "option to check data under each KPI card"): same file `console/ship-aging.js` adds an eye icon (`.kd-eye`, top-right)
   to every Shipment Tracking card (re-added every 1.2 s, the console redraws the cards). Click = pop-up `#kdModal` with that card's shipments
   (window.__ndRows() flags -> always matches the card number; "Cancelled" card = r.b cancelled): chips by courier / account / booked day, search,

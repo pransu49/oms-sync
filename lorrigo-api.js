@@ -129,7 +129,10 @@ async function updatedSince(days, maxPages) {
     const r = await api('GET', `/orders?page=${page}&limit=100&date_field=updated_at&from_date=${day(-days)}&to_date=${day(1)}&sort=updated_at&sort_order=desc`);
     if (r.status !== 200) throw new Error('Lorrigo order list: ' + msg(r));
     const rows = (r.json && r.json.orders) || [];
-    rows.forEach((o) => { if (o.awb) out[String(o.awb)] = { status: o.status, courier: o.courier, orderNumber: o.orderNumber, id: o.id }; });
+    rows.forEach((o) => { if (!o.awb) return;
+      // newest tracking event = last scan (owner 26 Dec 2026): [time ms, location, description]
+      let ev = null; (o.trackingEvents || []).forEach((e) => { const t = Date.parse(e && e.timestamp); if (!isNaN(t) && (!ev || t >= ev[0])) ev = [t, String(e.location || ''), String(e.description || e.status || '')]; });
+      out[String(o.awb)] = { status: o.status, courier: o.courier, orderNumber: o.orderNumber, id: o.id, ev }; });
     if (rows.length < 100 || page >= num(r.json.totalPages)) break;
     await sleep(150);
   }
