@@ -18,8 +18,8 @@
 
   var css = document.createElement("style"); css.id = "aikmSxCss";
   css.textContent =
-    ".sx-ov{position:fixed;inset:0;background:rgba(10,23,48,.55);z-index:1500;display:none;align-items:center;justify-content:center;padding:16px}" +
-    ".sx-box{background:#FBF8F2;border-radius:16px;width:min(1440px,97vw);height:min(940px,95vh);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 30px 80px rgba(10,23,48,.4);font:13px Inter,sans-serif;color:#0F1E35}" +
+    ".sx-ov{position:fixed;inset:0;background:rgba(10,23,48,.55);z-index:1500;display:none;align-items:center;justify-content:center;padding:1.5vh 1vw}" +
+    ".sx-box{background:#FBF8F2;border-radius:16px;width:98vw;height:97vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 30px 80px rgba(10,23,48,.4);font:13px Inter,sans-serif;color:#0F1E35}" +
     ".sx-box *{box-sizing:border-box}.sx-box [hidden]{display:none!important}" +
     ".sx-h{background:linear-gradient(180deg,#0A1730,#112544);color:#fff;padding:16px 24px;display:flex;align-items:center;gap:14px}" +
     ".sx-h h3{margin:0;font:600 18px Lexend,Inter,sans-serif;color:#fff}.sx-h .s{font-size:12px;color:rgba(255,255,255,.7);margin-top:3px}" +
@@ -36,7 +36,7 @@
     ".sx-j{padding:12px 24px;background:#FFFBEF;border-bottom:1px solid #EADFBF;font-weight:600}.sx-j.bad{background:#FFF1F0;color:#B42318}.sx-bar{height:6px;border-radius:6px;background:#EFE6CD;margin-top:8px;overflow:hidden}.sx-bar i{display:block;height:100%;background:#C9A24B}" +
     ".sx-t{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px 24px}" +
     ".sx-s{flex:1;overflow:auto;padding:0 24px 22px;min-height:0}" +
-    ".sx-tb{width:100%;min-width:1080px;table-layout:fixed;border-collapse:separate;border-spacing:0;background:#fff;border:1px solid #E7E1D3;border-radius:12px}" +
+    ".sx-tb{width:100%;min-width:1420px;table-layout:fixed;border-collapse:separate;border-spacing:0;background:#fff;border:1px solid #E7E1D3;border-radius:12px}" +
     ".sx-tb th{position:sticky;top:0;z-index:2;background:#F7F3EA;font:600 11.5px Inter,sans-serif;color:#5B6270;padding:11px 10px;border-bottom:1px solid #E7E1D3;text-align:right}" +
     ".sx-tb th[data-k]{cursor:pointer}.sx-tb th.on{color:#0F1E35}.sx-tb td{padding:10px;border-bottom:1px solid #F1ECE0;text-align:right;vertical-align:middle;font-variant-numeric:tabular-nums}" +
     ".sx-tb th.l,.sx-tb td.l{text-align:left}.sx-tb tr.r:hover td{background:#FFFCF5}.sx-pr{display:flex;gap:11px;align-items:center;min-width:0}.sx-pr img,.sx-pr .ni{width:46px;height:46px;object-fit:contain;border-radius:8px;border:1px solid #F1ECE0;background:#fff;flex:none}" +
@@ -44,6 +44,12 @@
     ".sx-tb td b{font-size:14px}.sx-tb td small{display:block;font-size:11.5px;color:#6B7280;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
     ".sx-g{color:#166534}.sx-r{color:#B42318}.sx-lk{all:unset;cursor:pointer;color:#1D4ED8;font-weight:600}.sx-lk:focus-visible{outline:2px solid #C9A24B}" +
     ".sx-sub{padding:4px 10px 12px 46px!important;background:#FBF8F2;text-align:left!important}.sx-sub table{width:100%;max-width:860px;border-collapse:collapse}.sx-sub td,.sx-sub th{position:static;background:none;padding:6px 10px;border-bottom:1px solid #EFE9DB;text-align:right}.sx-sub td:first-child,.sx-sub th:first-child{text-align:left}.sx-sub tr.me td{font-weight:700}" +
+    ".sx-tb td.sx-do{text-align:left;vertical-align:top;background:#FFFDF8}.sx-st{display:inline-block;border-radius:20px;padding:3px 10px;font:700 11.5px Inter,sans-serif;white-space:nowrap}" +
+    ".sx-st.ok{background:#E6F3EC;color:#1E7A4B}.sx-st.hi{background:#FEE4E2;color:#B42318}.sx-st.wa{background:#FBF1DF;color:#A86A12}.sx-st.na{background:#F1F0EC;color:#5B6270}.sx-st.nv{background:#E8EEF9;color:#1D3E7A}" +
+    ".sx-why{font-size:12px;color:#4A4F5C;line-height:1.45;margin-top:5px;white-space:normal}.sx-why b{font-size:12px!important;color:#0F1E35}" +
+    ".sx-beat{all:unset;box-sizing:border-box;cursor:pointer;margin-top:6px;height:30px;padding:0 12px;border-radius:8px;background:linear-gradient(135deg,#F0D795,#C9A24B 55%,#A88232);color:#0F1E35;font:700 12px Inter,sans-serif;display:inline-flex;align-items:center;white-space:nowrap}.sx-beat:hover{filter:brightness(1.05)}" +
+    ".sx-add1{all:unset;box-sizing:border-box;cursor:pointer;margin-top:6px;height:30px;padding:0 12px;border-radius:8px;background:#0F1E35;color:#fff;font:600 12px Inter,sans-serif;display:inline-flex;align-items:center}" +
+    ".sx-tb td.sx-do .pe-box{margin-top:8px}" +
     ".sx-e{padding:46px 20px;text-align:center;color:#6B7280;line-height:1.7}.sx-ft{padding:9px 24px;border-top:1px solid #EFE9DB;background:#fff;font-size:12px;color:#5B6270}" +
     ".sx-to{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#0F1E35;color:#fff;padding:10px 16px;border-radius:9px;font:600 13px Inter,sans-serif;z-index:2100}.sx-to.bad{background:#B42318}" +
     "@media(max-width:760px){.sx-ov{padding:0}.sx-box{width:100vw;height:100vh;border-radius:0}.sx-f,.sx-t,.sx-p,.sx-j,.sx-s,.sx-h{padding-left:14px;padding-right:14px}.sx-f .sx-in{width:100%!important}}";
@@ -78,8 +84,23 @@
   function prep(L) {
     L.forEach(function (r) {
       r.me = r.o.find(function (o) { return o[0] === cur.seller; }) || []; r.low = r.o[0] || []; r.bb = r.o.filter(function (o) { return o[4]; });
-      r.us = r.o.find(function (o) { return ourName(o[0]); }) || null; r.tot = r.me[3]; r.lt = r.low[3]; r.ns = r.o.length; r.ut = r.us ? r.us[3] : null; r.meBB = !!r.me[4];
+      r.us = r.o.find(function (o) { return ourName(o[0]) && o[4]; }) || r.o.find(function (o) { return ourName(o[0]); }) || null; r.tot = r.me[3]; r.lt = r.low[3]; r.ns = r.o.length; r.ut = r.us ? r.us[3] : null; r.meBB = !!r.me[4];
+      plan(r);
     }); return L;
+  }
+  /* WORKING MODE (owner 26 Dec 2026, "we are selling at this price, need to drop price to get Buy Box, or not selling from us"):
+     one status per product + the price to type. Target = Buy Box winner's total, else the cheapest other seller's total.
+     Our new price = target - Rs 1 - our own shipping (Amazon compares price + shipping). */
+  var accOf = function (id) { for (var a in ours) if (ours[a] === id) return a; return ""; };
+  function plan(r) {
+    var u = r.us, oth = r.o.filter(function (o) { return !ourName(o[0]); }), win = r.bb.filter(function (o) { return !ourName(o[0]); })[0];
+    r.ua = u ? accOf(u[0]) : ""; r.bbT = r.bb.length ? Math.min.apply(null, r.bb.map(function (o) { return o[3]; })) : null; r.gap = null; r.need = null; r.tg = null;
+    if (!u) { r.act = r.u ? "nolive" : "nosell"; return; }
+    if (u[4]) { r.act = "held"; return; }
+    var tg = win || (r.bb.length ? null : oth.slice().sort(function (a, b) { return a[3] - b[3]; })[0]); r.tg = tg || null;
+    if (!tg) { r.act = "held"; return; }
+    r.gap = Math.round((u[3] - tg[3]) * 100) / 100; r.need = Math.floor(tg[3] - 1 - (+u[2] || 0));
+    r.act = win ? (r.gap >= 0 ? "drop" : "speed") : (r.gap >= 0 ? "low" : "cheapest");
   }
 
   /* ---------- load a saved list ---------- */
@@ -143,12 +164,33 @@
   /* ---------- list ---------- */
   var VIEWS = {
     all: ["All", function () { return true; }], no: ["You don't sell", function (r) { return !r.us; }], lots: ["You don't sell, LOTS has stock", function (r) { return !r.us && r.lq > 0; }], low: ["Cheaper than you", function (r) { return r.us && r.tot < r.ut; }],
-    bb: ["Has Buy Box", function (r) { return r.meBB; }], nobb: ["No Buy Box winner", function (r) { return !r.bb.length; }]
+    bb: ["Has Buy Box", function (r) { return r.meBB; }], nobb: ["No Buy Box winner", function (r) { return !r.bb.length; }],
+    drop: ["Drop price to get Buy Box", function (r) { return r.act === "drop" || r.act === "low"; }], held: ["You have the Buy Box", function (r) { return r.act === "held"; }],
+    speed: ["You are cheaper, no Buy Box", function (r) { return r.act === "speed"; }], nolive: ["Listed, not live", function (r) { return r.act === "nolive"; }]
   };
   function shown() {
     var L = rows.filter(VIEWS[view][1]);
     if (q) { var w = q.toLowerCase().split(/\s+/); L = L.filter(function (r) { var t = (r.a + " " + r.t + " " + r.b + " " + (r.e || "") + " " + (r.rc || "")).toLowerCase(); return w.every(function (x) { return t.indexOf(x) >= 0; }); }); }
     return L.sort(function (x, y) { var a = x[sk], b = y[sk]; if (a == null) return b == null ? 0 : 1; if (b == null) return -1; return typeof a === "string" ? sd * a.localeCompare(b) : sd * (a - b); });
+  }
+  var ACT = { held: ["ok", "✓ You have the Buy Box"], drop: ["hi", "Drop price to get Buy Box"], low: ["wa", "Not the cheapest (no Buy Box winner)"], speed: ["wa", "You are cheaper, still no Buy Box"],
+    cheapest: ["ok", "You are the cheapest (no Buy Box winner)"], nolive: ["nv", "Listed, not live"], nosell: ["na", "Not selling from us"] };
+  function doHtml(r) {
+    var a = ACT[r.act] || ACT.nosell, h = '<span class="sx-st ' + a[0] + '">' + a[1] + "</span>", w = "", u = r.us, acc = ACC[r.ua] || r.ua, tn = r.tg ? (r.tg[0] === cur.seller ? "this seller" : nameOf(r.tg[0])) : "";
+    if (r.act === "nosell") {
+      w = r.lc != null ? "LOTS cost <b>" + rs(r.lc) + "</b>" + (r.lq > 0 ? ", stock " + num(r.lq) : ", out of stock") + " · they sell at <b>" + rs(r.tot) + "</b> total" : "Not in LOTS · they sell at <b>" + rs(r.tot) + "</b> total";
+      return h + '<div class="sx-why">' + w + '</div><button type="button" class="sx-add1" data-add1="' + r.a + '">List it in Add ASIN</button>';
+    }
+    if (r.act === "nolive") return h + '<div class="sx-why">Our listing is out of stock or blocked on Amazon. Restock or relist it to sell.</div>';
+    w = "You sell at <b>" + rs(u[3]) + "</b>" + (+u[2] ? " (" + rs(u[1]) + " + " + rs(u[2]) + " ship)" : "") + " on <b>" + esc(acc) + "</b>";
+    if (r.act === "held") w += ". Keep this price.";
+    else if (r.act === "drop" || r.act === "low") w += ". " + (r.act === "drop" ? "Buy Box" : "Cheapest") + " is <b>" + rs(r.tg[3]) + "</b> (" + esc(tn) + "): drop by <b>" + rs(r.gap + 1) + "</b>.";
+    else if (r.act === "speed") w += ". Buy Box is <b>" + rs(r.tg[3]) + "</b> (" + esc(tn) + (r.tg[5] ? ", Amazon FBA" : "") + "). Price is fine: lost on delivery speed or rating. Set handling time to 1 day.";
+    else if (r.act === "cheapest") w += ". Others are at <b>" + rs(r.tg[3]) + "</b> or more.";
+    var inf = typeof window.aikmPriceInfo === "function" ? window.aikmPriceInfo(r.a, r.ua) : null, pf = inf && inf.e != null ? inf.profitAt(r.need) : null;
+    var bt = (r.act === "drop" || r.act === "low") && r.need > 0 ? '<button type="button" class="sx-beat" data-beat="' + r.need + '" data-ba="' + r.a + '"' + (pf != null && pf < 0 ? ' style="background:#FEE4E2;color:#B42318"' : "") + ">Get Buy Box · " + rs(r.need) + (pf == null ? "" : pf < 0 ? " · LOSS ₹" + -pf : " · profit ₹" + pf) + "</button>" : "";
+    var bx = typeof window.aikmPriceBox === "function" ? window.aikmPriceBox(r.a, r.ua) : "";
+    return h + '<div class="sx-why">' + w + "</div>" + bt + bx;
   }
   function rowHtml(r) {
     var bb = r.bb.map(function (o) { return o[0] === cur.seller ? "This seller" : nameOf(o[0]); }).join(", ");
@@ -159,8 +201,8 @@
       "<td><b>" + rs(r.lt) + '</b><small title="' + esc(nameOf(r.low[0])) + '">' + esc(r.low[0] === cur.seller ? "This seller" : nameOf(r.low[0])) + "</small></td>" +
       "<td><b>" + (r.bb.length ? rs(Math.min.apply(null, r.bb.map(function (o) { return o[3]; }))) : "—") + "</b><small" + (r.meBB ? ' class="sx-g"' : "") + ' title="' + esc(bb) + '">' + esc(bb || "no winner") + "</small></td>" +
       "<td>" + (r.us ? '<b class="' + (r.ut <= r.tot ? "sx-g" : "sx-r") + '">' + rs(r.ut) + "</b><small>" + esc(ourName(r.us[0])) + "</small>" : "<small>" + (r.u ? "listed, not live" : "not listed") + "</small>") + "</td>" +
-      "<td" + (r.ln ? ' title="LOTS: ' + esc(r.ln) + " · stock " + r.lq + '"' : "") + "><b>" + rs(r.lc) + "</b><small>" + (r.lc == null ? "not in LOTS" : r.pk ? "1 unit, check pack" : r.lm ? "MRP " + rs(r.lm) : "") + '</small></td><td><button type="button" class="sx-lk" data-o="' + r.a + '" aria-expanded="' + !!openRow[r.a] + '">' + r.ns + (openRow[r.a] ? " ▴" : " ▾") + "</button></td></tr>";
-    if (openRow[r.a]) h += '<tr><td colspan="9" class="sx-sub"><table><tr><th>Seller</th><th>Price</th><th>Shipping</th><th>Total</th><th>Buy Box</th><th>Shipped by</th></tr>' +
+      "<td" + (r.ln ? ' title="LOTS: ' + esc(r.ln) + " · stock " + r.lq + '"' : "") + "><b>" + rs(r.lc) + "</b><small>" + (r.lc == null ? "not in LOTS" : r.pk ? "1 unit, check pack" : r.lm ? "MRP " + rs(r.lm) : "") + '</small></td><td><button type="button" class="sx-lk" data-o="' + r.a + '" aria-expanded="' + !!openRow[r.a] + '">' + r.ns + (openRow[r.a] ? " ▴" : " ▾") + "</button></td><td class=\"sx-do\">" + doHtml(r) + "</td></tr>";
+    if (openRow[r.a]) h += '<tr><td colspan="10" class="sx-sub"><table><tr><th>Seller</th><th>Price</th><th>Shipping</th><th>Total</th><th>Buy Box</th><th>Shipped by</th></tr>' +
       r.o.map(function (o) { return "<tr" + (o[0] === cur.seller ? ' class="me"' : "") + '><td><a class="sx-lk" target="_blank" rel="noopener" href="https://www.amazon.in/sp?seller=' + o[0] + '">' + esc(nameOf(o[0])) + "</a>" + (ourName(o[0]) ? " (you)" : "") + "</td><td>" + rs(o[1]) + "</td><td>" + (o[2] ? rs(o[2]) : "free") + "</td><td>" + rs(o[3]) + "</td><td>" + (o[4] ? "✓" : "") + "</td><td>" + (o[5] ? "Amazon (FBA)" : "Seller") + "</td></tr>"; }).join("") +
       "</table>" + (r.n > r.ns && r.n > 20 ? "<div class=\"sx-sb\">Amazon gives at most 20 offers per product; this one has " + r.n + ".</div>" : "") + '<div class="sx-sb">' + (r.k ? "Rank " + num(r.k) + " in " + esc(r.kc) : "") + (r.e ? (r.k ? " · " : "") + "Barcode " + esc(r.e) : "") + "</div></td></tr>";
     return h;
@@ -172,15 +214,15 @@
       $("sxS").innerHTML = '<div class="sx-e">' + (cur && cur.at ? "<b>No live products found for this seller.</b><br>Paste ASINs from their store with “Add ASINs from the store page”, then extract again." :
         cur ? "<b>This seller has not been extracted yet.</b><br>Press “Extract ASINs”." : "<b>Paste a seller's Amazon store link or seller ID above, then press “Extract ASINs”.</b><br>You get each product's sales rank, price, shipping, Buy Box holder and every other seller on it.") + "</div>"; return;
     }
-    lotsFill();
+    lotsFill(); prices();
     var L = shown(), nT = Object.keys(tick).length, st = cur.stats || {};
     $("sxCh").innerHTML = Object.keys(VIEWS).map(function (k) { return '<button type="button" class="sx-c' + (view === k ? " on" : "") + '" data-v="' + k + '">' + VIEWS[k][0] + " <i>" + rows.filter(VIEWS[k][1]).length + "</i></button>"; }).join("");
     $("sxCp").textContent = "Copy ASINs · " + (nT || L.length); $("sxAdd").textContent = "Send to Add ASIN" + (nT ? " · " + nT : ""); $("sxAdd").disabled = !nT;
     var th = function (k, t, l) { return '<th data-k="' + k + '" tabindex="0" aria-sort="' + (sk === k ? (sd > 0 ? "ascending" : "descending") : "none") + '" class="' + (l ? "l " : "") + (sk === k ? "on" : "") + '">' + t + (sk === k ? (sd > 0 ? " ▲" : " ▼") : "") + "</th>"; };
     var all = L.length && L.every(function (r) { return tick[r.a]; });
-    $("sxS").innerHTML = '<table class="sx-tb"><colgroup><col style="width:40px"><col><col style="width:128px"><col style="width:134px"><col style="width:134px"><col style="width:140px"><col style="width:120px"><col style="width:128px"><col style="width:78px"></colgroup><thead><tr><th class="l"><input type="checkbox" id="sxAll" aria-label="Select all shown"' + (all ? " checked" : "") + "></th>" +
-      th("t", "Product", 1) + th("r", "Sales rank") + th("tot", "Their total") + th("lt", "Lowest total") + "<th>Buy Box</th>" + th("ut", "Your total") + th("lc", "LOTS cost") + th("ns", "Sellers") + "</tr></thead><tbody>" +
-      (L.length ? L.slice(0, show).map(rowHtml).join("") : '<tr><td colspan="9" class="sx-e">Nothing in this view.</td></tr>') + "</tbody></table>" +
+    $("sxS").innerHTML = '<table class="sx-tb"><colgroup><col style="width:40px"><col><col style="width:128px"><col style="width:134px"><col style="width:134px"><col style="width:140px"><col style="width:120px"><col style="width:128px"><col style="width:70px"><col style="width:320px"></colgroup><thead><tr><th class="l"><input type="checkbox" id="sxAll" aria-label="Select all shown"' + (all ? " checked" : "") + "></th>" +
+      th("t", "Product", 1) + th("r", "Sales rank") + th("tot", "Their total") + th("lt", "Lowest total") + "<th>Buy Box</th>" + th("ut", "Your total") + th("lc", "LOTS cost") + th("ns", "Sellers") + th("gap", "What to do", 1) + "</tr></thead><tbody>" +
+      (L.length ? L.slice(0, show).map(rowHtml).join("") : '<tr><td colspan="10" class="sx-e">Nothing in this view.</td></tr>') + "</tbody></table>" +
       (L.length > show ? '<div style="text-align:center;padding:14px"><button type="button" class="sx-c" id="sxMore">Show ' + Math.min(150, L.length - show) + " more</button></div>" : "");
     var f = "Total = price + shipping. LOTS cost is matched by barcode. Extracted " + new Date(cur.at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) + ".";
     if (st.wide) f += " " + st.wide + " found by the wider search.";
@@ -189,6 +231,14 @@
     if (st.failed) f += " " + st.failed + " ASINs could not be checked; extract again to retry them.";
     if (st.late) f += " The search was stopped at its time limit.";
     $("sxFt").textContent = f + " Products outside your accounts and this search may be missing.";
+  }
+
+  var pLoaded = {};
+  function prices() {   // listingIndex of each of OUR accounts that sells something in this list (1 read per account, cached 5 min)
+    if (typeof window.aikmPriceLoad !== "function") return;
+    var need = {}; rows.forEach(function (r) { if (r.ua) need[r.ua] = 1; });
+    Object.keys(need).forEach(function (a) { if (pLoaded[a] && Date.now() - pLoaded[a] < 5 * 60e3) return; pLoaded[a] = Date.now();
+      window.aikmPriceLoad(a).then(function () { if ($("sxOv") && $("sxOv").style.display === "flex") keep(); }).catch(function () { pLoaded[a] = 0; }); });
   }
 
   /* ---------- actions ---------- */
@@ -209,13 +259,13 @@
     var L = picked();
     lib().then(function (X) {
       var bbn = function (r) { return r.bb.map(function (o) { return nameOf(o[0]); }).join(", ") || "None"; };
-      var A = [["ASIN", "Product", "Brand", "Sales rank", "Rank category", "Sub-category rank", "Sub-category", "Their price", "Their shipping", "Their total", "Sellers", "Lowest total", "Lowest seller", "Buy Box seller", "Your total", "Your account", "LOTS cost (1 unit)", "LOTS MRP", "LOTS stock", "LOTS product", "Barcode", "Weight (g)", "Amazon link"]]
-        .concat(L.map(function (r) { return [r.a, r.t, r.b, r.r, r.rc, r.k, r.kc, r.me[1], r.me[2], r.tot, r.ns, r.lt, nameOf(r.low[0]), bbn(r), r.ut, r.us ? ourName(r.us[0]) : "", r.lc, r.lm, r.lc == null ? null : r.lq, r.ln, r.e || "", r.g, "https://www.amazon.in/dp/" + r.a]; }));
+      var A = [["ASIN", "Product", "Brand", "Sales rank", "Rank category", "Sub-category rank", "Sub-category", "Their price", "Their shipping", "Their total", "Sellers", "Lowest total", "Lowest seller", "Buy Box seller", "Your total", "Your account", "LOTS cost (1 unit)", "LOTS MRP", "LOTS stock", "LOTS product", "Barcode", "Weight (g)", "Amazon link", "What to do", "Our account", "Price for Buy Box"]]
+        .concat(L.map(function (r) { return [r.a, r.t, r.b, r.r, r.rc, r.k, r.kc, r.me[1], r.me[2], r.tot, r.ns, r.lt, nameOf(r.low[0]), bbn(r), r.ut, r.us ? ourName(r.us[0]) : "", r.lc, r.lm, r.lc == null ? null : r.lq, r.ln, r.e || "", r.g, "https://www.amazon.in/dp/" + r.a, (ACT[r.act] || ACT.nosell)[1].replace("✓ ", ""), r.ua ? ACC[r.ua] || r.ua : "", r.need > 0 && (r.act === "drop" || r.act === "low") ? r.need : null]; }));
       var B = [["ASIN", "Product", "Seller", "Seller ID", "Price", "Shipping", "Total", "Buy Box", "Shipped by"]];
       L.forEach(function (r) { r.o.forEach(function (o) { B.push([r.a, r.t, nameOf(o[0]), o[0], o[1], o[2], o[3], o[4] ? "Yes" : "No", o[5] ? "Amazon (FBA)" : "Seller"]); }); });
       var wb = X.utils.book_new(), mk = function (D, w, n) { var ws = X.utils.aoa_to_sheet(D); ws["!cols"] = w.map(function (x) { return { wch: x }; }); ws["!autofilter"] = { ref: ws["!ref"] };
         D[0].forEach(function (_, c) { ws[X.utils.encode_cell({ r: 0, c: c })].s = { font: { bold: true, color: { rgb: "FFFFFF" } }, fill: { fgColor: { rgb: "0F1E35" } } }; }); X.utils.book_append_sheet(wb, ws, n); };
-      mk(A, [13, 50, 16, 11, 22, 11, 22, 10, 10, 10, 8, 10, 24, 28, 10, 18, 10, 9, 9, 34, 15, 10, 36], "ASINs"); mk(B, [13, 44, 28, 18, 9, 9, 9, 9, 14], "All sellers");
+      mk(A, [13, 50, 16, 11, 22, 11, 22, 10, 10, 10, 8, 10, 24, 28, 10, 18, 10, 9, 9, 34, 15, 10, 36, 30, 18, 12], "ASINs"); mk(B, [13, 44, 28, 18, 9, 9, 9, 9, 14], "All sellers");
       X.writeFile(wb, "Seller " + nameOf(cur.seller).replace(/[^A-Za-z0-9 _-]/g, "") + " " + new Date(cur.at).toISOString().slice(0, 10) + ".xlsx");
     }).catch(function (e) { toast(e.message || String(e), true); });
   }
@@ -224,7 +274,7 @@
   function shell() {
     if ($("sxOv")) return;
     var ov = document.createElement("div"); ov.id = "sxOv"; ov.className = "sx-ov";
-    ov.innerHTML = '<div class="sx-box" role="dialog" aria-modal="true" aria-labelledby="sxTi"><div class="sx-h"><div><h3 id="sxTi">Seller ASINs</h3><div class="s">Get any Amazon seller\'s products with rank, price and all sellers.</div></div><button type="button" class="sx-x" id="sxX" aria-label="Close">×</button></div>' +
+    ov.innerHTML = '<div class="sx-box" data-pe-src="seller-asins" role="dialog" aria-modal="true" aria-labelledby="sxTi"><div class="sx-h"><div><h3 id="sxTi">Seller ASINs</h3><div class="s">Get any Amazon seller\'s products with rank, price and all sellers.</div></div><button type="button" class="sx-x" id="sxX" aria-label="Close">×</button></div>' +
       '<div class="sx-f"><input class="sx-in" id="sxId" style="width:390px" aria-label="Seller store link or seller ID" placeholder="Seller store link or seller ID" autocomplete="off" spellcheck="false"><button type="button" class="sx-go" id="sxGo">Extract ASINs</button>' +
       '<label class="sx-ck" title="Also searches Amazon\'s catalogue for the brands this seller sells"><input type="checkbox" id="sxDeep" checked> Wider search (finds more, slower)</label><button type="button" class="sx-c" id="sxPb">Add ASINs from the store page</button>' +
       '<select class="sx-in" id="sxRec" aria-label="Saved sellers" style="margin-left:auto;max-width:300px" hidden></select></div>' +
@@ -245,6 +295,9 @@
       if ((c = t.closest("[data-k]"))) return sortBy(c.dataset.k);
       if ((c = t.closest("[data-o]"))) { openRow[c.dataset.o] = !openRow[c.dataset.o]; return keep(); }
       if (t.closest("#sxMore")) { show += 150; return keep(); }
+      if ((c = t.closest("[data-beat]"))) { if (typeof window.aikmPriceType === "function") window.aikmPriceType(c.dataset.ba, c.dataset.beat); return; }
+      if ((c = t.closest("[data-add1]"))) { tick = {}; tick[c.dataset.add1] = 1; return toAdd(); }
+      if (t.closest(".pe-box")) return;
       if (t.closest("#sxCp")) return copy();
       if (t.closest("#sxAdd")) return toAdd();
       if (t.closest("#sxXl")) return excel();

@@ -36,8 +36,8 @@
     ".pe-warn{margin-top:4px;font-size:11px;font-weight:600;color:#B42318;white-space:normal;max-width:200px;line-height:1.35}";
   document.head.appendChild(css);
 
-  function load() {
-    var a = acct(), c = cache[a];
+  function load(acc) {
+    var a = acc || acct(), c = cache[a];
     if (c && Date.now() - c.at < 5 * 60e3) return Promise.resolve(c);
     if (loading[a]) return loading[a];
     if (typeof fbDb === "undefined" || !fbDb) return Promise.reject(new Error("not connected"));
@@ -51,21 +51,21 @@
     return loading[a];
   }
   // Amazon fee per order at price p (same slabs as the robot; incl. 18% GST on the fee)
-  function fee(p) { var self = acct() === "sastastore";
+  function fee(p, acc) { var self = (acc || acct()) === "sastastore";
     return ((p > 1000 ? p * 0.08 : 0) + (self ? (p <= 250 ? 20 : p <= 500 ? 26 : p <= 1000 ? 51 : 61) : (p <= 300 ? 2 : p <= 500 ? 23 : p <= 1000 ? 48 : 79))) * 1.18; }
   // the robot's own ₹20-profit price t gives the real slope (referral %, GST etc.); else the fee slabs
-  function profitAt(x, n) { if (x.e == null || !(x.p > 0)) return null;
+  function profitAt(x, n, acc) { if (x.e == null || !(x.p > 0)) return null;
     if (x.t > 0 && Math.abs(x.t - x.p) >= 3) { var k = (20 - x.e) / (x.t - x.p); if (k > 0.5 && k <= 1.05) return Math.round(x.e + k * (n - x.p)); }
-    return Math.round(x.e + (n - x.p) - (fee(n) - fee(x.p))); }
+    return Math.round(x.e + (n - x.p) - (fee(n, acc) - fee(x.p, acc))); }
   function cls(v) { return v == null ? "na" : v < 0 ? "bad" : v < 15 ? "warn" : "ok"; }
   function money(v) { return v == null ? "—" : (v < 0 ? "-₹" + Math.abs(v) : "₹" + v); }
 
-  function boxHtml(asin, x) {
+  function boxHtml(asin, x, acc) {
     if (!x) return '<div class="pe-box"><div class="pe-hint">Not listed on this account</div></div>';
-    var v = typed[asin] != null ? typed[asin] : x.p, n = parseFloat(v), pf = n > 0 ? profitAt(x, n) : null, now = profitAt(x, x.p);
+    var v = typed[asin] != null ? typed[asin] : x.p, n = parseFloat(v), pf = n > 0 ? profitAt(x, n, acc) : null, now = profitAt(x, x.p, acc);
     var changed = n > 0 && Math.round(n) !== Math.round(x.p), over = x.m && n > x.m;
     var q = queued[x.sku];
-    return '<div class="pe-box" data-pe="' + esc(asin) + '">' +
+    return '<div class="pe-box" data-pe="' + esc(asin) + '"' + (acc ? ' data-pe-acct="' + esc(acc) + '"' : "") + ">" +
       '<div class="pe-row"><input class="pe-in' + (over ? " bad" : "") + '" type="number" min="1" step="1" value="' + esc(v) + '" data-pe-in title="New selling price (₹)"><button type="button" class="pe-set' + (changed && !over ? "" : " dim") + '" data-pe-set>Set</button></div>' +
       '<div class="pe-pf">' + (x.e == null ? '<span class="pe-pill na">No cost</span><span class="pe-now">map the product to see profit</span>'
         : 'Profit <span class="pe-pill ' + cls(pf) + '">' + money(pf) + "</span>" + (changed ? '<span class="pe-now">now ' + money(now) + "</span>" : '<span class="pe-now">/ order</span>')) + "</div>" +
@@ -146,24 +146,27 @@
     });
   }
   /* shared with the Competitor sellers window (owner 26 Dec 2026, "make this window for working"): same price box, same queue */
-  window.aikmPriceBox = function (asin) { var c = cache[acct()]; return c ? boxHtml(asin, c.by[asin]) : '<div class="pe-box"><div class="pe-hint">Loading…</div></div>'; };
-  window.aikmPriceLoad = function () { return load(); };
+  /* acc (optional, owner 26 Dec 2026 Seller ASINs window): the box works on THAT account's listing, not the open page account */
+  window.aikmPriceBox = function (asin, acc) { var c = cache[acc || acct()]; return c ? boxHtml(asin, c.by[asin], acc) : '<div class="pe-box"><div class="pe-hint">Loading…</div></div>'; };
+  window.aikmPriceLoad = function (acc) { return load(acc); };
+  window.aikmPriceInfo = function (asin, acc) { var c = cache[acc || acct()], x = c && c.by[asin]; return x ? { p: x.p, m: x.m, f: x.f, t: x.t, e: x.e, sku: x.sku, profitAt: function (n) { return profitAt(x, n, acc); } } : null; };
+  var boxAcct = function (box) { return box.getAttribute("data-pe-acct") || ""; };
   window.aikmPriceType = function (asin, v) { typed[asin] = String(v); var b = document.querySelector('.pe-box[data-pe="' + CSS.escape(asin) + '"]'); if (b) redraw(b); };
-  function redraw(box) { var asin = box.getAttribute("data-pe"), c = cache[acct()], x = c && c.by[asin]; if (!x) return;
-    var inp = box.querySelector("[data-pe-in]"), pos = inp && document.activeElement === inp; box.outerHTML = boxHtml(asin, x);
+  function redraw(box) { var asin = box.getAttribute("data-pe"), ba = boxAcct(box), c = cache[ba || acct()], x = c && c.by[asin]; if (!x) return;
+    var inp = box.querySelector("[data-pe-in]"), pos = inp && document.activeElement === inp; box.outerHTML = boxHtml(asin, x, ba);
     if (pos) { var nb = document.querySelector('.pe-box[data-pe="' + CSS.escape(asin) + '"] [data-pe-in]'); if (nb) { nb.focus(); var l = nb.value.length; try { nb.setSelectionRange(l, l); } catch (e) {} } } }
   function setPrice(box) {
-    var asin = box.getAttribute("data-pe"), c = cache[acct()], x = c && c.by[asin]; if (!x) return;
+    var asin = box.getAttribute("data-pe"), ba = boxAcct(box), c = cache[ba || acct()], x = c && c.by[asin]; if (!x) return;
     var n = Math.round(parseFloat(typed[asin] != null ? typed[asin] : x.p)); if (!(n > 0)) return toast("Type a price first", true);
     if (x.m && n > x.m) return toast("₹" + n + " is above the MRP ₹" + x.m, true);
-    var pf = profitAt(x, n), a = acct();
+    var pf = profitAt(x, n, ba), a = ba || acct(), src = box.closest("[data-pe-src]");
     var go = function () {
       var db = typeof fbDbSpapi !== "undefined" ? fbDbSpapi : null; if (!db) return toast("Not connected — reload the page", true);
-      db.collection("spapiPriceUpdates").doc(a + "_" + x.sku.replace(/\//g, "%2F")).set({ account: a, sku: x.sku, asin: asin, oldPrice: x.p, newPrice: n, status: "pending", source: "competitor-pricing", requestedAt: firebase.firestore.FieldValue.serverTimestamp() })
+      db.collection("spapiPriceUpdates").doc(a + "_" + x.sku.replace(/\//g, "%2F")).set({ account: a, sku: x.sku, asin: asin, oldPrice: x.p, newPrice: n, status: "pending", source: src ? src.getAttribute("data-pe-src") : "competitor-pricing", requestedAt: firebase.firestore.FieldValue.serverTimestamp() })
         .then(function () { queued[x.sku] = { p: n, pf: pf }; delete typed[asin]; redraw(box); toast("✓ ₹" + x.p + " → ₹" + n + " queued" + (pf != null ? " · profit " + money(pf) + " per order" : "") + " — Amazon updates at the next sync (~15 min)"); })
         .catch(function (e) { toast("⚠ Not queued: " + (e.message || e), true); });
     };
-    var msg = "₹" + x.p + " → ₹" + n + (pf != null ? "\nProfit per order: " + money(profitAt(x, x.p)) + " → " + money(pf) : "\nNo cost mapped — profit unknown") +
+    var msg = (ba && ba !== acct() ? "Account: " + ba + "\n" : "") + "₹" + x.p + " → ₹" + n + (pf != null ? "\nProfit per order: " + money(profitAt(x, x.p, ba)) + " → " + money(pf) : "\nNo cost mapped — profit unknown") +
       (pf != null && pf < 0 ? "\n\n⚠ This price LOSES money on every order." : pf != null && x.f && n < x.f ? "\n\n⚠ Below the safe price ₹" + x.f + " (under ₹15 profit)." : "") + "\n\nAmazon is updated at the next sync.";
     if (typeof askPremiumConfirm !== "function") return go();
     askPremiumConfirm({ kicker: "Change price on Amazon", title: esc(x.sku), message: msg, confirmLabel: "Set ₹" + n }).then(function (ok) { ok && go(); });

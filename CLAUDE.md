@@ -1033,6 +1033,12 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   Page: views (incl. "You don't sell, LOTS has stock"), sort, all sellers per product,
   Excel (ASINs + All sellers), copy, "Send to Add ASIN". Firebase: a run ~30 reads + ~60-150 writes (SP-API project), pricing chunks cached between runs; page 1 read
   per open, 1 + parts per list, 1 per 8 s while a run is watched.
+- **Seller ASINs = working mode** (owner 26 Dec 2026, "we are selling at this price, need to drop price to get Buy Box, or not selling from us"): #sxBox 98vw x 97vh;
+  last column "What to do" (`plan()` / `doHtml()` in seller-asins.js): held / drop (Buy Box winner's total - Rs 1 - our shipping) / low (no winner, cheapest
+  other seller) / speed (we are cheaper, lost on delivery) / cheapest / nolive / nosell ("List it in Add ASIN"). Our offer = our Buy Box holder, else our
+  cheapest offer, on ITS account: price-edit.js `aikmPriceBox(asin, acc)` / `aikmPriceLoad(acc)` / `aikmPriceInfo` work on any account (box attribute
+  data-pe-acct; queue source from the nearest [data-pe-src] = `seller-asins`). Gold "Get Buy Box · Rs X · profit/LOSS" fills the box; Set = confirm -> spapiPriceUpdates.
+  New chips Drop price / You have the Buy Box / You are cheaper / Listed not live; Excel adds What to do + price. Firebase: 1 main read per account selling in the list (5 min cache).
 - **Auto-hide side menu** (owner 23 Dec 2026, "make side menu hidden when not in use"): function `autoHide()` (same code in `premium-theme.js` for the
   console New view and in `side-menu.js` for the Amazon page). Desktop (> 900 px): the menu slides out, the page uses the full width; it slides in when
   the mouse touches the left screen edge (#aikmEdge, 10 px) or the small navy tab on the left edge (#aikmMenuBtn) is clicked, hides 0.4 s after the mouse
