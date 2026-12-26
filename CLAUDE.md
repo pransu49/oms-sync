@@ -614,6 +614,9 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   (after texts()): header = row 1 title + All/ProShip/Lorrigo + "Updated N min ago", row 2 toolbar Refresh statuses · Send tracking to OMS ·
   Confirm on Amazon · Rejected (right); push / Amazon status texts hidden -> button tooltips; 0-cards dimmed (.nd-zero); date panel in plain words
   ("Did the courier pick up everything we booked?", Picked up / Waiting for pickup / Given to courier). Text + CSS only, 0 Firebase. Checked live. The bar's display:flex applies ONLY when the console has not hidden it (inline display:none) - a plain !important showed it on every tab.
+- **Compact Self-Ship** (owner 26 Dec 2026, "remove Amazon Self-Ship title + blank space, more compact"): block "COMPACT SELF-SHIP" in proship-tab.js
+  (style #ssCompactCss, kept last in head): sub-bar title hidden, its 4 buttons one slim right-aligned row (only when the bar is not hidden), tighter card /
+  KPI (~57 px) / table rows, address on one line (full text as tooltip). Design only, 0 Firebase.
 - **Delayed shipments** (owner 6 Dec 2026, "late / not delivered after 15, 21, 30 days - raise with courier"): `console/ship-aging.js`, loader block
   `aikmShipAgingJs` at the end of `console/proship-tab.js` (keep it). Button "Delayed shipments · N 15d+" in Shipment Tracking's date-wise panel header ->
   pop-up: age chips 7/15/21/30/45 (+ typed, localStorage `aikm_aging_min`), type chips (not picked up / in transit / out for delivery-NDR / RTO not back /

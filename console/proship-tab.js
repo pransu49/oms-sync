@@ -1533,6 +1533,43 @@
   }
   texts(); setInterval(texts, 2000);
 
+  /* ---------- COMPACT SELF-SHIP (owner 26 Dec 2026, "remove Amazon Self-Ship title + blank space, more compact and clean") ----------
+     CSS only: title hidden, top buttons in one slim right-aligned row, tighter card / KPI / table rows, address on one line (full text on hover). 0 Firebase. */
+  (function () {
+    var P = "html#aikm body #tab-selfship #aikmShipHub ";
+    function css() {
+      var st = document.getElementById("ssCompactCss");
+      if (!st) { st = document.createElement("style"); st.id = "ssCompactCss"; }
+      st.textContent =
+        "html#aikm body #subtab-selfship.subtabbar .subtab-label{display:none!important}" +
+        "html#aikm body #subtab-selfship.subtabbar:not([style*=\"display: none\"]):not([style*=\"display:none\"]){display:flex!important;justify-content:flex-end!important;padding:0!important;margin:0 0 -2px!important;min-height:0!important;gap:8px!important;border:0!important;background:transparent!important;box-shadow:none!important}" +
+        "html#aikm body #subtab-selfship.subtabbar > .sn-btn{height:32px!important;padding:0 12px!important;font-size:12.5px!important;margin:0!important}" +
+        "html#aikm body #tab-selfship{padding-top:6px!important}" +
+        P + ".nb-card{padding:8px 16px 14px!important}" +
+        P + "#hubJobBar{margin-top:8px!important;padding:5px 12px!important}" +
+        P + "#hubJobBar button{height:28px!important;padding:0 10px!important}" +
+        P + ".hub-chiprow{margin-top:8px!important}" +
+        P + "#psKpis.nb-kpis{margin:10px 0 8px!important;gap:8px!important}" +
+        P + "#psKpis .nb-kpi{padding:8px 14px!important;min-height:0!important}" +
+        P + "#psKpis .nb-kpi .nb-kpi-n{font-size:20px!important;line-height:1.15!important}" +
+        P + "#psKpis .nb-kpi .nb-kpi-l{font-size:11.5px!important;margin-top:2px!important}" +
+        P + "#psResult table tbody td{padding:6px 10px!important;line-height:1.3!important}" +
+        P + "#psResult table thead th{padding:7px 10px!important}" +
+        P + "#psResult .ps-addr{margin:1px 0!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;max-width:360px}" +
+        P + "#psResult tbody td button{height:26px!important;padding:0 9px!important;font-size:12px!important}" +
+        P + "#psResult tbody td input.nb-w{height:26px!important}" +
+        P + "#psResult .nb-actions{padding:6px 0 0!important}" +
+        P + "#psStatus{margin-top:8px!important;padding:8px 12px!important}";
+      if (document.head.lastElementChild !== st) document.head.appendChild(st);   // stay last so it wins
+    }
+    function tips() {
+      var a = document.querySelectorAll("#aikmShipHub .ps-addr:not([title])");
+      for (var i = 0; i < a.length; i++) a[i].title = a[i].innerText;
+    }
+    css(); var n = 0;
+    setInterval(function () { if (n++ < 20) css(); tips(); }, 1500);
+  })();
+
   /* ---------- SIMPLE TRACKING SCREEN (owner 23 Dec 2026, "make it simple and aligned for a non-technical person") ----------
      Header in 2 clean rows: [Title · All / ProShip / Lorrigo · updated time] then ONE toolbar [Refresh statuses · Send tracking to OMS ·
      Confirm on Amazon · Rejected]. The long status texts move into the buttons' tooltips. Cards showing 0 are dimmed so the real numbers
