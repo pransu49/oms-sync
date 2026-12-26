@@ -172,7 +172,15 @@
     askPremiumConfirm({ kicker: "Change price on Amazon", title: esc(x.sku), message: msg, confirmLabel: "Set ₹" + n }).then(function (ok) { ok && go(); });
   }
   document.addEventListener("input", function (e) { var inp = e.target.closest && e.target.closest("[data-pe-in]"); if (!inp) return;
-    var box = inp.closest(".pe-box"); typed[box.getAttribute("data-pe")] = inp.value; redraw(box); }, true);
+    var box = inp.closest(".pe-box"); typed[box.getAttribute("data-pe")] = inp.value; soft(box, inp); }, true);
+  /* TYPING FIX (owner 26 Dec 2026, "type 65, it types 56"): redraw() replaced the whole box on every key, and a number box cannot put the
+     cursor back at the end, so the next digit went in FRONT. While typing, the input itself is now kept; only the button, profit and warnings change. */
+  function soft(box, inp) { var asin = box.getAttribute("data-pe"), ba = boxAcct(box), c = cache[ba || acct()], x = c && c.by[asin]; if (!x) return;
+    var t = document.createElement("div"); t.innerHTML = boxHtml(asin, x, ba); var nb = t.firstChild; if (!nb || !nb.querySelector) return;
+    var ni = nb.querySelector("[data-pe-in]"); if (ni) inp.className = ni.className;
+    var ob = box.querySelector("[data-pe-set]"), nbt = nb.querySelector("[data-pe-set]"); if (ob && nbt) ob.className = nbt.className;
+    var row = box.querySelector(".pe-row"); [].slice.call(box.children).forEach(function (ch) { if (ch !== row) ch.remove(); });
+    [].slice.call(nb.children).forEach(function (ch) { if (!ch.classList.contains("pe-row")) box.appendChild(ch); }); }
   document.addEventListener("keydown", function (e) { var inp = e.target.closest && e.target.closest("[data-pe-in]"); if (!inp || e.key !== "Enter") return;
     e.preventDefault(); e.stopPropagation(); setPrice(inp.closest(".pe-box")); }, true);
   document.addEventListener("click", function (e) {
