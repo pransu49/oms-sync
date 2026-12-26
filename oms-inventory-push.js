@@ -323,11 +323,16 @@ async function main() {
   // shows them out of stock on Amazon. 1 main read per run.
   let DISC = {};
   try { const dd = await dbMain.collection('aikm_admin').doc('omsDiscontinued').get(); DISC = (dd.exists && dd.data().s) || {}; } catch (e) { console.warn('Discontinued list not read:', e.message || e); }
+  // Owner 26 Dec 2026: ASINs marked "Vendor has stock" in the tool (main aikm_admin/vendorStock) - another vendor supplies them, so this
+  // robot never resets their OMS stock from LOTS. Staff set it in OMS Guru by hand.
+  let VS = {}, vendorKept = 0;
+  try { const vd = await dbMain.collection('aikm_admin').doc('vendorStock').get(); VS = (vd.exists && vd.data().s) || {}; } catch (e) { console.warn('Vendor stock list not read:', e.message || e); }
   const discPush = [], discRows = [];
   const rows = [], unlinked = [], mappedElse = []; let notLinked = 0, conflicts = 0;
   const robotSkus = new Set();   // Amazon SKUs whose stock THIS robot sets in OMS Guru (fix 15 Nov 2026)
   for (const g of Object.values(bySku)) {
     if (!(g.sku in omsQty)) continue;                               // not a stock product in this warehouse
+    if (g.list.some((l) => l.asin && VS[l.asin])) { vendorKept++; continue; }   // "Vendor has stock" - stock is set by hand
     const seen = new Map();
     for (const l of g.list) { const k = l.asin || l.title; if (seen.has(k)) continue; const u = lotsUnitsFor(l.asin, l.title, L, blocked[g.sku] || 0); if (u) seen.set(k, { ...u, asin: l.asin }); }
     if (!seen.size) {
@@ -368,7 +373,7 @@ async function main() {
   // Amazon robot's restock step can look after all the others.
   if (!DRY) await db.collection('spapiSnapshots').doc('omsManagedSkus').set({ robotSkus: [...robotSkus].join('\n'), robotCount: robotSkus.size, robotAt: runAt }, { merge: true })
     .catch((e) => console.warn('Robot SKU list not saved:', e.message || e));
-  console.log(`Amazon SKUs whose stock this robot manages: ${robotSkus.size}.`);
+  console.log(`Amazon SKUs whose stock this robot manages: ${robotSkus.size}. Left alone ("Vendor has stock"): ${vendorKept} product(s).`);
   const push = rows.filter((r) => r.change !== 'same');
   const linkedInStock = rows.filter((r) => r.omsQty - r.blocked > 0).length, goingZero = push.filter((r) => r.change === 'zero').length;
   const stats = { linked: rows.length, push: push.length, zero: goingZero, up: push.filter((r) => r.change === 'up').length, down: push.filter((r) => r.change === 'down').length,

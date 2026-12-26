@@ -3491,6 +3491,18 @@ async function setAmazonQuantity(sellerId, sku, qty) {
 const INV_ACCOUNTS = ['praso', 'sastastore', 'vishal', 'munda', 'aikm'];   // aikm = 5th account (owner 19 Nov 2026)
 const INV_CAP = 500, INV_MAX_PUSH = 300;
 let CENTRAL_LIVE = false;
+/* VENDOR STOCK (owner 26 Dec 2026, "some products are OOS in LOTS but other vendors can supply them - when we update stock from OMS the robot
+   marks them OOS again"): main aikm_admin/vendorStock {s:{ASIN:{at,by,n}}} = products marked "Vendor has stock" in the tool (console/vendor-stock.js).
+   The out-of-stock rule, Central inventory and the OMS stock robot (oms-inventory-push.js) never change their stock - staff set it by hand
+   (OMS Guru or Manual stock). 1 main read per run. */
+let VENDOR_STOCK = null;
+async function loadVendorStock() {
+  if (VENDOR_STOCK) return VENDOR_STOCK;
+  try { const d = await dbMain.collection('aikm_admin').doc('vendorStock').get(); VENDOR_STOCK = (d.exists && d.data().s) || {}; }
+  catch (e) { console.warn('Vendor stock list not read:', e.message || e); VENDOR_STOCK = {}; }
+  console.log(`Vendor stock list: ${Object.keys(VENDOR_STOCK).length} ASIN(s) kept out of the LOTS stock rules.`);
+  return VENDOR_STOCK;
+}
 async function runCentralInventory(sellerId) {
   if (!inventoryFresh) { console.log('Central inventory skipped: listings report not read this run.'); return; }
   const cd = await loadCostData(), lots = cd.lots || {}, amap = cd.map || {};
@@ -3557,7 +3569,8 @@ async function runCentralInventory(sellerId) {
   CENTRAL_LIVE = live && !broken;
   if (live && broken) console.warn(`Central inventory: ${toZero} of ${inStock} in-stock listings would go to 0 - stock data looks broken, NOTHING pushed.`);
   if (CENTRAL_LIVE && sellerId) {
-    const todo = rows.filter((r) => r[3] != null && r[5] === 'diff' && !isHeld(r[0]))
+    const VS = await loadVendorStock();
+    const todo = rows.filter((r) => r[3] != null && r[5] === 'diff' && !isHeld(r[0]) && !(r[1] && VS[r[1]]))
       .sort((a, b) => ((a[3] === 0 ? 0 : 1) - (b[3] === 0 ? 0 : 1)) || ((b[4] - b[3]) - (a[4] - a[3]))).slice(0, INV_MAX_PUSH);
     for (const r of todo) {
       const docId = `${ACCOUNT_LABEL}_${sidSafe(r[0])}`;
@@ -3625,8 +3638,8 @@ async function runStockGuard(sellerId) {
   const lotsCount = Object.keys(L.lotsByCode).length;
   if (lotsCount < 500) { console.warn(`Out-of-stock rule STOPPED: LOTS catalogue has only ${lotsCount} products - looks incomplete.`); return; }
 
-  const toZero = [];
-  let linkedInStock = 0;
+  const toZero = [], VS = await loadVendorStock();
+  let linkedInStock = 0, vendorKept = 0;
   for (const item of Object.values(SNAP.inventory)) {
     if (!item || !item.sku || item.account !== ACCOUNT_LABEL || !reportSkus.has(item.sku)) continue; // live listings only
     if ((item.fulfillmentChannel || 'DEFAULT') !== 'DEFAULT') continue;                            // FBA - Amazon controls stock
@@ -3636,6 +3649,7 @@ async function runStockGuard(sellerId) {
     SNAP.inventory[docId].lotsQty = isNaN(lotsQty) ? null : lotsQty;
     SNAP.inventory[docId].stockGuard = null;
     if (isNaN(lotsQty) || amzQty <= 0 || isHeld(item.sku)) continue;
+    if (item.asin && VS[item.asin]) { if (lotsQty < OOS_LOTS_BELOW) vendorKept++; continue; }   // another vendor supplies it
     linkedInStock++;
     if (lotsQty < OOS_LOTS_BELOW) toZero.push({ item, lotsQty, amzQty });
   }
@@ -3644,6 +3658,7 @@ async function runStockGuard(sellerId) {
     await guardRef.set({ items: {}, blocked: { at: Date.now(), wouldZero: toZero.length, of: linkedInStock }, rule: 'lots_zero', updatedAt: Date.now() });
     return;
   }
+  if (vendorKept) console.log(`Out-of-stock rule: ${vendorKept} listing(s) low in LOTS kept in stock - marked "Vendor has stock".`);
   if (toZero.length > 100) console.log(`Out-of-stock rule: ${toZero.length} to mark - doing 100 now, the rest next run.`);
   toZero.splice(100);
   let zeroed = 0, failed = 0;
@@ -3677,7 +3692,7 @@ async function runStockGuard(sellerId) {
     if (!om || om.size < 1000) console.log('Restock skipped: OMS Guru SKU list missing or old.');
     else {
       if (managed === om) console.log('Restock: robot SKU list missing - only SKUs OMS Guru does not map are restocked.');
-      const back = Object.values(SNAP.inventory).filter((it) => it && it.account === ACCOUNT_LABEL && it.sku && reportSkus.has(it.sku) && !managed.has(it.sku) && !isHeld(it.sku)
+      const back = Object.values(SNAP.inventory).filter((it) => it && it.account === ACCOUNT_LABEL && it.sku && reportSkus.has(it.sku) && !managed.has(it.sku) && !isHeld(it.sku) && !(it.asin && VS[it.asin])
         && (it.fulfillmentChannel || 'DEFAULT') === 'DEFAULT' && (parseInt(it.quantity, 10) || 0) <= 0
         // robot-set 0 (any age), or any 0 on a listing OMS Guru maps but the stock robot does not manage
         && ((it.lastStockPush && it.lastStockPush.qty === 0 && /marked out of stock|No stock in LOTS/.test(it.lastStockPush.reason || '')) || (managed !== om && om.has(it.sku))));
@@ -3707,7 +3722,7 @@ async function runStockGuard(sellerId) {
   if (LOTS62_STOCK) {
     try {
       const done = new Set();
-      const back = Object.values(SNAP.inventory).filter((it) => it && it.account === ACCOUNT_LABEL && it.sku && it.asin && reportSkus.has(it.sku) && !isHeld(it.sku)
+      const back = Object.values(SNAP.inventory).filter((it) => it && it.account === ACCOUNT_LABEL && it.sku && it.asin && reportSkus.has(it.sku) && !isHeld(it.sku) && !VS[it.asin]
         && (it.fulfillmentChannel || 'DEFAULT') === 'DEFAULT' && (parseInt(it.quantity, 10) || 0) <= 0
         && !(it.lastStockPush && it.lastStockPush.status === 'applied' && it.lastStockPush.qty > 0 && Date.now() - (it.lastStockPush.at || 0) < 6 * 3600e3));
       for (const it of back) {

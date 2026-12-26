@@ -1039,6 +1039,12 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   cheapest offer, on ITS account: price-edit.js `aikmPriceBox(asin, acc)` / `aikmPriceLoad(acc)` / `aikmPriceInfo` work on any account (box attribute
   data-pe-acct; queue source from the nearest [data-pe-src] = `seller-asins`). Gold "Get Buy Box · Rs X · profit/LOSS" fills the box; Set = confirm -> spapiPriceUpdates.
   New chips Drop price / You have the Buy Box / You are cheaper / Listed not live; Excel adds What to do + price. Firebase: 1 main read per account selling in the list (5 min cache).
+- **Vendor has stock** (owner 26 Dec 2026, "some products are OOS in LOTS but other vendors can supply them - when we update stock from OMS the robot
+  marks them OOS again"): `console/vendor-stock.js` (loader block `aikmVendorStockJs` at the end of `amazon-name-search.js` - keep it) adds "+ Vendor has stock"
+  under the stock of every self-ship Inventory row and every OMS inventory row; marked = green pill (× removes). Main `aikm_admin/vendorStock` {s:{ASIN:{at,by,n}}}.
+  Robots NEVER change a marked ASIN's stock: spapi-sync.js `loadVendorStock()` -> runStockGuard (OOS rule + both restocks) and runCentralInventory push skip it;
+  oms-inventory-push.js skips the whole master SKU when any of its ASINs is marked (no RESET from LOTS). Staff set its stock by hand (OMS Guru / Manual stock)
+  and set 0 themselves when the vendor runs out. Firebase: +1 main read per sync run (~500/day) + 1 per OMS robot run; page 1 read per open, 1 write per change.
 - **Keyboard moves in every table** (owner 26 Dec 2026, "up and down key - everywhere in tool"): `console/keyboard-nav.js`, loader blocks `aikmKeyNavJs` at the END of
   `amazon-name-search.js`, `refund-tab.js` and `aikm-balance.js` (keep them). Up / Down = gold highlight row by row in the table on screen (the top-most pop-up's table
   wins: elementFromPoint test; one-cell rows like detail / "Show more" skipped; nested tables inside a row ignored); inside a typing box in a row = same box in
