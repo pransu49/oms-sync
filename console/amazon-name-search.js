@@ -3340,7 +3340,7 @@
       if (t.classList.contains("ap-gone")) return;
       var cnt = t.querySelector(":scope > .ap-count"); if (!cnt) { t.classList.remove("ap-onlycnt"); return; }
       var other = false;
-      [].forEach.call(t.children, function (c) { if (c === cnt || c.classList.contains("ap-search")) return; if (useful(c)) other = true; });
+      [].forEach.call(t.children, function (c) { if (c === cnt) return; if (c.classList.contains("ap-search")) { if (t.closest("#spapiRpanel-orders,#spapiRpanel-inventory")) other = true; return; } if (useful(c)) other = true; });   /* Orders + Inventory keep their own search box (owner 26 Dec 2026) */
       var was = t.classList.contains("ap-onlycnt");
       if (other) { if (was) t.classList.remove("ap-onlycnt"); var s0 = t.previousElementSibling; if (s0 && s0.classList.contains("ap-slimcnt")) s0.remove(); return; }
       if (!was) t.classList.add("ap-onlycnt");
@@ -3434,4 +3434,46 @@
   }
   setInterval(tick, 800); tick();
   setTimeout(function () { document.head.appendChild(st); }, 20000); /* stay after the ultra skin's late re-append */
+} catch (e) {} })();
+
+
+/* ===== Orders: Order date FIRST + search box in Orders and Inventory (owner 26 Dec 2026, "add order date in first column, and search
+   button in order, inventory"). (1) After every Orders redraw the "Order date" cell of the header and of each row is moved to the front
+   (rows marked data-dm so a cell is moved only once; rows with another cell count - detail rows - are left alone). Sorting / filters keep
+   working (the header cell keeps its data-cm-k). (2) Orders + Inventory show their own search box again in their toolbar (the top search
+   still types into it too). Design only, 0 Firebase. Keep this block. ===== */
+(function () { try {
+  if (window.__aikmOrdDate) return; window.__aikmOrdDate = 1;
+  var ICON = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23C9A24B' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E\")";
+  var st = document.createElement("style"); st.id = "aikmOrdSearchCss";
+  st.textContent =
+    "html body #spapiRpanel-orders .ap-tools.ap-tools .ap-search,html body #spapiRpanel-inventory .ap-tools.ap-tools .ap-search{display:flex!important;align-items:center;flex:0 1 380px;min-width:220px;height:38px;" +
+      "box-sizing:border-box;padding:0 12px 0 38px;margin:0 12px 0 0;background:#fff " + ICON + " no-repeat 13px center;border:1.5px solid #E2DBCB;border-radius:10px}" +
+    "html body #spapiRpanel-orders .ap-tools .ap-search:focus-within,html body #spapiRpanel-inventory .ap-tools .ap-search:focus-within{border-color:#C9A24B;box-shadow:0 0 0 3px rgba(201,162,75,.15)}" +
+    "html body #spapiRpanel-orders .ap-tools .ap-search>i,html body #spapiRpanel-inventory .ap-tools .ap-search>i{display:none!important}" +
+    "html body #spapiRpanel-orders .ap-tools .ap-search input,html body #spapiRpanel-inventory .ap-tools .ap-search input{all:unset;flex:1;min-width:0;height:100%;font:500 13.5px Inter,sans-serif;color:#0F1E35}" +
+    "html body #spapiRpanel-orders .ap-tools.ap-tools{display:flex!important;align-items:center}" +
+    "#spapiOrdersTable td.od-first,#spapiOrdersTable th.od-first{white-space:nowrap}";
+  document.head.appendChild(st);
+
+  function move() {
+    var tb = document.getElementById("spapiOrdersTable"); if (!tb) return;
+    var hr = tb.tHead && tb.tHead.rows[0]; if (!hr) return;
+    if (!hr.dataset.dm) {
+      var cells = [].slice.call(hr.cells), idx = -1;
+      cells.forEach(function (c, i) { if (c.getAttribute("data-cm-k") === "date") idx = i; });
+      if (idx <= 0) return;
+      tb.dataset.dmi = idx; tb.dataset.dmn = cells.length;
+      hr.insertBefore(cells[idx], cells[0]); cells[idx].classList.add("od-first"); hr.dataset.dm = "1";
+    }
+    var di = +tb.dataset.dmi, dn = +tb.dataset.dmn; if (!(di > 0)) return;
+    [].forEach.call(tb.tBodies, function (b) { [].forEach.call(b.rows, function (r) {
+      if (r.dataset.dm || r.cells.length !== dn) return;
+      var c = r.cells[di]; r.insertBefore(c, r.cells[0]); c.classList.add("od-first"); r.dataset.dm = "1"; }); });
+  }
+  var q = 0; function soon() { if (q) return; q = requestAnimationFrame(function () { q = 0; move(); }); }
+  var mo = null, seen = null;
+  function hook() { var tb = document.getElementById("spapiOrdersTable"); if (!tb) return;
+    if (tb !== seen) { if (mo) mo.disconnect(); seen = tb; mo = new MutationObserver(soon); mo.observe(tb, { childList: true, subtree: true }); } soon(); }
+  setInterval(hook, 1500); hook();
 } catch (e) {} })();

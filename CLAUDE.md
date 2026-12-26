@@ -1237,3 +1237,9 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   30% breaker, not when another of our accounts sells it) as not selling. Guards kept: getListingsRestrictions (brand/category approval -> 'blocked'), 2 relists
   per ASIN per week (then "check Seller Central"). Env RELIST_NOBUY=off = old behaviour. Page: Buy Box column shows "Not selling · in stock" / "Out of stock"
   (no more "Amazon blocked · no seller") and they COUNT in the Not selling KPI again; Add product chips / dashboard Sales stopped say "No live offer".
+- **Orders: Order date first + own search in Orders / Inventory** (owner 26 Dec 2026, "add order date in first column, and search button in order,
+  inventory"): block "Orders: Order date FIRST + search box" at the end of `amazon-name-search.js` (keep it). A MutationObserver on #spapiOrdersTable
+  moves the header cell th[data-cm-k=date] and the same cell of every row (same cell count, marked data-dm) to the FRONT after each redraw - it runs AFTER
+  order-fees.js inserted its fee cells (that code finds cells by ORDER_COLS index, so never reorder ORDER_COLS itself). Orders + Inventory toolbars show
+  their own .ap-search again (style #aikmOrdSearchCss; the Empty-toolbar block treats that search as a real control so the row is no longer hidden).
+  Top search still types into it. 0 Firebase.
