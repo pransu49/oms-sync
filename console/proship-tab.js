@@ -1597,6 +1597,7 @@
         P + "#aikmShipHub .hub-tools{flex-wrap:nowrap!important;gap:6px!important}" + P + ".hub-tools>#subtab-selfship.subtabbar{flex-wrap:nowrap!important}" +
         P + "#aikmShipHub .hub-tabs button{padding:7px 10px!important}" + P + "#aikmShipHub .hub-tools select#psVia{width:150px!important}" + P + "#aikmShipHub .hub-bar{column-gap:8px!important}" +
         P + "#aikmShipHub .hub-bar{flex-wrap:wrap!important;row-gap:6px}" +
+        P + "#aikmShipHub .hub-tools :is(#psConn,#lgConn){display:none!important}" +   /* owner 26 Dec 2026: ProShip + Lorrigo pills removed from the top row (no space) */
         P + ".ss-row2 #subtab-selfship :is(button,.sn-btn,.pe-btn){height:34px!important;min-height:34px!important;padding:0 12px!important;font-size:12.5px!important;margin:0!important;white-space:nowrap}" +
         P + "#aikmShipHub .table-scroll{max-height:var(--ssH,70vh)!important}" +
         P + "#aikmShipHub .nb-actions{display:flex;align-items:center;gap:10px;padding:8px 250px 8px 0!important;background:var(--x-surface,#fff)!important;border-top:1px solid var(--x-line)!important}" +
