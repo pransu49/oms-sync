@@ -3533,3 +3533,54 @@
   setInterval(tick, 700); tick();
 } catch (e) {} })();
 
+
+/* ===== VENDOR LIST: search + A-Z + premium look (owner 27 Dec 2026, mapping window "Not in LOTS? Bought from" chips:
+   "deploy vendor name search, align them in alphabets ascending, make this screen premium"). Wraps the page's renderVendorList():
+   spVendors sorted A-Z ignoring "M/S", dots and capitals; a search box #mmvQ above #mmvList hides chips that don't match (Enter = pick the
+   first one shown, Esc = clear); chips become an even 2-column list with the bill count on the right. Design only, 0 Firebase. Keep it. ===== */
+(function () { try {
+  var Q = "";
+  function key(v) { return String(v || "").replace(/^\s*m\s*\/\s*s\.?\s*/i, "").replace(/[^a-z0-9 ]/gi, " ").replace(/\s+/g, " ").trim().toLowerCase(); }
+  function sortV() { try { if (Array.isArray(spVendors)) spVendors = spVendors.slice().sort(function (a, b) { return key(a).localeCompare(key(b)); }); } catch (e) {} }
+  function filt() {
+    var box = document.getElementById("mmvList"); if (!box) return;
+    var q = key(Q), n = 0, tot = 0;
+    box.querySelectorAll("[data-v]").forEach(function (c) { tot++; var ok = !q || key(c.getAttribute("data-v")).indexOf(q) >= 0; c.style.display = ok ? "" : "none"; if (ok) n++; });
+    var ct = document.getElementById("mmvCnt"); if (ct) ct.textContent = q ? n + " of " + tot : tot + " vendors";
+    var em = document.getElementById("mmvNone"); if (em) em.style.display = q && !n ? "" : "none";
+  }
+  function ensure() {
+    var box = document.getElementById("mmvList"); if (!box || document.getElementById("mmvQ")) return;
+    box.insertAdjacentHTML("beforebegin", '<div class="mmv-sr"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>' +
+      '<input id="mmvQ" type="text" autocomplete="off" placeholder="Search vendor name…"><span id="mmvCnt"></span></div><div id="mmvNone" class="mmv-none" style="display:none">No vendor with that name</div>');
+    var i = document.getElementById("mmvQ"); i.value = Q;
+    i.addEventListener("input", function () { Q = i.value; filt(); });
+    i.addEventListener("keydown", function (e) {
+      e.stopPropagation();
+      if (e.key === "Escape") { if (i.value) { e.preventDefault(); i.value = Q = ""; filt(); } return; }
+      if (e.key === "Enter") { e.preventDefault(); var f = [].find.call(box.querySelectorAll("[data-v]"), function (c) { return c.style.display !== "none"; }); if (f) { f.click(); i.value = Q = ""; } }
+    }, true);
+  }
+  var css = document.createElement("style"); css.id = "aikmVendorListCss";
+  css.textContent =
+    ".mmv-sr{position:relative;display:flex;align-items:center;margin:8px 0 10px}.mmv-sr svg{position:absolute;left:11px;color:#9A8B62;pointer-events:none}" +
+    "#mmvQ{width:100%;height:38px;box-sizing:border-box;padding:0 92px 0 34px;border:1px solid #E3D9C2;border-radius:10px;background:#fff;font:500 13px Inter,system-ui,sans-serif;color:#0F1E35;outline:0;transition:border-color .15s,box-shadow .15s}" +
+    "#mmvQ:focus{border-color:#C9A227;box-shadow:0 0 0 3px rgba(201,162,39,.15)}#mmvCnt{position:absolute;right:12px;font:600 11px Inter,sans-serif;color:#8A7A52}" +
+    ".mmv-none{padding:14px;text-align:center;font:500 12px Inter,sans-serif;color:#8B909B;border:1px dashed #E3D9C2;border-radius:10px;margin-bottom:8px}" +
+    "#mmvList{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px!important;max-height:300px;overflow:auto;padding:2px 4px 2px 0}" +
+    "#mmvList .mm-vchip{display:flex!important;align-items:center;justify-content:space-between;gap:8px;width:100%;min-width:0;box-sizing:border-box;margin:0!important;padding:9px 12px!important;border:1px solid #ECE6D8!important;border-radius:10px!important;background:#fff!important;color:#0F1E35!important;font:600 12px/1.25 Inter,system-ui,sans-serif!important;text-align:left;cursor:pointer;transition:border-color .12s,background .12s}" +
+    "#mmvList .mm-vchip:hover{border-color:#C9A227!important;background:#FFFCF3!important}" +
+    "#mmvList .mm-vchip.on{background:#0F1E35!important;border-color:#0F1E35!important;color:#E8C877!important}" +
+    "#mmvList .mm-vchip>*{flex:0 0 auto}#mmvList .mm-vchip{overflow:hidden}" +
+    "#mmvList .mm-vn{margin-left:auto;padding:1px 8px;border-radius:999px;background:#F5EDD6;color:#7A5A12;font:700 10.5px Inter,sans-serif}" +
+    "#mmvList .mm-vchip.on .mm-vn{background:rgba(232,200,119,.18);color:#E8C877}";
+  document.head.appendChild(css);
+  function wrap() {
+    if (typeof window.renderVendorList !== "function" || window.renderVendorList.__vs) return false;
+    var o = window.renderVendorList;
+    var w = function () { sortV(); var r = o.apply(this, arguments); ensure(); filt(); return r; }; w.__vs = 1;
+    window.renderVendorList = w; return true;
+  }
+  var t = 0, iv = setInterval(function () { if (wrap() || ++t > 120) clearInterval(iv); }, 500);
+  setInterval(function () { var b = document.getElementById("mmvList"); if (b && b.offsetParent) { if (!document.getElementById("mmvQ")) { sortV(); try { renderVendorList(); } catch (e) {} } } }, 800);
+} catch (e) { console.warn("vendor list", e); } })();
