@@ -9,7 +9,7 @@
 (function () {
   if (window.__aikmShipAging) return; window.__aikmShipAging = true;
   var DAY = 864e5;
-  var S = { min: 15, type: "all", courier: "", acct: "", band: "", q: "", shown: 200, sel: {} };
+  var S = { stuck: false, min: 15, type: "all", courier: "", acct: "", band: "", q: "", shown: 200, sel: {} };
   try { var sv = parseInt(localStorage.getItem("aikm_aging_min"), 10); if (sv >= 1) S.min = sv; } catch (e) {}
   var BANDS = [["7-14", 7, 14], ["15-20", 15, 20], ["21-29", 21, 29], ["30+", 30, 9999]];
   var TYPES = [["all", "All not delivered"], ["pickup", "Not picked up"], ["transit", "In transit"], ["ndr", "Out for delivery / NDR"], ["rto", "RTO not back"], ["lost", "Lost / damaged"]];
@@ -45,16 +45,17 @@
       var L = lines[nid(k)] || [], o = L[0] || {};
       var prod = L.filter(function (x) { return !/cancel/i.test(x.status || ""); }).map(function (x) { return (x.productName || x.sku || "") + ((parseInt(x.qty, 10) || 1) > 1 ? " ×" + x.qty : ""); }).join(" + ");
       out.push({ id: k, a: String(v.a), c: v.c || "ProShip", ty: ty, st: pretty(v.st), t: v.t, age: Math.floor((now - v.t) / DAY),
-        idle: v.u ? Math.floor((now - v.u) / DAY) : null, acct: v.ac || account(o.channel) || "", prod: prod, city: o.buyerCity || "", pin: o.buyerPincode || "" });
+        idle: v.u ? Math.floor((now - v.u) / DAY) : null, still: Math.floor((now - (v.u || v.t)) / DAY), lg: v.g === "L", acct: v.ac || account(o.channel) || "", prod: prod, city: o.buyerCity || "", pin: o.buyerPincode || "" });
     });
     out.sort(function (a, b) { return b.age - a.age; });
     cache = out; cacheKey = key; return out;
   }
-  function base() { return allRows().filter(function (r) { return r.age >= 7; }); }
+  /* owner 26 Dec 2026 "shipments with no tracking update in 3 days": S.stuck = status unchanged 3+ days (since last change `u`, else since booking) */
+  function base() { return allRows().filter(function (r) { return S.stuck ? r.still >= 3 : r.age >= 7; }); }
   function filtered() {
     var q = S.q.toLowerCase().trim();
     return base().filter(function (r) {
-      if (S.band) { if (bandOf(r.age) !== S.band) return false; } else if (r.age < S.min) return false;
+      if (S.stuck) { if (r.still < 3) return false; } else if (S.band) { if (bandOf(r.age) !== S.band) return false; } else if (r.age < S.min) return false;
       if (S.type !== "all" && r.ty !== S.type) return false;
       if (S.courier && r.c !== S.courier) return false;
       if (S.acct && r.acct !== S.acct) return false;
@@ -73,6 +74,13 @@
       b.addEventListener("click", open);
       var pl = head.querySelector(".pl-all"); if (pl) pl.parentNode.insertBefore(b, pl); else head.appendChild(b);
     }
+    var s3 = document.getElementById("agStuck");
+    if (!s3) { s3 = document.createElement("button"); s3.type = "button"; s3.id = "agStuck"; s3.className = "ag-open ag-stuck";
+      s3.title = "Not delivered and the tracking status has not changed for 3 days or more - call the courier";
+      s3.addEventListener("click", function () { open(true); }); b.parentNode.insertBefore(s3, b); }
+    var ns = allRows().filter(function (r) { return r.still >= 3; }).length;
+    var hs = '<i class="ti ti-clock-pause"></i> No tracking update' + (window.__psIdx ? ' <span class="ag-n">' + ns + ' · 3d+</span>' : "");
+    if (s3.innerHTML !== hs) s3.innerHTML = hs;
     var n = allRows().filter(function (r) { return r.age >= 15; }).length;
     var h = '<i class="ti ti-hourglass-high"></i> Delayed shipments' + (window.__psIdx ? ' <span class="ag-n">' + n + ' · 15d+</span>' : "");
     if (b.innerHTML !== h) b.innerHTML = h;
@@ -82,7 +90,8 @@
 
   /* ---------- pop-up ---------- */
   document.addEventListener("keydown", function (e) { var m = document.getElementById("agModal"); if (e.key === "Escape" && m) m.remove(); });
-  function open() {
+  function open(stuck) {
+    S.stuck = stuck === true;
     if (!window.__psIdx) { alert("Shipments are still loading - try again in a few seconds."); return; }
     var m = document.getElementById("agModal");
     if (!m) {
@@ -93,6 +102,9 @@
       document.body.appendChild(m);
       m.addEventListener("click", function (e) { if (e.target === m || e.target.classList.contains("ag-x")) m.remove(); });
     }
+    var t1 = m.querySelector(".ag-t"), s1 = m.querySelector(".ag-sub");
+    if (t1) t1.textContent = S.stuck ? "No tracking update for 3+ days" : "Delayed shipments \u2014 not delivered yet";
+    if (s1) s1.textContent = S.stuck ? "Not delivered and the courier status has not changed for 3 days or more (ProShip + Lorrigo). Copy the AWBs and raise them with the courier." : "Counted from the day the AWB was booked. Delivered, cancelled and RTO-received parcels are not shown.";
     S.shown = 200; S.sel = {}; draw();
   }
 
@@ -101,7 +113,7 @@
     var m = document.getElementById("agModal"); if (!m) return;
     var body = m.querySelector(".ag-body"), B = base(), list = filtered();
     var couriers = {}, accts = {}; B.forEach(function (r) { couriers[r.c] = 1; if (r.acct) accts[r.acct] = 1; });
-    var tCount = {}; B.forEach(function (r) { if (r.age >= S.min || S.band) tCount[r.ty] = (tCount[r.ty] || 0) + 1; tCount.all = (tCount.all || 0) + (r.age >= S.min || S.band ? 1 : 0); });
+    var tCount = {}; B.forEach(function (r) { var inn = S.stuck || r.age >= S.min || S.band; if (inn) tCount[r.ty] = (tCount[r.ty] || 0) + 1; tCount.all = (tCount.all || 0) + (inn ? 1 : 0); });
 
     /* courier x age matrix (type + account filters apply, age/courier filters don't) */
     var mx = {}, tot = {};
@@ -116,7 +128,7 @@
       (cs.length ? cs.map(function (c) { return "<tr><td><b>" + esc(c) + "</b></td>" + BANDS.map(function (b) { return cell(c, b[0], mx[c][b[0]] || 0); }).join("") + cell(c, "", mx[c].n) + "</tr>"; }).join("") : '<tr><td colspan="6" class="ag-empty">Nothing older than 7 days — all clear.</td></tr>') +
       (cs.length > 1 ? '<tr class="ag-tot"><td>All couriers</td>' + BANDS.map(function (b) { return '<td class="num">' + (tot[b[0]] || "·") + "</td>"; }).join("") + '<td class="num">' + (tot.n || 0) + "</td></tr>" : "") + "</tbody></table>";
 
-    var ageChips = [7, 15, 21, 30, 45].map(function (d) { return chip(!S.band && S.min === d, "min", d, d + "+ days"); }).join("") +
+    var ageChips = chip(S.stuck, "stuck", 1, "No tracking update 3+ days") + [7, 15, 21, 30, 45].map(function (d) { return chip(!S.stuck && !S.band && S.min === d, "min", d, d + "+ days old"); }).join("") +
       '<label class="ag-num">or <input type="number" min="1" max="60" id="agMin" value="' + (S.band ? "" : S.min) + '"> days</label>';
     var typeChips = TYPES.map(function (t) { return chip(S.type === t[0], "type", t[0], t[1] + ' <span>' + (tCount[t[0]] || 0) + "</span>"); }).join("");
     var sel = function (id, cur, all, lab) { return '<select id="' + id + '"><option value="">' + lab + "</option>" + Object.keys(all).sort().map(function (x) { return '<option' + (x === cur ? " selected" : "") + ">" + esc(x) + "</option>"; }).join("") + "</select>"; };
@@ -130,7 +142,7 @@
         '<td class="ag-p">' + (r.prod ? esc(r.prod) : '<span class="ag-s">—</span>') + (r.city ? '<div class="ag-s">' + esc(r.city) + (r.pin ? ", " + esc(r.pin) : "") + "</div>" : "") + "</td>" +
         "<td>" + esc(r.c) + '</td><td><span class="ag-st t-' + r.ty + '">' + esc(r.st) + "</span></td>" +
         "<td>" + fmtD(r.t) + '</td><td class="num"><span class="ag-age ' + cls + '">' + r.age + " d</span></td>" +
-        '<td class="num">' + (r.idle == null ? '<span class="ag-s" title="Tracked from 6 Dec 2026">—</span>' : r.idle + " d") + "</td></tr>";
+        '<td class="num">' + (r.still + " d") + "</td></tr>";
     }).join("");
 
     body.innerHTML =
@@ -145,12 +157,13 @@
       '<div class="ag-tw"><table class="ag-tb"><thead><tr><th><input type="checkbox" id="agAll"></th><th>AWB</th><th>Order · account</th><th>Product · city</th><th>Courier</th><th>Status now</th><th>Booked</th><th>Age</th><th title="Days since the status last changed">No update</th></tr></thead><tbody>' +
       (rows || '<tr><td colspan="9" class="ag-empty">No shipments match.</td></tr>') + "</tbody></table>" +
       (list.length > S.shown ? '<div class="ag-more"><button type="button" class="ag-btn" id="agMore">Show 200 more (' + (list.length - S.shown) + " left)</button></div>" : "") + "</div>" +
-      '<div class="ag-foot">Open parcels are kept 60 days. "No update" is counted from 6 Dec 2026 onwards. Product and city show only for orders still in OMS (~15 days).</div>';
+      '<div class="ag-foot">Open parcels are kept 60 days. "No update" = days since the courier status last changed (since booking if it never changed). Product and city show only for orders still in OMS (~15 days).</div>';
 
-    body.querySelectorAll("[data-min]").forEach(function (b) { b.onclick = function () { S.min = +b.dataset.min; S.band = ""; S.shown = 200; save(); draw(); }; });
+    body.querySelectorAll("[data-stuck]").forEach(function (b) { b.onclick = function () { S.stuck = true; S.band = ""; S.courier = ""; S.shown = 200; draw(); }; });
+    body.querySelectorAll("[data-min]").forEach(function (b) { b.onclick = function () { S.stuck = false; S.min = +b.dataset.min; S.band = ""; S.shown = 200; save(); draw(); }; });
     body.querySelectorAll("[data-type]").forEach(function (b) { b.onclick = function () { S.type = b.dataset.type; S.shown = 200; draw(); }; });
-    body.querySelectorAll("[data-cc]").forEach(function (b) { b.onclick = function () { var c = b.dataset.cc, bd = b.dataset.cb; if (S.courier === c && S.band === bd) { S.courier = ""; S.band = ""; } else { S.courier = c; S.band = bd; if (!bd) S.min = 7; } S.shown = 200; draw(); }; });
-    var mi = body.querySelector("#agMin"); mi.onchange = function () { var v = parseInt(mi.value, 10); if (v >= 1) { S.min = Math.min(v, 60); S.band = ""; save(); draw(); } };
+    body.querySelectorAll("[data-cc]").forEach(function (b) { b.onclick = function () { var c = b.dataset.cc, bd = b.dataset.cb; S.stuck = false; if (S.courier === c && S.band === bd) { S.courier = ""; S.band = ""; } else { S.courier = c; S.band = bd; if (!bd) S.min = 7; } S.shown = 200; draw(); }; });
+    var mi = body.querySelector("#agMin"); mi.onchange = function () { var v = parseInt(mi.value, 10); if (v >= 1) { S.stuck = false; S.min = Math.min(v, 60); S.band = ""; save(); draw(); } };
     body.querySelector("#agCourier").onchange = function () { S.courier = this.value; S.shown = 200; draw(); };
     body.querySelector("#agAcct").onchange = function () { S.acct = this.value; S.shown = 200; draw(); };
     var q = body.querySelector("#agQ"), qt; q.oninput = function () { clearTimeout(qt); qt = setTimeout(function () { S.q = q.value; S.shown = 200; draw(); var n = document.getElementById("agQ"); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 250); };
@@ -197,7 +210,7 @@
     var TN = { pickup: "Not picked up", transit: "Stuck in transit", ndr: "Out for delivery / NDR", rto: "RTO not received", lost: "Lost / damaged - claim" };
     var q = function (v) { v = String(v == null ? "" : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
     var lines = [cols.join(",")].concat(L.map(function (r) {
-      return [r.a, r.id, r.c, r.acct, new Date(r.t).toLocaleDateString("en-GB"), r.age, r.st, r.idle == null ? "" : r.idle, TN[r.ty] || "", r.prod, r.city, r.pin].map(q).join(",");
+      return [r.a, r.id, r.c, r.acct, new Date(r.t).toLocaleDateString("en-GB"), r.age, r.st, r.still, TN[r.ty] || "", r.prod, r.city, r.pin].map(q).join(",");
     }));
     var cs = Object.keys(groupByCourier(L)), name = (label || "Delayed shipments") + " " + (cs.length === 1 ? cs[0] + " " : "") + L.length + " AWBs " + new Date().toISOString().slice(0, 10) + ".csv";
     var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv" })); a.download = name;
@@ -285,7 +298,7 @@
           '<td class="mono">' + esc(r.id) + '<div class="ag-s">' + esc(r.acct) + "</div></td>" +
           '<td class="ag-p">' + (r.prod ? esc(r.prod) : '<span class="ag-s">—</span>') + (r.city ? '<div class="ag-s">' + esc(r.city) + (r.pin ? ", " + esc(r.pin) : "") + "</div>" : "") + "</td>" +
           "<td>" + esc(r.c) + '</td><td><span class="ag-st">' + esc(pretty(r.st)) + "</span></td><td>" + fmtD(r.t) + '</td><td class="num"><span class="ag-age ' + cls + '">' + (r.age === "" ? "—" : r.age + " d") + "</span></td>" +
-          '<td class="num">' + (r.idle == null ? '<span class="ag-s">—</span>' : r.idle + " d") + "</td></tr>";
+          '<td class="num">' + (r.still + " d") + "</td></tr>";
       }).join("") || '<tr><td colspan="8" class="ag-empty">No shipments here.</td></tr>') + "</tbody></table>" +
       (list.length > K.shown ? '<div class="ag-more"><button type="button" class="ag-btn" id="kdMore">Show 200 more (' + (list.length - K.shown) + " left)</button></div>" : "") + "</div>";
     var tog = function (attr, key) { body.querySelectorAll("[data-" + attr + "]").forEach(function (b) { b.onclick = function () { var v = b.getAttribute("data-" + attr); K[key] = K[key] === v ? "" : v; K.shown = 200; kdDraw(); }; }); };
@@ -307,6 +320,7 @@
   /* ---------- look: navy / gold, uses the console's colour variables ---------- */
   var st = document.createElement("style"); st.id = "aikm-ship-aging-css";
   st.textContent =
+    ".ag-open.ag-stuck{color:#93370D !important;background:#FEF0C7 !important;border-color:#FEDF89 !important}" +
     ".ag-open{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;margin-left:8px;padding:6px 12px;border-radius:8px;font:600 12px Inter,Arial,sans-serif;color:#B42318;background:#FEE4E2;border:1px solid #FECDCA;white-space:nowrap}" +
     ".ag-open:hover{background:#B42318;color:#fff}.ag-open .ag-n{padding:1px 7px;border-radius:20px;background:rgba(180,35,24,.12);font-size:11px}.ag-open:hover .ag-n{background:rgba(255,255,255,.2)}" +
     ".ag-wrap{position:fixed;inset:0;z-index:1500;background:rgba(11,18,32,.55);display:flex;align-items:center;justify-content:center;padding:2vh 2vw;font-family:Inter,Arial,sans-serif}" +

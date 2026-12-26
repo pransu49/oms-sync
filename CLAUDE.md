@@ -620,6 +620,9 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   lost), courier x age table (7-14 / 15-20 / 21-29 / 30+, click = list), list (age, "No update N d" from proshipIndex `u`), Copy AWBs, Copy message for
   courier, Download for courier (CSV; ticked rows or the shown list). 0 Firebase (window.__psIdx). proship.js `keepIdx()`: OPEN shipments (+ lost) are
   kept 60 days (KEEP_OPEN_DAYS), done ones 15; sync stamps `u` when a status changes. Mode `backfill` (one-off) put back open AWBs booked 15-60 days ago.
+  NO TRACKING UPDATE 3+ DAYS (owner 26 Dec 2026): amber button "No tracking update · N 3d+" (#agStuck) next to Delayed shipments opens the same pop-up
+  with S.stuck = open parcels whose status has not changed for 3+ days (r.still = days since proshipIndex `u`, else since booking `t`); chip
+  "No tracking update 3+ days" in the age row. First count 26 Dec: 554 (ProShip 354, Lorrigo 200 - all Lorrigo ones "Pickup scheduled"). 0 Firebase.
 - **KPI card lists** (owner 6 Dec 2026, "option to check data under each KPI card"): same file `console/ship-aging.js` adds an eye icon (`.kd-eye`, top-right)
   to every Shipment Tracking card (re-added every 1.2 s, the console redraws the cards). Click = pop-up `#kdModal` with that card's shipments
   (window.__ndRows() flags -> always matches the card number; "Cancelled" card = r.b cancelled): chips by courier / account / booked day, search,
