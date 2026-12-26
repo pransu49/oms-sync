@@ -3299,3 +3299,48 @@
     .then(function (j) { if (done) return; done = true; clearTimeout(t); add(j && j[0] && j[0].sha ? j[0].sha : "main"); })
     .catch(function () { if (!done) { done = true; clearTimeout(t); add("main"); } });
 } catch (e) {} })();
+
+/* ===== Empty toolbar row removed (owner 26 Dec 2026, "remove this blank space" - Orders showed a 60 px row holding only
+   "21,697 orders · 7,945 pending/cancelled hidden" since the search box moved to the top). A .ap-tools row whose ONLY visible item is the
+   count gets class ap-onlycnt (hidden); the count text is shown at the right end of the tab bar (top menu) or as a slim line (side menu).
+   Rows with any button / filter are untouched. Design only, 0 Firebase. Keep this block. ===== */
+(function () { try {
+  if (window.__aikmOnlyCnt) return; window.__aikmOnlyCnt = 1;
+  var st = document.createElement("style");
+  st.textContent = ".ap-main .ap-tools.ap-onlycnt{display:none!important}" +
+    "#apTabCnt{margin-left:auto;align-self:center;padding:0 14px 0 10px;font:500 12px Inter,sans-serif;color:#8B909B;white-space:nowrap}" +
+    ".ap-slimcnt{display:block;padding:6px 16px;font:500 11.5px Inter,sans-serif;color:#8B909B;text-align:right;border-bottom:1px solid var(--line-2,#EEF0F3)}";
+  document.head.appendChild(st);
+  function vis(el) { return !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length); }
+  function tick() {
+    var bar = document.getElementById("spapiRtabbar");
+    var sideMode = !!(bar && document.body.classList.contains("aks-on") && bar.closest(".ap-top"));
+    var shown = "";
+    document.querySelectorAll(".ap-main .ap-tools").forEach(function (t) {
+      if (t.classList.contains("ap-gone")) return;
+      var cnt = t.querySelector(":scope > .ap-count"); if (!cnt) { t.classList.remove("ap-onlycnt"); return; }
+      var other = false;
+      [].forEach.call(t.children, function (c) { if (c === cnt || c.classList.contains("ap-search")) return; if (c.classList.contains("ap-onlycnt-x")) return; if (vis(c)) other = true; });
+      var was = t.classList.contains("ap-onlycnt");
+      if (other) { if (was) t.classList.remove("ap-onlycnt"); var s0 = t.previousElementSibling; if (s0 && s0.classList.contains("ap-slimcnt")) s0.remove(); return; }
+      if (!was) t.classList.add("ap-onlycnt");
+      var panelOn = vis(t.parentNode);
+      var txt = cnt.textContent.trim();
+      var slim = t.previousElementSibling && t.previousElementSibling.classList.contains("ap-slimcnt") ? t.previousElementSibling : null;
+      if (sideMode || !bar) {
+        if (!slim) { slim = document.createElement("div"); slim.className = "ap-slimcnt"; t.parentNode.insertBefore(slim, t); }
+        if (slim.textContent !== txt) slim.textContent = txt;
+      } else {
+        if (slim) slim.remove();
+        if (panelOn && txt) shown = txt;
+      }
+    });
+    var tc = document.getElementById("apTabCnt");
+    if (bar && !sideMode && shown) {
+      if (!tc) { tc = document.createElement("span"); tc.id = "apTabCnt"; }
+      if (tc.parentNode !== bar) bar.appendChild(tc);
+      if (tc.textContent !== shown) tc.textContent = shown;
+    } else if (tc) tc.remove();
+  }
+  setInterval(tick, 800); tick();
+} catch (e) {} })();
