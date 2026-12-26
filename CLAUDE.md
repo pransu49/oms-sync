@@ -1084,6 +1084,16 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
 - **Sidebar footer cleanup** (owner 26 Dec 2026, "Fetch OMS + Backend / Data useful or not?"): `hideOld()` in premium-theme.js hides (both looks)
   "🔄 Fetch OMS Now" (a plain link to GitHub Actions; OMS sync runs every 10 min, Self-Ship has "Fetch orders") and "⚙ Backend / Data" (old
   browser-only backup / restore / Clear all data / Firebase-config screen, #tab-backup). Not deleted: `window.aikmBackend()` opens it. "Synced" pill stays.
+- **Cleanup 26 Dec 2026** (owner: "deep query and cleanup for complete tool, no functionality breakdown"; picked "do safe items directly"):
+  13 finished one-off robots moved (not deleted) to `tools/archived-workflows/` (README there; move the .yml back to `.github/workflows/` to restore):
+  dup-clean / dup-safe / dup-restore (so the 19 Dec cleanup can never be re-run by mistake), dup-bb / dup-diag / dup-impact / dup-live / dup-why,
+  bbhist-diag, profit-diag, label-date-diag, meesho-login-test, telegram-groups. Mentions of those .yml files elsewhere in this file = archived.
+  Read-only `cleanup-scan.yml` (tools/cleanup-scan.js): every collection + doc count of the 3 projects (~1-3k reads). First scan 26 Dec: main spapiRelistLog
+  95,931 docs (grows forever; robot reads only its own id range, page reads by `at`), legacy mirrors NOT written since 12 Nov and read only by the
+  first-run bootstrap (main spapiInventory 1,597 / spapiOrders 2,291 / spapiCompetitivePricing 1,411; SP-API 5,222 / 21,389 / 3,368), spapiHsnUpdates
+  7,565, spapiDeletedListings 8,206, aikm_audit 1,481. Unread: main spapiKpiHistory (26), SP-API spapiMeta (1), spapiSnapshots *_debug / omsInventoryTest* /
+  sellerx_job_test*. NO data was deleted - deletions wait for the owner's yes. Console screens + code files were clean (every file is loaded / run).
+  Dashboard Workspaces links (block at the end of `aikm-balance.js`): Console + Amazon cards now list today's menu (Shipment Tracking, not NimbusPost; no merged tabs).
 - **Console menu groups** (owner 23 Dec 2026, "Metro sitting under Files, should be in Stock"): premium-theme.js GROUPS lists tab ids per group
   (Stock = lotsproducts, metro, omsorders); `placeLate()` + a MutationObserver move tabs that other files add AFTER the grouping into their group.
   New tab -> add its data-tab id to GROUPS.

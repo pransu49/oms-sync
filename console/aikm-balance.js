@@ -252,3 +252,26 @@
     .then(function (j) { if (done) return; done = true; clearTimeout(t); add(j && j[0] && j[0].sha ? j[0].sha : "main"); })
     .catch(function () { if (!done) { done = true; clearTimeout(t); add("main"); } });
 } catch (e) {} })();
+
+/* ===== DASHBOARD WORKSPACE LINKS = TODAY'S MENU (owner 26 Dec 2026 cleanup) =====
+   The Workspaces cards of /pages/aikm (built by page.aikm.liquid) still linked "NimbusPost" and the merged Amazon tabs
+   "Buy Box lost" / "OMS inventory", and missed newer screens. This swaps the link chips of the Console and Amazon cards
+   for the current menu (same ?tab= links the menus use). Links only, 0 Firebase. ===== */
+(function () { try {
+  if (!/\/pages\/aikm\b/.test(location.pathname) || window.__aikmWsLinks) return; window.__aikmWsLinks = 1;
+  var C = [["selfship","Amazon Self-Ship"],["easyship","Easy Ship"],["meesho","Meesho"],["nimbusdash","Shipment Tracking"],["courier","Courier Manifest"],
+    ["orders","Order / AWB Scanner"],["rto","RTO Check"],["lossorders","Loss Orders"],["refund","Bulk Refund"],["complaints","Complaints"],
+    ["lotsproducts","LOTS Products"],["metro","Metro Products"],["omsorders","OMS Orders"],["documents","Documents"],["followups","Follow-ups"]];
+  var A = [["?tab=orders","Orders"],["?tab=inventory","Inventory"],["?tab=pricing","Competitor Pricing"],["?app=inventory","Central inventory"],["?tab=paycl","Payments & Claims"]];
+  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
+  function fix() {
+    var cards = document.querySelectorAll("#tools .tool"); if (!cards.length) return false;
+    [].forEach.call(cards, function (t) {
+      var a = t.querySelector("a.tt"), l = t.querySelector(".lks"), u = a && a.getAttribute("href"); if (!l || !u) return;
+      var list = u === "/pages/console" ? C.map(function (x) { return [u + "?tab=" + x[0], x[1]]; }) : u === "/pages/amazon" ? A.map(function (x) { return [u + x[0], x[1]]; }) : null;
+      if (list) l.innerHTML = list.map(function (x) { return '<a class="lk" href="' + esc(x[0]) + '">' + esc(x[1]) + "</a>"; }).join("");
+    });
+    return true;
+  }
+  var n = 0; (function loop() { if (!fix() && ++n < 40) setTimeout(loop, 500); })();
+} catch (e) {} })();
