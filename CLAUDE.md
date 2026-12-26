@@ -1274,3 +1274,17 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   moves #apTabCnt last). Side menu mode: back in `.ap-act-in`. Orders / Inventory toolbars no longer show their own search (replaces that part of the 26 Dec Orders block). 0 Firebase.
   SIDE MENU FIX (owner 26 Dec 2026): EASY MENU's `flex:0 1 240px` (doubled classes) became the search box HEIGHT in the column side menu (~380 px tall box);
   the same block now forces flex:none / 38 px / full width under `html body.aks-on` with tripled classes.
+- **Simple stock control - PREVIEW, not live** (owner 26-27 Dec 2026, "inventory too hard for employees"; "deploy but don't make it live until my
+  confirmation"): `console/stock-control.js` (loader block `aikmStockCtlJs` after the vendor-stock loader in `amazon-name-search.js` - keep it). One choice per
+  ASIN in every Inventory row: Auto (LOTS decides; Sasta = higher of LOTS-GN / LOTS-62) · Always live (= vendorStock `s`, 50 on all accounts - already live) ·
+  Stop selling (vendorStock `x.<ASIN>`) · Not linked (Map to LOTS button). Chips All / Auto / Always live / Stopped / Not linked / Vendor mapped with counts.
+  SHOWN ONLY after /pages/amazon?stockctl=1 (localStorage `aikm_stockctl`, ?stockctl=0 = off) or when vendorStock.`ctlLive` = true. ROBOT: Stop selling is
+  enforced ONLY when vendorStock.`stopLive` = true (loadVendorStock adds x marks with stop:1 -> keepVendorStockLive sets 0 on every account; OOS rule /
+  restocks / Central / oms-inventory-push leave them alone). To go live (owner's OK): set vendorStock ctlLive = true + stopLive = true. 0 extra robot reads.
+  Mapping count: read-only `map-count.yml` (tools/map-count.js, 8 main reads). First count 26 Dec 2026: 2,978 live self-ship listings - 2,021 LOTS-mapped,
+  363 vendor-mapped, 594 not mapped (122 of them sold in 30 days, 704 units; Munda 324).
+- **Auto map everywhere** (owner 27 Dec 2026, "deploy auto map if it happens anywhere - order scanner, relisting, new listing creation"): mapping is per ASIN,
+  so relisted SKUs keep their mapping. (1) Add ASIN: the page sends `lotsCode` + `lotsPk` for products picked in the LOTS name search; applyAddAsinRequests
+  saves the ASIN -> LOTS mapping after listing when the ASIN has none (source `auto-addasin`, 1 write). (2) autoMapExact (full runs) also maps by names
+  staff confirmed in the Order Mapper / order scanner (masterMapping name map, LOTS only, no packs; source `auto-namemap`). (3) New listing already maps
+  (source `new-listing`). Never overwrites a saved mapping.

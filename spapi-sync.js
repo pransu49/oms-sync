@@ -727,8 +727,10 @@ async function syncAmazonBrands() {
 // "check pack" list). Vendor (purchase-bill) exact matches + name suggestions are done on the Amazon page (console/auto-map.js),
 // which has the purchase bills. Record source 'auto-lots-asin' / 'auto-barcode'. Never overwrites a saved mapping. 0 extra reads (cost data
 // is already loaded), 1 write per run only when something new was mapped. Env AUTO_MAP=off stops it.
+let NAME_MAP_FOR_AUTO = null;
 async function autoMapExact(inv, known) {
   if (String(process.env.AUTO_MAP || 'on') === 'off') return;
+  try { NAME_MAP_FOR_AUTO = await loadNameMap(); } catch (e) { NAME_MAP_FOR_AUTO = null; }
   const c = await loadCostData(), strip = (x) => String(x || '').replace(/\D/g, '').replace(/^0+/, '');
   const packOf = (t) => { const r = /pack\s*of\s*(\d{1,2})|set\s*of\s*(\d{1,2})|combo\s*of\s*(\d{1,2})|\b(\d{1,2})\s*-?\s*(?:pack|pcs|pieces|units)\b|\bpk\s*-?\s*(\d{1,2})\b|\(\s*(\d{1,2})\s*[x×]\s*/i.exec(String(t || '')); const n = r ? +(r[1] || r[2] || r[3] || r[4] || r[5] || r[6]) : 1; return n >= 1 && n <= 50 ? n : 1; };
   const byAsin = {}, byBc = {};
@@ -741,6 +743,8 @@ async function autoMapExact(inv, known) {
     if (packOf(x.name) > 1) continue;                                  // pack listing -> page "check pack"
     let p = byAsin[A], src = 'auto-lots-asin';
     if (!p) { const bc = strip((known[A] || [])[1]); const hits = bc.length >= 8 ? (byBc[bc] || []) : []; if (hits.length === 1) { p = hits[0]; src = 'auto-barcode'; } }
+    if (!p && NAME_MAP_FOR_AUTO) { const nm = NAME_MAP_FOR_AUTO[normalizeName(x.name)];   // owner 26 Dec 2026: names staff confirmed in the Order Mapper / order scanner
+      if (nm && nm.code && nm.vendorName === 'LOTS' && c.lots[String(nm.code)] && bestSlab(c.lots[String(nm.code)]) != null) { p = c.lots[String(nm.code)]; src = 'auto-namemap'; } }
     if (!p || packOf(p.name) > 1) continue;
     add[A] = { code: String(p.code), name: p.name || '', vendorName: 'LOTS', parts: [{ code: String(p.code), name: p.name || '', qty: 1 }], savedAt: now, source: src };
     n++;
@@ -749,7 +753,7 @@ async function autoMapExact(inv, known) {
   const A0 = dbMain.collection('aikm_admin');
   await A0.doc('spapiAsinLotsMap').set({ map: add, savedAt: now }, { merge: true }).catch(() => A0.doc('spapiAsinLotsMap2').set({ map: add, savedAt: now }, { merge: true }));
   Object.assign(c.map, add);
-  console.log(`Auto-mapping: ${n} listing(s) mapped to LOTS by exact ASIN / barcode: ${Object.keys(add).slice(0, 15).join(', ')}${n > 15 ? ' ...' : ''}`);
+  console.log(`Auto-mapping: ${n} listing(s) mapped to LOTS by exact ASIN / barcode / confirmed order-mapper name: ${Object.keys(add).slice(0, 15).join(', ')}${n > 15 ? ' ...' : ''}`);
 }
 
 async function runNightlyTaxMrpFix() {
@@ -3082,6 +3086,18 @@ async function applyAddAsinRequests(sellerId) {
       if (fbaOnes.length) basis += ` · FBA listing ${fbaOnes.map((x) => x.sku).join(', ')} left as is`;
       if (stockNote) { basis = `${stockNote} · ${basis}`; console.log(`Add ASIN ${sku}: ${stockNote}.`); }
       addMem[asin] = (addMem[asin] || []).filter((x) => !replaced.includes(x[0]) && x[0] !== sku).concat([[sku, Date.now()]]); memDirty = true;
+      // AUTO-MAP (owner 26 Dec 2026, "auto map wherever it happens - relisting, new listing creation"): a product listed from the LOTS
+      // name search carries lotsCode (+ lotsPk pack size); an ASIN with no saved mapping gets it now (never overwrites one). 1 write.
+      try {
+        const cm = await loadCostData(), A = String(asin).toUpperCase(), lc = r.lotsCode && String(r.lotsCode), pk = Math.max(1, parseInt(r.lotsPk) || 1);
+        if (lc && cm.lots[lc] && !cm.map[A] && !cm.map[asin]) {
+          const lp = cm.lots[lc], rec = { code: lc, name: lp.name || '', vendorName: 'LOTS', parts: [{ code: lc, name: lp.name || '', qty: pk }], savedAt: new Date().toISOString(), source: 'auto-addasin' };
+          if (pk > 1) rec.qty = pk;
+          const A0 = dbMain.collection('aikm_admin');
+          await A0.doc('spapiAsinLotsMap').set({ map: { [A]: rec }, savedAt: rec.savedAt }, { merge: true }).catch(() => A0.doc('spapiAsinLotsMap2').set({ map: { [A]: rec }, savedAt: rec.savedAt }, { merge: true }));
+          cm.map[A] = rec; console.log(`Add ASIN ${sku}: auto-mapped ${A} to LOTS ${lc}${pk > 1 ? ' x' + pk : ''}.`);
+        }
+      } catch (e) { console.warn('Add ASIN auto-map skipped:', e.message || e); }
       await done({ status: 'listed', sku, name, img: img ? img.link : null, price, mrp, qty, cost: kc.cost, costSrc: kc.src, profit, basis, ship, replaced, notDeleted });
       const at = Date.now();
       await dbMain.collection('spapiRelistLog').doc(`${ACCOUNT_LABEL}_${sidSafe(asin)}_${at}`).set({ account: ACCOUNT_LABEL, asin, name, oldSku: replaced[0] || sku, newSku: sku, price, mrp, qty, at,
@@ -3505,7 +3521,11 @@ let CENTRAL_LIVE = false;
 let VENDOR_STOCK = null;
 async function loadVendorStock() {
   if (VENDOR_STOCK) return VENDOR_STOCK;
-  try { const d = await dbMain.collection('aikm_admin').doc('vendorStock').get(); VENDOR_STOCK = (d.exists && d.data().s) || {}; }
+  // STOP SELLING (owner 26 Dec 2026, simple stock control): field x {ASIN:{at,by,n}} = "Stop selling"; enforced ONLY when stopLive is true
+  // (owner switches it on). Stop ASINs are added here with stop:1, so every LOTS rule / restock / Central push leaves them alone too.
+  try { const d = await dbMain.collection('aikm_admin').doc('vendorStock').get(), dd = (d.exists && d.data()) || {};
+    VENDOR_STOCK = Object.assign({}, dd.s || {});
+    if (dd.stopLive) Object.entries(dd.x || {}).forEach(([a, v]) => { VENDOR_STOCK[a] = Object.assign({}, v, { stop: 1 }); }); }
   catch (e) { console.warn('Vendor stock list not read:', e.message || e); VENDOR_STOCK = {}; }
   console.log(`Vendor stock list: ${Object.keys(VENDOR_STOCK).length} ASIN(s) kept out of the LOTS stock rules.`);
   return VENDOR_STOCK;
@@ -3526,7 +3546,9 @@ async function keepVendorStockLive(sellerId) {
     if (!VS[item.asin] || isUserDeleted(item.sku)) continue;
     if ((item.fulfillmentChannel || 'DEFAULT') !== 'DEFAULT') continue;      // FBA - Amazon controls its stock
     if (isHeld(item.sku)) continue;                                          // staff typed a number - theirs wins
-    if ((parseInt(item.quantity, 10) || 0) >= VENDOR_KEEP_MIN) continue;
+    const q0 = parseInt(item.quantity, 10) || 0;
+    if (VS[item.asin].stop) { if (q0 > 0) todo.push(Object.assign({}, item, { __stop: 1 })); continue; }   // Stop selling -> 0
+    if (q0 >= VENDOR_KEEP_MIN) continue;
     todo.push(item);
   }
   if (!todo.length) { console.log('Vendor-stock keep-alive: all marked listings have stock.'); return; }
@@ -3534,9 +3556,10 @@ async function keepVendorStockLive(sellerId) {
   for (const item of todo.slice(0, 60)) {
     const docId = `${ACCOUNT_LABEL}_${sidSafe(item.sku)}`, was = parseInt(item.quantity, 10) || 0;
     try {
-      await setAmazonQuantity(sellerId, item.sku, VENDOR_KEEP_QTY);
-      snapPatch('inventory', docId, { quantity: VENDOR_KEEP_QTY, lastStockPush: { status: 'applied', at: Date.now(), qty: VENDOR_KEEP_QTY,
-        reason: `Marked "Vendor has stock" - kept live at ${VENDOR_KEEP_QTY} (Amazon had ${was}).` } });
+      const tq = item.__stop ? 0 : VENDOR_KEEP_QTY;
+      await setAmazonQuantity(sellerId, item.sku, tq);
+      snapPatch('inventory', docId, { quantity: tq, lastStockPush: { status: 'applied', at: Date.now(), qty: tq,
+        reason: item.__stop ? `Marked "Stop selling" - set to 0 on every account (Amazon had ${was}).` : `Marked "Vendor has stock" - kept live at ${VENDOR_KEEP_QTY} (Amazon had ${was}).` } });
       ok++;
     } catch (e) {
       bad++;
@@ -3545,7 +3568,7 @@ async function keepVendorStockLive(sellerId) {
     }
     await new Promise((r) => setTimeout(r, 700));
   }
-  console.log(`Vendor-stock keep-alive: ${ok} listing(s) set to ${VENDOR_KEEP_QTY}${bad ? `, ${bad} failed` : ''}${todo.length > 60 ? `, ${todo.length - 60} left for next run` : ''}.`);
+  console.log(`Vendor-stock keep-alive / stop selling: ${ok} listing(s) changed${bad ? `, ${bad} failed` : ''}${todo.length > 60 ? `, ${todo.length - 60} left for next run` : ''}.`);
 }
 
 async function runCentralInventory(sellerId) {

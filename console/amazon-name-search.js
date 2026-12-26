@@ -473,7 +473,7 @@
             var k = e[0], p = e[1].p, wp = parseFloat(e[1].price), ch = e[1].asin || null, bc = !ch && isBc(k);
             if (ch) k = ch;   // owner picked the exact ASIN -> list that one (no barcode lookup)
             batch.set(db.collection("spapiAddAsin").doc((window.aikmListAcct ? window.aikmListAcct() : acct()) + "_" + (bc ? "bc_" : "") + k), { account: (window.aikmListAcct ? window.aikmListAcct() : acct()), asin: bc ? "" : k, barcode: bc ? k : null, name: p.name || null,
-              lotsBarcode: ch && isBc(e[0]) ? e[0] : null, pickedAsin: !!ch,
+              lotsBarcode: ch && isBc(e[0]) ? e[0] : null, pickedAsin: !!ch, lotsCode: p.code ? String(p.code) : null, lotsPk: ch && e0[1].pk ? (+e0[1].pk[ch] || 1) : 1,   /* owner 26 Dec 2026: robot auto-maps the new listing to this LOTS product */
               qty: qty, cost: null, mrp: null, gst: null, wantPrice: wp > 0 ? wp : null, status: "pending", requestedAt: Date.now(), error: null, price: null, profit: null });
             });
           });
@@ -3285,6 +3285,18 @@
     var __u = "https://cdn.jsdelivr.net/gh/pransu49/oms-sync@" + ref + "/console/vendor-stock.js" + (ref === "main" ? "?v=" + Math.floor(Date.now() / 6e5) : ""); if (ref === "main") { /* jsDelivr @main can lag hours behind (owner 20 Nov 2026): take the file straight from GitHub (5-min cache), CDN if that fails */ fetch("https://raw.githubusercontent.com/pransu49/oms-sync/main/console/vendor-stock.js?t=" + Math.floor(Date.now() / 6e4)).then(function (r) { if (!r.ok) throw 0; return r.text(); }).then(function (t) { s.src = URL.createObjectURL(new Blob([t], { type: "text/javascript" })); }).catch(function () { s.src = __u; }); } else s.src = __u; s.onerror = function () { if (ref !== "main") { s.remove(); add("main"); } }; /* brand-new version not on the CDN yet -> latest saved copy */ document.head.appendChild(s); }
   var done = false, t = setTimeout(function () { if (!done) { done = true; add("main"); } }, 4000);
   fetch("https://api.github.com/repos/pransu49/oms-sync/commits?path=console/vendor-stock.js&per_page=1")
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (j) { if (done) return; done = true; clearTimeout(t); add(j && j[0] && j[0].sha ? j[0].sha : "main"); })
+    .catch(function () { if (!done) { done = true; clearTimeout(t); add("main"); } });
+} catch (e) {} })();
+
+/* ===== DO NOT REMOVE — loads the simple stock control (console/stock-control.js, owner 26 Dec 2026: Auto / Always live / Stop selling per product;
+   PREVIEW only via ?stockctl=1 until the owner switches it on). Keep this block when replacing this file. ===== */
+(function () { try { if (document.getElementById("aikmStockCtlJs")) return;
+  function add(ref) { if (document.getElementById("aikmStockCtlJs")) return; var s = document.createElement("script"); s.id = "aikmStockCtlJs"; s.defer = true;
+    var __u = "https://cdn.jsdelivr.net/gh/pransu49/oms-sync@" + ref + "/console/stock-control.js" + (ref === "main" ? "?v=" + Math.floor(Date.now() / 6e5) : ""); if (ref === "main") { /* jsDelivr @main can lag hours behind (owner 20 Nov 2026): take the file straight from GitHub (5-min cache), CDN if that fails */ fetch("https://raw.githubusercontent.com/pransu49/oms-sync/main/console/stock-control.js?t=" + Math.floor(Date.now() / 6e4)).then(function (r) { if (!r.ok) throw 0; return r.text(); }).then(function (t) { s.src = URL.createObjectURL(new Blob([t], { type: "text/javascript" })); }).catch(function () { s.src = __u; }); } else s.src = __u; s.onerror = function () { if (ref !== "main") { s.remove(); add("main"); } }; /* brand-new version not on the CDN yet -> latest saved copy */ document.head.appendChild(s); }
+  var done = false, t = setTimeout(function () { if (!done) { done = true; add("main"); } }, 4000);
+  fetch("https://api.github.com/repos/pransu49/oms-sync/commits?path=console/stock-control.js&per_page=1")
     .then(function (r) { return r.ok ? r.json() : null; })
     .then(function (j) { if (done) return; done = true; clearTimeout(t); add(j && j[0] && j[0].sha ? j[0].sha : "main"); })
     .catch(function () { if (!done) { done = true; clearTimeout(t); add("main"); } });

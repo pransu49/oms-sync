@@ -326,7 +326,7 @@ async function main() {
   // Owner 26 Dec 2026: ASINs marked "Vendor has stock" in the tool (main aikm_admin/vendorStock) - another vendor supplies them, so this
   // robot never resets their OMS stock from LOTS. Staff set it in OMS Guru by hand.
   let VS = {}, vendorKept = 0;
-  try { const vd = await dbMain.collection('aikm_admin').doc('vendorStock').get(); VS = (vd.exists && vd.data().s) || {}; } catch (e) { console.warn('Vendor stock list not read:', e.message || e); }
+  try { const vd = await dbMain.collection('aikm_admin').doc('vendorStock').get(); const vdd = (vd.exists && vd.data()) || {}; VS = Object.assign({}, vdd.s || {}, vdd.stopLive ? (vdd.x || {}) : {}); }   /* + Stop selling marks once switched live (owner 26 Dec 2026) */ catch (e) { console.warn('Vendor stock list not read:', e.message || e); }
   const discPush = [], discRows = [];
   const rows = [], unlinked = [], mappedElse = []; let notLinked = 0, conflicts = 0;
   const robotSkus = new Set();   // Amazon SKUs whose stock THIS robot sets in OMS Guru (fix 15 Nov 2026)
