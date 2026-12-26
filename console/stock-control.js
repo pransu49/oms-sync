@@ -19,13 +19,19 @@
   var css = document.createElement("style"); css.id = "aikmStockCtlCss";
   css.textContent =
     "html.sc-on #spapiInventoryTable_cards .vs-w{display:none!important}" +
-    ".sc-w{display:block;margin-top:6px}.sc-seg{display:inline-flex;border:1px solid #D9D3C3;border-radius:8px;overflow:hidden;background:#fff}" +
-    ".sc-seg button{all:unset;cursor:pointer;padding:4px 8px;font:600 11px Inter,sans-serif;color:#6B7280;border-right:1px solid #ECE7DA;white-space:nowrap}.sc-seg button:last-child{border-right:0}" +
-    ".sc-seg button:hover{background:#F7F3EA}.sc-seg .a.on{background:#EAF3DE;color:#27500A}.sc-seg .l.on{background:#E6F1FB;color:#0C447C}.sc-seg .s.on{background:#FCEBEB;color:#791F1F}" +
+    ".sc-w{display:block;margin-top:6px}.sc-seg{display:inline-flex;gap:4px}" +
+    ".sc-seg button{all:unset;cursor:pointer;padding:4px 9px;border-radius:7px;font:700 11px Inter,sans-serif;white-space:nowrap;border:1px solid transparent;transition:background .12s}" +
+    ".sc-seg .a{background:#EEF6E4;color:#3B6D11;border-color:#CFE3B5}.sc-seg .a:hover{background:#DDEEC7}.sc-seg .a.on{background:#3B8C1C;color:#fff;border-color:#3B8C1C}" +
+    ".sc-seg .l{background:#E8F1FB;color:#185FA5;border-color:#BCD5EF}.sc-seg .l:hover{background:#D3E5F7}.sc-seg .l.on{background:#1F6FC0;color:#fff;border-color:#1F6FC0}" +
+    ".sc-seg .s{background:#FCEDED;color:#A32D2D;border-color:#F1C4C4}.sc-seg .s:hover{background:#F8DADA}.sc-seg .s.on{background:#C0392B;color:#fff;border-color:#C0392B}" +
+    ".sc-seg .on::before{content:'\\2713  '}" +
     ".sc-map{all:unset;cursor:pointer;margin-right:6px;padding:4px 9px;border-radius:8px;font:600 11px Inter,sans-serif;background:#0F1E35;color:#E8C877}" +
     ".sc-why{display:block;margin-top:4px;font:500 11px Inter,sans-serif;line-height:1.3}.sc-why.a{color:#3B6D11}.sc-why.l{color:#185FA5}.sc-why.s{color:#A32D2D}.sc-why.n{color:#8B909B}" +
     "#scBar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px;padding:10px 12px;background:#FFFCF3;border:1px solid #EFE4C8;border-radius:12px}" +
     "#scBar .c{all:unset;cursor:pointer;display:inline-flex;gap:6px;align-items:center;padding:6px 12px;border-radius:999px;border:1px solid #E5DDC9;background:#fff;font:500 12.5px Inter,sans-serif;color:#4B5563}" +
+    "#scBar .c::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--d,#0F1E35)}" +
+    "#scBar .c.fa{--d:#3B8C1C}#scBar .c.fl{--d:#1F6FC0}#scBar .c.fs{--d:#C0392B}#scBar .c.fn{--d:#9CA3AF}#scBar .c.fv{--d:#C9A227}" +
+    "#scBar .c.fa.on{background:#3B8C1C;border-color:#3B8C1C;color:#fff}#scBar .c.fl.on{background:#1F6FC0;border-color:#1F6FC0;color:#fff}#scBar .c.fs.on{background:#C0392B;border-color:#C0392B;color:#fff}#scBar .c.fn.on{background:#6B7280;border-color:#6B7280;color:#fff}#scBar .c.fv.on{background:#C9A227;border-color:#C9A227;color:#fff}#scBar .c.on::before{background:#fff}" +
     "#scBar .c b{color:#0F1E35;font-weight:700}#scBar .c.on{background:#0F1E35;color:#E8C877;border-color:#0F1E35}#scBar .c.on b{color:#fff}" +
     "#scBar .h{flex-basis:100%;font:500 11.5px Inter,sans-serif;color:#6B7280}#scBar .pv{margin-left:auto;font:700 10.5px Inter,sans-serif;letter-spacing:.04em;color:#8A6A1F;background:#FBF1DA;padding:3px 8px;border-radius:6px}" +
     "html.sc-on #spapiInventoryTable_cards tr.sc-hide{display:none!important}";
@@ -87,9 +93,9 @@
     var b = document.getElementById("scBar");
     if (!b) { b = document.createElement("div"); b.id = "scBar"; box.parentNode.insertBefore(b, box); }
     var c = counts(), L = [["all", "All"], ["a", "Auto"], ["l", "Always live"], ["s", "Stopped"], ["n", "Not linked"], ["v", "Vendor mapped"]];
-    var h = L.map(function (x) { return '<button class="c' + (F === x[0] ? " on" : "") + '" data-scf="' + x[0] + '">' + x[1] + " <b>" + c[x[0]] + "</b></button>"; }).join("") +
+    var h = L.map(function (x) { return '<button class="c f' + x[0] + (F === x[0] ? " on" : "") + '" data-scf="' + x[0] + '">' + x[1] + " <b>" + c[x[0]] + "</b></button>"; }).join("") +
       (D.ctlLive ? "" : '<span class="pv">PREVIEW · not live for staff</span>') +
-      '<span class="h">Green = LOTS decides · Blue = always in stock (50) · Red = not selling (0) · Grey = link it to LOTS first. One choice works on ALL accounts and every SKU.</span>';
+      '<span class="h">Green = LOTS decides · Blue = always in stock (50) · Red = not selling (0) · Grey = link it to LOTS first · Gold = vendor mapped. One choice works on ALL accounts and every SKU.</span>';
     if (b.dataset.h !== h) { b.innerHTML = h; b.dataset.h = h; }
   }
   function paint(force) {
