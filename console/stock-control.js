@@ -12,7 +12,8 @@
   if (window.__aikmStockCtl) return; window.__aikmStockCtl = true;
   try { var q = new URLSearchParams(location.search).get("stockctl"); if (q === "1") localStorage.setItem("aikm_stockctl", "1"); if (q === "0") localStorage.removeItem("aikm_stockctl"); } catch (e) {}
   var PREVIEW = false; try { PREVIEW = localStorage.getItem("aikm_stockctl") === "1"; } catch (e) {}
-  var D = null, dAt = 0, busy = null, F = "all";
+  var D = null, dAt = 0, busy = null, F = "all", VW = "list", SHOW = 100;
+  try { VW = localStorage.getItem("aikm_sc_view") || "grp"; } catch (e) {}
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
   var toast = function (m, b) { try { spToast(m, b); } catch (e) { alert(m); } };
   var REF = function () { return fbDb.collection("aikm_admin").doc("vendorStock"); };
@@ -40,7 +41,21 @@
     "#scBar .c.fa.on{background:#3B8C1C;border-color:#3B8C1C;color:#fff}#scBar .c.fl.on{background:#1F6FC0;border-color:#1F6FC0;color:#fff}#scBar .c.fs.on{background:#C0392B;border-color:#C0392B;color:#fff}#scBar .c.fn.on{background:#6B7280;border-color:#6B7280;color:#fff}#scBar .c.fv.on{background:#C9A227;border-color:#C9A227;color:#fff}#scBar .c.on::before{background:#fff}" +
     "#scBar .c b{color:#0F1E35;font-weight:700}#scBar .c.on{background:#0F1E35;color:#E8C877;border-color:#0F1E35}#scBar .c.on b{color:#fff}" +
     "#scBar .h{flex-basis:100%;font:500 11.5px Inter,sans-serif;color:#6B7280}#scBar .pv{margin-left:auto;font:700 10.5px Inter,sans-serif;letter-spacing:.04em;color:#8A6A1F;background:#FBF1DA;padding:3px 8px;border-radius:6px}" +
-    "html.sc-on #spapiInventoryTable_cards tr.sc-hide{display:none!important}";
+    "html.sc-on #spapiInventoryTable_cards tr.sc-hide{display:none!important}" +
+    "html.sc-on.sc-grp #spapiInventoryTable_cards{height:0!important;min-height:0!important;overflow:hidden!important;visibility:hidden!important;margin:0!important;padding:0!important;border:0!important}" +
+    "#scBar .vw{display:inline-flex;margin-left:8px;padding:3px;background:#F1EDE3;border-radius:999px}#scBar .vw button{all:unset;cursor:pointer;padding:5px 12px;border-radius:999px;font:600 12px Inter,sans-serif;color:#6B7280}#scBar .vw button.on{background:#0F1E35;color:#E8C877}" +
+    "#scGrp{background:#fff;border:1px solid #ECE6D8;border-radius:12px;overflow:hidden;margin-bottom:16px}" +
+    "#scGrp .sg-h,#scGrp .sg-r{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:20px;padding:14px 18px;border-top:1px solid #F0EBE0}" +
+    "#scGrp .sg-h{border-top:0;background:#FAF8F3;font:600 10.5px Inter,sans-serif;letter-spacing:.08em;color:#64748B;text-transform:uppercase;padding:11px 18px}" +
+    "#scGrp .sg-r:hover{background:#FCFAF5}#scGrp .sg-p{display:flex;gap:12px;min-width:0}" +
+    "#scGrp .sg-i{flex:0 0 46px;width:46px;height:46px;border:1px solid #ECE7DC;border-radius:10px;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden}#scGrp .sg-i img{max-width:100%;max-height:100%;object-fit:contain}" +
+    "#scGrp .sg-n{font:600 13.5px Inter,sans-serif;color:#0F1B33;line-height:1.35}#scGrp .sg-m{font:500 11.5px Inter,sans-serif;color:#64748B;margin-top:3px}" +
+    "#scGrp .sg-m b{color:#0F1B33;font-weight:600}#scGrp .sg-tag{display:inline-block;padding:1px 8px;border-radius:999px;font:600 10.5px Inter,sans-serif;margin-right:6px}" +
+    "#scGrp .sg-as{margin-top:8px;display:grid;gap:4px}#scGrp .sg-a{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font:500 11.5px Inter,sans-serif;color:#475569}" +
+    "#scGrp .sg-a code{font:500 11.5px ui-monospace,Menlo,monospace;color:#0F1B33;min-width:92px}#scGrp .sg-pk{padding:0 7px;border-radius:6px;background:#F3EAD3;color:#7A5A12;font-weight:600;font-size:10.5px}" +
+    "#scGrp .sg-ac{padding:0 7px;border-radius:6px;background:#F1F5F9;color:#334155}#scGrp .sg-ac.z{background:#FDECEC;color:#B42318}" +
+    "#scGrp .sg-c .sc-w{margin-top:0;padding-top:0;border-top:0}#scGrp .sg-c .sc-k{display:none}#scGrp .sg-more{display:block;margin:12px auto;padding:8px 18px;border-radius:8px;border:1px solid #DCD6C8;background:#fff;font:600 12px Inter,sans-serif;cursor:pointer}" +
+    "#scGrp .sg-empty{padding:40px;text-align:center;color:#8B909B;font:500 13px Inter,sans-serif}";
   document.head.appendChild(css);
 
   function load(force) {
@@ -60,8 +75,30 @@
     var raw = invList(); if (raw !== src) { src = raw; bySku = {}; raw.forEach(function (x) { if (x && x.sku) bySku[x.sku] = x.asin; }); }
     return bySku[tr.getAttribute("data-sku")] || "";
   }
+  /* ---- PRODUCT GROUPS (owner 27 Dec 2026, "same product has several ASINs - team must not set each ASIN"): every ASIN whose saved
+     mapping points to the same LOTS code (single or pack) or the same vendor item = ONE product. A choice on any of them is written
+     to all of them. Combos and unlinked ASINs stay on their own. ---- */
+  var KX = null, kxN = -1, kxAt = 0;
+  function keyRec(asin, m) {
+    if (!m) return null; var vn = String(m.vendorName || "LOTS").toUpperCase();
+    if (vn !== "LOTS") { var v = m.vendor || {}; return "V:" + vn + "|" + (v.key || v.item || asin); }
+    var p = m.parts || []; if (p.length > 1) return "C:" + asin;
+    var c = (p[0] && p[0].code) || m.code; return c ? "L:" + c : null;
+  }
+  function kidx() {
+    var M = mapOf(), n = Object.keys(M).length;
+    if (KX && n === kxN && Date.now() - kxAt < 6e4) return KX;
+    KX = { k: {}, g: {} }; kxN = n; kxAt = Date.now();
+    Object.keys(M).forEach(function (a) { var k = keyRec(a, M[a]); if (!k) return; KX.k[a] = k; (KX.g[k] = KX.g[k] || []).push(a); });
+    return KX;
+  }
+  function keyOf(asin) { return kidx().k[asin] || null; }
+  function groupAsins(asin) { var k = keyOf(asin), g = k && k[0] !== "C" ? kidx().g[k] : null; if (!g) return [asin]; return g.indexOf(asin) < 0 ? g.concat([asin]) : g.slice(); }
+  function packOf(asin) { var m = mapOf()[asin], p = m && m.parts && m.parts[0]; if (!p) return 1; return (+p.qty || 1) / Math.max(1, parseInt(p.lotsPack) || 1); }
   function stateOf(asin) {
-    if (D.x[asin]) return "s"; if (D.s[asin]) return "l";
+    var g = groupAsins(asin), i;
+    for (i = 0; i < g.length; i++) if (D.x[g[i]]) return "s";
+    for (i = 0; i < g.length; i++) if (D.s[g[i]]) return "l";
     var m = mapOf()[asin]; if (!m) return "n";
     if (m.vendorName && String(m.vendorName).toUpperCase() !== "LOTS") return "v";
     return "a";
@@ -71,7 +108,8 @@
     var m = mapOf()[asin], code = m && (m.code || (m.parts && m.parts[0] && m.parts[0].code)); if (!code) return null;
     try { var p = lotsPriceByCode[code]; var q = p && parseFloat(p.qty != null ? p.qty : p.stock); return isNaN(q) ? null : q; } catch (e) { return null; }
   }
-  function why(st, asin) {
+  function why(st, asin) { var g = groupAsins(asin).length, tail = g > 1 ? " · all " + g + " ASINs" : ""; return why0(st, asin).replace("</span>", tail + "</span>"); }
+  function why0(st, asin) {
     if (st === "s") return '<span class="sc-why s">Stop selling · 0 on all accounts' + (D.stopLive ? "" : " (switches on after owner OK)") + "</span>";
     if (st === "l") return '<span class="sc-why l">Always 50 · all accounts</span>';
     if (st === "n") return '<span class="sc-why n">Not linked · link to LOTS first</span>';
@@ -89,8 +127,70 @@
     return '<span class="sc-w" data-sca="' + esc(asin) + '" data-k="' + esc(asin + "|" + st + "|" + (D.stopLive ? 1 : 0)) + '"><span class="sc-k">Stock mode</span>' + seg + why(st, asin) + "</span>";
   }
   function colIdx(tbl, key) { var ths = tbl.querySelectorAll("thead th"); for (var i = 0; i < ths.length; i++) if (ths[i].getAttribute("data-cm-k") === key) return i; return -1; }
+  /* ---- ONE ROW PER PRODUCT view: listings of ALL 5 accounts (main listingIndex x5, cached 5 min) grouped by product ---- */
+  var ACC = ["praso", "sastastore", "vishal", "munda", "aikm"], ACCN = { praso: "Praso", sastastore: "Sasta", vishal: "Vishal", munda: "Munda", aikm: "AIKM" };
+  var LIX = null, lixAt = 0, lixBusy = null, G = null, gSig = "";
+  function loadLix() {
+    if (LIX && Date.now() - lixAt < 3e5) return Promise.resolve(LIX); if (lixBusy) return lixBusy;
+    lixBusy = Promise.all(ACC.map(function (a) { return fbDb.collection("listingIndex").doc(a).get().then(function (d) { return [a, d.exists ? d.data() : null]; }, function () { return [a, null]; }); }))
+      .then(function (r) { LIX = {}; r.forEach(function (x) { if (x[1]) LIX[x[0]] = x[1]; }); lixAt = Date.now(); lixBusy = null; G = null; return LIX; }, function () { lixBusy = null; return LIX; });
+    return lixBusy;
+  }
+  function lotsName(code) { try { var p = lotsPriceByCode[code]; return p && p.name; } catch (e) { return ""; } }
+  function groups() {
+    var sig = lixAt + "|" + kxN + "|" + (D.__v || 0); if (G && G.sig === sig) return G.list;
+    var by = {}, M = mapOf();
+    Object.keys(LIX || {}).forEach(function (a) {
+      var d = LIX[a], sk = d.skus || {}, nx = {}; try { nx = JSON.parse(d.nx || "{}"); } catch (e) {}
+      Object.keys(sk).forEach(function (sku) {
+        var r = sk[sku], asin = String(r.a || "").toUpperCase(); if (!asin) return; var n = nx[sku] || [];
+        if (n[3] == 1) return;
+        var k = keyOf(asin) || "N:" + asin, g = by[k] || (by[k] = { k: k, as: {}, ls: 0 });
+        var e = g.as[asin] || (g.as[asin] = { t: n[2] || "", img: r.i || "", acc: {} });
+        if (!e.t && n[2]) e.t = n[2]; if (!e.img && r.i) e.img = r.i;
+        e.acc[a] = (e.acc[a] || 0) + (+r.q || 0); g.ls++;
+      });
+    });
+    var list = Object.keys(by).map(function (k) {
+      var g = by[k], as = Object.keys(g.as), rep = as[0], m = M[rep] || {}, code = k[0] === "L" ? k.slice(2) : "";
+      as.sort(function (x, y) { return packOf(x) - packOf(y); });
+      g.rep = as[0]; g.list = as; g.code = code;
+      g.name = (code && lotsName(code)) || (m.vendor && m.vendor.item) || m.name || g.as[as[0]].t || as[0];
+      g.img = ""; as.some(function (x) { return (g.img = g.as[x].img); });
+      g.st = stateOf(g.rep); g.q = (g.name + " " + code + " " + as.join(" ") + " " + as.map(function (x) { return g.as[x].t; }).join(" ")).toLowerCase();
+      return g;
+    });
+    list.sort(function (x, y) { return (x.k[0] === "N") - (y.k[0] === "N") || y.ls - x.ls || String(x.name).localeCompare(String(y.name)); });
+    G = { sig: sig, list: list }; return list;
+  }
+  function gRow(g) {
+    var st = g.st, tag = g.k[0] === "N" ? '<span class="sg-tag" style="background:#F2F4F7;color:#667085">Not linked</span>' :
+      g.k[0] === "V" ? '<span class="sg-tag" style="background:#FBF1DA;color:#8A6A1F">Vendor</span>' : g.k[0] === "C" ? '<span class="sg-tag" style="background:#EEF2FF;color:#3730A3">Combo</span>' : "";
+    var lq = g.code ? lotsQty(g.rep) : null;
+    var meta = tag + (g.code ? "LOTS code <b>" + esc(g.code) + "</b>" + (lq != null ? " · LOTS-GN <b>" + lq + "</b>" : "") : g.k[0] === "N" ? "Link once - then every ASIN of it follows" : g.k[0] === "V" ? "Bought from a vendor" : "Several products in one listing") +
+      ' · <b>' + g.list.length + "</b> ASIN" + (g.list.length > 1 ? "s" : "") + " · <b>" + g.ls + "</b> listing" + (g.ls > 1 ? "s" : "");
+    var as = g.list.slice(0, 8).map(function (a) {
+      var e = g.as[a], pk = packOf(a), acc = Object.keys(e.acc).map(function (x) { return '<span class="sg-ac' + (e.acc[x] > 0 ? "" : " z") + '">' + ACCN[x] + " " + e.acc[x] + "</span>"; }).join("");
+      return '<div class="sg-a"><code>' + esc(a) + "</code>" + (pk > 1 ? '<span class="sg-pk">Pack of ' + (Math.round(pk * 100) / 100) + "</span>" : "") + acc + "</div>";
+    }).join("") + (g.list.length > 8 ? '<div class="sg-a">+ ' + (g.list.length - 8) + " more ASINs</div>" : "");
+    return '<div class="sg-r"><div class="sg-p"><div class="sg-i">' + (g.img ? '<img loading="lazy" src="' + esc(g.img) + '" alt="">' : "") + '</div><div style="min-width:0"><div class="sg-n">' + esc(g.name) +
+      '</div><div class="sg-m">' + meta + '</div><div class="sg-as">' + as + '</div></div></div><div class="sg-c">' + ctl(g.rep, st) + "</div></div>";
+  }
+  function gq() { var i = document.getElementById("apTopQ"); return i ? String(i.value || "").trim().toLowerCase() : ""; }
+  function renderGrp(box) {
+    var w = document.getElementById("scGrp");
+    if (!w) { w = document.createElement("div"); w.id = "scGrp"; var b = document.getElementById("scBar"); (b || box).parentNode.insertBefore(w, box); }
+    if (!LIX) { if (!w.dataset.h) { w.innerHTML = '<div class="sg-empty">Loading products of all 5 accounts…</div>'; w.dataset.h = "load"; } loadLix().then(function () { paint(true); }); return; }
+    var q = gq(), words = q ? q.split(/\s+/) : [], all = groups().filter(function (g) { return (F === "all" || F === g.st) && words.every(function (x) { return g.q.indexOf(x) >= 0; }); });
+    var sig = G.sig + "|" + F + "|" + q + "|" + SHOW + "|" + (D.stopLive ? 1 : 0);
+    if (w.dataset.h === sig) return; w.dataset.h = sig;
+    w.innerHTML = '<div class="sg-h"><span>Product · its ASINs on all accounts (stock)</span><span>Stock mode · applies to all</span></div>' +
+      (all.length ? all.slice(0, SHOW).map(gRow).join("") : '<div class="sg-empty">No products here</div>') +
+      (all.length > SHOW ? '<button class="sg-more" data-scmore="1">Show 100 more (' + (all.length - SHOW) + " left)</button>" : "");
+  }
   function counts() {
     var a = acct(), M = mapOf(), c = { all: 0, a: 0, l: 0, s: 0, n: 0, v: 0 }, seen = {};
+    if (VW === "grp" && LIX) { groups().forEach(function (g) { c.all++; c[g.st]++; }); return c; }
     invList().forEach(function (x) {
       if (!x || !x.asin || (x.account && a && x.account !== a)) return; if ((x.fulfillmentChannel || "DEFAULT") !== "DEFAULT") return;
       if (seen[x.sku]) return; seen[x.sku] = 1; c.all++; c[stateOf(x.asin)]++;
@@ -102,8 +202,9 @@
     if (!b) { b = document.createElement("div"); b.id = "scBar"; box.parentNode.insertBefore(b, box); }
     var c = counts(), L = [["all", "All"], ["a", "Auto"], ["l", "Always live"], ["s", "Stopped"], ["n", "Not linked"], ["v", "Vendor mapped"]];
     var h = L.map(function (x) { return '<button class="c f' + x[0] + (F === x[0] ? " on" : "") + '" data-scf="' + x[0] + '">' + x[1] + " <b>" + c[x[0]] + "</b></button>"; }).join("") +
+      '<span class="vw"><button data-scv="grp" class="' + (VW === "grp" ? "on" : "") + '">One row per product</button><button data-scv="list" class="' + (VW === "list" ? "on" : "") + '">Per listing (' + (ACCN[acct()] || "this account") + ')</button></span>' +
       (D.ctlLive ? "" : '<span class="pv">PREVIEW · not live for staff</span>') +
-      '<span class="h">Auto = LOTS stock decides · Live = always 50 in stock · Stop = 0, not selling · + Link = connect to LOTS first. One choice works on ALL accounts and every SKU.</span>';
+      '<span class="h">Auto = LOTS stock decides · Live = always 50 in stock · Stop = 0, not selling · + Link = connect to LOTS first. One choice per product works on all its ASINs (singles + packs), ALL accounts, every SKU.</span>';
     if (b.dataset.h !== h) { b.innerHTML = h; b.dataset.h = h; }
   }
   function paint(force) {
@@ -111,8 +212,12 @@
     document.documentElement.classList.toggle("sc-on", on());
     var box = document.getElementById("spapiInventoryTable_cards"), tbl = box && box.querySelector("table");
     var old = document.getElementById("scBar");
-    if (!on() || !tbl || !box.offsetParent) { if (old && !on()) old.remove(); return; }
+    if (!on() || !tbl || !box.offsetParent) { if (!on()) { if (old) old.remove(); var g0 = document.getElementById("scGrp"); if (g0) g0.remove(); document.documentElement.classList.remove("sc-grp"); } else if (!tbl || !box || !box.offsetParent) { var g1 = document.getElementById("scGrp"); if (g1 && box && !box.offsetParent) g1.style.display = "none"; } return; }
+    var g2 = document.getElementById("scGrp"); if (g2) g2.style.display = "";
+    document.documentElement.classList.toggle("sc-grp", VW === "grp");
     bar(box);
+    var gw = document.getElementById("scGrp");
+    if (VW === "grp") { renderGrp(box); return; } else if (gw) gw.remove();
     var ci = colIdx(tbl, "qty"); if (ci < 0) ci = 2;
     tbl.querySelectorAll("tr[data-sku]").forEach(function (tr) {
       var td = tr.children[ci]; if (!td) return; if (/FBA/i.test(td.textContent) && !td.querySelector(".sc-w")) return;
@@ -124,27 +229,36 @@
   }
   function save(asin, to) {
     var by = ""; try { by = (firebase.auth().currentUser || {}).email || ""; } catch (e) {}
-    var del = firebase.firestore.FieldValue.delete(), rec = { at: Date.now(), by: by }, s = {}, x = {};
-    s[asin] = to === "l" ? rec : del; x[asin] = to === "s" ? rec : del;
+    var del = firebase.firestore.FieldValue.delete(), rec = { at: Date.now(), by: by }, s = {}, x = {}, g = groupAsins(asin);
+    g.forEach(function (a) { s[a] = to === "l" ? rec : del; x[a] = to === "s" ? rec : del; });
     return REF().set({ s: s, x: x, at: Date.now() }, { merge: true }).then(function () {
-      if (to === "l") D.s[asin] = rec; else delete D.s[asin];
-      if (to === "s") D.x[asin] = rec; else delete D.x[asin];
-      try { var V = window.aikmVendorStock && window.aikmVendorStock(); if (V) { if (to === "l") V[asin] = rec; else delete V[asin]; } } catch (e) {}
-      paint(true);
-      toast(to === "l" ? "✓ " + asin + " · Always live - 50 in stock on every account" : to === "s" ? "✓ " + asin + " · Stop selling saved" + (D.stopLive ? " - 0 on every account at the next sync" : " (starts once the owner switches it on)") : "✓ " + asin + " · Auto - LOTS stock decides again");
+      var V = null; try { V = window.aikmVendorStock && window.aikmVendorStock(); } catch (e) {}
+      g.forEach(function (a) {
+        if (to === "l") D.s[a] = rec; else delete D.s[a];
+        if (to === "s") D.x[a] = rec; else delete D.x[a];
+        if (V) { if (to === "l") V[a] = rec; else delete V[a]; }
+      });
+      D.__v = (D.__v || 0) + 1; paint(true);
+      var n = g.length > 1 ? " · all " + g.length + " ASINs of this product" : "";
+      toast(to === "l" ? "✓ Live - 50 in stock on every account" + n : to === "s" ? "✓ Stop saved" + n + (D.stopLive ? " - 0 on every account at the next sync" : " (starts once the owner switches it on)") : "✓ Auto - LOTS stock decides again" + n);
     }, function (e) { toast("Not saved: " + (e.message || e), true); });
   }
   document.addEventListener("click", function (e) {
     var f = e.target.closest && e.target.closest("[data-scf]");
-    if (f) { F = f.getAttribute("data-scf"); var b = document.getElementById("scBar"); if (b) b.dataset.h = ""; paint(false); return; }
+    if (f) { F = f.getAttribute("data-scf"); SHOW = 100; var b = document.getElementById("scBar"); if (b) b.dataset.h = ""; paint(false); return; }
+    var vb = e.target.closest && e.target.closest("[data-scv]");
+    if (vb) { VW = vb.getAttribute("data-scv"); try { localStorage.setItem("aikm_sc_view", VW); } catch (x) {} SHOW = 100; var b1 = document.getElementById("scBar"); if (b1) b1.dataset.h = ""; paint(true); return; }
+    var mb = e.target.closest && e.target.closest("[data-scmore]");
+    if (mb) { SHOW += 100; paint(false); return; }
     var m = e.target.closest && e.target.closest("[data-scmap]");
     if (m) { e.preventDefault(); e.stopPropagation(); var a0 = m.closest("[data-sca]").getAttribute("data-sca"); try { openSpapiMatchModal(a0); } catch (x) { toast("Mapping window not ready - reload the page", true); } return; }
     var b2 = e.target.closest && e.target.closest("[data-sc]"); if (!b2) return;
     e.preventDefault(); e.stopPropagation();
-    var w = b2.closest("[data-sca]"), asin = w.getAttribute("data-sca"), to = b2.getAttribute("data-sc"), cur = stateOf(asin);
+    var w = b2.closest("[data-sca]"), asin = w.getAttribute("data-sca"), to = b2.getAttribute("data-sc"), cur = stateOf(asin), gn = groupAsins(asin).length;
     if (to === cur || (to === "a" && cur === "a")) return;
     var msg = to === "l" ? "Another vendor supplies it.\n• Kept at 50 on ALL accounts, every SKU\n• Change it back any time" :
       to === "s" ? "Do not sell this product.\n• 0 on ALL accounts, every SKU\n• Choose Auto or Always live to sell again" : "LOTS stock decides again.\n• Below 10 in LOTS = 0 on Amazon";
+    if (gn > 1) msg += "\n\nApplies to all " + gn + " ASINs of this product (singles + packs).";
     var go = function (ok) { if (ok) save(asin, to); };
     if (typeof askPremiumConfirm === "function") askPremiumConfirm({ kicker: to === "l" ? "Always live" : to === "s" ? "Stop selling" : "Auto", title: esc(asin), message: msg, confirmLabel: "Yes, change" }).then(go);
     else go(confirm(asin + "\n\n" + msg));
