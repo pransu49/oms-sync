@@ -78,11 +78,13 @@
     cache = out; cacheKey = key; return out;
   }
   /* owner 26 Dec 2026 "shipments with no tracking update in 3 days": S.stuck = status unchanged 3+ days (since last change `u`, else since booking) */
-  function base() { return allRows().filter(function (r) { return S.stuck ? r.still >= 3 : r.age >= 7; }); }
+  /* owner 26 Dec 2026: "don't consider Not picked up shipments" here - they have their own list (Delayed shipments / Pickup pending) */
+  function stuckRow(r) { return r.still >= 3 && r.ty !== "pickup"; }
+  function base() { return allRows().filter(function (r) { return S.stuck ? stuckRow(r) : r.age >= 7; }); }
   function filtered() {
     var q = S.q.toLowerCase().trim();
     return base().filter(function (r) {
-      if (S.stuck) { if (r.still < 3) return false; } else if (S.band) { if (bandOf(r.age) !== S.band) return false; } else if (r.age < S.min) return false;
+      if (S.stuck) { if (!stuckRow(r)) return false; } else if (S.band) { if (bandOf(r.age) !== S.band) return false; } else if (r.age < S.min) return false;
       if (S.type !== "all" && r.ty !== S.type) return false;
       if (S.courier && r.c !== S.courier) return false;
       if (S.acct && r.acct !== S.acct) return false;
@@ -103,9 +105,9 @@
     }
     var s3 = document.getElementById("agStuck");
     if (!s3) { s3 = document.createElement("button"); s3.type = "button"; s3.id = "agStuck"; s3.className = "ag-open ag-stuck";
-      s3.title = "Not delivered and the tracking status has not changed for 3 days or more - call the courier";
+      s3.title = "Picked up but not delivered, and no tracking movement for 3 days or more - call the courier (not-picked-up parcels are left out)";
       s3.addEventListener("click", function () { open(true); }); b.parentNode.insertBefore(s3, b); }
-    var ns = allRows().filter(function (r) { return r.still >= 3; }).length;
+    var ns = allRows().filter(stuckRow).length;
     var hs = '<i class="ti ti-clock-pause"></i> No tracking update' + (window.__psIdx ? ' <span class="ag-n">' + ns + ' · 3d+</span>' : "");
     if (s3.innerHTML !== hs) s3.innerHTML = hs;
     var n = allRows().filter(function (r) { return r.age >= 15; }).length;
@@ -131,7 +133,7 @@
     }
     var t1 = m.querySelector(".ag-t"), s1 = m.querySelector(".ag-sub");
     if (t1) t1.textContent = S.stuck ? "No tracking update for 3+ days" : "Delayed shipments \u2014 not delivered yet";
-    if (s1) s1.textContent = S.stuck ? "Not delivered and the courier status has not changed for 3 days or more (ProShip + Lorrigo). Copy the AWBs and raise them with the courier." : "Counted from the day the AWB was booked. Delivered, cancelled and RTO-received parcels are not shown.";
+    if (s1) s1.textContent = S.stuck ? "Picked up by the courier but no tracking movement for 3 days or more (ProShip + Lorrigo). Not-picked-up parcels are left out. Copy the AWBs and raise them with the courier." : "Counted from the day the AWB was booked. Delivered, cancelled and RTO-received parcels are not shown.";
     S.shown = 200; S.sel = {}; draw();
   }
 
@@ -157,7 +159,7 @@
 
     var ageChips = chip(S.stuck, "stuck", 1, "No tracking update 3+ days") + [7, 15, 21, 30, 45].map(function (d) { return chip(!S.stuck && !S.band && S.min === d, "min", d, d + "+ days old"); }).join("") +
       '<label class="ag-num">or <input type="number" min="1" max="60" id="agMin" value="' + (S.band ? "" : S.min) + '"> days</label>';
-    var typeChips = TYPES.map(function (t) { return chip(S.type === t[0], "type", t[0], t[1] + ' <span>' + (tCount[t[0]] || 0) + "</span>"); }).join("");
+    var typeChips = TYPES.filter(function (t) { return !(S.stuck && t[0] === "pickup"); }).map(function (t) { return chip(S.type === t[0], "type", t[0], t[1] + ' <span>' + (tCount[t[0]] || 0) + "</span>"); }).join("");
     var sel = function (id, cur, all, lab) { return '<select id="' + id + '"><option value="">' + lab + "</option>" + Object.keys(all).sort().map(function (x) { return '<option' + (x === cur ? " selected" : "") + ">" + esc(x) + "</option>"; }).join("") + "</select>"; };
 
     var shown = list.slice(0, S.shown), nSel = Object.keys(S.sel).length;
