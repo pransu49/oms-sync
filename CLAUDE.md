@@ -1196,3 +1196,12 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   Rs per order), auto}. auto = robot does relist / undo / loss / cuts <= 5% itself, max 10 a day; OFF unless the OWNER switches it on in the screen - never set it in code.
   `profitAt()` counts the dearer of Easy Ship and self-ship for the accounts that use both. Logs print counts only (public repo). Pure `plan()` = testable without Firebase.
   Firebase: ~30 reads + 1-2 writes per run (~90 reads/day, pricing chunks cached); page 2 reads per load, 1-2 writes per approval.
+- **Competitor sales ESTIMATE** (owner 26 Dec 2026, "show sale amount of my competitor sellers daily"): Amazon has NO API for another seller's sales,
+  so `comp-sales.js` (called right after syncCompetitivePricing, FULL runs = every 2 h, env COMP_SALES=off stops it) ESTIMATES them on products we also list:
+  Buy Box share per seller per ASIN from this run's offers (shared Buy Box split) x demand per ASIN (our units/day ÷ our Buy Box share EMA where we hold it
+  >= 30% and sold >= 3 in 14 d; else Amazon Best Seller Rank from searchCatalogItems salesRanks, once a day per ASIN, max 40 calls/run, converted with a
+  log-log curve fitted on those ASINs per display group, default 1500 x rank^-0.6) x their landed price. Robot memory SP-API `<acct>_compObs` {d, o today's
+  obs, r ranks, e EMA}; page doc `<acct>_compSales` {days JSON {day:{seller:[units, revenue, products]}} 30 days / top 300, det JSON {seller:[[asin,u,rev,
+  share%, S|R|D, price]]} today top 200 x 60, fit, at}. Shown in the Competitor sellers window (`competitor-sellers.js`): KPI "Their est. sales today",
+  columns Est. sales today + 7-day avg / day with ▲▼ % (default sort), per-product "Est. sales today", CSV columns, yellow "estimate, not Amazon's real
+  figure" note. Firebase: robot 2 reads + 2 writes per full run (~120 + 120/day SP-API, 5 accounts); page 1 read per account per 10 min while open.

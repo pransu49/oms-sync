@@ -4019,6 +4019,9 @@ async function runSync() {
     console.log('Step 3: syncing competitive pricing...');
     await syncCompetitivePricing(asinsFromInventory);
     await maybeUserRequests().catch(() => {});
+    // Competitor sales ESTIMATE (owner 26 Dec 2026) - comp-sales.js, 2 reads + 2 writes per full run
+    await require('./comp-sales').runCompSales({ db, spClient, SNAP, ACCOUNT_LABEL, SNAP_COL, MARKETPLACE_ID, OUR_SELLER_IDS, myOrders })
+      .catch((e) => console.warn('Competitor sales estimate skipped (sync continues):', e.message || e));
   } else console.log('Step 3: quick sync - competitor prices skipped (done in the full sync).');
 
   console.log('Step 3a: out-of-stock rule (LOTS stock below 10 -> Amazon 0; OMS Guru owns all other stock)...');
