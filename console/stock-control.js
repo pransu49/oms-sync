@@ -19,14 +19,20 @@
   var css = document.createElement("style"); css.id = "aikmStockCtlCss";
   css.textContent =
     "html.sc-on #spapiInventoryTable_cards .vs-w{display:none!important}" +
-    ".sc-w{display:block;margin-top:6px}.sc-seg{display:inline-flex;gap:4px}" +
-    ".sc-seg button{all:unset;cursor:pointer;padding:4px 9px;border-radius:7px;font:700 11px Inter,sans-serif;white-space:nowrap;border:1px solid transparent;transition:background .12s}" +
-    ".sc-seg .a{background:#EEF6E4;color:#3B6D11;border-color:#CFE3B5}.sc-seg .a:hover{background:#DDEEC7}.sc-seg .a.on{background:#3B8C1C;color:#fff;border-color:#3B8C1C}" +
-    ".sc-seg .l{background:#E8F1FB;color:#185FA5;border-color:#BCD5EF}.sc-seg .l:hover{background:#D3E5F7}.sc-seg .l.on{background:#1F6FC0;color:#fff;border-color:#1F6FC0}" +
-    ".sc-seg .s{background:#FCEDED;color:#A32D2D;border-color:#F1C4C4}.sc-seg .s:hover{background:#F8DADA}.sc-seg .s.on{background:#C0392B;color:#fff;border-color:#C0392B}" +
-    ".sc-seg .on::before{content:'\\2713  '}" +
-    ".sc-map{all:unset;cursor:pointer;margin-right:6px;padding:4px 9px;border-radius:8px;font:600 11px Inter,sans-serif;background:#0F1E35;color:#E8C877}" +
-    ".sc-why{display:block;margin-top:4px;font:500 11px Inter,sans-serif;line-height:1.3}.sc-why.a{color:#3B6D11}.sc-why.l{color:#185FA5}.sc-why.s{color:#A32D2D}.sc-why.n{color:#8B909B}" +
+    ".sc-w{display:block;margin-top:10px;padding-top:9px;border-top:1px dashed #E4DCC8}" +
+    ".sc-k{display:block;margin-bottom:5px;font:700 9.5px Inter,sans-serif;letter-spacing:.08em;color:#94A3B8;text-transform:uppercase}" +
+    ".sc-seg{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;padding:3px;background:#F4F1EA;border-radius:9px}" +
+    ".sc-seg button{all:unset;box-sizing:border-box;cursor:pointer;text-align:center;height:26px;line-height:26px;border-radius:7px;font:700 11px Inter,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:background .12s,color .12s}" +
+    ".sc-seg .a{color:#3B6D11}.sc-seg .a:hover{background:#E3F0D4}.sc-seg .a.on{background:#3B8C1C;color:#fff;box-shadow:0 1px 2px rgba(0,0,0,.15)}" +
+    ".sc-seg .l{color:#185FA5}.sc-seg .l:hover{background:#DCEAF8}.sc-seg .l.on{background:#1F6FC0;color:#fff;box-shadow:0 1px 2px rgba(0,0,0,.15)}" +
+    ".sc-seg .s{color:#A32D2D}.sc-seg .s:hover{background:#F8DEDE}.sc-seg .s.on{background:#C0392B;color:#fff;box-shadow:0 1px 2px rgba(0,0,0,.15)}" +
+    ".sc-seg .m{color:#0F1E35;background:#fff;border:1px dashed #9CA3AF}.sc-seg .m:hover{background:#0F1E35;color:#E8C877;border-color:#0F1E35}" +
+    ".sc-why{display:block;margin-top:5px;font:500 10.5px Inter,sans-serif;line-height:1.35}.sc-why.a{color:#3B6D11}.sc-why.l{color:#185FA5}.sc-why.s{color:#A32D2D}.sc-why.n{color:#8B909B}" +
+    "html.sc-on #spapiInventoryTable_cards .sp-tbl th:nth-child(1){width:20%!important}html.sc-on #spapiInventoryTable_cards .sp-tbl th:nth-child(2){width:9%!important}" +
+    "html.sc-on #spapiInventoryTable_cards .sp-tbl th:nth-child(3){width:13%!important}html.sc-on #spapiInventoryTable_cards .sp-tbl th:nth-child(4){width:6%!important}" +
+    "html.sc-on #spapiInventoryTable_cards .sp-tbl th:nth-child(5){width:11%!important}html.sc-on #spapiInventoryTable_cards .sp-tbl th:nth-child(6){width:8%!important}" +
+    "html.sc-on #spapiInventoryTable_cards .sp-tbl th:nth-child(7){width:11%!important}html.sc-on #spapiInventoryTable_cards .sp-tbl th:nth-child(8){width:8%!important}" +
+    "html.sc-on #spapiInventoryTable_cards .sp-tbl th:nth-child(9){width:14%!important}" +
     "#scBar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px;padding:10px 12px;background:#FFFCF3;border:1px solid #EFE4C8;border-radius:12px}" +
     "#scBar .c{all:unset;cursor:pointer;display:inline-flex;gap:6px;align-items:center;padding:6px 12px;border-radius:999px;border:1px solid #E5DDC9;background:#fff;font:500 12.5px Inter,sans-serif;color:#4B5563}" +
     "#scBar .c::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--d,#0F1E35)}" +
@@ -67,18 +73,20 @@
   }
   function why(st, asin) {
     if (st === "s") return '<span class="sc-why s">Stop selling · 0 on all accounts' + (D.stopLive ? "" : " (switches on after owner OK)") + "</span>";
-    if (st === "l") return '<span class="sc-why l">Vendor supplies it · kept at 50 on all accounts</span>';
-    if (st === "n") return '<span class="sc-why n">Not linked · robot can\'t see LOTS stock</span>';
-    if (st === "v") return '<span class="sc-why n">Mapped to a vendor (not LOTS) · choose Always live or Stop</span>';
+    if (st === "l") return '<span class="sc-why l">Always 50 · all accounts</span>';
+    if (st === "n") return '<span class="sc-why n">Not linked · link to LOTS first</span>';
+    if (st === "v") return '<span class="sc-why n">Vendor item · choose Live or Stop</span>';
     var q = lotsQty(asin), sasta = acct() === "sastastore";
-    return '<span class="sc-why a">LOTS decides' + (q != null ? " · LOTS-GN " + q + (q >= 10 ? " → live" : sasta ? " (LOTS-62 also counts)" : " → 0") : "") + (sasta && q == null ? " · LOTS-GN + LOTS-62" : "") + "</span>";
+    return '<span class="sc-why a">' + (q != null ? "LOTS-GN " + q + (q >= 10 ? " → live" : sasta ? " · LOTS-62 also counts" : " → 0") : (sasta ? "LOTS-GN + LOTS-62 decide" : "LOTS stock decides")) + "</span>";
   }
   function ctl(asin, st) {
-    var seg = '<span class="sc-seg">' + (!lotsMapped(asin) ? "" : '<button class="a' + (st === "a" ? " on" : "") + '" data-sc="a" title="LOTS stock decides">Auto</button>') +
-      '<button class="l' + (st === "l" ? " on" : "") + '" data-sc="l" title="Another vendor supplies it - always in stock">Always live</button>' +
-      '<button class="s' + (st === "s" ? " on" : "") + '" data-sc="s" title="Do not sell - 0 on every account">Stop selling</button></span>';
-    var map = st === "n" || (!mapOf()[asin] && st !== "v") ? '<button class="sc-map" data-scmap="1">Map to LOTS</button>' : "";
-    return '<span class="sc-w" data-sca="' + esc(asin) + '" data-k="' + esc(asin + "|" + st + "|" + (D.stopLive ? 1 : 0)) + '">' + map + seg + why(st, asin) + "</span>";
+    var first = lotsMapped(asin) ? '<button class="a' + (st === "a" ? " on" : "") + '" data-sc="a" title="Auto - LOTS stock decides">Auto</button>'
+      : (st === "v" ? '<button class="m" data-scmap="1" title="Linked to a vendor - click to link it to LOTS instead">LOTS</button>'
+      : '<button class="m" data-scmap="1" title="Not linked - click to link this product to LOTS">+ Link</button>');
+    var seg = '<span class="sc-seg">' + first +
+      '<button class="l' + (st === "l" ? " on" : "") + '" data-sc="l" title="Always live - another vendor supplies it, kept at 50 on every account">Live</button>' +
+      '<button class="s' + (st === "s" ? " on" : "") + '" data-sc="s" title="Stop selling - 0 on every account">Stop</button></span>';
+    return '<span class="sc-w" data-sca="' + esc(asin) + '" data-k="' + esc(asin + "|" + st + "|" + (D.stopLive ? 1 : 0)) + '"><span class="sc-k">Stock mode</span>' + seg + why(st, asin) + "</span>";
   }
   function colIdx(tbl, key) { var ths = tbl.querySelectorAll("thead th"); for (var i = 0; i < ths.length; i++) if (ths[i].getAttribute("data-cm-k") === key) return i; return -1; }
   function counts() {
@@ -95,7 +103,7 @@
     var c = counts(), L = [["all", "All"], ["a", "Auto"], ["l", "Always live"], ["s", "Stopped"], ["n", "Not linked"], ["v", "Vendor mapped"]];
     var h = L.map(function (x) { return '<button class="c f' + x[0] + (F === x[0] ? " on" : "") + '" data-scf="' + x[0] + '">' + x[1] + " <b>" + c[x[0]] + "</b></button>"; }).join("") +
       (D.ctlLive ? "" : '<span class="pv">PREVIEW · not live for staff</span>') +
-      '<span class="h">Green = LOTS decides · Blue = always in stock (50) · Red = not selling (0) · Grey = link it to LOTS first · Gold = vendor mapped. One choice works on ALL accounts and every SKU.</span>';
+      '<span class="h">Auto = LOTS stock decides · Live = always 50 in stock · Stop = 0, not selling · + Link = connect to LOTS first. One choice works on ALL accounts and every SKU.</span>';
     if (b.dataset.h !== h) { b.innerHTML = h; b.dataset.h = h; }
   }
   function paint(force) {
