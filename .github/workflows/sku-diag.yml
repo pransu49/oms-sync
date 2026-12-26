@@ -1,0 +1,21 @@
+name: SKU / ASIN lookup (read-only)
+on:
+  workflow_dispatch:
+    inputs:
+      asins: { description: 'ASINs or SKUs, comma separated', required: true }
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - run: npm install --no-save firebase-admin@12
+      - run: node tools/sku-diag.js
+        env:
+          ASINS: ${{ inputs.asins }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_SERVICE_ACCOUNT_SPAPI: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SPAPI }}
