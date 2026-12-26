@@ -3384,12 +3384,13 @@
   var st = document.createElement("style"); st.id = "aikmEasyMenuCss";
   st.textContent =
     "html body .ap-top .ap-act .ap-act-in.ap-act-in.ap-act-in{flex-wrap:wrap!important;overflow:visible!important;row-gap:8px!important}" +
-    "html body .ap-top .ap-act .ap-act-in.ap-act-in>.ap-tsearch.ap-tsearch{flex:1 1 320px!important;min-width:300px!important;max-width:none!important;width:auto!important;margin-left:auto!important}" +
+    "html body .ap-top .ap-act .ap-act-in.ap-act-in>.ap-tsearch.ap-tsearch{flex:0 1 240px!important;min-width:190px!important;max-width:260px!important;width:auto!important;margin-left:auto!important}" +
+    "html body #baOpen{display:none!important}" + /* owner 26 Dec 2026: Allowed brands removed from the menu (brand check in Add product stays) */
     "html body .ap-top .ap-sync #ahPill{all:unset;box-sizing:border-box;cursor:pointer;height:34px;padding:0 13px;border-radius:999px;display:inline-flex;align-items:center;gap:7px;white-space:nowrap;" +
       "font:500 12px Inter,sans-serif;color:rgba(255,255,255,.88);background:rgba(229,72,77,.14);border:1px solid rgba(229,72,77,.35)}" +
     "html body .ap-top .ap-sync #ahPill:hover{background:rgba(229,72,77,.24)}" +
     "html body .ap-top .ap-act .ap-act-in>.ap-tsearch input{min-width:0!important;width:100%!important}" +
-    "@media(max-width:1250px){html body .ap-top .ap-act .ap-act-in.ap-act-in>.ap-tsearch.ap-tsearch{flex:1 1 100%!important;min-width:0!important}}" +
+
     "html body .ap-top .ap-act .smn-p{gap:1px!important;padding:2px 3px 2px 8px!important}" +
     "html body .ap-top .ap-act .smn-p>button{padding:0 8px!important;height:30px!important;font-size:12.5px!important}";
   function label(b, txt) {

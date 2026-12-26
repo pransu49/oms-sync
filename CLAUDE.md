@@ -1178,5 +1178,5 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
 - **Easy menu words + wide search** (owner 26 Dec 2026, "search wider, not cropping on small screen; menu compact + easy for 12th-pass staff"): block
   "EASY MENU WORDS + WIDE SEARCH" at the end of `amazon-name-search.js` (keep it). NAMES map renames header buttons by id (Add product, New product,
   Min. qty file, Check seller, Allowed brands, Wrong cost, Loss items, Match products, No sale 15 days, Price tips, Price raised, Robot work) + one-line
-  tooltips; trailing counts kept; group titles ADD / FIX / PRICE. `.ap-act-in` wraps; `.ap-tsearch` flex 1 1 300px, min 280 px, full line under 1100 px.
+  tooltips; trailing counts kept; group titles ADD / FIX / PRICE. `.ap-act-in` wraps; `.ap-tsearch` small again (owner 26 Dec 2026 later: flex 0 1 240px, 190-260 px; wraps only if no room). #baOpen (Allowed brands) hidden from the menu (owner 26 Dec 2026).
   Also keeps `#apTabCnt` as the last item of the tab bar. API errors pill `#ahPill` lives in the TOP row inside `.ap-sync` (top menu; back in `.ap-act-in` in side-menu mode) - the Premium header menu block leaves it there. Wrap/search rules use doubled class names to beat aikmBbpCss's nowrap. New header button -> add it to MENUS (SIMPLE HEADER MENUS) AND to NAMES here. 0 Firebase.
