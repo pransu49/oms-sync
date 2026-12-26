@@ -3563,6 +3563,10 @@
   }
   var css = document.createElement("style"); css.id = "aikmVendorListCss";
   css.textContent =
+    /* WIDER mapping window (owner 27 Dec 2026, "make this mapping window more wider") */
+    "html body #spapiMatchModal .admin-modal-box.mm-wide{width:97vw!important;max-width:1880px!important;height:95vh!important;max-height:none!important}" +
+    "html body #spapiMatchModal .mm-wide .mm-grid{grid-template-columns:minmax(0,1.6fr) minmax(460px,1fr)!important}" +
+    "html body #spapiMatchModal{padding:12px!important}" +
     ".mmv-sr{position:relative;display:flex;align-items:center;margin:8px 0 10px}.mmv-sr svg{position:absolute;left:11px;color:#9A8B62;pointer-events:none}" +
     "#mmvQ{width:100%;height:38px;box-sizing:border-box;padding:0 92px 0 34px;border:1px solid #E3D9C2;border-radius:10px;background:#fff;font:500 13px Inter,system-ui,sans-serif;color:#0F1E35;outline:0;transition:border-color .15s,box-shadow .15s}" +
     "#mmvQ:focus{border-color:#C9A227;box-shadow:0 0 0 3px rgba(201,162,39,.15)}#mmvCnt{position:absolute;right:12px;font:600 11px Inter,sans-serif;color:#8A7A52}" +
