@@ -105,13 +105,13 @@
     var g = groupAsins(asin), i;
     for (i = 0; i < g.length; i++) if (D.x[g[i]]) return "s";
     for (i = 0; i < g.length; i++) if (D.s[g[i]]) return "l";
-    var m = mapOf()[asin]; if (!m) return "n";
+    var m = mapOf()[asin] || nameRec(asin); if (!m) return "n";
     if (m.vendorName && String(m.vendorName).toUpperCase() !== "LOTS") return "v";
     return "a";
   }
   function lotsMapped(asin) { var m = mapOf()[asin]; return !!m && !(m.vendorName && String(m.vendorName).toUpperCase() !== "LOTS"); }
   function lotsQty(asin) {
-    var m = mapOf()[asin], code = m && (m.code || (m.parts && m.parts[0] && m.parts[0].code)); if (!code) return null;
+    var m = mapOf()[asin] || nameRec(asin), code = m && (m.code || (m.parts && m.parts[0] && m.parts[0].code)); if (!code) return null;
     try { var p = lotsPriceByCode[code]; var q = p && parseFloat(p.qty != null ? p.qty : p.stock); return isNaN(q) ? null : q; } catch (e) { return null; }
   }
   function why(st, asin) { var g = groupAsins(asin).length, tail = g > 1 ? " · all " + g + " ASINs" : ""; return why0(st, asin).replace("</span>", tail + "</span>"); }
@@ -218,40 +218,24 @@
       '<span class="h">Auto = LOTS stock decides · Live = always 50 in stock · Stop = 0, not selling · + Link = connect to LOTS first. One choice per product works on all its ASINs (singles + packs), ALL accounts, every SKU.</span>';
     if (b.dataset.h !== h) { b.innerHTML = h; b.dataset.h = h; }
   }
-  /* ---- NAME LINKS -> ASIN LINKS (owner 27 Dec 2026, "product is mapped but shows Not linked"): the LOTS match column also shows
-     matches confirmed earlier by NAME in the Order Mapper / order scanner (masterMapping, "remembered"). Those were never saved per
-     ASIN, so this screen, Central inventory and the go-live count saw them as unlinked. Once per account per visit, every listing of
-     the open account with such a LOTS name link and NO saved record is saved as a normal ASIN mapping (1 write for all). Pack titles
-     ("Pack of 7") are left for a person - the name link does not know the pack size. A saved record is never overwritten. ---- */
-  var LNK = {};
-  function autoLink() {
-    if (Date.now() > Date.parse("2026-12-28T18:29:59Z")) return;   /* owner 27 Dec 2026: "make it fix, after that stop again" - one-time fix, switches off after 28 Dec 2026 IST */
-    var a = acct(); if (!a || LNK[a]) return;
-    var L = {}; try { L = (typeof loadLearned === "function" && loadLearned()) || {}; } catch (e) {}
-    var raw = invList(), M = mapOf(); if (!raw.length || !Object.keys(L).length || !Object.keys(M).length) return;
-    LNK[a] = 1;
-    var patch = {}, n = 0, now = new Date().toISOString();
-    raw.forEach(function (it) {
-      if (!it || !it.asin || !it.name || M[it.asin] || patch[it.asin]) return;
-      var t = null; try { t = learnedFor(it.name); } catch (e) {}
-      if (!t || !t.code || String(t.vendorName || "") !== "LOTS") return;
+  /* ---- NAME LINKS, DISPLAY ONLY (owner 27 Dec 2026, "product is mapped but shows Not linked" - then "don't save anything, it will
+     harm my inventory management, find another way"): products matched to LOTS BY NAME in the Order Mapper / order scanner (masterMapping,
+     page source "remembered") have no ASIN record. The robot's stock rule already uses these name links, so this screen now SHOWS them as
+     linked (Auto, "LOTS by name"). Nothing is written. Pack titles are left "Not linked" (the name link has no pack size). ---- */
+  var NR = {}, nrSrc = null;
+  function nameRec(asin) {
+    var raw = invList(); if (raw !== nrSrc) { nrSrc = raw; NR = {}; }
+    if (asin in NR) return NR[asin];
+    var it = null; for (var i = 0; i < raw.length; i++) if (raw[i] && raw[i].asin === asin && raw[i].name) { it = raw[i]; break; }
+    var r = null;
+    if (it) { var t = null; try { t = learnedFor(it.name); } catch (e) {}
       var pk = 1; try { pk = packSizeFromTitle(it.name); } catch (e) {}
-      if (pk > 1) return;
-      var nm = t.name || t.code;
-      patch[it.asin] = { code: String(t.code), name: nm, vendorName: "LOTS", parts: [{ code: String(t.code), name: nm, qty: 1 }], savedAt: now, source: "name-link" }; n++;
-    });
-    if (!n) return;
-    Object.keys(patch).forEach(function (k) { M[k] = patch[k]; });
-    KX = null;
-    try { (window.fsMerge || fsMerge)("spapiAsinLotsMap", "map", patch); } catch (e) { toast("Links not saved: " + (e.message || e), true); return; }
-    try { matchMemo.clear(); } catch (e) {}
-    D.__v = (D.__v || 0) + 1;
-    toast("✓ " + n + " product" + (n > 1 ? "s" : "") + " linked to LOTS from earlier name matches");
-    paint(true);
+      if (t && t.code && String(t.vendorName || "") === "LOTS" && pk <= 1) r = { code: String(t.code), name: t.name || t.code, vendorName: "LOTS", byName: 1 }; }
+    if (r || Object.keys((typeof loadLearned === "function" && loadLearned()) || {}).length) NR[asin] = r;
+    return r;
   }
   function paint(force) {
     if (!D) { load().then(function (x) { if (x) paint(true); }); return; }
-    if (on()) autoLink();
     document.documentElement.classList.toggle("sc-on", on());
     var box = document.getElementById("spapiInventoryTable_cards"), tbl = box && box.querySelector("table");
     var old = document.getElementById("scBar");
