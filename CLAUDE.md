@@ -610,6 +610,8 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
 - **Full-screen Self-Ship** (owner 26 Dec 2026, "full screen, it is running under one box, align all menus"): block "FULL-SCREEN SELF-SHIP" in proship-tab.js
   (before SIMPLE TRACKING SCREEN - keep it; style #ssFullCss kept last): no nb-card box, 12 px side padding, table height = window - table top - what is under it
   (`--ssH`, every 1 s + resize), console buttons #subtab-selfship MOVED into a `.ss-row2` with #hubJobBar (one row), Ship/Labels bar padded right for the Robots pill. 0 Firebase.
+  TOP ROW BUTTONS (owner 26 Dec 2026, "move this menu to top"): #subtab-selfship (Sync OMS + ProShip / Push tracking / Rejected / Confirm on Amazon) is moved by row2()
+  to the START of .hub-tools = same row as the status tabs (tighter tab / button padding so it fits; .hub-bar wraps on narrow screens). #hubJobBar keeps row 2.
   NAVY + GOLD MENUS (owner 26 Dec 2026, "menu options dark blue with gold"): same #ssFullCss - status tabs = navy bar, selected tab gold; top / job-bar / tools /
   SLA chips / courier chips / Download labels buttons navy #0F1E35 with gold text + icons, selected chip gold; Rejected keeps a light-red text; Ship button stays gold.
   NO FLICKER (owner 26 Dec 2026, "why this screen is flickering"): measured live - in the first 30 s after load ssFullCss (28x), ssCompactCss (20x),

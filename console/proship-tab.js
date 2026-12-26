@@ -1591,26 +1591,32 @@
         P + ".ss-row2>#hubJobBar{flex:1 1 auto;min-width:0;margin:0!important}" +
         P + ".ss-row2>#subtab-selfship.subtabbar{display:flex!important;flex:0 0 auto;margin:0 0 0 auto!important;padding:0!important;gap:8px!important;border:0!important;background:transparent!important;box-shadow:none!important;justify-content:flex-end!important}" +
         P + ".ss-row2>#subtab-selfship.subtabbar[style*='display: none'],"+P+".ss-row2>#subtab-selfship.subtabbar[style*='display:none']{display:none!important}" +
+        P + ".hub-tools>#subtab-selfship.subtabbar{display:flex!important;flex:0 0 auto;margin:0 4px 0 0!important;padding:0!important;gap:6px!important;border:0!important;background:transparent!important;box-shadow:none!important;min-height:0!important}" +
+        P + ".hub-tools>#subtab-selfship.subtabbar[style*='display: none'],"+P+".hub-tools>#subtab-selfship.subtabbar[style*='display:none']{display:none!important}" +
+        P + ".hub-tools #subtab-selfship :is(button,.sn-btn,.pe-btn){height:34px!important;min-height:34px!important;padding:0 9px!important;font-size:11.5px!important;margin:0!important;white-space:nowrap}" +
+        P + "#aikmShipHub .hub-tools{flex-wrap:nowrap!important;gap:6px!important}" + P + ".hub-tools>#subtab-selfship.subtabbar{flex-wrap:nowrap!important}" +
+        P + "#aikmShipHub .hub-tabs button{padding:7px 10px!important}" + P + "#aikmShipHub .hub-tools select#psVia{width:150px!important}" + P + "#aikmShipHub .hub-bar{column-gap:8px!important}" +
+        P + "#aikmShipHub .hub-bar{flex-wrap:wrap!important;row-gap:6px}" +
         P + ".ss-row2 #subtab-selfship :is(button,.sn-btn,.pe-btn){height:34px!important;min-height:34px!important;padding:0 12px!important;font-size:12.5px!important;margin:0!important;white-space:nowrap}" +
         P + "#aikmShipHub .table-scroll{max-height:var(--ssH,70vh)!important}" +
         P + "#aikmShipHub .nb-actions{display:flex;align-items:center;gap:10px;padding:8px 250px 8px 0!important;background:var(--x-surface,#fff)!important;border-top:1px solid var(--x-line)!important}" +
         P + "#psStatus{margin:6px 0 0!important}" +
         /* NAVY + GOLD MENUS (owner 26 Dec 2026, "make menu options dark colour like dark blue with gold") */
         P + "#aikmShipHub .hub-tabs{background:#0F1E35!important;border-radius:12px!important;padding:4px!important;gap:2px!important;box-shadow:0 4px 14px rgba(15,30,53,.18)!important}" +
-        P + "#aikmShipHub .hub-tabs button{color:#E9DFC4!important;border:0!important;border-radius:9px!important;padding:8px 14px!important;margin:0!important}" +
+        P + "#aikmShipHub .hub-tabs button{color:#E9DFC4!important;border:0!important;border-radius:9px!important;margin:0!important}" +
         P + "#aikmShipHub .hub-tabs button:hover{background:rgba(201,162,75,.16)!important;color:#F3E2A6!important}" +
         P + "#aikmShipHub .hub-tabs button.on{background:linear-gradient(180deg,#D9B65E,#C9A24B)!important;color:#0F1E35!important;font-weight:700!important}" +
         P + "#aikmShipHub .hub-tabs button span{background:rgba(201,162,75,.18)!important;color:#E7C873!important;border:0!important}" +
         P + "#aikmShipHub .hub-tabs button.on span{background:#0F1E35!important;color:#F3E2A6!important}" +
         P + "#aikmShipHub .hub-tabs button.hold span{color:#FDA29B!important}" +
-        P + ":is(.ss-row2 #subtab-selfship :is(button,.sn-btn,.pe-btn),#hubJobBar button,#aikmShipHub .hub-tools .ps-conn,#aikmShipHub .hub-tools .hub-ico,#aikmShipHub .hub-tools select,#aikmShipHub .hub-chiprow button,#aikmShipHub .hub-chiprow select,#psLabels,#aikmShipHub .nb-actions button:not(.btn-gold),#hubCour button)" +
+        P + ":is(#subtab-selfship :is(button,.sn-btn,.pe-btn),#hubJobBar button,#aikmShipHub .hub-tools .ps-conn,#aikmShipHub .hub-tools .hub-ico,#aikmShipHub .hub-tools select,#aikmShipHub .hub-chiprow button,#aikmShipHub .hub-chiprow select,#psLabels,#aikmShipHub .nb-actions button:not(.btn-gold),#hubCour button)" +
           "{background:#0F1E35!important;color:#E7C873!important;border:1px solid rgba(201,162,75,.55)!important;box-shadow:none!important}" +
-        P + ":is(.ss-row2 #subtab-selfship,#hubJobBar,#aikmShipHub .hub-tools,#aikmShipHub .hub-chiprow,#aikmShipHub .nb-actions,#hubCour) :is(.ti,svg){color:#E7C873!important;stroke:currentColor}" +
-        P + ":is(.ss-row2 #subtab-selfship :is(button,.sn-btn,.pe-btn),#hubJobBar button,#aikmShipHub .hub-tools .hub-ico,#aikmShipHub .hub-chiprow button,#psLabels,#hubCour button):hover{background:#1A2F4F!important;color:#F3E2A6!important}" +
+        P + ":is(#aikmShipHub #subtab-selfship,#hubJobBar,#aikmShipHub .hub-tools,#aikmShipHub .hub-chiprow,#aikmShipHub .nb-actions,#hubCour) :is(.ti,svg){color:#E7C873!important;stroke:currentColor}" +
+        P + ":is(#subtab-selfship :is(button,.sn-btn,.pe-btn),#hubJobBar button,#aikmShipHub .hub-tools .hub-ico,#aikmShipHub .hub-chiprow button,#psLabels,#hubCour button):hover{background:#1A2F4F!important;color:#F3E2A6!important}" +
         P + ":is(#aikmShipHub .hub-chiprow button,#hubCour button):is(.on,.active,[aria-pressed=true]){background:linear-gradient(180deg,#D9B65E,#C9A24B)!important;color:#0F1E35!important;border-color:#C9A24B!important}" +
         P + ":is(#aikmShipHub .hub-chiprow button,#hubCour button):is(.on,.active) span{background:#0F1E35!important;color:#F3E2A6!important}" +
         P + "#aikmShipHub .hub-chiprow button span{background:rgba(201,162,75,.18)!important;color:#E7C873!important;border:0!important}" +
-        P + "#aikmShipHub .ss-row2 #subtab-selfship .pe-btn,"+P+"#aikmShipHub .ss-row2 #subtab-selfship .pe-btn :is(.ti,svg){color:#FDA29B!important;border-color:rgba(253,162,155,.6)!important}" +
+        P + "#aikmShipHub .hub-bar #subtab-selfship .pe-btn,"+P+"#aikmShipHub .hub-bar #subtab-selfship .pe-btn :is(.ti,svg),"+P+"#aikmShipHub .ss-row2 #subtab-selfship .pe-btn,"+P+"#aikmShipHub .ss-row2 #subtab-selfship .pe-btn :is(.ti,svg){color:#FDA29B!important;border-color:rgba(253,162,155,.6)!important}" +
         P + "#aikmShipHub .hub-tools .ps-conn :is(span,button){color:#E7C873!important;background:transparent!important;border-color:rgba(201,162,75,.45)!important}" +
         P + "#aikmShipHub .hub-tools select option{background:#fff;color:#0F1E35}" +
         P + "#hubJobBar .hj-act button.bad{color:#FDA29B!important}" +
@@ -1623,7 +1629,10 @@
       if (!jb || !sb) return;
       var w = jb.parentNode && jb.parentNode.classList.contains("ss-row2") ? jb.parentNode : null;
       if (!w) { w = document.createElement("div"); w.className = "ss-row2"; jb.parentNode.insertBefore(w, jb); w.appendChild(jb); }
-      if (sb.parentNode !== w) w.appendChild(sb);
+      /* owner 26 Dec 2026 "move this menu to top": the 4 buttons sit in the TOP row (start of .hub-tools, before the ProShip pill) */
+      var tools = document.querySelector("#aikmShipHub .hub-tools") || document.querySelector("#selfshipProshipPanel .hub-tools");
+      if (tools) { if (sb.parentNode !== tools || tools.firstChild !== sb) tools.insertBefore(sb, tools.firstChild); }
+      else if (sb.parentNode !== w) w.appendChild(sb);
     }
     function fit() {
       var tab = document.getElementById("tab-selfship"); if (!tab || !tab.classList.contains("active")) return;
