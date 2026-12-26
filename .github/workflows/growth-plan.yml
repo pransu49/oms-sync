@@ -1,0 +1,31 @@
+name: Today's plan (sales actions)
+# Reads what the sync robots already saved and writes ONE small doc for the "Today's plan" screen (console/growth-plan.js).
+# Started 3 times a day by spapi-sync.yml (Praso). ~30 reads + 1-2 writes per run. Logs show counts only (this repo is public).
+on:
+  workflow_dispatch:
+    inputs:
+      write: { description: 'on = save the plan for the screen, off = check only', default: 'on' }
+permissions: { contents: read }
+concurrency: { group: growth-plan, cancel-in-progress: false }
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - uses: actions/cache@v4
+        with: { path: .cache/snap-chunks.json, key: 'growth-plan-${{ github.run_id }}', restore-keys: growth-plan- }
+      - run: npm install --no-save firebase-admin@12
+      - run: node tools/growth-plan.js
+        env:
+          WRITE: ${{ inputs.write }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_SERVICE_ACCOUNT_SPAPI: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SPAPI }}
+      - name: Count Firebase use (free quota)
+        if: always()
+        continue-on-error: true
+        env:
+          FIREBASE_SERVICE_ACCOUNT_SPAPI: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SPAPI }}
+        run: node tools/quota-flush.js || true

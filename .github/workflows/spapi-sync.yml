@@ -63,6 +63,21 @@ jobs:
           if [ "$ok" != "0" ] || [ "$n" -ge 3 ]; then echo "metro: done or running today ($n runs since 11 AM) - skip"; exit 0; fi
           gh api -X POST "repos/${{ github.repository }}/actions/workflows/metro-sync.yml/dispatches" -f ref=main -f 'inputs[mode]=full' && echo "metro: daily run started"
 
+      # Owner 26 Dec 2026: "Today's plan" (growth-plan.yml) is made 3 times a day - first run after 7 AM, 1 PM and 7 PM IST.
+      - name: Start Today's plan (7 AM, 1 PM, 7 PM)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          h=$(TZ=Asia/Kolkata date +%-H); if [ "$h" -lt 7 ]; then echo "plan: before 7 AM - skip"; exit 0; fi
+          if [ "$h" -ge 19 ]; then s=13:30; elif [ "$h" -ge 13 ]; then s=07:30; else s=01:30; fi
+          from="$(TZ=Asia/Kolkata date +%F)T$s:00Z"
+          runs=$(gh api "repos/${{ github.repository }}/actions/workflows/growth-plan.yml/runs?branch=main&per_page=10" -q "[.workflow_runs[] | select(.created_at >= \"$from\") | {s: .status, c: .conclusion}]") || exit 0
+          ok=$(echo "$runs" | jq '[.[] | select(.s != "completed" or .c == "success")] | length'); n=$(echo "$runs" | jq 'length')
+          if [ "$ok" != "0" ] || [ "$n" -ge 2 ]; then echo "plan: made or running ($n) - skip"; exit 0; fi
+          gh api -X POST "repos/${{ github.repository }}/actions/workflows/growth-plan.yml/dispatches" -f ref=main -f 'inputs[write]=on' && echo "plan: started"
+
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
