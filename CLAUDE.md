@@ -1154,3 +1154,8 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
 - **Metro runs ONCE a day at 11 AM IST** (owner 26 Dec 2026; replaces "4x a day" and the 4.5 h starter above): `metro-sync.yml` has no timer of its own. Step "Start the daily
   11 AM Metro price sync" in `spapi-sync.yml` (Praso, every ~15 min by cron-job.org) starts it with mode full on the first run after 11:00; failed = tried again, max 3 a day - keep
   that step. "Sync Metro now" still works any time. metro-tab.js `day()`: the 24h boxes count back from the last update (23 h), not from the clock.
+- **Menu items + tabs open in a NEW browser tab** (owner 26 Dec 2026, picked "every click", Amazon page + Console): `console/new-tab.js`, loader blocks
+  `aikmNewTabJs` at the END of `amazon-name-search.js` and `refund-tab.js` (keep them). Real mouse clicks only (e.isTrusted - the tool's own .click() calls stay
+  in place): Amazon tab bar `#spapiRtabbar [data-spapi-r]` -> `?nt_tab=<r>`, header/side-menu group buttons `.smn-p button[id]` -> `?nt_open=<id>` (clicked 2 s
+  after the button appears), console `.tabbtn[data-tab]` -> `?nt_tab=<tab>`; #account hash kept; the active tab is not re-opened; off in AIKM_EMBED / iframes;
+  per-browser switch localStorage `aikm_newtab` = "off". New menu buttons inside `.smn-p` with an id work automatically. 0 Firebase.
