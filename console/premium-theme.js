@@ -2,6 +2,18 @@
    A design layer only: colours, sidebar, page header, cards, tabs, tables, buttons. No data, no Firebase, no behaviour changes.
    Switch: open the console with ?theme=premium (or ?theme=classic to go back); the choice is kept per browser
    (localStorage aikm_theme). Default = premium once AIKM_PREMIUM_DEFAULT is true below. */
+/* NO FLICKER (owner 26 Dec 2026, "why this screen is flickering"): the console's own script (Shopify asset dalbhaat-admin-console.js,
+   block aikmScanPremium) re-appends its <style> to <head> every 2 s for 20 s to "stay last"; every move restyles the whole page.
+   A <style> that is ALREADY in <head> is not moved again (re-adding the same style changes nothing else). New styles add as normal. */
+(function () { try {
+  if (window.__aikmNoStyleMove) return; window.__aikmNoStyleMove = true;
+  var H = document.head, orig = H.appendChild;
+  H.appendChild = function (n) {
+    if (n && n.nodeName === "STYLE" && n.parentNode === H && n.id === "aikmScanPremium") return n;
+    return orig.call(this, n);
+  };
+} catch (e) {} })();
+
 (function () {
   "use strict";
   if (window.__aikmPremTheme) return; window.__aikmPremTheme = 1;

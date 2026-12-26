@@ -616,6 +616,8 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   aikmAhCss (31x) and the template's aikmScanPremium (11x) kept moving themselves to the end of <head> to "stay last", each move = full page restyle.
   Now these styles are added ONCE, never moved, and their text is only re-written when it changed (premium-theme.js + side-menu.js autoHide too).
   Never add a "keep this <style> last" loop again - win with specificity (html#aikm body #id ...) + !important instead.
+  The template's aikmScanPremium (dalbhaat-admin-console.js on Shopify) still re-appends every 2 s for 20 s: premium-theme.js wraps
+  document.head.appendChild so that style, once in <head>, is not moved again (guard at the top of the file - keep it).
 - **Shipment Tracking: All / ProShip / Lorrigo switch** (owner 23 Dec 2026, "Lorrigo shipments are not visible" - all 356 were there, mixed in under
   "ProShip Shipments"): proship-tab.js `trkVia()` (localStorage `aikm_trk_via`) filters the rows handed to __ndInject; segmented control `#trkVia` next to
   the screen title with counts; title = "Shipments · ProShip + Lorrigo" / "ProShip Shipments" / "Lorrigo Shipments". 0 Firebase.
