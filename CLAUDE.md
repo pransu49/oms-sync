@@ -1039,6 +1039,11 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   cheapest offer, on ITS account: price-edit.js `aikmPriceBox(asin, acc)` / `aikmPriceLoad(acc)` / `aikmPriceInfo` work on any account (box attribute
   data-pe-acct; queue source from the nearest [data-pe-src] = `seller-asins`). Gold "Get Buy Box · Rs X · profit/LOSS" fills the box; Set = confirm -> spapiPriceUpdates.
   New chips Drop price / You have the Buy Box / You are cheaper / Listed not live; Excel adds What to do + price. Firebase: 1 main read per account selling in the list (5 min cache).
+- **Keyboard moves in every table** (owner 26 Dec 2026, "up and down key - everywhere in tool"): `console/keyboard-nav.js`, loader blocks `aikmKeyNavJs` at the END of
+  `amazon-name-search.js`, `refund-tab.js` and `aikm-balance.js` (keep them). Up / Down = gold highlight row by row in the table on screen (the top-most pop-up's table
+  wins: elementFromPoint test; one-cell rows like detail / "Show more" skipped; nested tables inside a row ignored); inside a typing box in a row = same box in
+  the row above / below (number boxes never step by 1); Space = tick the row's checkbox; Esc = clear; a mouse click sets the row. Search boxes / text areas /
+  dropdowns are left alone. Highlight comes back after a list redraws (same row number). New tables need nothing - any <table> with <tbody> works. 0 Firebase.
 - **Auto-hide side menu** (owner 23 Dec 2026, "make side menu hidden when not in use"): function `autoHide()` (same code in `premium-theme.js` for the
   console New view and in `side-menu.js` for the Amazon page). Desktop (> 900 px): the menu slides out, the page uses the full width; it slides in when
   the mouse touches the left screen edge (#aikmEdge, 10 px) or the small navy tab on the left edge (#aikmMenuBtn) is clicked, hides 0.4 s after the mouse
