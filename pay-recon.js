@@ -105,7 +105,7 @@ function parseSettlement(text, set) {
 // whatever the amount. Two checks on every paid, not refunded order that has Amazon's own fee events (order.fees.ev "S"):
 //   less  bank amount is below: order total - Amazon's own fees - tax (TCS 0.5% + TDS 0.1%)              row.g = missing Rs
 //   fee   Amazon's fees are above the usual fees of the SAME product at the SAME order value (median of 5+ orders)  row.g = extra Rs
-// Fees in ev are negative and already include GST. Ship-type fees are always taken off too, so the expected amount is never too high.
+// Fees in ev are negative and already include GST.
 // SAFETY: when more than 10% of an account's checked orders look wrong, our formula is missing something for that account ->
 // nothing is flagged, stats.pcHold = 1 and the page says so. Never show staff a wall of false alarms.
 const TAX_CUT = 0.006, PC_HOLD = 0.10;
@@ -117,8 +117,19 @@ function checkAmounts(list) {   // list: [{row, ev, s}] of paid orders -> sets r
     if (!(row.v > 0) || !(row.am > 0) || row.rf) return;
     const S = Object.entries(ev || {}).filter(([k]) => k[0] === 'S').map(([, e]) => e || []); if (!S.length) return;
     const sum = (i) => S.reduce((a, e) => a + (Number(e[i]) || 0), 0), fee = -(sum(0) + sum(1) + sum(3)), ship = -sum(2), tax = row.v * TAX_CUT;
-    const x = { row, fee: r2(fee), ship: r2(ship), tax: r2(tax), ex: r2(row.v - fee - Math.max(0, ship) - tax), key: row.a && !row.mi ? `${row.a}|${row.q}|${Math.round(row.v)}|${row.e}` : '' };
+    const x = { row, fee: r2(fee), ship: r2(ship), tax: r2(tax), ex: r2(row.v - fee - tax), key: row.a && !row.mi ? `${row.a}|${row.q}|${Math.round(row.v)}|${row.e}` : '' };
     C.push(x); if (x.key) (usual[x.key] = usual[x.key] || []).push(x.fee);
+  });
+  // Ship-type fees: inside the order's payment, or billed as separate settlement lines (Easy Ship "Base fee")? Work it out from the account's own
+  // payments, Easy Ship and self-ship apart: take them off only when that makes the usual gap smaller (27 Dec 2026 - always taking them off hid
+  // Easy Ship short payments up to ~Rs 65).
+  const fit = {};
+  [0, 1].forEach((e) => {
+    const G = C.filter((x) => (x.row.e ? 1 : 0) === e); if (!G.length) return;
+    const F = G.filter((x) => x.ship > 0), g = (L, w) => med(L.map((x) => Math.abs(x.ex - (w ? Math.max(0, x.ship) : 0) - x.row.am)));
+    const inside = F.length ? g(F, 1) <= g(F, 0) : false;
+    G.forEach((x) => { if (inside) x.ex = r2(x.ex - Math.max(0, x.ship)); else x.ship = 0; });
+    fit[e ? 'easy' : 'self'] = { n: G.length, shipFees: F.length, inside, usualGap: r2(med(G.map((x) => x.ex - x.row.am))) };
   });
   const bad = [];
   C.forEach((x) => {
@@ -129,7 +140,7 @@ function checkAmounts(list) {   // list: [{row, ev, s}] of paid orders -> sets r
   const hold = C.length >= 30 && bad.length > C.length * PC_HOLD;
   C.forEach((x) => { x.row.ck = 1; });
   if (!hold) bad.forEach(([x, k, g, u]) => { Object.assign(x.row, { ck: k, g, ex: x.ex, fe: [x.fee, Math.max(0, x.ship), x.tax] }); if (u != null) x.row.uf = u; });
-  return { checked: C.length, less: bad.filter((b) => b[1] === 'less').length, fee: bad.filter((b) => b[1] === 'fee').length, amt: r2(bad.reduce((a, b) => a + b[2], 0)), hold: hold ? 1 : 0 };
+  return { checked: C.length, less: bad.filter((b) => b[1] === 'less').length, fee: bad.filter((b) => b[1] === 'fee').length, amt: r2(bad.reduce((a, b) => a + b[2], 0)), hold: hold ? 1 : 0, fit };
 }
 // Self-ship parcel the courier has not delivered and not updated for a long time = "may be lost, ask the courier"
 const ML_DAYS = 30, ML_STILL = 10, NOT_MOVED = /PICKUP|ORDER_PLACED|AWB_REGISTERED|MANIFEST|BOOKED|CREATED|NEW|COURIER_ASSIGNED/i;
@@ -178,7 +189,7 @@ async function runPaymentRecon(ctx) {
   const now = Date.now(), ist = new Date(now + IST), day = ist.toISOString().slice(0, 10), hr = ist.getUTCHours();
   const metaRef = db.collection(col).doc(`${acct}_payMeta`);
   const m0 = await metaRef.get(), meta = m0.exists ? m0.data() : {};
-  const force = String(process.env.PAY_RECON || '') === 'now' || (m0.exists && meta.v !== 11);   // v5 (19 Dec 2026): SAFE-T only when a refund was debited from us   // manual run, or once after an upgrade (v3: OMS-accepted returns are never claims)
+  const force = String(process.env.PAY_RECON || '') === 'now' || (m0.exists && meta.v !== 12);   // v5 (19 Dec 2026): SAFE-T only when a refund was debited from us   // manual run, or once after an upgrade (v3: OMS-accepted returns are never claims)
   if (!force && meta.day === day && !meta.backlog) return;        // done today, nothing waiting
   if (!force && meta.day !== day && hr < 5 && !meta.backlog) return;   // daily run after 5 AM IST
   if (apiGuard && apiGuard.isBlocked && apiGuard.isBlocked('reports', 'getReports')) { console.log('Payments: Reports API paused by the guard - skipped.'); return; }
@@ -338,7 +349,7 @@ async function runPaymentRecon(ctx) {
   });
 
   const pc = checkAmounts(paidRows);
-  console.log(`Payment amounts: ${pc.checked} of ${paidRows.length} paid orders checked · less money ${pc.less} · fee too high ${pc.fee} · ${rs0(pc.amt)}${pc.hold ? ' · HELD BACK (over 10% look wrong - check the formula for this account)' : ''}`);
+  console.log(`Payment amounts: ${pc.checked} of ${paidRows.length} paid orders checked · less money ${pc.less} · fee too high ${pc.fee} · ${rs0(pc.amt)}${pc.hold ? ' · HELD BACK (over 10% look wrong - check the formula for this account)' : ''} · fit ${JSON.stringify(pc.fit)}`);
   out.forEach((r) => { delete r.mi; });
 
   // 4. save: compact settlement memory (orders of the last ~100 days) + rows
@@ -351,7 +362,7 @@ async function runPaymentRecon(ctx) {
   const claims = out.filter((r) => r.k === 'claim'), urgent = claims.filter((r) => WINDOW_DAYS - Math.floor((now - r.cb) / DAY) <= 5 && WINDOW_DAYS - Math.floor((now - r.cb) / DAY) > 0);
   const stats = { ...cnt, n: out.length, claimAmt: r2(claims.reduce((a, r) => a + (r.rf || r.v), 0)), urgent: urgent.length,
     lateAmt: r2(out.filter((r) => r.k === 'late').reduce((a, r) => a + r.v, 0)), pcN: pc.checked, pcHold: pc.hold };
-  await metaRef.set({ v: 11, run, n, at: now, day, backlog, done: [...done].slice(-400), stats, window: WINDOW_DAYS, lateDays: PAY_LATE_DAYS });
+  await metaRef.set({ v: 12, run, n, at: now, day, backlog, done: [...done].slice(-400), stats, window: WINDOW_DAYS, lateDays: PAY_LATE_DAYS });
   if (meta.run && meta.run !== run) {
     await Promise.all(Array.from({ length: meta.n || 0 }, (_, i) => db.collection(col).doc(`${acct}_pay_${meta.run}_${i}`).delete().catch(() => {})));
   }

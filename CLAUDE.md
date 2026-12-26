@@ -387,8 +387,9 @@
 - **Payment correct? + Lost & damaged** (owner 26 Dec 2026, "payment reconciliation tool to track correct payment, and lost and damaged shipment"): two more
   views in the Payments & Claims tab, `console/pay-check.js` (`?tab=paycl&view=pck` / `view=lost`), loaded by the block at the END of
   `console/pay-not-received.js` (`aikmPckJs`) - keep it. pay-claims shares `final` (finalOf) + `ret` (RET) through window.aikmPayApi - keep both.
-  ROBOT (pay-recon.js, meta v11): `checkAmounts()` on every paid, not refunded order with Amazon fee events (fees.ev "S"): expected = order total + fees
-  (all types) - tax 0.6% (TCS 0.5% + TDS 0.1%). Gap > max(Rs 5, 2%) -> row.ck 'less'; fees above the median of the same ASIN + qty + order value
+  ROBOT (pay-recon.js, meta v12): `checkAmounts()` on every paid, not refunded order with Amazon fee events (fees.ev "S"): expected = order total + fees
+  - tax 0.6% (TCS 0.5% + TDS 0.1%). Ship-type fees are taken off only when the account's own payments show they are inside the payment (`fit` in the log,
+  Easy Ship and self-ship apart; always taking them off hid Easy Ship short payments). Gap > max(Rs 5, 2%) -> row.ck 'less'; fees above the median of the same ASIN + qty + order value
   (5+ orders) by > max(Rs 5, 15%) -> 'fee'; row.g = Rs, ex expected, fe [fees, ship fees, tax], uf usual fee; ck 1 = correct. MORE THAN 10% of an account's
   checked orders wrong = formula problem -> nothing flagged, stats.pcHold 1, page shows a note. Log line "Payment amounts: ...".
   Self-ship rows also: ag 'L' (Lorrigo), sx (courier's LOST / DAMAGED word), ml 1 + bk + lu = may be lost (booked 30+ d, no status change 10+ d, not
