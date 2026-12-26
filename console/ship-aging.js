@@ -121,6 +121,7 @@
   document.addEventListener("keydown", function (e) { var m = document.getElementById("agModal"); if (e.key === "Escape" && m) m.remove(); });
   function open(stuck) {
     S.stuck = stuck === true;
+    if (S.stuck && S.type === "pickup") S.type = "all";
     if (!window.__psIdx) { alert("Shipments are still loading - try again in a few seconds."); return; }
     var m = document.getElementById("agModal");
     if (!m) {
