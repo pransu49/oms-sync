@@ -607,6 +607,9 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   "Rejected · N" = OMS push failures + Amazon confirm failures; amazon-confirm.js keeps only failures of the last 3 days in `amazonConfirm.ids`
   (owner 20 Nov 2026: 109 InvalidCarrier errors from 31 Oct stayed on screen 20 days). Older failures stay in idsJson.
 
+- **Full-screen Self-Ship** (owner 26 Dec 2026, "full screen, it is running under one box, align all menus"): block "FULL-SCREEN SELF-SHIP" in proship-tab.js
+  (before SIMPLE TRACKING SCREEN - keep it; style #ssFullCss kept last): no nb-card box, 12 px side padding, table height = window - table top - what is under it
+  (`--ssH`, every 1 s + resize), console buttons #subtab-selfship MOVED into a `.ss-row2` with #hubJobBar (one row), Ship/Labels bar padded right for the Robots pill. 0 Firebase.
 - **Shipment Tracking: All / ProShip / Lorrigo switch** (owner 23 Dec 2026, "Lorrigo shipments are not visible" - all 356 were there, mixed in under
   "ProShip Shipments"): proship-tab.js `trkVia()` (localStorage `aikm_trk_via`) filters the rows handed to __ndInject; segmented control `#trkVia` next to
   the screen title with counts; title = "Shipments · ProShip + Lorrigo" / "ProShip Shipments" / "Lorrigo Shipments". 0 Firebase.

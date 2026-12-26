@@ -1570,6 +1570,55 @@
     setInterval(function () { if (n++ < 20) css(); tips(); }, 1500);
   })();
 
+  /* ---------- FULL-SCREEN SELF-SHIP (owner 26 Dec 2026, "make this screen full screen, it is running under one box, align all menus") ----------
+     No outer card (border / glass / padding gone), side padding cut to 12 px, the order table fills the window height (worked out live:
+     window height - table top - what sits under it), and the 4 console buttons (Sync OMS + ProShip · Push tracking · Rejected · Confirm on
+     Amazon) move from their own row INTO the "Last ship job" row (right side). Ship / Labels bar keeps clear of the Robots pill. 0 Firebase. */
+  (function () {
+    var P = "html#aikm body #tab-selfship ";
+    function css() {
+      var st = document.getElementById("ssFullCss");
+      if (!st) { st = document.createElement("style"); st.id = "ssFullCss"; }
+      st.textContent =
+        "html#aikm body .app-content:has(#tab-selfship.active){padding:4px 12px 8px!important;max-width:none!important}" +
+        P + "{padding:0!important;max-width:none!important;width:auto!important}" +
+        P + "#aikmShipHub{margin:0!important;max-width:none!important}" +
+        P + "#selfshipProshipPanel>.nb-card{border:0!important;background:transparent!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;padding:0!important;border-radius:0!important;margin:0!important}" +
+        P + "#aikmShipHub .hub-bar{padding:0 2px!important}" +
+        P + ".ss-row2{display:flex;align-items:center;gap:10px;margin-top:8px;min-height:36px}" +
+        P + ".ss-row2>#hubJobBar{flex:1 1 auto;min-width:0;margin:0!important}" +
+        P + ".ss-row2>#subtab-selfship.subtabbar{display:flex!important;flex:0 0 auto;margin:0 0 0 auto!important;padding:0!important;gap:8px!important;border:0!important;background:transparent!important;box-shadow:none!important;justify-content:flex-end!important}" +
+        P + ".ss-row2>#subtab-selfship.subtabbar[style*='display: none'],"+P+".ss-row2>#subtab-selfship.subtabbar[style*='display:none']{display:none!important}" +
+        P + ".ss-row2 #subtab-selfship :is(button,.sn-btn,.pe-btn){height:34px!important;min-height:34px!important;padding:0 12px!important;font-size:12.5px!important;margin:0!important;white-space:nowrap}" +
+        P + "#aikmShipHub .table-scroll{max-height:var(--ssH,70vh)!important}" +
+        P + "#aikmShipHub .nb-actions{display:flex;align-items:center;gap:10px;padding:8px 250px 8px 0!important;background:var(--x-surface,#fff)!important;border-top:1px solid var(--x-line)!important}" +
+        P + "#psStatus{margin:6px 0 0!important}" +
+        "@media (max-width:1250px){" + P + ".ss-row2{flex-wrap:wrap}" + P + ".ss-row2>#hubJobBar{flex-basis:100%}}";
+      if (document.head.lastElementChild !== st) document.head.appendChild(st);   // last style = wins over the compact block
+    }
+    function row2() {
+      var jb = document.getElementById("hubJobBar"), sb = document.getElementById("subtab-selfship");
+      if (!jb || !sb) return;
+      var w = jb.parentNode && jb.parentNode.classList.contains("ss-row2") ? jb.parentNode : null;
+      if (!w) { w = document.createElement("div"); w.className = "ss-row2"; jb.parentNode.insertBefore(w, jb); w.appendChild(jb); }
+      if (sb.parentNode !== w) w.appendChild(sb);
+    }
+    function fit() {
+      var tab = document.getElementById("tab-selfship"); if (!tab || !tab.classList.contains("active")) return;
+      var hub = document.getElementById("aikmShipHub"); if (!hub) return;
+      var ts = [].filter.call(hub.querySelectorAll(".table-scroll"), function (x) { return x.offsetParent; })[0]; if (!ts) return;
+      var r = ts.getBoundingClientRect(), top = r.top + window.scrollY - (window.scrollY > 0 ? 0 : 0);
+      var below = Math.max(0, hub.getBoundingClientRect().bottom - r.bottom);
+      var h = Math.max(320, Math.round(window.innerHeight - (r.top + window.scrollY) - below - 10));
+      if (window.scrollY > 0) h = Math.max(h, Math.round(window.innerHeight - below - 70));
+      var cur = hub.style.getPropertyValue("--ssH");
+      if (cur !== h + "px") hub.style.setProperty("--ssH", h + "px");
+    }
+    css(); var n = 0;
+    setInterval(function () { if (n++ < 30) css(); row2(); fit(); }, 1000);
+    window.addEventListener("resize", fit);
+  })();
+
   /* ---------- SIMPLE TRACKING SCREEN (owner 23 Dec 2026, "make it simple and aligned for a non-technical person") ----------
      Header in 2 clean rows: [Title · All / ProShip / Lorrigo · updated time] then ONE toolbar [Refresh statuses · Send tracking to OMS ·
      Confirm on Amazon · Rejected]. The long status texts move into the buttons' tooltips. Cards showing 0 are dimmed so the real numbers
