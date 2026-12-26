@@ -721,6 +721,42 @@ async function syncAmazonBrands() {
   await autoMapExact(inv, known).catch((e) => console.warn('Auto-mapping skipped (sync continues):', e.message || e));
 }
 
+// ── Amazon Best Seller Rank per listing (owner 27 Dec 2026, "show sales rank as well in listing") ──
+// searchCatalogItems includedData salesRanks, 20 ASINs per call, each ASIN re-read once per IST day (max RANK_CALLS calls per full run,
+// default 40 = 800 ASINs; Sasta ~1,500 ASINs done in 2 full runs). Saved in spapiSnapshots/<acct>_ranks
+// {r: JSON {asin: [main rank, main category, sub rank, sub category, IST day]}, at}. Page: Inventory tab (amazon-name-search.js
+// block "Sales rank + newest listing first"). Firebase: 1 SP-API read + <=1 write per full run. Env RANK_SYNC=off stops it.
+async function syncSalesRanks() {
+  if (SYNC_MODE !== 'full' || String(process.env.RANK_SYNC || 'on') === 'off') return;
+  const ref = db.collection(SNAP_COL).doc(`${ACCOUNT_LABEL}_ranks`), d0 = await ref.get();
+  let known = {}; try { known = JSON.parse((d0.exists && d0.data().r) || '{}') || {}; } catch (e) { known = {}; }
+  const day = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
+  const asins = [...new Set(Object.values(SNAP.inventory || {}).filter((x) => x && x.account === ACCOUNT_LABEL && /^[A-Z0-9]{10}$/.test(String(x.asin || ''))).map((x) => String(x.asin)))];
+  const need = asins.filter((a) => !known[a] || known[a][4] !== day);
+  const MAX = Math.max(0, Number(process.env.RANK_CALLS || 40));
+  let calls = 0, got = 0;
+  for (let i = 0; i < need.length && calls < MAX; i += 20, calls++) {
+    const chunk = need.slice(i, i + 20);
+    try {
+      const res = await spClient.callAPI({ operation: 'searchCatalogItems', endpoint: 'catalogItems', options: { version: '2022-04-01' },
+        query: { marketplaceIds: [MARKETPLACE_ID], identifiers: chunk, identifiersType: 'ASIN', includedData: ['salesRanks'], pageSize: 20 } });
+      const out = {};
+      (res.items || res.payload?.items || []).forEach((it) => {
+        const sr = (it.salesRanks || []).find((x) => x.marketplaceId === MARKETPLACE_ID) || (it.salesRanks || [])[0] || {};
+        const dg = (sr.displayGroupRanks || []).filter((x) => +x.rank > 0).sort((a, b) => a.rank - b.rank)[0];
+        const cl = (sr.classificationRanks || []).filter((x) => +x.rank > 0).sort((a, b) => a.rank - b.rank)[0];
+        if (dg || cl) out[it.asin] = [dg ? +dg.rank : 0, dg ? String(dg.title || dg.websiteDisplayGroup || '') : '', cl ? +cl.rank : 0, cl ? String(cl.title || '') : '', day];
+      });
+      chunk.forEach((a) => { known[a] = out[a] || [0, '', 0, '', day]; if (out[a]) got++; });
+    } catch (e) { console.warn('Sales rank lookup failed (next run retries):', e.message || e); break; }
+    await new Promise((r) => setTimeout(r, 600));
+  }
+  const live = new Set(asins); Object.keys(known).forEach((a) => { if (!live.has(a)) delete known[a]; });
+  const json = JSON.stringify(known);
+  if (!d0.exists || d0.data().r !== json) await ref.set({ r: json, at: Date.now() });
+  console.log(`Sales ranks: ${got} read now, ${Math.max(0, need.length - calls * 20)} left for later runs, ${asins.length} ASINs listed.`);
+}
+
 // ── Auto-mapping, EXACT matches only (owner 15 Dec 2026, "auto map with LOTS and vendor which has exact match, suggested match where applicable") ──
 // A listing with NO saved mapping is mapped to a LOTS product when (a) the LOTS product carries this ASIN, or (b) Amazon's barcode of the
 // ASIN = the LOTS barcode - and the Amazon title is NOT a pack / set / combo and the LOTS name is not a pack (those go to the page's
@@ -4109,6 +4145,7 @@ async function runSync() {
   await pruneRemovedListings(asinsFromInventory).catch((e) => console.warn('Prune skipped (sync continues):', e.message || e));
   await runNightlyTaxMrpFix().catch((e) => console.warn('Nightly MRP/GST fix skipped (sync continues):', e.message || e));
   await syncAmazonBrands().catch((e) => console.warn('Brands on Amazon skipped (sync continues):', e.message || e));
+  await syncSalesRanks().catch((e) => console.warn('Sales ranks skipped (sync continues):', e.message || e));
 
   console.log('Step 3b: saving compact snapshot for the Amazon page...');
   await writeSnapshot();

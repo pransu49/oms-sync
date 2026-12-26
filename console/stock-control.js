@@ -162,7 +162,8 @@
       Object.keys(sk).forEach(function (sku) {
         var r = sk[sku], asin = String(r.a || "").toUpperCase(); if (!asin) return; var n = nx[sku] || [];
         if (n[3] == 1) return;
-        var k = keyOf(asin) || "N:" + asin, g = by[k] || (by[k] = { k: k, as: {}, ls: 0 });
+        var k = keyOf(asin) || "N:" + asin, g = by[k] || (by[k] = { k: k, as: {}, ls: 0, od: "" });
+        var od = String(n[1] || "").slice(0, 10), dm = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(od); if (dm) od = dm[3] + "-" + ("0" + dm[2]).slice(-2) + "-" + ("0" + dm[1]).slice(-2); if (od > g.od) g.od = od;
         var e = g.as[asin] || (g.as[asin] = { t: n[2] || "", img: r.i || "", acc: {} });
         if (!e.t && n[2]) e.t = n[2]; if (!e.img && r.i) e.img = r.i;
         e.acc[a] = (e.acc[a] || 0) + (+r.q || 0); g.ls++;
@@ -177,7 +178,8 @@
       g.st = stateOf(g.rep); g.q = (g.name + " " + code + " " + as.join(" ") + " " + as.map(function (x) { return g.as[x].t; }).join(" ")).toLowerCase();
       return g;
     });
-    list.sort(function (x, y) { return (x.k[0] === "N") - (y.k[0] === "N") || y.ls - x.ls || String(x.name).localeCompare(String(y.name)); });
+    /* owner 27 Dec 2026: newest listing on top (date = newest listing of the product on any account; no date = last) */
+    list.sort(function (x, y) { return (x.od ? 0 : 1) - (y.od ? 0 : 1) || (x.od < y.od ? 1 : x.od > y.od ? -1 : 0) || y.ls - x.ls || String(x.name).localeCompare(String(y.name)); });
     G = { sig: sig, list: list }; return list;
   }
   function gRow(g) {
@@ -185,14 +187,17 @@
       g.k[0] === "V" ? '<span class="sg-tag" style="background:#FBF1DA;color:#8A6A1F">Vendor</span>' : g.k[0] === "C" ? '<span class="sg-tag" style="background:#EEF2FF;color:#3730A3">Combo</span>' : "";
     var lq = g.code ? lotsQty(g.rep) : null;
     var meta = tag + (g.code ? "LOTS code <b>" + esc(g.code) + "</b>" + (lq != null ? " · LOTS-GN <b>" + lq + "</b>" : "") : g.k[0] === "N" ? "Link once - then every ASIN of it follows" : g.k[0] === "V" ? "Bought from a vendor" : "Several products in one listing") +
-      ' · <b>' + g.list.length + "</b> ASIN" + (g.list.length > 1 ? "s" : "") + " · <b>" + g.ls + "</b> listing" + (g.ls > 1 ? "s" : "");
+      ' · <b>' + g.list.length + "</b> ASIN" + (g.list.length > 1 ? "s" : "") + " · <b>" + g.ls + "</b> listing" + (g.ls > 1 ? "s" : "") + (g.od ? " · newest listed <b>" + fmtD(g.od) + "</b>" : "");
     var as = g.list.slice(0, 8).map(function (a) {
       var e = g.as[a], pk = packOf(a), acc = Object.keys(e.acc).map(function (x) { return '<span class="sg-ac' + (e.acc[x] > 0 ? "" : " z") + '">' + ACCN[x] + " " + e.acc[x] + "</span>"; }).join("");
-      return '<div class="sg-a"><code>' + esc(a) + "</code>" + (pk > 1 ? '<span class="sg-pk">Pack of ' + (Math.round(pk * 100) / 100) + "</span>" : "") + acc + "</div>";
+      var rk = ""; try { rk = window.aikmRankHtml ? window.aikmRankHtml(window.aikmRankOf(a), true) : ""; } catch (x) {}
+      return '<div class="sg-a"><code>' + esc(a) + "</code>" + (pk > 1 ? '<span class="sg-pk">Pack of ' + (Math.round(pk * 100) / 100) + "</span>" : "") + acc + rk + "</div>";
     }).join("") + (g.list.length > 8 ? '<div class="sg-a">+ ' + (g.list.length - 8) + " more ASINs</div>" : "");
     return '<div class="sg-r"><div class="sg-p"><div class="sg-i">' + (g.img ? '<img loading="lazy" src="' + esc(g.img) + '" alt="">' : "") + '</div><div style="min-width:0"><div class="sg-n">' + esc(g.name) +
       '</div><div class="sg-m">' + meta + '</div><div class="sg-as">' + as + '</div></div></div><div class="sg-c">' + ctl(g.rep, st) + "</div></div>";
   }
+  function fmtD(d) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ""); if (!m) return ""; return +m[3] + " " + ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][+m[2] - 1] + " " + m[1].slice(2); }
+  window.addEventListener("aikm-ranks", function () { if (D) { D.__v = (D.__v || 0) + 1; paint(false); } });
   function gq() { var i = document.getElementById("apTopQ"); return i ? String(i.value || "").trim().toLowerCase() : ""; }
   function renderGrp(box) {
     var w = document.getElementById("scGrp");

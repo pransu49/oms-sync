@@ -1296,3 +1296,11 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   saves the ASIN -> LOTS mapping after listing when the ASIN has none (source `auto-addasin`, 1 write). (2) autoMapExact (full runs) also maps by names
   staff confirmed in the Order Mapper / order scanner (masterMapping name map, LOTS only, no packs; source `auto-namemap`). (3) New listing already maps
   (source `new-listing`). Never overwrites a saved mapping.
+- **Sales rank + newest listing first** (owner 27 Dec 2026, "deploy latest listing to be shown on top, also show sales rank in listing"): robot
+  `syncSalesRanks()` (spapi-sync.js, after syncAmazonBrands, FULL runs) reads Amazon Best Seller Rank (searchCatalogItems salesRanks, each ASIN
+  once per IST day, max RANK_CALLS 40 calls = 800 ASINs per run) -> SP-API `spapiSnapshots/<acct>_ranks` {r: JSON {asin:[main rank, main category,
+  sub rank, sub category, day]}}. Env RANK_SYNC=off stops it. Page: block "Sales rank + newest listing first" at the end of amazon-name-search.js
+  (keep it) wraps cmApply for "inventory": no column sort chosen = newest openDate first (a column sort still wins); blue "RANK #1,234 in <category>
+  · #12 in <sub-category>" line under each Listings row; window.aikmRankOf / aikmRankHtml shared with stock-control.js, whose "one row per product"
+  view now sorts by the product's newest listing date (listingIndex nx od) and shows the rank next to each ASIN ("newest listed" in the meta line).
+  Firebase: robot +1 SP-API read + <=1 write per full run; page 1 SP-API read per account per 10 min (5 on the product view).

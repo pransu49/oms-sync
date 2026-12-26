@@ -3588,3 +3588,81 @@
   var t = 0, iv = setInterval(function () { if (wrap() || ++t > 120) clearInterval(iv); }, 500);
   setInterval(function () { var b = document.getElementById("mmvList"); if (b && b.offsetParent) { if (!document.getElementById("mmvQ")) { sortV(); try { renderVendorList(); } catch (e) {} } } }, 800);
 } catch (e) { console.warn("vendor list", e); } })();
+
+/* ===== Sales rank + newest listing first (owner 27 Dec 2026, "deploy latest listing to be shown on top, also show sales rank in listing"):
+   1) Inventory "Listings" view: with no column sort chosen, rows are sorted by listing date (openDate), NEWEST first. Picking a sort in a
+      column header still wins. The "Stock · one row per product" view sorts newest first too (stock-control.js).
+   2) Amazon Best Seller Rank under each product: robot syncSalesRanks() (spapi-sync.js, full runs, once a day per ASIN) saves
+      spapiSnapshots/<acct>_ranks r = {asin: [main rank, main category, sub rank, sub category, day]}. window.aikmRankOf(asin) is shared
+      with stock-control.js (event "aikm-ranks" when a new account's ranks arrive). Firebase: 1 SP-API read per account per 10 min. Keep this block. ===== */
+(function () { try {
+  var R = {}, at = {}, busy = {}, ACC = ["praso", "sastastore", "vishal", "munda", "aikm"];
+  var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+  var acct = function () { try { return spapiCurrentAccount || ""; } catch (e) { return ""; } };
+  var sdb = function () { try { return fbDbSpapi; } catch (e) { return null; } };
+  function load(a) {
+    if (!a || busy[a] || !sdb() || (at[a] && Date.now() - at[a] < 6e5)) return; busy[a] = 1;
+    sdb().collection("spapiSnapshots").doc(a + "_ranks").get().then(function (d) {
+      var m = {}; try { m = JSON.parse((d.exists && d.data().r) || "{}") || {}; } catch (e) {}
+      R[a] = m; at[a] = Date.now(); busy[a] = 0; paint(true);
+      try { window.dispatchEvent(new Event("aikm-ranks")); } catch (e) {}
+    }).catch(function () { busy[a] = 0; at[a] = Date.now(); });
+  }
+  /* best (lowest) known rank of an ASIN on any loaded account; loads all 5 accounts once */
+  window.aikmRankOf = function (asin, acc) {
+    ACC.forEach(load); var best = null;
+    (acc ? [acc] : ACC).forEach(function (a) { var r = R[a] && R[a][asin]; if (r && (r[0] || r[2]) && (!best || (r[0] || 9e9) < (best[0] || 9e9))) best = r; });
+    if (!best) { for (var i = 0; i < ACC.length; i++) { var r0 = R[ACC[i]] && R[ACC[i]][asin]; if (r0) return r0; } }
+    return best;
+  };
+  window.aikmRankHtml = function (r, short) {
+    if (!r) return "";
+    if (!r[0] && !r[2]) return '<span class="ark none" title="Amazon shows no Best Seller Rank for this product">No sales rank</span>';
+    var n = function (x) { return "#" + Number(x).toLocaleString("en-IN"); };
+    var main = r[0] ? n(r[0]) + (short ? "" : " in " + esc(r[1] || "")) : "", sub = r[2] ? n(r[2]) + " in " + esc(r[3] || "") : "";
+    var tip = "Amazon Best Seller Rank (smaller = sells more)" + (r[0] ? " · " + n(r[0]) + " in " + (r[1] || "") : "") + (r[2] ? " · " + n(r[2]) + " in " + (r[3] || "") : "") + (r[4] ? " · checked " + r[4] : "");
+    return '<span class="ark" title="' + esc(tip) + '"><b>Rank</b> ' + (main || sub) + (main && sub && !short ? '<i>· ' + sub + "</i>" : "") + "</span>";
+  };
+  /* ---- 1) newest listing first ---- */
+  function key(s) {
+    if (!s) return 0; s = String(s); var m = s.match(/(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/);
+    if (m) return Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0));
+    var n = s.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ T](\d{1,2}):(\d{2}))?/); return n ? Date.UTC(+n[3], +n[2] - 1, +n[1], +(n[4] || 0), +(n[5] || 0)) : 0;
+  }
+  function wrap() {
+    if (typeof window.cmApply !== "function") return false; if (window.cmApply.__newest) return true;
+    var orig = window.cmApply;
+    var f = function (t, rows, cols, skipKey) {
+      if (t === "inventory" && !skipKey && Array.isArray(rows)) {
+        var st = null; try { st = CM.state.inventory; } catch (e) {}
+        if (!st || !st.sort) rows = rows.map(function (r, i) { return [r, i, key(((r && r.raw) || {}).openDate)]; })
+          .sort(function (x, y) { return (y[2] - x[2]) || (x[1] - y[1]); }).map(function (x) { return x[0]; });
+        return orig.call(this, t, rows, cols, skipKey);
+      }
+      return orig.apply(this, arguments);
+    };
+    for (var k in orig) try { f[k] = orig[k]; } catch (e) {}
+    f.__newest = true; window.cmApply = f; return true;
+  }
+  var tries = 0, iv = setInterval(function () { if (wrap() && ++tries > 40) clearInterval(iv); }, 500); wrap();   /* keeps re-checking for 20 s in case another block wraps cmApply later */
+  var redrawn = false;
+  function firstRedraw() { if (redrawn) return; var c = document.getElementById("spapiInventoryTable_cards"); if (!c || !c.offsetParent || !window.cmApply.__newest) return;
+    redrawn = true; try { renderInventoryCards(); } catch (e) {} }
+  /* ---- 2) rank line under each Listings row ---- */
+  function paint(force) {
+    var box = document.getElementById("spapiInventoryTable_cards"); if (!box) return;
+    var a = acct(); load(a); var m = R[a]; if (!m) return;
+    box.querySelectorAll("tr[data-sku]").forEach(function (tr) {
+      var info = tr.querySelector(".pinfo"); if (!info) return; var old = info.querySelector(".ark-w"); if (old && !force) return;
+      var asin = "", b = tr.querySelector("[data-asin]"); if (b) asin = String(b.getAttribute("data-asin") || "").toUpperCase();
+      if (!/^[A-Z0-9]{10}$/.test(asin)) { var l = tr.querySelector('a[href*="/dp/"]'), mm = l && /\/dp\/([A-Z0-9]{10})/i.exec(l.href); asin = mm ? mm[1].toUpperCase() : ""; }
+      var r = asin && m[asin], h = r ? '<div class="ark-w">' + window.aikmRankHtml(r) + "</div>" : "";
+      if (old) { if (old.outerHTML !== h) { if (h) old.outerHTML = h; else old.remove(); } } else if (h) info.insertAdjacentHTML("beforeend", h);
+    });
+  }
+  var st = document.createElement("style"); st.id = "aikmRankCss";
+  st.textContent = ".ark-w{margin-top:5px}.ark{display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:4px;max-width:100%;padding:2px 8px;border-radius:7px;background:#EEF2FA;color:#1F3B6E;font:500 11px/1.45 Inter,system-ui,sans-serif}" +
+    ".ark b{font-weight:700;color:#0F1E35;font-size:10px;letter-spacing:.04em;text-transform:uppercase}.ark i{font-style:normal;color:#5B6B8C}.ark.none{background:#F2F4F7;color:#98A2B3}";
+  document.head.appendChild(st);
+  setInterval(function () { firstRedraw(); paint(false); }, 1500);
+} catch (e) { console.warn("Sales rank block", e); } })();
