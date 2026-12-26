@@ -1628,7 +1628,7 @@
     ORDER.forEach(function (id) { var b = document.getElementById(id); if (b && b.parentNode && b.parentNode !== inner && !(b.parentNode.classList && b.parentNode.classList.contains("smn-p"))) inner.insertBefore(b, sp); });
     // keep the fixed order even when buttons arrive late
     var prev = null; ORDER.forEach(function (id) { var b = document.getElementById(id); if (!b || b.parentNode !== inner) return; if (prev ? prev.nextSibling !== b : inner.firstChild !== b) inner.insertBefore(b, prev ? prev.nextSibling : inner.firstChild); prev = b; });
-    var ah = document.getElementById("ahPill"); if (ah && ah.parentNode !== inner) inner.appendChild(ah);
+    var ah = document.getElementById("ahPill"); if (ah && ah.parentNode !== inner && !(ah.closest && ah.closest(".ap-sync"))) inner.appendChild(ah); /* owner 26 Dec 2026: API pill lives in the top row (EASY MENU block) */
     ORDER.forEach(function (id) { var b = document.getElementById(id); b && clean(b); });
     act.style.display = inner.querySelector("button") ? "" : "none";
     return true;
@@ -3342,6 +3342,13 @@
         if (panelOn && txt) shown = txt;
       }
     });
+    /* API errors pill -> top row next to "Synced" (top menu); back into the menu column in side-menu mode */
+    var ah = document.getElementById("ahPill"), sy = document.querySelector(".ap-top .ap-sync"), inn = document.querySelector(".ap-act-in");
+    if (ah && sy && inn) {
+      var side = document.body.classList.contains("aks-on");
+      if (!side && ah.parentNode !== sy) sy.insertBefore(ah, sy.firstChild);
+      else if (side && ah.parentNode !== inn) inn.appendChild(ah);
+    }
     var tc = document.getElementById("apTabCnt");
     if (bar && !sideMode && shown) {
       if (!tc) { tc = document.createElement("span"); tc.id = "apTabCnt"; }
@@ -3376,10 +3383,13 @@
   var GROUPS = { smnp_list: "Add", smnp_fix: "Fix", smnp_price: "Price" };
   var st = document.createElement("style"); st.id = "aikmEasyMenuCss";
   st.textContent =
-    "html body .ap-top .ap-act .ap-act-in{flex-wrap:wrap!important;overflow:visible!important;row-gap:8px!important}" +
-    "html body .ap-top .ap-act .ap-act-in>.ap-tsearch{flex:1 1 300px!important;min-width:280px!important;max-width:none!important;width:auto!important;margin-left:auto!important}" +
+    "html body .ap-top .ap-act .ap-act-in.ap-act-in.ap-act-in{flex-wrap:wrap!important;overflow:visible!important;row-gap:8px!important}" +
+    "html body .ap-top .ap-act .ap-act-in.ap-act-in>.ap-tsearch.ap-tsearch{flex:1 1 320px!important;min-width:300px!important;max-width:none!important;width:auto!important;margin-left:auto!important}" +
+    "html body .ap-top .ap-sync #ahPill{all:unset;box-sizing:border-box;cursor:pointer;height:34px;padding:0 13px;border-radius:999px;display:inline-flex;align-items:center;gap:7px;white-space:nowrap;" +
+      "font:500 12px Inter,sans-serif;color:rgba(255,255,255,.88);background:rgba(229,72,77,.14);border:1px solid rgba(229,72,77,.35)}" +
+    "html body .ap-top .ap-sync #ahPill:hover{background:rgba(229,72,77,.24)}" +
     "html body .ap-top .ap-act .ap-act-in>.ap-tsearch input{min-width:0!important;width:100%!important}" +
-    "@media(max-width:1100px){html body .ap-top .ap-act .ap-act-in>.ap-tsearch{flex:1 1 100%!important;min-width:0!important}}" +
+    "@media(max-width:1250px){html body .ap-top .ap-act .ap-act-in.ap-act-in>.ap-tsearch.ap-tsearch{flex:1 1 100%!important;min-width:0!important}}" +
     "html body .ap-top .ap-act .smn-p{gap:1px!important;padding:2px 3px 2px 8px!important}" +
     "html body .ap-top .ap-act .smn-p>button{padding:0 8px!important;height:30px!important;font-size:12.5px!important}";
   function label(b, txt) {
@@ -3398,6 +3408,13 @@
     Object.keys(GROUPS).forEach(function (id) { var g = document.getElementById(id); var l = g && g.querySelector(".smn-l"); if (l && l.textContent !== GROUPS[id]) l.textContent = GROUPS[id]; });
     var q = document.getElementById("apTopQ"); if (q && q.placeholder !== "Search product, ASIN, SKU or order ID") q.placeholder = "Search product, ASIN, SKU or order ID";
     /* the count text in the tab bar must sit at the far right (after Payments & Claims) */
+    /* API errors pill -> top row next to "Synced" (top menu); back into the menu column in side-menu mode */
+    var ah = document.getElementById("ahPill"), sy = document.querySelector(".ap-top .ap-sync"), inn = document.querySelector(".ap-act-in");
+    if (ah && sy && inn) {
+      var side = document.body.classList.contains("aks-on");
+      if (!side && ah.parentNode !== sy) sy.insertBefore(ah, sy.firstChild);
+      else if (side && ah.parentNode !== inn) inn.appendChild(ah);
+    }
     var tc = document.getElementById("apTabCnt"); if (tc && tc.parentNode && tc.parentNode.lastElementChild !== tc) tc.parentNode.appendChild(tc);
   }
   setInterval(tick, 800); tick();
