@@ -20,8 +20,14 @@
   }
   function open(u) { var w = window.open(u, "_blank"); if (w) { try { w.opener = null; } catch (e) {} } else location.href = u; }
 
-  document.addEventListener("click", function (e) {
-    if (!e.isTrusted || off() || e.button !== 0) return;
+  /* owner 26 Dec 2026 (later): every click in a new tab was too slow (each new tab loads all data again) -> normal click = SAME tab (instant);
+     Ctrl / Cmd / Shift + click or middle (wheel) click = new tab. localStorage aikm_newtab = "always" brings back "every click = new tab". */
+  function always() { try { return localStorage.getItem("aikm_newtab") === "always"; } catch (e) { return false; } }
+  function handler(e) {
+    if (!e.isTrusted || off()) return;
+    var mod = e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1;
+    if (!(e.button === 0 || e.button === 1)) return;
+    if (!mod && !always()) return;
     var t = e.target && e.target.closest ? e.target : null; if (!t) return;
     var b, u = "";
     if ((b = t.closest("#spapiRtabbar [data-spapi-r]"))) {
@@ -37,7 +43,10 @@
     if (!u) return;
     e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
     open(u);
-  }, true);
+  }
+  document.addEventListener("click", handler, true);
+  document.addEventListener("auxclick", handler, true);
+  document.addEventListener("mousedown", function (e) { if (e.button === 1 && e.target.closest && e.target.closest("#spapiRtabbar [data-spapi-r], .smn-p button[id], .tabbtn[data-tab]")) e.preventDefault(); }, true); /* no auto-scroll circle */
 
   /* ---- arriving in the new tab: open what was asked ---- */
   var q = new URLSearchParams(location.search), tab = q.get("nt_tab"), op = q.get("nt_open");

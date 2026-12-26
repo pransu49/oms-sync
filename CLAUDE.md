@@ -1161,7 +1161,7 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   `aikmNewTabJs` at the END of `amazon-name-search.js` and `refund-tab.js` (keep them). Real mouse clicks only (e.isTrusted - the tool's own .click() calls stay
   in place): Amazon tab bar `#spapiRtabbar [data-spapi-r]` -> `?nt_tab=<r>`, header/side-menu group buttons `.smn-p button[id]` -> `?nt_open=<id>` (clicked 2 s
   after the button appears), console `.tabbtn[data-tab]` -> `?nt_tab=<tab>`; #account hash kept; the active tab is not re-opened; off in AIKM_EMBED / iframes;
-  per-browser switch localStorage `aikm_newtab` = "off". New menu buttons inside `.smn-p` with an id work automatically. 0 Firebase.
+  per-browser switch localStorage `aikm_newtab` = "off". CHANGED same day (owner: "new tab takes time to load data again"): normal click = SAME tab; Ctrl / Cmd / Shift + click or middle click = new tab; `aikm_newtab` = "always" = old every-click mode. New menu buttons inside `.smn-p` with an id work automatically. 0 Firebase.
 - **Empty toolbar row removed** (owner 26 Dec 2026, "remove this blank space" on Orders): block "Empty toolbar row removed" at the end of `amazon-name-search.js`
   (keep it). A `.ap-tools` row whose only visible item is `.ap-count` (search moved to the top) gets class `ap-onlycnt` (hidden); the count text shows at the
   right end of `#spapiRtabbar` (`#apTabCnt`, top menu) or as a slim `.ap-slimcnt` line (side menu). Rows with buttons/filters unchanged. 0 Firebase.
