@@ -1250,3 +1250,6 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   order-fees.js inserted its fee cells (that code finds cells by ORDER_COLS index, so never reorder ORDER_COLS itself). Orders + Inventory toolbars show
   their own .ap-search again (style #aikmOrdSearchCss; the Empty-toolbar block treats that search as a real control so the row is no longer hidden).
   Top search still types into it. 0 Firebase.
+- **Search in the tab bar** (owner 26 Dec 2026, "move search option here"): block "SEARCH IN THE TAB BAR" at the end of `amazon-name-search.js` (keep it) MOVES the one
+  search box #apTopQ (.ap-tsearch) into #spapiRtabbar (class `ap-tabsrch`, CSS order:99 = far right after the count; never re-move it by DOM order - the count block
+  moves #apTabCnt last). Side menu mode: back in `.ap-act-in`. Orders / Inventory toolbars no longer show their own search (replaces that part of the 26 Dec Orders block). 0 Firebase.

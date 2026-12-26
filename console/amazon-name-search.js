@@ -3340,7 +3340,7 @@
       if (t.classList.contains("ap-gone")) return;
       var cnt = t.querySelector(":scope > .ap-count"); if (!cnt) { t.classList.remove("ap-onlycnt"); return; }
       var other = false;
-      [].forEach.call(t.children, function (c) { if (c === cnt) return; if (c.classList.contains("ap-search")) { if (t.closest("#spapiRpanel-orders,#spapiRpanel-inventory")) other = true; return; } if (useful(c)) other = true; });   /* Orders + Inventory keep their own search box (owner 26 Dec 2026) */
+      [].forEach.call(t.children, function (c) { if (c === cnt) return; if (c.classList.contains("ap-search")) return; if (useful(c)) other = true; });   /* Orders + Inventory keep their own search box (owner 26 Dec 2026) */
       var was = t.classList.contains("ap-onlycnt");
       if (other) { if (was) t.classList.remove("ap-onlycnt"); var s0 = t.previousElementSibling; if (s0 && s0.classList.contains("ap-slimcnt")) s0.remove(); return; }
       if (!was) t.classList.add("ap-onlycnt");
@@ -3446,14 +3446,7 @@
   if (window.__aikmOrdDate) return; window.__aikmOrdDate = 1;
   var ICON = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23C9A24B' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E\")";
   var st = document.createElement("style"); st.id = "aikmOrdSearchCss";
-  st.textContent =
-    "html body #spapiRpanel-orders .ap-tools.ap-tools .ap-search,html body #spapiRpanel-inventory .ap-tools.ap-tools .ap-search{display:flex!important;align-items:center;flex:0 1 380px;min-width:220px;height:38px;" +
-      "box-sizing:border-box;padding:0 12px 0 38px;margin:0 12px 0 0;background:#fff " + ICON + " no-repeat 13px center;border:1.5px solid #E2DBCB;border-radius:10px}" +
-    "html body #spapiRpanel-orders .ap-tools .ap-search:focus-within,html body #spapiRpanel-inventory .ap-tools .ap-search:focus-within{border-color:#C9A24B;box-shadow:0 0 0 3px rgba(201,162,75,.15)}" +
-    "html body #spapiRpanel-orders .ap-tools .ap-search>i,html body #spapiRpanel-inventory .ap-tools .ap-search>i{display:none!important}" +
-    "html body #spapiRpanel-orders .ap-tools .ap-search input,html body #spapiRpanel-inventory .ap-tools .ap-search input{all:unset;flex:1;min-width:0;height:100%;font:500 13.5px Inter,sans-serif;color:#0F1E35}" +
-    "html body #spapiRpanel-orders .ap-tools.ap-tools{display:flex!important;align-items:center}" +
-    "#spapiOrdersTable td.od-first,#spapiOrdersTable th.od-first{white-space:nowrap}";
+  st.textContent = "#spapiOrdersTable td.od-first,#spapiOrdersTable th.od-first{white-space:nowrap}";
   document.head.appendChild(st);
 
   function move() {
@@ -3477,3 +3470,42 @@
     if (tb !== seen) { if (mo) mo.disconnect(); seen = tb; mo = new MutationObserver(soon); mo.observe(tb, { childList: true, subtree: true }); } soon(); }
   setInterval(hook, 1500); hook();
 } catch (e) {} })();
+
+/* ===== SEARCH IN THE TAB BAR (owner 26 Dec 2026, "move search option here" - screenshot of the white tab bar Orders / Inventory /
+   Competitor Pricing / Payments & Claims / Central inventory). Top menu: the ONE search box #apTopQ (.ap-tsearch, block "Top search") is MOVED
+   into #spapiRtabbar at the far right, after the count; light style. Side menu mode: moved back into the menu column. It still types into the
+   open tab's own (hidden) search box, so every tab works. Orders / Inventory toolbars no longer show their own box. Design only, 0 Firebase. Keep it. ===== */
+(function () { try {
+  if (window.__aikmTabSearch) return; window.__aikmTabSearch = 1;
+  var T = "html body #spapiRtabbar.ap-tabsrch";
+  var st = document.createElement("style"); st.id = "aikmTabSearchCss";
+  st.textContent =
+    T + "{display:flex!important;flex-wrap:wrap!important;align-items:center!important;row-gap:6px!important}" +
+    T + " #apTabCnt{margin-left:auto!important}" +
+    T + ">.ap-tsearch.ap-tsearch{order:99!important;position:relative!important;display:flex!important;align-items:center!important;flex:0 1 340px!important;min-width:200px!important;max-width:360px!important;" +
+      "height:38px!important;box-sizing:border-box!important;margin:0 10px 0 6px!important;padding:0 10px 0 38px!important;background:#fff!important;border:1.5px solid #E2DBCB!important;border-radius:10px!important;box-shadow:none!important}" +
+    T + ":not(:has(#apTabCnt))>.ap-tsearch{margin-left:auto!important}" +
+    T + ">.ap-tsearch:focus-within{border-color:#C9A24B!important;box-shadow:0 0 0 3px rgba(201,162,75,.15)!important}" +
+    T + ">.ap-tsearch input{all:unset!important;flex:1!important;min-width:0!important;height:100%!important;font:500 13.5px Inter,sans-serif!important;color:#0F1E35!important;padding:0!important}" +
+    T + ">.ap-tsearch input::placeholder{color:#9AA0AB!important}" +
+    T + ">.ap-tsearch .ux-s{position:absolute!important;left:12px!important;top:50%!important;transform:translateY(-50%)!important;color:#C9A24B!important;display:inline-flex!important;pointer-events:none}" +
+    T + ">.ap-tsearch button{all:unset;cursor:pointer;color:#9AA0AB;font-size:14px;padding:2px 4px}" + T + ">.ap-tsearch button:hover{color:#0F1E35}" + T + ">.ap-tsearch button[hidden]{display:none}" +
+    T + ">.ap-tsearch kbd{display:none!important}";
+  document.head.appendChild(st);
+  var ICO = '<span class="ux-s"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></span>';
+  function tick() {
+    var box = document.querySelector(".ap-tsearch"), bar = document.getElementById("spapiRtabbar"), row = document.querySelector(".ap-act-in");
+    if (!box || !bar) return;
+    var side = document.body.classList.contains("aks-on") && !!bar.closest(".ap-top");
+    if (!side) {
+      if (!bar.classList.contains("ap-tabsrch")) bar.classList.add("ap-tabsrch");
+      if (box.parentNode !== bar) bar.appendChild(box);   /* CSS order:99 keeps it at the far right - never re-move (the count block moves #apTabCnt last) */
+      if (!box.querySelector(".ux-s")) box.insertAdjacentHTML("afterbegin", ICO);
+    } else {
+      bar.classList.remove("ap-tabsrch");
+      if (row && box.parentNode !== row) row.insertBefore(box, row.querySelector(".ap-act-sp") || null);
+    }
+  }
+  setInterval(tick, 700); tick();
+} catch (e) {} })();
+
