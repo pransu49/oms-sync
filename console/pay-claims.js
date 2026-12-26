@@ -129,7 +129,8 @@
   }
   /* shared with console/return-not-received.js (Easy Ship returns not received) - same data, no extra reads */
   window.aikmPayApi = { ACC: ACC, loadAcct: loadAcct, loadClaims: loadClaims, cl: function () { return CL; }, saveClaims: function (p, m) { saveClaims(p, m); },
-    setCl: function (k, v) { CL[k] = v; }, refresh: function () { if ($("pcRows")) { build(); render(); } } };
+    setCl: function (k, v) { CL[k] = v; }, final: function (r) { return finalOf(r); }, ret: function () { return RET; },   /* final + ret: console/pay-check.js */
+    refresh: function () { if ($("pcRows")) { build(); render(); } } };
   function me() { try { var u = firebase.auth && firebase.auth().currentUser; return u && u.email ? u.email.split("@")[0] : ""; } catch (e) { return ""; } }
 
   /* robot status + staff actions -> final status */

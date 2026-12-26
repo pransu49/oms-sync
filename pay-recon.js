@@ -101,6 +101,43 @@ function parseSettlement(text, set) {
   return { sid, dep, n };
 }
 
+// IS THE PAYMENT CORRECT? (owner 26 Dec 2026, "track correct payment, and lost and damaged shipment"). Until now a paid order was "paid"
+// whatever the amount. Two checks on every paid, not refunded order that has Amazon's own fee events (order.fees.ev "S"):
+//   less  bank amount is below: order total - Amazon's own fees - tax (TCS 0.5% + TDS 0.1%)              row.g = missing Rs
+//   fee   Amazon's fees are above the usual fees of the SAME product at the SAME order value (median of 5+ orders)  row.g = extra Rs
+// Fees in ev are negative and already include GST. Ship-type fees are always taken off too, so the expected amount is never too high.
+// SAFETY: when more than 10% of an account's checked orders look wrong, our formula is missing something for that account ->
+// nothing is flagged, stats.pcHold = 1 and the page says so. Never show staff a wall of false alarms.
+const TAX_CUT = 0.006, PC_HOLD = 0.10;
+const pcTol = (v) => Math.max(5, v * 0.02);
+function checkAmounts(list) {   // list: [{row, ev, s}] of paid orders -> sets row.ck 1 ok / 'less' / 'fee', row.g, row.ex, row.fe
+  const med = (a) => { const b = a.slice().sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
+  const C = [], usual = {};
+  list.forEach(({ row, ev, s }) => {
+    if (!(row.v > 0) || !(row.am > 0) || row.rf) return;
+    const S = Object.entries(ev || {}).filter(([k]) => k[0] === 'S').map(([, e]) => e || []); if (!S.length) return;
+    const sum = (i) => S.reduce((a, e) => a + (Number(e[i]) || 0), 0), fee = -(sum(0) + sum(1) + sum(3)), ship = -sum(2), tax = row.v * TAX_CUT;
+    const x = { row, fee: r2(fee), ship: r2(ship), tax: r2(tax), ex: r2(row.v - fee - Math.max(0, ship) - tax), key: row.a && !row.mi ? `${row.a}|${row.q}|${Math.round(row.v)}|${row.e}` : '' };
+    C.push(x); if (x.key) (usual[x.key] = usual[x.key] || []).push(x.fee);
+  });
+  const bad = [];
+  C.forEach((x) => {
+    const { row } = x, gap = r2(x.ex - row.am), u = x.key && usual[x.key].length >= 5 ? med(usual[x.key]) : null;
+    if (gap > pcTol(row.v)) bad.push([x, 'less', gap, null]);
+    else if (u != null && x.fee - u > Math.max(5, u * 0.15)) bad.push([x, 'fee', r2(x.fee - u), r2(u)]);
+  });
+  const hold = C.length >= 30 && bad.length > C.length * PC_HOLD;
+  C.forEach((x) => { x.row.ck = 1; });
+  if (!hold) bad.forEach(([x, k, g, u]) => { Object.assign(x.row, { ck: k, g, ex: x.ex, fe: [x.fee, Math.max(0, x.ship), x.tax] }); if (u != null) x.row.uf = u; });
+  return { checked: C.length, less: bad.filter((b) => b[1] === 'less').length, fee: bad.filter((b) => b[1] === 'fee').length, amt: r2(bad.reduce((a, b) => a + b[2], 0)), hold: hold ? 1 : 0 };
+}
+// Self-ship parcel the courier has not delivered and not updated for a long time = "may be lost, ask the courier"
+const ML_DAYS = 30, ML_STILL = 10, NOT_MOVED = /PICKUP|ORDER_PLACED|AWB_REGISTERED|MANIFEST|BOOKED|CREATED|NEW|COURIER_ASSIGNED/i;
+function maybeLost(ps, now) {
+  if (!ps || ps.mem || !ps.t || (ps.s !== 'ok' && ps.s !== 'rto') || NOT_MOVED.test(ps.st || '')) return false;
+  return now - ps.t >= ML_DAYS * DAY && now - (ps.u || ps.t) >= ML_STILL * DAY;
+}
+
 async function readPieces(db, col, acct, meta) {
   if (!meta || !meta.run || !meta.n) return null;
   const docs = await Promise.all(Array.from({ length: meta.n }, (_, i) => db.collection(col).doc(`${acct}_pay_${meta.run}_${i}`).get()));
@@ -141,7 +178,7 @@ async function runPaymentRecon(ctx) {
   const now = Date.now(), ist = new Date(now + IST), day = ist.toISOString().slice(0, 10), hr = ist.getUTCHours();
   const metaRef = db.collection(col).doc(`${acct}_payMeta`);
   const m0 = await metaRef.get(), meta = m0.exists ? m0.data() : {};
-  const force = String(process.env.PAY_RECON || '') === 'now' || (m0.exists && meta.v !== 10);   // v5 (19 Dec 2026): SAFE-T only when a refund was debited from us   // manual run, or once after an upgrade (v3: OMS-accepted returns are never claims)
+  const force = String(process.env.PAY_RECON || '') === 'now' || (m0.exists && meta.v !== 11);   // v5 (19 Dec 2026): SAFE-T only when a refund was debited from us   // manual run, or once after an upgrade (v3: OMS-accepted returns are never claims)
   if (!force && meta.day === day && !meta.backlog) return;        // done today, nothing waiting
   if (!force && meta.day !== day && hr < 5 && !meta.backlog) return;   // daily run after 5 AM IST
   if (apiGuard && apiGuard.isBlocked && apiGuard.isBlocked('reports', 'getReports')) { console.log('Payments: Reports API paused by the guard - skipped.'); return; }
@@ -197,12 +234,12 @@ async function runPaymentRecon(ctx) {
 
   const heldIds = await readDeferredIds(spClient, apiGuard, process.env.MARKETPLACE_ID || 'A21TJRUUN4KGV');
   // 3. one status per order
-  const from = now - ORDER_DAYS * DAY, out = [], cnt = {};
+  const from = now - ORDER_DAYS * DAY, out = [], cnt = {}, paidRows = [];
   // COURIER MEMORY (owner 19 Dec 2026, 403-6006914-6190722 "RTO delivered, not a SAFE-T case"): proshipIndex keeps finished shipments only
   // 15 days, so an RTO delivered earlier dropped out and the order looked "refund + item not back". Keep the last known courier status from
   // our previous rows when the index no longer has the order.
   const prevPs = {};
-  (prev.rows || []).forEach((r) => { if (r && r.o && !r.e && r.ss && r.ss !== 'ok') prevPs[r.o] = { s: r.ss, a: r.aw || '', c: r.cr || '', u: r.ea || r.dv || 0, mem: 1 }; });
+  (prev.rows || []).forEach((r) => { if (r && r.o && !r.e && r.ss && r.ss !== 'ok') prevPs[r.o] = { s: r.ss, a: r.aw || '', c: r.cr || '', u: r.ea || r.dv || 0, st: r.sx || '', g: r.ag || '', mem: 1 }; });
   Object.values(SNAP.orders || {}).forEach((o) => {
     if (!o || o.account !== acct || !o.orderId || o.isCanceled || o.fulfillmentChannel === 'AFN') return;
     const p = Date.parse(o.purchaseDate); if (!Number.isFinite(p) || p < from) return;
@@ -256,6 +293,12 @@ async function runPaymentRecon(ctx) {
       row.rl = L;
     }
     if (accepted) row.ok = 1;
+    if (!es && ps) {                                                     // Lost & damaged view (owner 26 Dec 2026)
+      if (ps.g === 'L') row.ag = 'L';                                    // booked through Lorrigo (else ProShip)
+      if (ps.s === 'lost' && ps.st) row.sx = ps.st;                      // LOST or DAMAGED
+      if (!accepted && maybeLost(ps, now)) { row.ml = 1; row.bk = ps.t; row.lu = ps.u || ps.t; }
+    }
+    if (items.length > 1) row.mi = 1;
     let k;
     const itemBack = accepted || (ps && ps.s === 'rto_delivered') || (es && /returnedtoseller/i.test(o.esSt || ''));
     const lost = !accepted && ((ps && ps.s === 'lost') || (es && /^(lost|damaged)$/i.test(o.esSt || '')));
@@ -291,7 +334,12 @@ async function runPaymentRecon(ctx) {
     if (k === 'paid' || k === 'short') row.d = Math.max(0, Math.round((row.dep - base) / DAY));
     else row.d = daysSince;
     row.k = k; cnt[k] = (cnt[k] || 0) + 1; out.push(row);
+    if (k === 'paid') paidRows.push({ row, ev: (o.fees && o.fees.ev) || null, s });
   });
+
+  const pc = checkAmounts(paidRows);
+  console.log(`Payment amounts: ${pc.checked} of ${paidRows.length} paid orders checked · less money ${pc.less} · fee too high ${pc.fee} · ${rs0(pc.amt)}${pc.hold ? ' · HELD BACK (over 10% look wrong - check the formula for this account)' : ''}`);
+  out.forEach((r) => { delete r.mi; });
 
   // 4. save: compact settlement memory (orders of the last ~100 days) + rows
   const keepFrom = now - KEEP_SET_DAYS * DAY, setOut = {};
@@ -302,8 +350,8 @@ async function runPaymentRecon(ctx) {
   }
   const claims = out.filter((r) => r.k === 'claim'), urgent = claims.filter((r) => WINDOW_DAYS - Math.floor((now - r.cb) / DAY) <= 5 && WINDOW_DAYS - Math.floor((now - r.cb) / DAY) > 0);
   const stats = { ...cnt, n: out.length, claimAmt: r2(claims.reduce((a, r) => a + (r.rf || r.v), 0)), urgent: urgent.length,
-    lateAmt: r2(out.filter((r) => r.k === 'late').reduce((a, r) => a + r.v, 0)) };
-  await metaRef.set({ v: 10, run, n, at: now, day, backlog, done: [...done].slice(-400), stats, window: WINDOW_DAYS, lateDays: PAY_LATE_DAYS });
+    lateAmt: r2(out.filter((r) => r.k === 'late').reduce((a, r) => a + r.v, 0)), pcN: pc.checked, pcHold: pc.hold };
+  await metaRef.set({ v: 11, run, n, at: now, day, backlog, done: [...done].slice(-400), stats, window: WINDOW_DAYS, lateDays: PAY_LATE_DAYS });
   if (meta.run && meta.run !== run) {
     await Promise.all(Array.from({ length: meta.n || 0 }, (_, i) => db.collection(col).doc(`${acct}_pay_${meta.run}_${i}`).delete().catch(() => {})));
   }
@@ -316,10 +364,15 @@ async function runPaymentRecon(ctx) {
   const rnAmt = r2(rnOpen.reduce((a, r) => a + (r.rf || r.v || 0), 0));
   console.log(`Return not received (Easy Ship): ${rnOpen.length} open · ${rnUrg.length} with 3 days or less · ${rs0(rnAmt)} · ${out.filter((r) => r.et && r.ok).length} accepted in OMS.`);
 
+  // Lost / damaged parcels nobody has raised a claim for yet (self-ship = courier; Easy Ship = only when a refund was debited)
+  const pcMark = (r) => (pcl.c || {})[r.o] || {}, lostNow = out.filter((r) => r.et === 'lost' && !r.ok && (!r.e || r.rf) && !(r.am > 0 && !r.rf) && !pcMark(r).lc && !/^(filed|won|back|skip|rejected)$/.test(pcMark(r).st || ''));
+  const less = pc.hold ? [] : out.filter((r) => (r.ck === 'less' || r.ck === 'fee') && !pcMark(r).pc);
+  console.log(`Lost & damaged: ${lostNow.length} to claim · ${out.filter((r) => r.ml).length} may be lost (${ML_DAYS}+ days, no update ${ML_STILL}+ days).`);
+
   // 5. Telegram once a day
   // refunded, item not back, refund within 3 days = staff must check the SAFE-T page (some are eligible, file within 3 days of refund)
   const chk3 = out.filter((r) => r.rf && r.rd && !r.ok && now - r.rd < 3 * DAY && !/^(filed|back|skip|won)$/.test(((pcl.c || {})[r.o] || {}).st || '') && !((pcl.c || {})[r.o] || {}).sf);
-  if (meta.day !== day && (urgent.length || cnt.late || rnOpen.length || chk3.length)) {
+  if (meta.day !== day && (urgent.length || cnt.late || rnOpen.length || chk3.length || lostNow.length || less.length)) {
     try {
       const { notify } = require('./telegram'), nm = process.env.ACCOUNT_NAME || acct, rs = (v) => '₹' + Math.round(v).toLocaleString('en-IN');
       const lines = [`<b>💰 Payments & Claims · ${nm}</b>`];
@@ -327,6 +380,8 @@ async function runPaymentRecon(ctx) {
       if (chk3.length) lines.push(`🔎 <b>${chk3.length} refund${chk3.length > 1 ? 's' : ''} to check on SAFE-T</b> (item not back · eligible ones must be filed within 3 days of the refund)`);
       if (claims.length) lines.push(`Claims to raise: ${claims.length} · ${rs(stats.claimAmt)}`);
       if (rnOpen.length) lines.push(`📦 <b>Easy Ship returns not received: ${rnOpen.length}</b> · ${rs(rnAmt)}${rnUrg.length ? ` — <b>${rnUrg.length} with 3 days or less to claim</b>` : ''}`);
+      if (lostNow.length) lines.push(`📉 <b>Lost / damaged parcels to claim: ${lostNow.length}</b> · ${rs(lostNow.reduce((a, r) => a + (r.rf || r.v || 0), 0))}`);
+      if (less.length) lines.push(`🧾 Paid less than correct: ${less.length} orders · ${rs(less.reduce((a, r) => a + r.g, 0))}`);
       if (cnt.late) lines.push(`⏳ Late payments: ${cnt.late} orders · ${rs(stats.lateAmt)} — raise a Seller Support case`);
       lines.push('Open: dalbhaat.in/pages/amazon?tab=paycl');
       await notify(lines.join('\n'), { html: true, cat: 'refunds' });
@@ -334,4 +389,4 @@ async function runPaymentRecon(ctx) {
   }
 }
 
-module.exports = { runPaymentRecon, parseSettlement, parseDate };
+module.exports = { checkAmounts, maybeLost, runPaymentRecon, parseSettlement, parseDate };

@@ -384,6 +384,20 @@
   returned / Easy Ship return (`et`) / COD / claim. ONLY payment date passed (lateDays, default 14 after delivery = DD+7 hold + payout; owner 19 Dec 2026 - no Waiting group). Groups Late / Case raised
   (payClaims c.<order>.case, same field as the main view). Bulk: copy order IDs, Excel, "Copy case text + mark raised" (one Seller Support text per account).
 
+- **Payment correct? + Lost & damaged** (owner 26 Dec 2026, "payment reconciliation tool to track correct payment, and lost and damaged shipment"): two more
+  views in the Payments & Claims tab, `console/pay-check.js` (`?tab=paycl&view=pck` / `view=lost`), loaded by the block at the END of
+  `console/pay-not-received.js` (`aikmPckJs`) - keep it. pay-claims shares `final` (finalOf) + `ret` (RET) through window.aikmPayApi - keep both.
+  ROBOT (pay-recon.js, meta v11): `checkAmounts()` on every paid, not refunded order with Amazon fee events (fees.ev "S"): expected = order total + fees
+  (all types) - tax 0.6% (TCS 0.5% + TDS 0.1%). Gap > max(Rs 5, 2%) -> row.ck 'less'; fees above the median of the same ASIN + qty + order value
+  (5+ orders) by > max(Rs 5, 15%) -> 'fee'; row.g = Rs, ex expected, fe [fees, ship fees, tax], uf usual fee; ck 1 = correct. MORE THAN 10% of an account's
+  checked orders wrong = formula problem -> nothing flagged, stats.pcHold 1, page shows a note. Log line "Payment amounts: ...".
+  Self-ship rows also: ag 'L' (Lorrigo), sx (courier's LOST / DAMAGED word), ml 1 + bk + lu = may be lost (booked 30+ d, no status change 10+ d, not
+  pickup-pending). Telegram adds lost parcels to claim + paid less.
+  WHO PAYS: Easy Ship + damaged / wrong buyer returns = SAFE-T (needs a refund debited, same finalOf rule); self-ship lost / damaged RTO = courier.
+  Marks in main payClaims c.<order>: pc raised|got|ok (+pcAt, pcBy, pcAmt); lc raised|got|no (+lcAt, lcBy, lcAmt); lk lost|dmg|wrong (+lkAt) hand-added;
+  ls = small JSON copy of the row (no buyer data) so a claim stays listed after the order leaves the 60-day window. SAFE-T ones use st filed / dmgfiled / won / rejected.
+  Firebase: 0 extra reads (shared cache), 1 write per action; pay pieces ~+10 B per paid order.
+
 ## Firebase free quota — check BEFORE deploying any new tool or robot (owner rule, 27 Oct 2026)
 Every Firebase project must stay inside the free daily quota: **50,000 reads · 20,000 writes · 20,000 deletes**.
 Current daily use is on the console's Firebase usage card (aikm_admin/firebaseUsage). Keep each project **under ~35,000 reads/day**.
