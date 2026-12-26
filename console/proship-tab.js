@@ -1608,7 +1608,7 @@
         P + ":is(#aikmShipHub .hub-chiprow button,#hubCour button):is(.on,.active,[aria-pressed=true]){background:linear-gradient(180deg,#D9B65E,#C9A24B)!important;color:#0F1E35!important;border-color:#C9A24B!important}" +
         P + ":is(#aikmShipHub .hub-chiprow button,#hubCour button):is(.on,.active) span{background:#0F1E35!important;color:#F3E2A6!important}" +
         P + "#aikmShipHub .hub-chiprow button span{background:rgba(201,162,75,.18)!important;color:#E7C873!important;border:0!important}" +
-        P + ".ss-row2 #subtab-selfship .pe-btn{color:#FDA29B!important;border-color:rgba(253,162,155,.6)!important}" +
+        P + "#aikmShipHub .ss-row2 #subtab-selfship .pe-btn,"+P+"#aikmShipHub .ss-row2 #subtab-selfship .pe-btn :is(.ti,svg){color:#FDA29B!important;border-color:rgba(253,162,155,.6)!important}" +
         P + "#aikmShipHub .hub-tools .ps-conn :is(span,button){color:#E7C873!important;background:transparent!important;border-color:rgba(201,162,75,.45)!important}" +
         P + "#aikmShipHub .hub-tools select option{background:#fff;color:#0F1E35}" +
         P + "#hubJobBar .hj-act button.bad{color:#FDA29B!important}" +
