@@ -1092,6 +1092,8 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
 - **Sidebar footer cleanup** (owner 26 Dec 2026, "Fetch OMS + Backend / Data useful or not?"): `hideOld()` in premium-theme.js hides (both looks)
   "🔄 Fetch OMS Now" (a plain link to GitHub Actions; OMS sync runs every 10 min, Self-Ship has "Fetch orders") and "⚙ Backend / Data" (old
   browser-only backup / restore / Clear all data / Firebase-config screen, #tab-backup). Not deleted: `window.aikmBackend()` opens it. "Synced" pill stays.
+  Same style also hides the "Label Printer" tab (owner 26 Dec 2026 "remove label printer from menu"; labels come from Self-Ship / nimbus_labels;
+  tab + /pages/label kept, `?tab=labelprinter` still opens it).
 - **Cleanup 26 Dec 2026** (owner: "deep query and cleanup for complete tool, no functionality breakdown"; picked "do safe items directly"):
   13 finished one-off robots moved (not deleted) to `tools/archived-workflows/` (README there; move the .yml back to `.github/workflows/` to restore):
   dup-clean / dup-safe / dup-restore (so the 19 Dec cleanup can never be re-run by mistake), dup-bb / dup-diag / dup-impact / dup-live / dup-why,
