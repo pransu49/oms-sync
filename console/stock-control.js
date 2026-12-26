@@ -10,8 +10,8 @@
    with vendor-stock.js), 1 write per change. ===== */
 (function () {
   if (window.__aikmStockCtl) return; window.__aikmStockCtl = true;
-  try { var q = new URLSearchParams(location.search).get("stockctl"); if (q === "1") localStorage.setItem("aikm_stockctl", "1"); if (q === "0") localStorage.removeItem("aikm_stockctl"); } catch (e) {}
-  var PREVIEW = false; try { PREVIEW = localStorage.getItem("aikm_stockctl") === "1"; } catch (e) {}
+  try { var q = new URLSearchParams(location.search).get("stockctl"); if (q === "1") localStorage.removeItem("aikm_stockctl"); if (q === "0") localStorage.setItem("aikm_stockctl", "off"); } catch (e) {}
+  var OFF = false; try { OFF = localStorage.getItem("aikm_stockctl") === "off"; } catch (e) {}
   var D = null, dAt = 0, busy = null, F = "all", VW = "list", SHOW = 100;
   try { VW = localStorage.getItem("aikm_sc_view") || "grp"; } catch (e) {}
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
@@ -43,6 +43,10 @@
     "#scBar .h{flex-basis:100%;font:500 11.5px Inter,sans-serif;color:#6B7280}#scBar .pv{margin-left:auto;font:700 10.5px Inter,sans-serif;letter-spacing:.04em;color:#8A6A1F;background:#FBF1DA;padding:3px 8px;border-radius:6px}" +
     "html.sc-on #spapiInventoryTable_cards tr.sc-hide{display:none!important}" +
     "html.sc-on #invTab{display:none!important}" +
+    "html.sc-on #spapiInventoryTable_cards .sq-wrap{display:none!important}" +
+    ".sc-tag{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px;padding-top:9px;border-top:1px dashed #E4DCC8;font:600 11px Inter,sans-serif}" +
+    ".sc-tag .p{padding:3px 9px;border-radius:999px}.sc-tag .p.a{background:#EEF6E4;color:#3B6D11}.sc-tag .p.l{background:#E8F1FB;color:#185FA5}.sc-tag .p.s{background:#FCEDED;color:#A32D2D}.sc-tag .p.n,.sc-tag .p.v{background:#F2F4F7;color:#667085}" +
+    ".sc-tag button{all:unset;cursor:pointer;color:#8A6D12;text-decoration:underline;font-weight:600}" +
     "#scBar .own{all:unset;cursor:pointer;margin-left:6px;padding:5px 11px;border-radius:999px;border:1px dashed #C9BFA6;font:600 11.5px Inter,sans-serif;color:#6B5A2E}#scBar .own:hover{background:#0F1E35;color:#E8C877;border-color:#0F1E35}" +
     "html.sc-on.sc-grp #spapiInventoryTable_cards{height:0!important;min-height:0!important;overflow:hidden!important;visibility:hidden!important;margin:0!important;padding:0!important;border:0!important}" +
     "#scBar .vw{display:inline-flex;margin-left:8px;padding:3px;background:#F1EDE3;border-radius:999px}#scBar .vw button{all:unset;cursor:pointer;padding:5px 12px;border-radius:999px;font:600 12px Inter,sans-serif;color:#6B7280}#scBar .vw button.on{background:#0F1E35;color:#E8C877}" +
@@ -66,7 +70,7 @@
     busy = REF().get().then(function (d) { D = (d.exists && d.data()) || {}; D.s = D.s || {}; D.x = D.x || {}; dAt = Date.now(); busy = null; return D; }, function () { busy = null; return D; });
     return busy;
   }
-  function on() { return PREVIEW || !!(D && D.ctlLive); }
+  function on() { return !OFF; }   /* LIVE for everyone since 27 Dec 2026 (owner "yes, clean it up"); ?stockctl=0 = old screen in this browser */
   function acct() { try { return spapiCurrentAccount || ""; } catch (e) { return ""; } }
   function mapOf() { try { return STORE.asinLotsMap || {}; } catch (e) { return {}; } }
   function invList() { var raw = null; try { raw = spapiInventoryRaw; } catch (e) {} if (!raw) return []; return Array.isArray(raw) ? raw : Object.values(raw); }
@@ -127,6 +131,10 @@
       '<button class="l' + (st === "l" ? " on" : "") + '" data-sc="l" title="Always live - another vendor supplies it, kept at 50 on every account">Live</button>' +
       '<button class="s' + (st === "s" ? " on" : "") + '" data-sc="s" title="Stop selling - 0 on every account">Stop</button></span>';
     return '<span class="sc-w" data-sca="' + esc(asin) + '" data-k="' + esc(asin + "|" + st + "|" + (D.stopLive ? 1 : 0)) + '"><span class="sc-k">Stock mode</span>' + seg + why(st, asin) + "</span>";
+  }
+  function tagHtml(asin, st, k) {   /* Listings view = read-only: stock is changed ONLY in the Stock view */
+    var L = { a: "Auto · LOTS decides", l: "Live · always 50", s: "Stop · 0", n: "Not linked", v: "Vendor item" };
+    return '<span class="sc-w sc-tag" data-k="' + esc(k) + '"><span class="p ' + st + '">' + L[st] + '</span><button data-scv="grp" title="Stock is changed only in the Stock view">Change in Stock view</button></span>';
   }
   function colIdx(tbl, key) { var ths = tbl.querySelectorAll("thead th"); for (var i = 0; i < ths.length; i++) if (ths[i].getAttribute("data-cm-k") === key) return i; return -1; }
   /* ---- ONE ROW PER PRODUCT view: listings of ALL 5 accounts (main listingIndex x5, cached 5 min) grouped by product ---- */
@@ -204,9 +212,9 @@
     if (!b) { b = document.createElement("div"); b.id = "scBar"; box.parentNode.insertBefore(b, box); }
     var c = counts(), L = [["all", "All"], ["a", "Auto"], ["l", "Always live"], ["s", "Stopped"], ["n", "Not linked"], ["v", "Vendor mapped"]];
     var h = L.map(function (x) { return '<button class="c f' + x[0] + (F === x[0] ? " on" : "") + '" data-scf="' + x[0] + '">' + x[1] + " <b>" + c[x[0]] + "</b></button>"; }).join("") +
-      '<span class="vw"><button data-scv="grp" class="' + (VW === "grp" ? "on" : "") + '">One row per product</button><button data-scv="list" class="' + (VW === "list" ? "on" : "") + '">Per listing (' + (ACCN[acct()] || "this account") + ')</button></span>' +
+      '<span class="vw"><button data-scv="grp" class="' + (VW === "grp" ? "on" : "") + '">Stock · one row per product</button><button data-scv="list" class="' + (VW === "list" ? "on" : "") + '">Listings · price, MRP, GST (' + (ACCN[acct()] || "this account") + ')</button></span>' +
       '<button class="own" data-scown="1" title="For the owner: what stock the robot sends to Amazon and why (LOTS + own stock - pending orders)">Owner check · Central inventory</button>' +
-      (D.ctlLive ? "" : '<span class="pv">PREVIEW · not live for staff</span>') +
+      (D.stopLive ? "" : '<span class="pv" title="Stop is saved now and starts setting 0 once every product is linked to LOTS or set to Live / Stop">Stop starts when every product is linked</span>') +
       '<span class="h">Auto = LOTS stock decides · Live = always 50 in stock · Stop = 0, not selling · + Link = connect to LOTS first. One choice per product works on all its ASINs (singles + packs), ALL accounts, every SKU.</span>';
     if (b.dataset.h !== h) { b.innerHTML = h; b.dataset.h = h; }
   }
@@ -226,7 +234,7 @@
       var td = tr.children[ci]; if (!td) return; if (/FBA/i.test(td.textContent) && !td.querySelector(".sc-w")) return;
       var asin = asinOf(tr); if (!asin) return;
       var st = stateOf(asin), w = td.querySelector(".sc-w"), k = asin + "|" + st + "|" + (D.stopLive ? 1 : 0);
-      if (!w || w.dataset.k !== k || force) { if (w) w.remove(); td.insertAdjacentHTML("beforeend", ctl(asin, st)); }
+      if (!w || w.dataset.k !== k || force) { if (w) w.remove(); td.insertAdjacentHTML("beforeend", tagHtml(asin, st, k)); }
       var hide = F !== "all" && F !== st; if (tr.classList.contains("sc-hide") !== hide) tr.classList.toggle("sc-hide", hide);
     });
   }
@@ -250,7 +258,9 @@
     var f = e.target.closest && e.target.closest("[data-scf]");
     if (f) { F = f.getAttribute("data-scf"); SHOW = 100; var b = document.getElementById("scBar"); if (b) b.dataset.h = ""; paint(false); return; }
     var vb = e.target.closest && e.target.closest("[data-scv]");
-    if (vb) { VW = vb.getAttribute("data-scv"); try { localStorage.setItem("aikm_sc_view", VW); } catch (x) {} SHOW = 100; var b1 = document.getElementById("scBar"); if (b1) b1.dataset.h = ""; paint(true); return; }
+    if (vb) { var tg = vb.closest(".sc-tag"), tr0 = tg && tg.closest("tr[data-sku]"), qi = document.getElementById("apTopQ");
+      if (tr0 && qi) { var a1 = asinOf(tr0); if (a1) { qi.value = a1; qi.dispatchEvent(new Event("input", { bubbles: true })); } }
+      VW = vb.getAttribute("data-scv"); try { localStorage.setItem("aikm_sc_view", VW); } catch (x) {} SHOW = 100; var b1 = document.getElementById("scBar"); if (b1) b1.dataset.h = ""; paint(true); return; }
     var ow = e.target.closest && e.target.closest("[data-scown]");
     if (ow) { e.preventDefault(); e.stopPropagation(); var it = document.getElementById("invTab"); if (it) it.click(); else toast("Central inventory is still loading - try again in a few seconds", true); return; }
     var mb = e.target.closest && e.target.closest("[data-scmore]");
