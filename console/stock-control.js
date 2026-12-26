@@ -42,6 +42,8 @@
     "#scBar .c b{color:#0F1E35;font-weight:700}#scBar .c.on{background:#0F1E35;color:#E8C877;border-color:#0F1E35}#scBar .c.on b{color:#fff}" +
     "#scBar .h{flex-basis:100%;font:500 11.5px Inter,sans-serif;color:#6B7280}#scBar .pv{margin-left:auto;font:700 10.5px Inter,sans-serif;letter-spacing:.04em;color:#8A6A1F;background:#FBF1DA;padding:3px 8px;border-radius:6px}" +
     "html.sc-on #spapiInventoryTable_cards tr.sc-hide{display:none!important}" +
+    "html.sc-on #invTab{display:none!important}" +
+    "#scBar .own{all:unset;cursor:pointer;margin-left:6px;padding:5px 11px;border-radius:999px;border:1px dashed #C9BFA6;font:600 11.5px Inter,sans-serif;color:#6B5A2E}#scBar .own:hover{background:#0F1E35;color:#E8C877;border-color:#0F1E35}" +
     "html.sc-on.sc-grp #spapiInventoryTable_cards{height:0!important;min-height:0!important;overflow:hidden!important;visibility:hidden!important;margin:0!important;padding:0!important;border:0!important}" +
     "#scBar .vw{display:inline-flex;margin-left:8px;padding:3px;background:#F1EDE3;border-radius:999px}#scBar .vw button{all:unset;cursor:pointer;padding:5px 12px;border-radius:999px;font:600 12px Inter,sans-serif;color:#6B7280}#scBar .vw button.on{background:#0F1E35;color:#E8C877}" +
     "#scGrp{background:#fff;border:1px solid #ECE6D8;border-radius:12px;overflow:hidden;margin-bottom:16px}" +
@@ -203,6 +205,7 @@
     var c = counts(), L = [["all", "All"], ["a", "Auto"], ["l", "Always live"], ["s", "Stopped"], ["n", "Not linked"], ["v", "Vendor mapped"]];
     var h = L.map(function (x) { return '<button class="c f' + x[0] + (F === x[0] ? " on" : "") + '" data-scf="' + x[0] + '">' + x[1] + " <b>" + c[x[0]] + "</b></button>"; }).join("") +
       '<span class="vw"><button data-scv="grp" class="' + (VW === "grp" ? "on" : "") + '">One row per product</button><button data-scv="list" class="' + (VW === "list" ? "on" : "") + '">Per listing (' + (ACCN[acct()] || "this account") + ')</button></span>' +
+      '<button class="own" data-scown="1" title="For the owner: what stock the robot sends to Amazon and why (LOTS + own stock - pending orders)">Owner check · Central inventory</button>' +
       (D.ctlLive ? "" : '<span class="pv">PREVIEW · not live for staff</span>') +
       '<span class="h">Auto = LOTS stock decides · Live = always 50 in stock · Stop = 0, not selling · + Link = connect to LOTS first. One choice per product works on all its ASINs (singles + packs), ALL accounts, every SKU.</span>';
     if (b.dataset.h !== h) { b.innerHTML = h; b.dataset.h = h; }
@@ -248,6 +251,8 @@
     if (f) { F = f.getAttribute("data-scf"); SHOW = 100; var b = document.getElementById("scBar"); if (b) b.dataset.h = ""; paint(false); return; }
     var vb = e.target.closest && e.target.closest("[data-scv]");
     if (vb) { VW = vb.getAttribute("data-scv"); try { localStorage.setItem("aikm_sc_view", VW); } catch (x) {} SHOW = 100; var b1 = document.getElementById("scBar"); if (b1) b1.dataset.h = ""; paint(true); return; }
+    var ow = e.target.closest && e.target.closest("[data-scown]");
+    if (ow) { e.preventDefault(); e.stopPropagation(); var it = document.getElementById("invTab"); if (it) it.click(); else toast("Central inventory is still loading - try again in a few seconds", true); return; }
     var mb = e.target.closest && e.target.closest("[data-scmore]");
     if (mb) { SHOW += 100; paint(false); return; }
     var m = e.target.closest && e.target.closest("[data-scmap]");
