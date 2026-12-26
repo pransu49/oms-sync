@@ -1591,7 +1591,7 @@ async function loadLotsCatalog(A) {
   const lots = {};
   chunks.docs.forEach((d) => (d.data().products || []).forEach((p) => { if (p && p.code) lots[String(p.code)] = p; }));
   console.log(`LOTS catalogue: read fresh (${chunks.size} document(s), ${Object.keys(lots).length} products).`);
-  try { fs.mkdirSync('.cache', { recursive: true }); fs.writeFileSync(LOTS_CACHE_FILE, JSON.stringify({ stamp, readAt: Date.now(), lots })); } catch (e) { console.warn('LOTS cache not saved:', e.message || e); }
+  try { fs.mkdirSync('.cache', { recursive: true }); let cur = {}; try { cur = JSON.parse(fs.readFileSync(LOTS_CACHE_FILE, 'utf8')) || {}; } catch (e) {} fs.writeFileSync(LOTS_CACHE_FILE, JSON.stringify({ ...(cur.mm ? { mm: cur.mm, mmAt: cur.mmAt } : {}), stamp, readAt: Date.now(), lots })); } catch (e) { console.warn('LOTS cache not saved:', e.message || e); }
   return lots;
 }
 async function loadCostData() {
@@ -3354,9 +3354,28 @@ async function loadLots62() {
   try { fs.mkdirSync('.cache', { recursive: true }); fs.writeFileSync(LOTS62_CACHE_FILE, JSON.stringify({ stamp, qty })); } catch (e) {}
   return qty;
 }
+// QUOTA FIX (owner 26 Dec 2026, main project "Quota exceeded" before noon IST): masterMapping/chunks has grown to 100+ documents
+// (the Amazon page saves one "__spapi_live_" document per confirmed name) and EVERY sync run of every account read all of them
+// (~120 main reads x ~240 runs/day). The name map is now kept in the same saved file as the LOTS catalogue and re-read at most
+// every 6 hours. ASIN mappings (spapiAsinLotsMap) are still read fresh every run, so new mappings work at once.
+const NAME_MAP_MAX_AGE = 6 * 3600e3;
+async function loadNameMap() {
+  const fs = require('fs');
+  let file = {}; try { file = JSON.parse(fs.readFileSync(LOTS_CACHE_FILE, 'utf8')) || {}; } catch (e) { file = {}; }
+  if (file.mm && Date.now() - (file.mmAt || 0) < NAME_MAP_MAX_AGE) {
+    console.log(`Name mappings: saved copy used (${Object.keys(file.mm).length} names, 0 reads).`);
+    return file.mm;
+  }
+  const snap = await dbMain.collection('aikm_admin').doc('masterMapping').collection('chunks').get(), mm = {};
+  snap.forEach((d) => Object.assign(mm, d.data().map || {}));
+  console.log(`Name mappings: read fresh (${snap.size} document(s), ${Object.keys(mm).length} names).`);
+  try { let cur = {}; try { cur = JSON.parse(fs.readFileSync(LOTS_CACHE_FILE, 'utf8')) || {}; } catch (e) {}
+    fs.mkdirSync('.cache', { recursive: true }); fs.writeFileSync(LOTS_CACHE_FILE, JSON.stringify({ ...cur, mm, mmAt: Date.now() })); } catch (e) { console.warn('Name map cache not saved:', e.message || e); }
+  return mm;
+}
 async function loadLotsForGuard() {
   // quota (13 Nov 2026): the LOTS catalogue comes from the cached copy (loadCostData) instead of ~25 fresh reads every run
-  const [cd, mapSnap] = await Promise.all([loadCostData(), dbMain.collection('aikm_admin').doc('masterMapping').collection('chunks').get()]);
+  const [cd, nameMap] = await Promise.all([loadCostData(), loadNameMap()]);
   let lotsByCode = cd.lots;
   if (LOTS62_STOCK) {
     try {
@@ -3370,8 +3389,6 @@ async function loadLotsForGuard() {
       console.log(`LOTS-62 stock rule on: ${raised} products use LOTS-62 stock (more than LOTS-GN).`);
     } catch (e) { console.warn('LOTS-62 stock not read - LOTS-GN only this run:', e.message || e); lotsByCode = cd.lots; }
   }
-  const nameMap = {};
-  mapSnap.forEach((d) => Object.assign(nameMap, d.data().map || {}));
   const asinMap = (await loadCostData()).map;   // main + overflow mapping records (same as the price robot)
   return { lotsByCode, nameMap, asinMap };
 }

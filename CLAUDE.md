@@ -270,6 +270,10 @@
   r, w, d, runs}. Robots read it first: SAVE (robot reads >= 30,000 or writes/deletes >= 13,000) = quick syncs every 30 min, full every 2 h,
   watchdog / overdue-check / loss-raise skip; STOP (>= 38,000 / 16,500) = one quick sync per account per hour (minute < 15), checks skip.
   Browser reads are NOT counted (limits leave ~12,000 for them). QUOTA_GUARD=off disables. New robot on the SP-API project: add the quota-flush step.
+- **Name-map cache** (owner 26 Dec 2026, main project "Quota exceeded" at ~10:30 AM IST - deletions / mappings stopped): every SP-API sync run of
+  every account read ALL of main `aikm_admin/masterMapping/chunks` (100+ docs, one `__spapi_live_` doc per confirmed name) in `loadLotsForGuard`
+  = ~137 main reads per FAST run x ~240 runs/day. `loadNameMap()` now keeps the name map in `.cache/lots-catalog.json` (mm + mmAt), re-read at most
+  every 6 h. Never read masterMapping/chunks per run again. Read-only checks: `fb-probe.yml` (which project is over quota), `sku-diag.yml` (where an ASIN/SKU still lives).
 - **Usage meter**: every robot prints `FBMETER ...` (from `fb-meter.js`, first line of each script) and the sync prints
   `FIREBASE OPS` + `FIREBASE OPS BY COLLECTION` — use these to estimate before shipping. `usage-diag.yml` (manual) prints hourly
   Firestore ops per project from Cloud Monitoring.
