@@ -2920,7 +2920,16 @@
   T + " .tx-l{font-size:10px!important;font-weight:600;color:#94A3B8!important;letter-spacing:.04em}" +
   T + " .tx-v{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px!important;color:#0F1B33}" +
   T + " .tx-act{margin-top:8px;font-size:11px}" +
-  T + " .tx-man summary{font-size:11px;color:#8A6D12;cursor:pointer;margin-top:4px}";
+  T + " .tx-man summary{font-size:11px;color:#8A6D12;cursor:pointer;margin-top:4px}" +
+  /* TIDY (owner 27 Dec 2026, "still not that much organised"): robot notes in the Buy Box cell = small card, 2 lines (hover = full),
+     weight pill on the same line as the stock pill, even spacing in the Amazon stock cell. */
+  T + " .rl{display:block!important;margin-top:8px!important;padding:6px 9px!important;border-radius:8px!important;font-size:11px!important;line-height:1.4!important;max-width:100%!important}" +
+  T + " .rl i{display:none!important}" +
+  T + " .rl span{display:-webkit-box!important;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:2px;font-weight:400;opacity:.9}" +
+  T + " .rl:hover span{display:block!important;-webkit-line-clamp:unset}" +
+  T + " .aw-pill{margin:0 0 0 6px!important;vertical-align:middle;height:22px;box-sizing:border-box}" +
+  T + " .sq-wrap{margin-top:10px!important}" +
+  T + " .sp-tbl tbody td{padding:14px 14px!important}";
   var s = document.getElementById("aikmInvPremCss");
   if (!s) { s = document.createElement("style"); s.id = "aikmInvPremCss"; }
   s.textContent = css; (document.head || document.documentElement).appendChild(s);
