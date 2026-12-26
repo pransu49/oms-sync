@@ -1081,6 +1081,9 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   the mouse touches the left screen edge (#aikmEdge, 10 px) or the small navy tab on the left edge (#aikmMenuBtn) is clicked, hides 0.4 s after the mouse
   leaves / a menu item is clicked / Esc. Pin icon top-right of the menu (#aikmPin) = keep it open (localStorage `aikm_menu_pin` = 1, shared by both pages).
   Classes on <html>: `aikm-ah` (auto-hide on), `aikm-ah-open`. Design only, 0 Firebase.
+- **Sidebar footer cleanup** (owner 26 Dec 2026, "Fetch OMS + Backend / Data useful or not?"): `hideOld()` in premium-theme.js hides (both looks)
+  "🔄 Fetch OMS Now" (a plain link to GitHub Actions; OMS sync runs every 10 min, Self-Ship has "Fetch orders") and "⚙ Backend / Data" (old
+  browser-only backup / restore / Clear all data / Firebase-config screen, #tab-backup). Not deleted: `window.aikmBackend()` opens it. "Synced" pill stays.
 - **Console menu groups** (owner 23 Dec 2026, "Metro sitting under Files, should be in Stock"): premium-theme.js GROUPS lists tab ids per group
   (Stock = lotsproducts, metro, omsorders); `placeLate()` + a MutationObserver move tabs that other files add AFTER the grouping into their group.
   New tab -> add its data-tab id to GROUPS.

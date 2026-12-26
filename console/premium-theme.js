@@ -307,7 +307,18 @@
     window.addEventListener("resize", sync);
     sync(); var k = 0; (function loop() { try { sync(); } catch (e) {} setTimeout(loop, ++k < 30 ? 600 : 3000); })();
   }
+  /* Owner 26 Dec 2026: "Fetch OMS Now" (only a link to the GitHub robot page - OMS syncs itself every 10 min; Self-Ship has its own
+     "Fetch orders") and "Backend / Data" (old browser-only backup / restore / "Clear all data" / Firebase-config screen - everything is in the
+     cloud now) are hidden in BOTH looks. Nothing deleted: window.aikmBackend() still opens the old screen. The "Synced" pill stays. */
+  function hideOld() {
+    if (document.getElementById("aikmHideOldCss")) return;
+    var st = document.createElement("style"); st.id = "aikmHideOldCss";
+    st.textContent = 'html body .backend-access a[href*="oms-sync/actions"], html body #backendLink{display:none !important}';
+    document.head.appendChild(st);
+    window.aikmBackend = function () { var b = document.getElementById("backendLink"); if (b) b.click(); };
+  }
   function start() {
+    hideOld();
     if (on) { apply();
       autoHide({ on: function () { return root.classList.contains("aikm-prem"); }, side: ".app-shell > .app-sidebar", main: ".app-shell > .app-main",
         pre: "html#aikm.aikm-prem body", pinAt: function (sd) { return sd; }, pinTop: 26 }); }
