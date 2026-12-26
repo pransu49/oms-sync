@@ -1721,4 +1721,127 @@
     return true;
   }
   const iv4 = setInterval(() => { if (ewbTabMount()) clearInterval(iv4); }, 700);
+  /* =====================================================================
+     SALE SAFETY NET (owner 26 Dec 2026, "recycle bin only for invoices deleted automatically, not by hand")
+     Every sale invoice gets a backup copy in Supabase: kind "sale_copy", id = sale id, fy "copy",
+     data {u: sale updated_at, fy, inv}. Rewritten only when the invoice changed (1 light read of ids per check).
+     A copy whose invoice is gone:
+       - trash row "sale:<id>:<time>" exists (Delete button) -> deleted BY HAND -> copy removed, not shown
+       - no trash row -> disappeared on its own -> kept with data.gone -> "Recycle bin" button, Restore.
+     Check runs once per 20 min per browser (localStorage aikm_sg_at), 6 s after the page opens. 0 Firebase.
+     ===================================================================== */
+  const SG = { gone: [], busy: false };
+  const sgIn = ids => ids.map(x => '"' + String(x).replace(/"/g, '\\"') + '"').map(encodeURIComponent).join(",");
+  async function sgByIds(kind, ids, select) {
+    const out = [];
+    for (let k = 0; k < ids.length; k += 60) out.push(...await sb("GET", `docs?kind=eq.${kind}&id=in.(${sgIn(ids.slice(k, k + 60))})&select=${select}`));
+    return out;
+  }
+  async function sgLoadGone() {
+    SG.gone = (await sbAll("kind=eq.sale_copy&data->>gone=not.is.null&select=id,data")).map(r => ({ id: r.id, ...r.data })).sort((a, b) => String(b.gone).localeCompare(String(a.gone)));
+    sgBadge();
+  }
+  async function sgCheck(force) {
+    if (SG.busy) return; SG.busy = true;
+    try {
+      let last = 0; try { last = +localStorage.getItem("aikm_sg_at") || 0; } catch (e) {}
+      if (!force && Date.now() - last < 20 * 60e3) return await sgLoadGone();
+      const sales = await sbAll("kind=eq.sale&select=id,u:updated_at");
+      const copies = await sbAll("kind=eq.sale_copy&select=id,u:data->>u,g:data->>gone");
+      const live = new Map(sales.map(r => [r.id, r.u])), cp = new Map(copies.map(r => [r.id, r]));
+      // 1. copy new / changed invoices
+      const need = sales.filter(r => !cp.has(r.id) || cp.get(r.id).u !== r.u || cp.get(r.id).g).map(r => r.id);
+      if (need.length) {
+        const full = await sgByIds("sale", need, "id,fy,data,updated_at");
+        for (let k = 0; k < full.length; k += 100)
+          await sbPut(full.slice(k, k + 100).map(r => ({ kind: "sale_copy", id: r.id, fy: "copy", data: { u: r.updated_at, fy: r.fy, inv: r.data } })));
+      }
+      // 2. invoices that are gone
+      const miss = copies.filter(r => !live.has(r.id) && !r.g).map(r => r.id);
+      if (miss.length) {
+        const trashed = new Set((await sbAll("kind=eq.trash&id=like.sale:*&select=id")).map(r => String(r.id).split(":")[1]));
+        const byHand = miss.filter(id => trashed.has(id)), auto = miss.filter(id => !trashed.has(id));
+        for (let k = 0; k < byHand.length; k += 60) await sb("DELETE", `docs?kind=eq.sale_copy&id=in.(${sgIn(byHand.slice(k, k + 60))})`);
+        if (auto.length) {
+          const rows = await sgByIds("sale_copy", auto, "id,data"), at = nowIso();
+          await sbPut(rows.map(r => ({ kind: "sale_copy", id: r.id, fy: "copy", data: { ...r.data, gone: at } })));
+        }
+      }
+      try { localStorage.setItem("aikm_sg_at", String(Date.now())); } catch (e) {}
+      await sgLoadGone();
+    } catch (e) { console.warn("sale safety net", e); }
+    finally { SG.busy = false; }
+  }
+  function sgBadge() {
+    const b = document.getElementById("sgBtn"); if (!b) return;
+    const n = SG.gone.length, t = n ? `🛡 Recycle bin · ${n}` : "🛡 Recycle bin";
+    if (b.textContent !== t) b.textContent = t;
+    b.style.cssText = n ? "background:#B42318;color:#fff;border-color:#B42318" : "";
+  }
+  function sgMount() {
+    const ab = document.getElementById("abBtn");
+    if (!ab) return false;
+    if (document.getElementById("sgBtn")) return true;
+    const b = document.createElement("button");
+    b.className = "btn"; b.id = "sgBtn"; b.type = "button";
+    b.title = "Invoices that disappeared WITHOUT anyone pressing Delete. Invoices deleted by hand are not shown here.";
+    b.onclick = sgOpen;
+    ab.parentElement.insertBefore(b, ab);
+    sgBadge();
+    setTimeout(() => sgCheck(false), 6000);
+    return true;
+  }
+  const iv5 = setInterval(() => { if (sgMount()) clearInterval(iv5); }, 800);
+
+  function sgOpen() {
+    const o = document.createElement("div");
+    o.id = "sgOv";
+    o.style.cssText = "position:fixed;inset:0;z-index:2147483400;background:rgba(15,30,53,.45);display:flex;align-items:center;justify-content:center;padding:16px";
+    const btn = "cursor:pointer;border:1px solid #E7E1D3;background:#fff;color:#14213D;border-radius:8px;padding:6px 12px;font-weight:600;font-size:12.5px";
+    const draw = () => {
+      const rows = SG.gone.map((g, i) => {
+        const v = g.inv || {};
+        return `<tr style="border-top:1px solid #EFEAE0"><td style="padding:9px 8px"><b>${esc(v.invoiceNo || g.id)}</b>${v.status === "Cancelled" ? ' <span style="color:#B42318;font-size:11px">cancelled</span>' : ""}<div style="font-size:11.5px;color:#6B7385">${esc(v.source === "autobill" ? "Auto bill" : "Made by hand")}</div></td>
+          <td style="padding:9px 8px">${esc(fmtD(v.invoiceDate))} ${esc(String(v.invoiceDate || "").slice(0, 4))}</td>
+          <td style="padding:9px 8px">${esc(v.customer || "")}</td>
+          <td style="padding:9px 8px;text-align:right">${inr(v.total)}</td>
+          <td style="padding:9px 8px;font-size:12px;color:#4A5468">${esc(new Date(g.gone).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}</td>
+          <td style="padding:9px 8px;white-space:nowrap;text-align:right"><button type="button" data-r="${i}" style="${btn};background:#0F1E35;color:#fff;border-color:#0F1E35">Restore</button> <button type="button" data-x="${i}" style="${btn}">Remove</button></td></tr>`;
+      }).join("");
+      o.innerHTML = `<div style="background:#fff;border-radius:16px;border-top:3px solid #C9A24B;max-width:980px;width:100%;max-height:90vh;display:flex;flex-direction:column;box-shadow:0 24px 70px rgba(15,30,53,.3);font:14px/1.5 Inter,system-ui,sans-serif;color:#14213D">
+        <div style="padding:18px 22px 8px;display:flex;gap:12px;align-items:flex-start">
+          <div style="flex:1"><div style="font:600 10.5px Lexend,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#B08A36">Safety net</div>
+          <div style="font:600 18px Lexend,Inter,sans-serif;margin-top:2px">Recycle bin · invoices that disappeared on their own</div>
+          <div style="font-size:12.5px;color:#4A5468;margin-top:4px">Every sale invoice has a backup copy. If one disappears <b>without</b> anyone pressing Delete, it shows here. Invoices deleted by hand are not shown.</div></div>
+          <button type="button" data-c style="${btn}">Check now</button><button type="button" data-n style="${btn}">Close</button></div>
+        <div style="overflow:auto;padding:4px 22px 18px">${SG.gone.length
+          ? `<table style="width:100%;border-collapse:collapse;font-size:13.5px"><thead><tr style="text-align:left;font-size:11.5px;color:#6B7385;text-transform:uppercase;letter-spacing:.05em"><th style="padding:6px 8px">Invoice</th><th style="padding:6px 8px">Date</th><th style="padding:6px 8px">Customer</th><th style="padding:6px 8px;text-align:right">Amount</th><th style="padding:6px 8px">Noticed missing</th><th></th></tr></thead><tbody>${rows}</tbody></table>`
+          : `<div style="padding:34px 10px;text-align:center;color:#2E7D4F;font-weight:600">✓ No invoice has disappeared on its own.<div style="font-weight:400;color:#6B7385;font-size:12.5px;margin-top:4px">${SG.busy ? "Checking…" : "Checked automatically every time this page opens (at most every 20 min)."}</div></div>`}</div></div>`;
+      o.querySelector("[data-n]").onclick = () => o.remove();
+      o.querySelector("[data-c]").onclick = async e => { e.target.disabled = true; e.target.textContent = "Checking…"; await sgCheck(true); draw(); toast(SG.gone.length ? `${SG.gone.length} invoice(s) in the recycle bin` : "All invoices are safe"); };
+      o.querySelectorAll("[data-r]").forEach(b => b.onclick = async () => {
+        const g = SG.gone[+b.dataset.r], v = g.inv || {};
+        if (!confirm(`Restore invoice ${v.invoiceNo} (${v.customer}, ${inr(v.total)})?`)) return;
+        b.disabled = true; b.textContent = "Restoring…";
+        try {
+          const same = await sb("GET", `docs?kind=eq.sale&data->>invoiceNo=eq.${encodeURIComponent(v.invoiceNo || "")}&select=id&limit=1`);
+          if (same.length && same[0].id !== g.id) throw new Error(`invoice number ${v.invoiceNo} is already used by another invoice.`);
+          await sbPut([{ kind: "sale", id: g.id, fy: g.fy || v.fy, data: v }]);
+          await sbPut([{ kind: "sale_copy", id: g.id, fy: "copy", data: { u: "restored", fy: g.fy || v.fy, inv: v } }]);
+          await sbPut([{ kind: "_sync", id: "last", data: { at: nowIso() } }]);
+          SG.gone.splice(SG.gone.indexOf(g), 1); sgBadge(); draw();
+          toast(`${v.invoiceNo} restored · reload the page to see it in Sales`, 6000);
+        } catch (e) { toast("Not restored: " + e.message, 7000); b.disabled = false; b.textContent = "Restore"; }
+      });
+      o.querySelectorAll("[data-x]").forEach(b => b.onclick = async () => {
+        const g = SG.gone[+b.dataset.x], v = g.inv || {};
+        if (!confirm(`Remove ${v.invoiceNo} from the recycle bin for good? It cannot be restored after this.`)) return;
+        try { await sb("DELETE", `docs?kind=eq.sale_copy&id=eq.${encodeURIComponent(g.id)}`); SG.gone.splice(SG.gone.indexOf(g), 1); sgBadge(); draw(); }
+        catch (e) { toast("Not removed: " + e.message, 6000); }
+      });
+    };
+    o.onclick = e => { if (e.target === o) o.remove(); };
+    document.body.append(o); draw();
+    if (!SG.gone.length) sgLoadGone().then(() => document.getElementById("sgOv") && draw()).catch(() => {});
+  }
 })();

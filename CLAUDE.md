@@ -42,6 +42,13 @@
   Bill screen strip (above Products) + tab "E-way bills" (bills >= Rs 50,000, missing first): photo/scan -> Purchase Bills Apps Script `photoUpload`
   (Drive, billNo "EWB <no>") -> Supabase kind `ewb` id = bill id {no, files, supplier, billNo, billDate, total}; "Download PDF" merges all pages (pdf-lib, A4).
   No robot can fetch e-way bills from the government portal (captcha + OTP); never build look-alike e-way bill PDFs.
+- **Sale invoice safety net / Recycle bin** (owner 26 Dec 2026, "recycle bin only for those deleted automatically, not by hand"): block
+  "SALE SAFETY NET" at the end of `console/sale-autobill.js` (keep it). Nothing in the tool deletes sale invoices by itself (only the Delete /
+  bulk Delete buttons -> sbDel, which writes a `trash` copy first). Every sale gets a backup copy, Supabase kind `sale_copy` (fy "copy",
+  data {u = sale updated_at, fy, inv}), rewritten only when the invoice changed. A copy whose invoice is gone: trash row `sale:<id>:<t>` exists
+  = deleted by hand -> copy removed, never shown; no trash row = disappeared on its own -> data.gone -> button "🛡 Recycle bin · N" (red) next to
+  Auto sale bills, Restore (refused if the invoice number is used again) / Remove. Check 6 s after the page opens, max every 20 min per browser
+  (localStorage `aikm_sg_at`), "Check now" in the pop-up. Page loaders select by kind, so sale_copy never loads with normal data. 0 Firebase.
 - Auto sale bills (`console/sale-autobill.js`) is loaded on the Purchase & Sales page (`page.purchase-bills.liquid`)
   by the block `AIKM AUTO SALE BILLS LOADER` just before `</body>`. Keep that block when replacing that template.
   It saves records of kind `autobill_done` and `autobill_map` in Supabase — do not delete them.
