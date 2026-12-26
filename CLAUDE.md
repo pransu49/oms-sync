@@ -1208,3 +1208,8 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   share%, S|R|D, price]]} today top 200 x 60, fit, at}. Shown in the Competitor sellers window (`competitor-sellers.js`): KPI "Their est. sales today",
   columns Est. sales today + 7-day avg / day with ▲▼ % (default sort), per-product "Est. sales today", CSV columns, yellow "estimate, not Amazon's real
   figure" note. Firebase: robot 2 reads + 2 writes per full run (~120 + 120/day SP-API, 5 accounts); page 1 read per account per 10 min while open.
+- **Seller ASINs: My status + Delete** (owner 26 Dec 2026, "status like Listed, Can't source, Check with vendor, also delete option, store in memory"): every row
+  of the Seller ASINs window has a "Set status" dropdown + 🗑 Delete under the product (`stHtml()` in seller-asins.js); ticked rows: "Status for ticked…" +
+  "🗑 Delete · N" (confirm). Chips "MY STATUS": No status yet / Listed / Check with vendor / Can't source / Deleted (deleted rows are hidden from every other view;
+  ↺ Restore brings them back). Saved per ASIN for ALL sellers and brands in ONE main doc `aikm_admin/sellerAsinMarks` {s:{ASIN:{st listed|vendor|nosrc|del, at, by}}};
+  coloured left edge per status, Excel column "My status". Firebase: 1 read per window open (5 min cache), 1 write per change.

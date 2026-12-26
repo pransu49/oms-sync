@@ -53,6 +53,11 @@
     ".sx-g{color:#166534}.sx-r{color:#B42318}.sx-lk{all:unset;cursor:pointer;color:#1D4ED8;font-weight:600}.sx-lk:focus-visible{outline:2px solid #C9A24B}" +
     ".sx-sub{padding:4px 10px 12px 46px!important;background:#FBF8F2;text-align:left!important}.sx-sub table{width:100%;max-width:860px;border-collapse:collapse}.sx-sub td,.sx-sub th{position:static;background:none;padding:6px 10px;border-bottom:1px solid #EFE9DB;text-align:right}.sx-sub td:first-child,.sx-sub th:first-child{text-align:left}.sx-sub tr.me td{font-weight:700}" +
     ".sx-tb td.sx-do{text-align:left;vertical-align:top;background:#FFFDF8}.sx-st{display:inline-block;border-radius:20px;padding:3px 10px;font:700 11.5px Inter,sans-serif;white-space:nowrap}" +
+    ".sx-mk{display:flex;align-items:center;gap:6px;margin-top:6px;flex-wrap:wrap}.sx-mk select{height:26px;border:1px solid #E7E1D3;border-radius:7px;padding:0 6px;font:600 11.5px Inter,sans-serif;background:#fff;color:#0F1E35;cursor:pointer}" +
+    ".sx-dl,.sx-rs{all:unset;cursor:pointer;height:26px;line-height:26px;padding:0 9px;border-radius:7px;font:600 11.5px Inter,sans-serif;border:1px solid #F3C9C5;color:#B42318;background:#fff}.sx-dl:hover{background:#FEE4E2}" +
+    ".sx-rs{border-color:#BFE0CB;color:#1E7A4B}.sx-rs:hover{background:#E6F3EC}.sx-bd{color:#B42318!important}.sx-bd:disabled,#sxBk:disabled{opacity:.5;cursor:default}" +
+    ".sx-sep{font:700 10.5px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#8B909B;align-self:center;margin:0 2px 0 10px;padding-left:12px;border-left:1px solid #E7E1D3}" +
+    ".sx-c.mk i{background:#EEF2F7}tr.r.st-listed>td:first-child{box-shadow:inset 3px 0 0 #1E7A4B}tr.r.st-vendor>td:first-child{box-shadow:inset 3px 0 0 #C9A24B}tr.r.st-nosrc>td:first-child{box-shadow:inset 3px 0 0 #B42318}tr.r.st-del{opacity:.6}" +
     ".sx-st.ok{background:#E6F3EC;color:#1E7A4B}.sx-st.hi{background:#FEE4E2;color:#B42318}.sx-st.wa{background:#FBF1DF;color:#A86A12}.sx-st.na{background:#F1F0EC;color:#5B6270}.sx-st.nv{background:#E8EEF9;color:#1D3E7A}" +
     ".sx-why{font-size:12px;color:#4A4F5C;line-height:1.45;margin-top:5px;white-space:normal}.sx-why b{font-size:12px!important;color:#0F1E35}" +
     ".sx-beat{all:unset;box-sizing:border-box;cursor:pointer;margin-top:6px;height:30px;padding:0 12px;border-radius:8px;background:linear-gradient(135deg,#F0D795,#C9A24B 55%,#A88232);color:#0F1E35;font:700 12px Inter,sans-serif;display:inline-flex;align-items:center;white-space:nowrap}.sx-beat:hover{filter:brightness(1.05)}" +
@@ -189,15 +194,49 @@
     })();
   }
 
+  /* ---------- STATUS + DELETE (owner 26 Dec 2026, "status like Listed, Can't source, Check with vendor + delete option, stored"):
+     ONE main doc aikm_admin/sellerAsinMarks {s:{ASIN:{st, at, by}}} shared by every computer, every seller and brand list.
+     st = listed | nosrc | vendor | del (del = hidden from every view, "Deleted" chip brings it back). 1 read per open (5 min cache), 1 write per change. */
+  var MK = {}, mkAt = 0, ST = { listed: ["Listed", "ok"], vendor: ["Check with vendor", "wa"], nosrc: ["Can't source", "hi"], del: ["Deleted", "na"] };
+  var mref = function () { return fbDb.collection("aikm_admin").doc("sellerAsinMarks"); };
+  var stOf = function (a) { return (MK[a] || {}).st || ""; };
+  function loadMarks(force) {
+    if (!force && Date.now() - mkAt < 3e5) return Promise.resolve();
+    mkAt = Date.now();
+    return mref().get().then(function (d) { MK = (d.exists && d.data().s) || {}; if ($("sxOv") && $("sxOv").style.display === "flex" && rows.length) keep(); }).catch(function () { mkAt = 0; });
+  }
+  function who() { try { var u = firebase.auth().currentUser; return (u && u.email) || ""; } catch (e) { return ""; } }
+  function mark(list, st) {
+    if (!list.length) return;
+    var up = {}, by = who(), now = Date.now();
+    list.forEach(function (a) { if (st) { MK[a] = { st: st, at: now, by: by }; up["s." + a] = MK[a]; } else { delete MK[a]; up["s." + a] = firebase.firestore.FieldValue.delete(); } });
+    keep();
+    var w = st ? mref().set({ s: list.reduce(function (o, a) { o[a] = MK[a]; return o; }, {}), at: now }, { merge: true }) : mref().update(up);
+    w.then(function () { toast("✓ " + list.length + (list.length === 1 ? " product" : " products") + (st === "del" ? " deleted from the list" : st ? " marked " + ST[st][0] : " status cleared")); })
+      .catch(function (e) { toast("Not saved: " + (e.message || e), true); loadMarks(true); });
+  }
+  function stHtml(a) {
+    var s0 = stOf(a);
+    return '<div class="sx-mk">' + (s0 && s0 !== "del" ? '<span class="sx-st ' + ST[s0][1] + '">' + ST[s0][0] + "</span>" : "") +
+      '<select data-mk="' + a + '" aria-label="Status of ' + a + '"><option value="">' + (s0 && s0 !== "del" ? "Change status" : "Set status") + "</option>" +
+      ["listed", "vendor", "nosrc"].map(function (k) { return '<option value="' + k + '"' + (s0 === k ? " disabled" : "") + ">" + ST[k][0] + "</option>"; }).join("") +
+      (s0 && s0 !== "del" ? '<option value="-">Clear status</option>' : "") + "</select>" +
+      (s0 === "del" ? '<button type="button" class="sx-rs" data-und="' + a + '">↺ Restore</button>' : '<button type="button" class="sx-dl" data-del="' + a + '" title="Remove this product from the list (stays hidden for every seller / brand)">🗑 Delete</button>') + "</div>";
+  }
+
   /* ---------- list ---------- */
   var VIEWS = {
     all: ["All", function () { return true; }], no: ["You don't sell", function (r) { return !r.us; }], lots: ["You don't sell, LOTS has stock", function (r) { return !r.us && r.lq > 0; }], low: ["Cheaper than you", function (r) { return r.us && r.tot < r.ut; }],
     bb: ["Has Buy Box", function (r) { return r.meBB; }], nobb: ["No Buy Box winner", function (r) { return !r.bb.length; }],
     drop: ["Drop price to get Buy Box", function (r) { return r.act === "drop" || r.act === "low"; }], held: ["You have the Buy Box", function (r) { return r.act === "held"; }],
-    speed: ["You are cheaper, no Buy Box", function (r) { return r.act === "speed"; }], nolive: ["Listed, not live", function (r) { return r.act === "nolive"; }]
+    speed: ["You are cheaper, no Buy Box", function (r) { return r.act === "speed"; }], nolive: ["Listed, not live", function (r) { return r.act === "nolive"; }],
+    m_none: ["No status yet", function (r) { return !stOf(r.a); }], m_listed: ["✓ Listed", function (r) { return stOf(r.a) === "listed"; }],
+    m_vendor: ["Check with vendor", function (r) { return stOf(r.a) === "vendor"; }], m_nosrc: ["Can't source", function (r) { return stOf(r.a) === "nosrc"; }],
+    m_del: ["🗑 Deleted", function (r) { return stOf(r.a) === "del"; }]
   };
+  var inView = function (k) { return function (r) { return (k === "m_del" || stOf(r.a) !== "del") && VIEWS[k][1](r); }; };
   function shown() {
-    var L = rows.filter(VIEWS[view][1]);
+    var L = rows.filter(inView(view));
     if (q) { var w = q.toLowerCase().split(/\s+/); L = L.filter(function (r) { var t = (r.a + " " + r.t + " " + r.b + " " + (r.e || "") + " " + (r.rc || "")).toLowerCase(); return w.every(function (x) { return t.indexOf(x) >= 0; }); }); }
     return L.sort(function (x, y) { var a = x[sk], b = y[sk]; if (a == null) return b == null ? 0 : 1; if (b == null) return -1; return typeof a === "string" ? sd * a.localeCompare(b) : sd * (a - b); });
   }
@@ -228,8 +267,8 @@
   }
   function rowHtml(r) {
     var bb = r.bb.map(function (o) { return o[0] === cur.seller ? "This seller" : nameOf(o[0]); }).join(", ");
-    var h = '<tr class="r"><td class="l"><input type="checkbox" data-t="' + r.a + '" aria-label="Select ' + r.a + '"' + (tick[r.a] ? " checked" : "") + '></td><td class="l"><div class="sx-pr">' +
-      (r.i ? '<img loading="lazy" alt="" src="' + esc(r.i) + '">' : '<span class="ni"></span>') + '<div style="min-width:0"><div class="sx-nm" title="' + esc(r.t) + '">' + esc(r.t || r.a) + '</div><div class="sx-sb"><a href="https://www.amazon.in/dp/' + r.a + '" target="_blank" rel="noopener">' + r.a + "</a>" + (r.b ? " · " + esc(r.b) : "") + (r.g ? " · " + (r.g >= 1000 ? +(r.g / 1000).toFixed(2) + " kg" : r.g + " g") : "") + "</div></div></div></td>" +
+    var s0 = stOf(r.a), h = '<tr class="r' + (s0 ? " st-" + s0 : "") + '"><td class="l"><input type="checkbox" data-t="' + r.a + '" aria-label="Select ' + r.a + '"' + (tick[r.a] ? " checked" : "") + '></td><td class="l"><div class="sx-pr">' +
+      (r.i ? '<img loading="lazy" alt="" src="' + esc(r.i) + '">' : '<span class="ni"></span>') + '<div style="min-width:0"><div class="sx-nm" title="' + esc(r.t) + '">' + esc(r.t || r.a) + '</div><div class="sx-sb"><a href="https://www.amazon.in/dp/' + r.a + '" target="_blank" rel="noopener">' + r.a + "</a>" + (r.b ? " · " + esc(r.b) : "") + (r.g ? " · " + (r.g >= 1000 ? +(r.g / 1000).toFixed(2) + " kg" : r.g + " g") : "") + "</div>" + stHtml(r.a) + "</div></div></td>" +
       "<td><b>" + num(r.r) + '</b><small title="' + esc(r.rc) + '">' + esc(r.rc || "no rank") + "</small></td>" +
       "<td><b>" + rs(r.tot) + "</b><small" + (cur.brand && r.me[0] ? ' title="' + esc(nameOf(r.me[0])) + '">' + esc(nameOf(r.me[0])) + (r.me[4] ? " · Buy Box" : "") : ">" + rs(r.me[1]) + (r.me[2] ? " + " + rs(r.me[2]) + " ship" : ", free ship")) + "</small></td>" +
       "<td><b>" + rs(r.lt) + '</b><small title="' + esc(nameOf(r.low[0])) + '">' + esc(r.low[0] === cur.seller ? "This seller" : nameOf(r.low[0])) + "</small></td>" +
@@ -250,7 +289,8 @@
     }
     lotsFill(); prices();
     var L = shown(), nT = Object.keys(tick).length, st = cur.stats || {};
-    $("sxCh").innerHTML = Object.keys(VIEWS).map(function (k) { return '<button type="button" class="sx-c' + (view === k ? " on" : "") + '" data-v="' + k + '">' + VIEWS[k][0] + " <i>" + rows.filter(VIEWS[k][1]).length + "</i></button>"; }).join("");
+    $("sxCh").innerHTML = Object.keys(VIEWS).map(function (k) { return (k === "m_none" ? '<span class="sx-sep">My status</span>' : "") + '<button type="button" class="sx-c' + (k.indexOf("m_") === 0 ? " mk" : "") + (view === k ? " on" : "") + '" data-v="' + k + '">' + VIEWS[k][0] + " <i>" + rows.filter(inView(k)).length + "</i></button>"; }).join("");
+    $("sxBk").disabled = !nT; $("sxBd").disabled = !nT; $("sxBd").textContent = "🗑 Delete" + (nT ? " · " + nT : "");
     $("sxCp").textContent = "Copy ASINs · " + (nT || L.length); $("sxAdd").textContent = "Send to Add ASIN" + (nT ? " · " + nT : ""); $("sxAdd").disabled = !nT;
     var th = function (k, t, l) { return '<th data-k="' + k + '" tabindex="0" aria-sort="' + (sk === k ? (sd > 0 ? "ascending" : "descending") : "none") + '" class="' + (l ? "l " : "") + (sk === k ? "on" : "") + '">' + t + (sk === k ? (sd > 0 ? " ▲" : " ▼") : "") + "</th>"; };
     var all = L.length && L.every(function (r) { return tick[r.a]; });
@@ -293,8 +333,8 @@
     var L = picked();
     lib().then(function (X) {
       var bbn = function (r) { return r.bb.map(function (o) { return nameOf(o[0]); }).join(", ") || "None"; };
-      var A = [["ASIN", "Product", "Brand", "Sales rank", "Rank category", "Sub-category rank", "Sub-category", "Their price", "Their shipping", "Their total", "Sellers", "Lowest total", "Lowest seller", "Buy Box seller", "Your total", "Your account", "LOTS cost (1 unit)", "LOTS MRP", "LOTS stock", "LOTS product", "Barcode", "Weight (g)", "Amazon link", "What to do", "Our account", "Price for Buy Box"]]
-        .concat(L.map(function (r) { return [r.a, r.t, r.b, r.r, r.rc, r.k, r.kc, r.me[1], r.me[2], r.tot, r.ns, r.lt, nameOf(r.low[0]), bbn(r), r.ut, r.us ? ourName(r.us[0]) : "", r.lc, r.lm, r.lc == null ? null : r.lq, r.ln, r.e || "", r.g, "https://www.amazon.in/dp/" + r.a, (ACT[r.act] || ACT.nosell)[1].replace("✓ ", ""), r.ua ? ACC[r.ua] || r.ua : "", r.need > 0 && (r.act === "drop" || r.act === "low") ? r.need : null]; }));
+      var A = [["ASIN", "Product", "Brand", "Sales rank", "Rank category", "Sub-category rank", "Sub-category", "Their price", "Their shipping", "Their total", "Sellers", "Lowest total", "Lowest seller", "Buy Box seller", "Your total", "Your account", "LOTS cost (1 unit)", "LOTS MRP", "LOTS stock", "LOTS product", "Barcode", "Weight (g)", "Amazon link", "What to do", "Our account", "Price for Buy Box", "My status"]]
+        .concat(L.map(function (r) { return [r.a, r.t, r.b, r.r, r.rc, r.k, r.kc, r.me[1], r.me[2], r.tot, r.ns, r.lt, nameOf(r.low[0]), bbn(r), r.ut, r.us ? ourName(r.us[0]) : "", r.lc, r.lm, r.lc == null ? null : r.lq, r.ln, r.e || "", r.g, "https://www.amazon.in/dp/" + r.a, (ACT[r.act] || ACT.nosell)[1].replace("✓ ", ""), r.ua ? ACC[r.ua] || r.ua : "", r.need > 0 && (r.act === "drop" || r.act === "low") ? r.need : null, stOf(r.a) ? ST[stOf(r.a)][0] : ""]; }));
       var B = [["ASIN", "Product", "Seller", "Seller ID", "Price", "Shipping", "Total", "Buy Box", "Shipped by"]];
       L.forEach(function (r) { r.o.forEach(function (o) { B.push([r.a, r.t, nameOf(o[0]), o[0], o[1], o[2], o[3], o[4] ? "Yes" : "No", o[5] ? "Amazon (FBA)" : "Seller"]); }); });
       var wb = X.utils.book_new(), mk = function (D, w, n) { var ws = X.utils.aoa_to_sheet(D); ws["!cols"] = w.map(function (x) { return { wch: x }; }); ws["!autofilter"] = { ref: ws["!ref"] };
@@ -314,7 +354,7 @@
       '<select class="sx-in" id="sxRec" aria-label="Saved sellers" style="margin-left:auto;max-width:300px" hidden></select></div>' +
       '<div class="sx-p" id="sxP" hidden><p><b>For the seller\'s full store:</b> open their store on Amazon, press Ctrl+A then Ctrl+C (Mac: Cmd+A, Cmd+C), click in the box and paste. Repeat for each page; the ASINs add up. Then press Extract ASINs.</p><textarea id="sxPa" aria-label="Paste store page or ASINs" placeholder="Paste the store page, product links or ASINs here"></textarea><div class="n" id="sxPn"></div></div>' +
       '<div class="sx-j" id="sxJ" role="status" hidden></div><div class="sx-t" id="sxT" hidden><span id="sxCh" style="display:flex;gap:8px;flex-wrap:wrap;flex:1 0 100%"></span><input class="sx-in" id="sxQ" style="height:36px;width:300px" aria-label="Search this list" placeholder="Search this list">' +
-      '<span style="flex:1"></span><button type="button" class="sx-c" id="sxNm">Save seller name</button><button type="button" class="sx-c sx-am" id="sxAm" title="Map the products in this list to LOTS, Metro or purchase-bill vendors. Same barcode = exact match on top; the rest get suggestions you accept.">Auto map</button><button type="button" class="sx-c" id="sxCp"></button><button type="button" class="sx-c" id="sxAdd"></button><button type="button" class="sx-c" id="sxXl">Download Excel</button></div><div class="sx-s" id="sxS"></div><div class="sx-ft" id="sxFt"></div></div>';
+      '<span style="flex:1"></span><button type="button" class="sx-c" id="sxNm">Save seller name</button><button type="button" class="sx-c sx-am" id="sxAm" title="Map the products in this list to LOTS, Metro or purchase-bill vendors. Same barcode = exact match on top; the rest get suggestions you accept.">Auto map</button><select class="sx-c" id="sxBk" aria-label="Set status of ticked products" disabled><option value="">Status for ticked…</option><option value="listed">Listed</option><option value="vendor">Check with vendor</option><option value="nosrc">Can\'t source</option><option value="-">Clear status</option></select><button type="button" class="sx-c sx-bd" id="sxBd" disabled>🗑 Delete</button><button type="button" class="sx-c" id="sxCp"></button><button type="button" class="sx-c" id="sxAdd"></button><button type="button" class="sx-c" id="sxXl">Download Excel</button></div><div class="sx-s" id="sxS"></div><div class="sx-ft" id="sxFt"></div></div>';
     document.body.appendChild(ov);
     var close = function () { ov.style.display = "none"; };
     var addP = function (t) { var n = 0, had = {}; pasted.forEach(function (a) { had[a] = 1; }); asinsIn(t).forEach(function (a) { if (!had[a]) { had[a] = 1; pasted.push(a); n++; } }); countP(n); };
@@ -335,6 +375,9 @@
       if (t.closest("#sxAm")) return autoMap();
       if ((c = t.closest("[data-add1]"))) { tick = {}; tick[c.dataset.add1] = 1; return toAdd(); }
       if (t.closest(".pe-box")) return;
+      if ((c = t.closest("[data-del]"))) return mark([c.dataset.del], "del");
+      if ((c = t.closest("[data-und]"))) return mark([c.dataset.und], "");
+      if (t.closest("#sxBd")) { var D = Object.keys(tick); if (D.length && confirm("Delete " + D.length + " ticked product(s) from the list?\nThey stay hidden for every seller and brand. Use the 🗑 Deleted chip to bring them back.")) { tick = {}; mark(D, "del"); } return; }
       if (t.closest("#sxCp")) return copy();
       if (t.closest("#sxAdd")) return toAdd();
       if (t.closest("#sxXl")) return excel();
@@ -347,6 +390,11 @@
     $("sxRec").addEventListener("change", function () { if (this.value) { var v = this.value; this.value = ""; openSeller(v).then(head); } });
     $("sxId").addEventListener("keydown", function (e) { if (e.key === "Enter" && !busy) start(); });
     $("sxQ").addEventListener("input", function () { q = this.value.trim(); show = 150; draw(); });
+    ov.addEventListener("change", function (e) {
+      var t = e.target;
+      if (t.dataset && t.dataset.mk) { var v = t.value; if (v) mark([t.dataset.mk], v === "-" ? "" : v); return; }
+      if (t.id === "sxBk") { var v2 = t.value, L2 = Object.keys(tick); t.value = ""; if (v2 && L2.length) mark(L2, v2 === "-" ? "" : v2); }
+    });
     ov.addEventListener("keydown", function (e) { var c = e.target.closest && e.target.closest("th[data-k]"); if (c && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); sortBy(c.dataset.k); } });
     document.addEventListener("keydown", function (e) { if (e.key === "Escape" && ov.style.display === "flex") close(); });
     setMode(mode); draw();
@@ -383,7 +431,7 @@
   }
   function head() { $("sxTi").textContent = "Seller ASINs" + (cur ? " · " + nameOf(cur.seller) : ""); }
   function open() {
-    shell(); $("sxOv").style.display = "flex"; if (!cur) $("sxId").focus(); loadIdx();
+    shell(); $("sxOv").style.display = "flex"; if (!cur) $("sxId").focus(); loadIdx(); loadMarks();
     if (!busy) { var j = null; try { j = JSON.parse(localStorage.getItem(JK) || "null"); } catch (e) {} if (j && j.req) watch(j); }
   }
   window.aikmSellerAsinsOpen = open; window.aikmSxTest = { asinsIn: asinsIn, sellerIn: sellerIn };
