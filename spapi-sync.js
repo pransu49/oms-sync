@@ -728,9 +728,11 @@ async function syncAmazonBrands() {
 // which has the purchase bills. Record source 'auto-lots-asin' / 'auto-barcode'. Never overwrites a saved mapping. 0 extra reads (cost data
 // is already loaded), 1 write per run only when something new was mapped. Env AUTO_MAP=off stops it.
 let NAME_MAP_FOR_AUTO = null;
+// owner 27 Dec 2026: NOT live yet - the Add ASIN + Order Mapper name auto-map runs only with env AUTO_MAP_MORE=on (owner switches it on)
+const AUTO_MAP_MORE = String(process.env.AUTO_MAP_MORE || 'off') === 'on';
 async function autoMapExact(inv, known) {
   if (String(process.env.AUTO_MAP || 'on') === 'off') return;
-  try { NAME_MAP_FOR_AUTO = await loadNameMap(); } catch (e) { NAME_MAP_FOR_AUTO = null; }
+  if (AUTO_MAP_MORE) try { NAME_MAP_FOR_AUTO = await loadNameMap(); } catch (e) { NAME_MAP_FOR_AUTO = null; }
   const c = await loadCostData(), strip = (x) => String(x || '').replace(/\D/g, '').replace(/^0+/, '');
   const packOf = (t) => { const r = /pack\s*of\s*(\d{1,2})|set\s*of\s*(\d{1,2})|combo\s*of\s*(\d{1,2})|\b(\d{1,2})\s*-?\s*(?:pack|pcs|pieces|units)\b|\bpk\s*-?\s*(\d{1,2})\b|\(\s*(\d{1,2})\s*[x×]\s*/i.exec(String(t || '')); const n = r ? +(r[1] || r[2] || r[3] || r[4] || r[5] || r[6]) : 1; return n >= 1 && n <= 50 ? n : 1; };
   const byAsin = {}, byBc = {};
@@ -743,7 +745,7 @@ async function autoMapExact(inv, known) {
     if (packOf(x.name) > 1) continue;                                  // pack listing -> page "check pack"
     let p = byAsin[A], src = 'auto-lots-asin';
     if (!p) { const bc = strip((known[A] || [])[1]); const hits = bc.length >= 8 ? (byBc[bc] || []) : []; if (hits.length === 1) { p = hits[0]; src = 'auto-barcode'; } }
-    if (!p && NAME_MAP_FOR_AUTO) { const nm = NAME_MAP_FOR_AUTO[normalizeName(x.name)];   // owner 26 Dec 2026: names staff confirmed in the Order Mapper / order scanner
+    if (!p && AUTO_MAP_MORE && NAME_MAP_FOR_AUTO) { const nm = NAME_MAP_FOR_AUTO[normalizeName(x.name)];   // owner 26 Dec 2026: names staff confirmed in the Order Mapper / order scanner
       if (nm && nm.code && nm.vendorName === 'LOTS' && c.lots[String(nm.code)] && bestSlab(c.lots[String(nm.code)]) != null) { p = c.lots[String(nm.code)]; src = 'auto-namemap'; } }
     if (!p || packOf(p.name) > 1) continue;
     add[A] = { code: String(p.code), name: p.name || '', vendorName: 'LOTS', parts: [{ code: String(p.code), name: p.name || '', qty: 1 }], savedAt: now, source: src };
@@ -3090,7 +3092,7 @@ async function applyAddAsinRequests(sellerId) {
       // name search carries lotsCode (+ lotsPk pack size); an ASIN with no saved mapping gets it now (never overwrites one). 1 write.
       try {
         const cm = await loadCostData(), A = String(asin).toUpperCase(), lc = r.lotsCode && String(r.lotsCode), pk = Math.max(1, parseInt(r.lotsPk) || 1);
-        if (lc && cm.lots[lc] && !cm.map[A] && !cm.map[asin]) {
+        if (AUTO_MAP_MORE && lc && cm.lots[lc] && !cm.map[A] && !cm.map[asin]) {
           const lp = cm.lots[lc], rec = { code: lc, name: lp.name || '', vendorName: 'LOTS', parts: [{ code: lc, name: lp.name || '', qty: pk }], savedAt: new Date().toISOString(), source: 'auto-addasin' };
           if (pk > 1) rec.qty = pk;
           const A0 = dbMain.collection('aikm_admin');

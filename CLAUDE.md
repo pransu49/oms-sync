@@ -1283,7 +1283,7 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   restocks / Central / oms-inventory-push leave them alone). To go live (owner's OK): set vendorStock ctlLive = true + stopLive = true. 0 extra robot reads.
   Mapping count: read-only `map-count.yml` (tools/map-count.js, 8 main reads). First count 26 Dec 2026: 2,978 live self-ship listings - 2,021 LOTS-mapped,
   363 vendor-mapped, 594 not mapped (122 of them sold in 30 days, 704 units; Munda 324).
-- **Auto map everywhere** (owner 27 Dec 2026, "deploy auto map if it happens anywhere - order scanner, relisting, new listing creation"): mapping is per ASIN,
+- **Auto map everywhere - OFF until the owner confirms** (owner 27 Dec 2026 "don't make any feature live"; env AUTO_MAP_MORE=on switches (1) + (2) on; old exact ASIN / barcode auto-map unchanged) (owner 27 Dec 2026, "deploy auto map if it happens anywhere - order scanner, relisting, new listing creation"): mapping is per ASIN,
   so relisted SKUs keep their mapping. (1) Add ASIN: the page sends `lotsCode` + `lotsPk` for products picked in the LOTS name search; applyAddAsinRequests
   saves the ASIN -> LOTS mapping after listing when the ASIN has none (source `auto-addasin`, 1 write). (2) autoMapExact (full runs) also maps by names
   staff confirmed in the Order Mapper / order scanner (masterMapping name map, LOTS only, no packs; source `auto-namemap`). (3) New listing already maps
