@@ -13,7 +13,7 @@
   var daysAgo = function (d) { if (!d) return "—"; var n = Math.round((Date.now() - Date.parse(d + "T12:00:00+05:30")) / 864e5); return n <= 0 ? "today" : n + " days ago"; };
   var REASON = {
     lost: ["Buy Box lost", "bad"], ours: ["Our other account has Buy Box", "mid"], notsell: ["Not selling on Amazon", "bad"],
-    blocked: ["Amazon blocked · no seller", "bad"], held: ["Buy Box held · check listing", "mid"], "": ["Check listing", "mid"]
+    blocked: ["No live offer · relist", "bad"], held: ["Buy Box held · check listing", "mid"], "": ["Check listing", "mid"]
   };
   var css = document.createElement("style");
   css.textContent = [
@@ -184,7 +184,7 @@
         else { o.problem = "We have the Buy Box but nobody is buying."; o.todo = "Check the listing shows in Amazon search."; }
         break;
       case "notsell": o.tag = "Not selling"; o.problem = "Our listing is not active on Amazon."; o.todo = "<b>Relist</b> (tick it, then press Relist)."; o.dt = "go"; break;
-      case "blocked": o.tag = "Amazon blocked"; o.problem = "Amazon has stopped this product for all sellers."; o.todo = "Raise a case in Seller Central."; o.dt = "warn"; break;
+      case "blocked": o.tag = "No live offer"; o.problem = "No seller is live on this product - our offer is hidden."; o.todo = "Relist it (the robot does this by itself; check Seller Central only if it stays hidden)."; o.dt = "warn"; break;
       case "ours": o.tag = "On our other account"; o.tone = "mid"; o.problem = "Our other account has the Buy Box – sales moved there."; o.todo = "No action needed."; o.dt = "ok"; break;
       default: o.tag = "Check"; o.tone = "mid"; o.problem = esc(t || "No data yet."); o.todo = "Open the listing and check.";
     }
@@ -227,7 +227,7 @@
     if (F !== "all" && !cnt[F]) F = "all";
     document.getElementById("ssAcc").innerHTML = '<option value="all">All accounts · ' + rows.length + "</option>" +
       accts.map(function (a) { return '<option value="' + a + '"' + (F === a ? " selected" : "") + ">" + esc(NAMES[a] || a) + " · " + cnt[a] + "</option>"; }).join("");
-    var RN = { lost: "Buy Box lost", notsell: "Not selling", blocked: "Amazon blocked", ours: "Other account has it", held: "Held · no sales", "": "Other" };
+    var RN = { lost: "Buy Box lost", notsell: "Not selling", blocked: "No live offer", ours: "Other account has it", held: "Held · no sales", "": "Other" };
     var inAcct = rows.filter(function (x) { return F === "all" || x.a === F; }), rc = {};
     inAcct.forEach(function (x) { var k = x.r[7] || ""; rc[k] = (rc[k] || 0) + 1; });
     if (RF !== "all" && !rc[RF]) RF = "all";

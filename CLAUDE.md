@@ -1230,3 +1230,9 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   "🗑 Delete · N" (confirm). Chips "MY STATUS": No status yet / Listed / Check with vendor / Can't source / Deleted (deleted rows are hidden from every other view;
   ↺ Restore brings them back). Saved per ASIN for ALL sellers and brands in ONE main doc `aikm_admin/sellerAsinMarks` {s:{ASIN:{st listed|vendor|nosrc|del, at, by}}};
   coloured left edge per status, Excel column "My status". Firebase: 1 read per window open (5 min cache), 1 write per change.
+- **0 offers = OUR offer hidden, relist it** (owner 26 Dec 2026, "not blocked by Amazon - just relisting will work"; replaces the 7 Dec "Amazon-blocked
+  products are never relisted" rule): live offerscheck 26 Dec - Parle Monaco B07HZKRCLD + Maggi Coconut Milk B09QM9SX6M answered NoBuyableOffers, 0 offers,
+  we were the only seller and in stock. The relist robot now takes in-stock self-ship listings with NO_BUYABLE + no offers (`nbAll`, max 10 per run, outside the
+  30% breaker, not when another of our accounts sells it) as not selling. Guards kept: getListingsRestrictions (brand/category approval -> 'blocked'), 2 relists
+  per ASIN per week (then "check Seller Central"). Env RELIST_NOBUY=off = old behaviour. Page: Buy Box column shows "Not selling · in stock" / "Out of stock"
+  (no more "Amazon blocked · no seller") and they COUNT in the Not selling KPI again; Add product chips / dashboard Sales stopped say "No live offer".

@@ -303,7 +303,7 @@
       return (r.re ? "Relisted " : "Listed ") + (dd === 0 ? "today" : dd + "d ago"); }
     var ST_ACC = function () { var l = ["praso", "sastastore", "vishal", "munda", "aikm"]; try { (SPAPI_ACCOUNTS || []).forEach(function (a) { a && a.label && l.indexOf(a.label) < 0 && l.push(a.label); }); } catch (e) {} return l; };
     var ST_NM = { praso: "Praso", sastastore: "Sasta", vishal: "Vishal", munda: "Munda", aikm: "AIKM" };
-    var ST_BB = { H: ["Buy Box held", "h"], L: ["Buy Box lost", "l"], O: ["Our other account has it", "o"], N: ["Not selling", "n"], B: ["Amazon blocked", "b"], S: ["Out of stock", "s"], "": ["Status unknown", "s"] };
+    var ST_BB = { H: ["Buy Box held", "h"], L: ["Buy Box lost", "l"], O: ["Our other account has it", "o"], N: ["Not selling", "n"], B: ["No live offer", "b"], S: ["Out of stock", "s"], "": ["Status unknown", "s"] };
     function stLoad() {
       if (stBusy || (stIdx && Date.now() - stAt < 6e5) || typeof fbDb === "undefined" || !fbDb) return;
       stBusy = true;
@@ -333,7 +333,7 @@
       if (!stIdx) return "";
       var list = asinsOf(p); if (!list.length) return "";
       var many = list.length > 1;
-      var me = acct(), HERE = { H: "Listed · Buy Box ✓", L: "Listed · Buy Box lost", O: "Listed · our other account has Buy Box", N: "Listed · not selling", B: "Listed · Amazon blocked", S: "Listed · out of stock", "": "Listed" };
+      var me = acct(), HERE = { H: "Listed · Buy Box ✓", L: "Listed · Buy Box lost", O: "Listed · our other account has Buy Box", N: "Listed · not selling", B: "Listed · no live offer", S: "Listed · out of stock", "": "Listed" };
       var rows = list.map(function (x) { var l = stIdx[x[0]] || [], on = !!(sel && sel.asins && sel.asins.indexOf(x[0]) >= 0);
         var head = '<button type="button" class="aa-sa' + (on ? " on" : "") + '" data-pa="' + esc(x[0]) + '" data-pk="' + x[1] + '" title="' + (on ? "Selected - the robot lists THIS ASIN (click to remove)" : "Select this ASIN to list") + '">' +
           '<span class="aa-cb">' + (on ? "✓" : "") + "</span>" + esc(x[0]) + (x[1] > 1 ? " · Pack of " + x[1] : "") + "</button>";
@@ -2025,7 +2025,7 @@
     var f = function (t, rows, cols, skipKey) {
       if (t === "pricing" && Array.isArray(rows)) {
         var inS = {}; try { (spapiInventoryRaw || []).forEach(function (e) { if (e.asin && (e.quantity || 0) > 0) inS[e.asin] = 1; }); } catch (e) {}
-        rows.forEach(function (r) { if (!r || !r.v) return; if ((r.raw || {}).buyBoxStatus === "no_buyable") { r.v.bb = BLK; return; } if (r.v.bb === OLD) r.v.bb = inS[(r.raw || {}).asin] ? NS : OOS; });
+        rows.forEach(function (r) { if (!r || !r.v) return; if ((r.raw || {}).buyBoxStatus === "no_buyable") { r.v.bb = inS[(r.raw || {}).asin] ? NS : OOS; return; }   /* owner 26 Dec 2026: 0 offers = OUR offer hidden, not "Amazon blocked" - the relist robot now relists these */ if (r.v.bb === OLD) r.v.bb = inS[(r.raw || {}).asin] ? NS : OOS; });
         try { var fs = CM.state.pricing && CM.state.pricing.filters && CM.state.pricing.filters.bb; if (fs && fs.has(OLD)) { fs.delete(OLD); fs.add(NS); fs.add(OOS); } } catch (e) {}
       }
       return orig.apply(this, arguments);
@@ -2040,7 +2040,7 @@
     if (typeof window.computeSpapiKpis !== "function" || window.computeSpapiKpis.__blk) return;
     var oc = window.computeSpapiKpis, g = function () { var k = oc.apply(this, arguments);
       try { var b = blockedSet(), inS = {}, mine = 0; (spapiInventoryRaw || []).forEach(function (e) { if (e.asin && (e.quantity || 0) > 0) inS[e.asin] = 1; });
-        Object.keys(b).forEach(function (a) { if (inS[a]) mine++; }); k.notSelling = Math.max(0, (k.notSelling || 0) - mine); k.blockedByAmazon = mine; window.__aikmBlocked = mine; } catch (e) {}
+        /* owner 26 Dec 2026 ("not blocked by Amazon, relisting will work"): no longer taken out of Not selling */ window.__aikmBlocked = null; } catch (e) {}
       return k; }; g.__blk = 1; window.computeSpapiKpis = g; try { renderSpapiKpis(); } catch (e) {} clearInterval(kw);
   }, 700);
   setInterval(function () { var t = document.querySelector('#spapiKpiBar .ap-kt[data-filter="notSelling"]'); if (!t || window.__aikmBlocked == null) return;

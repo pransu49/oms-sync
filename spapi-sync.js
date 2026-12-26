@@ -436,7 +436,7 @@ function stopReason(p, bb, myPrice, soldAt) {
   const L = (o) => (Number(o.price) || 0) + (Number(o.shipping) || 0), r0 = (n) => Math.round(n);
   const raised = soldAt && myPrice && myPrice > soldAt * 1.05 ? `Price raised: it sold at ~₹${r0(soldAt)}, now ₹${r0(myPrice)}.` : '';
   const days = (h) => (h ? Math.max(1, Math.round(h / 24)) : null);
-  if (bb === 'blocked') return ['Amazon blocked it - no seller has a buyable offer (gated, merged or suppressed by Amazon).', 'Check the listing in Seller Central or raise a case with Seller Support.', null];
+  if (bb === 'blocked') return ['No seller is live on this product - our offer is hidden.', 'The relist robot relists it (max 2 a week); if it stays hidden, check Seller Central -> Fix your products.', null];
   if (bb === 'ours') return ['Our other account has the Buy Box - the sales moved there.', 'Nothing lost. Delete this duplicate if you want one listing.', null];
   if (bb === 'notsell') return [mine ? 'Our offer is not live.' : 'Our offer is not live on Amazon (inactive, suppressed or price alert).', 'Seller Central → Inventory → fix the listing, or relist it.', null];
   if (bb === 'lost' && mine && win) {
@@ -1763,7 +1763,13 @@ async function runRelistRobot(sellerId) {
   const dupSkip = [];
   const isNot = (i) => { const o = relistFresh.get(i.asin) || []; if (otherOurs(i.asin)) { dupSkip.push(i); return false; } return o.length > 0 && !o.some((x) => x.isMine) && !pricedOut(i, o); };
   const notSelling = checked.filter(isNot);
-  console.log(`Relist robot: ${eligible.length} in-stock self-ship listings, ${checked.length} with fresh offers, ${notSelling.length} not selling.`);
+  // NO BUYABLE OFFER = OUR OFFER HIDDEN (owner 26 Dec 2026, "not blocked by Amazon - relisting will work"; live check: Parle Monaco B07HZKRCLD,
+  // Maggi Coconut Milk B09QM9SX6M = 0 offers, we are the ONLY seller and in stock). Before, 0 offers was read as "Amazon blocked" and never relisted.
+  // Now an in-stock listing with 0 buyable offers is relisted like any not-selling one. Real blocks are still caught before relisting
+  // (getListingsRestrictions = brand / category approval -> 'blocked'), and the 2-relists-per-week cap stops endless tries. Kept OUT of the
+  // 30% breaker (it watches listings that other sellers still sell). Env RELIST_NOBUY=off = old behaviour. Max 10 per run.
+  const nbAll = String(process.env.RELIST_NOBUY || 'on') === 'off' ? [] : checked.filter((i) => NO_BUYABLE.has(i.asin) && !(relistFresh.get(i.asin) || []).length && !otherOurs(i.asin));
+  console.log(`Relist robot: ${eligible.length} in-stock self-ship listings, ${checked.length} with fresh offers, ${notSelling.length} not selling, ${nbAll.length} with NO live offer at all.`);
   const breaker = checked.length >= 10 && notSelling.length / checked.length >= RELIST_BREAKER;
   if (breaker) console.warn(`Relist robot: "Not selling" relists STOPPED - ${notSelling.length} of ${checked.length} look not selling (account or Amazon problem).`);
   const streak = {};
@@ -1771,6 +1777,7 @@ async function runRelistRobot(sellerId) {
   const resting = (i) => st.cool[i.asin] && now < st.cool[i.asin];
   const ready = (breaker ? [] : notSelling.filter((i) => streak[i.sku] >= RELIST_STREAK && !resting(i)))
     .slice(0, RELIST_MAX_PER_RUN).map((i) => ({ i, reason: 'not_selling', minAge: 3 / 24 }));   // a SKU under 3 h old is still going live - not judged yet
+  nbAll.filter((i) => !resting(i)).slice(0, 10).forEach((i) => ready.push({ i, reason: 'not_selling', minAge: 3 / 24, noOffer: true }));
   // Sales rules (owner, 20 Oct 2026), from this account's orders of the last 90 days:
   //   Rule 1: sold regularly (4+ orders in days 7-37) but no order in the last 7 days -> relist (listing must be 7+ days old)
   //   Rule 3: no order in the last 30 days -> relist with the same price (listing must be 30+ days old)
@@ -1779,7 +1786,7 @@ async function runRelistRobot(sellerId) {
   const noBuy = [];
   if (RELIST_SALES_RULES) eligible.forEach((i) => {
     if (taken.has(i.asin) || resting(i)) return;
-    if (NO_BUYABLE.has(i.asin)) { noBuy.push(i); return; }   // Amazon shows no seller at all - a relist can't fix it
+    if (NO_BUYABLE.has(i.asin)) { if (!nbAll.includes(i)) noBuy.push(i); return; }   // handled by the no-offer relist above
     if (otherOurs(i.asin)) { if (!dupSkip.includes(i)) dupSkip.push(i); return; }   // sold by our other account - not a reason to relist here
     const s2 = sales[i.asin] || { last: Infinity, mid: 0 };
     if (s2.last >= 7 && s2.mid >= 4) rule1.push({ i, reason: 'sales_stopped_7d', minAge: 7, last: s2.last });
