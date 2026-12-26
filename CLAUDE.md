@@ -1122,7 +1122,7 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   LOTS tab is opened and links exist), 1 write per approval batch. First check: 298 same product, 558 to check, of 4,268 in stock.
 
 - **Meesho tab = Meesho WITHOUT OMS Guru** (owner 23 Dec 2026, "start this setup as Meesho on side menu"): console tab "Meesho" (`data-tab meeshodirect`,
-  `console/meesho-direct.js`, loader block at the END of `refund-tab.js` - keep it; Ship group in premium-theme.js GROUPS; `?tab=meesho` opens it).
+  `console/meesho-direct.js`, loader block at the END of `refund-tab.js` - keep it; Ship group in premium-theme.js GROUPS; `?tab=meeshodirect` opens it; `?tab=meesho` opened Easy Ship when checked 26 Dec 2026).
   Meesho blocks cloud servers (Akamai "Access Denied" from GitHub runners), so `meesho-panel.js` (workflow `meesho-panel.yml`) runs on the OFFICE
   WINDOWS PC = self-hosted runner DESKTOP-7C3H54H (C:\aikm-runner\actions-runner, labels self-hosted/Windows/X64, `shell: cmd` - PowerShell scripts
   are blocked there), logged-in browser profile C:\aikm-robot\meesho-<acct> (visible window - Meesho treats headless as signed out).
