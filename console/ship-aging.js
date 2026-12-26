@@ -33,11 +33,16 @@
   function fmtT(ms) { return new Date(ms).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }); }
   function sinceTxt(ms) { var h = Math.floor((Date.now() - ms) / 36e5); return h < 1 ? "just now" : h < 24 ? h + " h ago" : Math.floor(h / 24) + " d ago"; }
   function scanOf(awb) { var x = SCAN[String(awb || "")]; return x && x[0] ? x : null; }
+  /* a "Pickup pending" / "Pickup rescheduled" scan is NOT movement (first check 26 Dec 2026: 240 parcels had only such scans) -
+     for those the days count from the last real status change (else booking), not from the scan */
+  var NOISE = /pick\s*up\s*(pending|rescheduled|scheduled|reschedul)|pickuprescheduled|^pending|order\s*placed|awb\s*registered|manifest/i;
+  function moveT(v, x) { return x && !NOISE.test(x[2] || "") ? Math.max(x[0], v.u || 0) : (v.u || v.t); }
   function scanCell(r) {
     var x = r.ls, d = r.still, cls = d >= 7 ? "red" : d >= 3 ? "amber" : "ok";
+    var nz = x && NOISE.test(x[2] || "");
     if (!x) return '<td class="ag-ls"><div class="ag-lsb ' + cls + '"><b>' + (scanAt ? "No scan from courier" : "Loading…") + '</b><span class="ag-lsd">' + d + " d without update</span></div></td>";
     return '<td class="ag-ls"><div class="ag-lsb ' + cls + '"><div class="ag-lst"><b>' + esc(fmtT(x[0])) + '</b><span class="ag-lsd">' + esc(sinceTxt(x[0])) + "</span></div>" +
-      (x[2] ? '<div class="ag-lsr">' + esc(x[2]) + "</div>" : "") + (x[1] ? '<div class="ag-lsl">📍 ' + esc(x[1]) + "</div>" : "") + "</div></td>";
+      (x[2] ? '<div class="ag-lsr">' + esc(x[2]) + (nz ? ' <span class="ag-lsn">not moved · ' + d + " d</span>" : "") + "</div>" : "") + (x[1] ? '<div class="ag-lsl">📍 ' + esc(x[1]) + "</div>" : "") + "</div></td>";
   }
   function account(ch) { return String(ch || "").replace(/\s*-\s*(Amazon|Meesho|Flipkart|Snapdeal|Shopify).*$/i, "").trim(); }
   function pretty(st) { st = String(st || "Booked").replace(/_/g, " ").toLowerCase().replace(/\b\w/g, function (c) { return c.toUpperCase(); }); return st === "Order Placed" ? "Pickup pending" : st; }
@@ -67,7 +72,7 @@
       var L = lines[nid(k)] || [], o = L[0] || {};
       var prod = L.filter(function (x) { return !/cancel/i.test(x.status || ""); }).map(function (x) { return (x.productName || x.sku || "") + ((parseInt(x.qty, 10) || 1) > 1 ? " ×" + x.qty : ""); }).join(" + ");
       out.push({ id: k, a: String(v.a), c: v.c || "ProShip", ty: ty, st: pretty(v.st), t: v.t, age: Math.floor((now - v.t) / DAY),
-        idle: v.u ? Math.floor((now - v.u) / DAY) : null, ls: scanOf(v.a), still: Math.floor((now - ((scanOf(v.a) || [])[0] || v.u || v.t)) / DAY), lg: v.g === "L", acct: v.ac || account(o.channel) || "", prod: prod, city: o.buyerCity || "", pin: o.buyerPincode || "" });
+        idle: v.u ? Math.floor((now - v.u) / DAY) : null, ls: scanOf(v.a), still: Math.floor((now - moveT(v, scanOf(v.a))) / DAY), lg: v.g === "L", acct: v.ac || account(o.channel) || "", prod: prod, city: o.buyerCity || "", pin: o.buyerPincode || "" });
     });
     out.sort(function (a, b) { return b.age - a.age; });
     cache = out; cacheKey = key; return out;
@@ -179,7 +184,7 @@
       '<div class="ag-tw"><table class="ag-tb"><thead><tr><th><input type="checkbox" id="agAll"></th><th>AWB</th><th>Order · account</th><th>Product · city</th><th>Courier</th><th>Status now</th><th>Booked</th><th>Age</th><th title="Newest courier scan: time, what happened, where">Last scan</th></tr></thead><tbody>' +
       (rows || '<tr><td colspan="9" class="ag-empty">No shipments match.</td></tr>') + "</tbody></table>" +
       (list.length > S.shown ? '<div class="ag-more"><button type="button" class="ag-btn" id="agMore">Show 200 more (' + (list.length - S.shown) + " left)</button></div>" : "") + "</div>" +
-      '<div class="ag-foot">Open parcels are kept 60 days. "Last scan" = the courier\'s newest tracking scan (time, remark, location), refreshed every 30 min; amber = 3+ days old, red = 7+ days. "No update" days count from it (from booking if there is no scan). Product and city show only for orders still in OMS (~15 days).</div>';
+      '<div class="ag-foot">Open parcels are kept 60 days. "Last scan" = the courier\'s newest tracking scan (time, remark, location), refreshed every 30 min; amber = 3+ days old, red = 7+ days. "No update" days count from it (a "Pickup pending / rescheduled" scan does not count as movement). Product and city show only for orders still in OMS (~15 days).</div>';
 
     body.querySelectorAll("[data-stuck]").forEach(function (b) { b.onclick = function () { S.stuck = true; S.band = ""; S.courier = ""; S.shown = 200; draw(); }; });
     body.querySelectorAll("[data-min]").forEach(function (b) { b.onclick = function () { S.stuck = false; S.min = +b.dataset.min; S.band = ""; S.shown = 200; save(); draw(); }; });
@@ -266,7 +271,7 @@
       var r = x.r || {}, L = lines[nid(r.o)] || [], o = L[0] || {}, v = idx[r.o] || {};
       var t = x.cr && x.cr.getTime ? x.cr.getTime() : (r.cr ? Date.parse(r.cr) : 0);
       return { a: String(r.a || ""), id: String(r.o || ""), c: r.c || "—", st: r.st || r.b || "", t: t, age: t ? Math.floor((now - t) / DAY) : "",
-        idle: v.u ? Math.floor((now - v.u) / DAY) : null, ls: scanOf(r.a), still: Math.floor((now - ((scanOf(r.a) || [])[0] || v.u || t || now)) / DAY), acct: r.pt || account(o.channel) || "", city: o.buyerCity || "", pin: o.buyerPincode || "",
+        idle: v.u ? Math.floor((now - v.u) / DAY) : null, ls: scanOf(r.a), still: Math.floor((now - (moveT({ u: v.u, t: v.t || t || now }, scanOf(r.a)))) / DAY), acct: r.pt || account(o.channel) || "", city: o.buyerCity || "", pin: o.buyerPincode || "",
         prod: L.filter(function (y) { return !/cancel/i.test(y.status || ""); }).map(function (y) { return (y.productName || y.sku || "") + ((parseInt(y.qty, 10) || 1) > 1 ? " ×" + y.qty : ""); }).join(" + "),
         day: t ? new Date(t).toLocaleDateString("en-CA") : "" };
     }).sort(function (p, q) { return (q.age || 0) - (p.age || 0); });
@@ -375,6 +380,7 @@
     ".ag-lsb.amber{border-color:#F79009;background:#FFFAEB}.ag-lsb.red{border-color:#D92D20;background:#FEF3F2}" +
     ".ag-lst{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.ag-lst b{font-size:12.5px;color:#101828}" +
     ".ag-lsd{font-size:11px;font-weight:700;white-space:nowrap}.ag-lsb.ok .ag-lsd{color:#067647}.ag-lsb.amber .ag-lsd{color:#B54708}.ag-lsb.red .ag-lsd{color:#B42318}" +
+    ".ag-lsn{display:inline-block;font-size:10.5px;font-weight:700;color:#B42318;background:#FEE4E2;border-radius:4px;padding:0 5px;margin-left:4px}" +
     ".ag-lsb>b{font-size:12px;color:#475467;margin-right:6px}.ag-lsr{font-size:12px;color:#344054;margin-top:2px}.ag-lsl{font-size:11.5px;color:#667085;margin-top:1px}" +
     ".ag-age{font-weight:700}.ag-age.amber{color:#B54708}.ag-age.red{color:#B42318}.ag-empty{text-align:center;color:var(--x-muted,#667085);padding:18px}.ag-more{text-align:center;padding:10px}" +
     ".ag-foot{font-size:11px;color:var(--x-muted,#667085)}" +

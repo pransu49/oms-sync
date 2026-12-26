@@ -629,7 +629,8 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   by every open tab). Only open parcels kept; written only when changed. Once a day, if open parcels have no scan yet, the sync reads 30 days
   instead of 6 (`wideAt`). ship-aging.js reads it on Shipment Tracking (1 read, max every 10 min): "Last scan" column (time + "N d ago",
   remark, 📍 location; green < 3 d, amber 3+, red 7+) in the Delayed / No tracking update pop-up AND the KPI card lists; "No update" days count
-  from the scan time; CSV + courier message carry it. Read-only check: proship.yml mode `scandiag` (field names only, buyer fields never printed).
+  from the scan time EXCEPT pickup-pending / pickup-rescheduled scans (`NOISE` regex - not movement; 240 such parcels on 26 Dec) - those keep
+  counting from the status change (else booking) and show a red "not moved" tag; CSV + courier message carry it. Read-only check: proship.yml mode `scandiag` (field names only, buyer fields never printed).
   Firebase: sync +1 read + <=1 write per run (~48 + 48/day main), console 1 read per Tracking visit.
 - **KPI card lists** (owner 6 Dec 2026, "option to check data under each KPI card"): same file `console/ship-aging.js` adds an eye icon (`.kd-eye`, top-right)
   to every Shipment Tracking card (re-added every 1.2 s, the console redraws the cards). Click = pop-up `#kdModal` with that card's shipments
