@@ -1540,7 +1540,7 @@
     function css() {
       var st = document.getElementById("ssCompactCss");
       if (!st) { st = document.createElement("style"); st.id = "ssCompactCss"; }
-      st.textContent =
+      var css_ =
         "html#aikm body #subtab-selfship.subtabbar .subtab-label{display:none!important}" +
         "html#aikm body #subtab-selfship.subtabbar:not([style*=\"display: none\"]):not([style*=\"display:none\"]){display:flex!important;justify-content:flex-end!important;padding:0!important;margin:0 0 -2px!important;min-height:0!important;gap:8px!important;border:0!important;background:transparent!important;box-shadow:none!important}" +
         "html#aikm body #subtab-selfship.subtabbar > .sn-btn{height:32px!important;padding:0 12px!important;font-size:12.5px!important;margin:0!important}" +
@@ -1560,7 +1560,9 @@
         P + "#psResult tbody td input.nb-w{height:26px!important}" +
         P + "#psResult .nb-actions{padding:6px 0 0!important}" +
         P + "#psStatus{margin-top:8px!important;padding:8px 12px!important}";
-      if (document.head.lastElementChild !== st) document.head.appendChild(st);   // stay last so it wins
+      // owner 26 Dec 2026 "why this screen is flickering": never re-append / re-write an unchanged style (every move = full page redraw)
+      if (st.textContent !== css_) st.textContent = css_;
+      if (!st.parentNode) document.head.appendChild(st);
     }
     function tips() {
       var a = document.querySelectorAll("#aikmShipHub .ps-addr:not([title])");
@@ -1579,7 +1581,7 @@
     function css() {
       var st = document.getElementById("ssFullCss");
       if (!st) { st = document.createElement("style"); st.id = "ssFullCss"; }
-      st.textContent =
+      var css_ =
         "html#aikm body .app-content:has(#tab-selfship.active){padding:4px 12px 8px!important;max-width:none!important}" +
         P + "{padding:0!important;max-width:none!important;width:auto!important}" +
         P + "#aikmShipHub{margin:0!important;max-width:none!important}" +
@@ -1613,7 +1615,8 @@
         P + "#aikmShipHub .hub-tools select option{background:#fff;color:#0F1E35}" +
         P + "#hubJobBar .hj-act button.bad{color:#FDA29B!important}" +
         "@media (max-width:1250px){" + P + ".ss-row2{flex-wrap:wrap}" + P + ".ss-row2>#hubJobBar{flex-basis:100%}}";
-      if (document.head.lastElementChild !== st) document.head.appendChild(st);   // last style = wins over the compact block
+      if (st.textContent !== css_) st.textContent = css_;
+      if (!st.parentNode) document.head.appendChild(st);   // added once, after the compact block; never moved (moving = flicker)
     }
     function row2() {
       var jb = document.getElementById("hubJobBar"), sb = document.getElementById("subtab-selfship");

@@ -278,7 +278,7 @@
     function sync() {
       var on = o.on() && !pinned() && window.innerWidth > 900;
       R.classList.toggle("aikm-ah", on); if (!on) R.classList.remove("aikm-ah-open");
-      if (st.parentNode !== document.head || document.head.lastElementChild !== st) document.head.appendChild(st);
+      if (st.parentNode !== document.head) document.head.appendChild(st);   // added once, never moved: moving a style every tick made the page flicker (26 Dec 2026)
       var side = document.querySelector(o.side), at = side && o.pinAt(side);
       if (at) {
         var p = document.getElementById("aikmPin");

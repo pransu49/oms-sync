@@ -612,6 +612,10 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   (`--ssH`, every 1 s + resize), console buttons #subtab-selfship MOVED into a `.ss-row2` with #hubJobBar (one row), Ship/Labels bar padded right for the Robots pill. 0 Firebase.
   NAVY + GOLD MENUS (owner 26 Dec 2026, "menu options dark blue with gold"): same #ssFullCss - status tabs = navy bar, selected tab gold; top / job-bar / tools /
   SLA chips / courier chips / Download labels buttons navy #0F1E35 with gold text + icons, selected chip gold; Rejected keeps a light-red text; Ship button stays gold.
+  NO FLICKER (owner 26 Dec 2026, "why this screen is flickering"): measured live - in the first 30 s after load ssFullCss (28x), ssCompactCss (20x),
+  aikmAhCss (31x) and the template's aikmScanPremium (11x) kept moving themselves to the end of <head> to "stay last", each move = full page restyle.
+  Now these styles are added ONCE, never moved, and their text is only re-written when it changed (premium-theme.js + side-menu.js autoHide too).
+  Never add a "keep this <style> last" loop again - win with specificity (html#aikm body #id ...) + !important instead.
 - **Shipment Tracking: All / ProShip / Lorrigo switch** (owner 23 Dec 2026, "Lorrigo shipments are not visible" - all 356 were there, mixed in under
   "ProShip Shipments"): proship-tab.js `trkVia()` (localStorage `aikm_trk_via`) filters the rows handed to __ndInject; segmented control `#trkVia` next to
   the screen title with counts; title = "Shipments · ProShip + Lorrigo" / "ProShip Shipments" / "Lorrigo Shipments". 0 Firebase.
