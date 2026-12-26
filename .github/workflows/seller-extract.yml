@@ -4,7 +4,8 @@ name: Seller ASINs (on command only)
 on:
   workflow_dispatch:
     inputs:
-      seller: { description: 'Amazon seller ID, e.g. A27TZ9ZWTXP2M4', required: true }
+      seller: { description: 'Amazon seller ID, e.g. A27TZ9ZWTXP2M4 (empty when a brand is given)', default: '' }
+      brand: { description: 'OR a brand name - every ASIN of that brand with all sellers (owner 26 Dec 2026)', default: '' }
       asins: { description: 'ASINs copied from the store (optional, comma separated)', default: '' }
       deep: { description: 'on = also search the catalogue by brand (about 10-20 min)', default: 'on' }
       req_id: { description: 'request id the page waits on', default: '' }
@@ -24,6 +25,7 @@ jobs:
       - run: node seller-extract.js
         env:
           SELLER: ${{ inputs.seller }}
+          BRAND: ${{ inputs.brand }}
           ASINS: ${{ inputs.asins }}
           DEEP: ${{ inputs.deep }}
           REQ_ID: ${{ inputs.req_id }}

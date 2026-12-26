@@ -1039,6 +1039,12 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   cheapest offer, on ITS account: price-edit.js `aikmPriceBox(asin, acc)` / `aikmPriceLoad(acc)` / `aikmPriceInfo` work on any account (box attribute
   data-pe-acct; queue source from the nearest [data-pe-src] = `seller-asins`). Gold "Get Buy Box · Rs X · profit/LOSS" fills the box; Set = confirm -> spapiPriceUpdates.
   New chips Drop price / You have the Buy Box / You are cheaper / Listed not live; Excel adds What to do + price. Firebase: 1 main read per account selling in the list (5 min cache).
+- **Seller ASINs: BRAND mode** (owner 26 Dec 2026, "option for brand name fetch details as well"): switch "Seller | Brand" (`.sx-md`, localStorage `aikm_sx_mode`)
+  in the Seller ASINs window. Brand -> workflow input `brand` (seller empty) -> seller-extract.js BRAND mode: key `B_<BRAND letters+digits>` used as SELLER
+  for the same sellerx_ docs (meta.brand, index nm). ASINs = Amazon catalogue search keywords+brandNames (AIKM token, up to 40 pages x 20) + our accounts'
+  `<acct>_brands` listings of the brand + the earlier list; every one checked live (getItemOffersBatch); kept = >= 1 seller and catalogue brand matches
+  (`brandOk`: same letters ignoring case/accents/spaces, or one starts with the other at 4+ letters). No wider search / seen memory in brand mode.
+  Page: "Their total" -> "Best other seller" (Buy Box winner not ours, else cheapest not ours); What to do / price box as in working mode.
 - **Vendor has stock** (owner 26 Dec 2026, "some products are OOS in LOTS but other vendors can supply them - when we update stock from OMS the robot
   marks them OOS again"): `console/vendor-stock.js` (loader block `aikmVendorStockJs` at the end of `amazon-name-search.js` - keep it) adds "+ Vendor has stock"
   under the stock of every self-ship Inventory row and every OMS inventory row; marked = green pill (× removes). Main `aikm_admin/vendorStock` {s:{ASIN:{at,by,n}}}.

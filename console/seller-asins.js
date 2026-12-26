@@ -8,6 +8,10 @@
 (function () {
   if (window.__aikmSellerAsins) return; window.__aikmSellerAsins = true;
   var REPO = "pransu49/oms-sync", WF = "seller-extract.yml", JK = "aikm_sx_job";
+  /* BRAND MODE (owner 26 Dec 2026, "option for brand name fetch details as well"): switch Seller | Brand next to the box. A brand list is saved by the
+     robot under the key B_<BRAND> and opens like a seller list; "Their total" becomes "Best other seller" (Buy Box winner, else the cheapest seller). */
+  var mode = "seller"; try { if (localStorage.getItem("aikm_sx_mode") === "brand") mode = "brand"; } catch (e) {}
+  var isBrandKey = function (k) { return /^B_/.test(String(k || "")); };
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
   var rs = function (v) { return v == null ? "—" : "₹" + (Math.round(v * 100) % 100 ? (+v).toFixed(2) : Math.round(v).toLocaleString("en-IN")); };
@@ -30,6 +34,8 @@
     ".sx-c{all:unset;box-sizing:border-box;cursor:pointer;height:36px;padding:0 13px;border-radius:9px;border:1.33px solid #E7E1D3;background:#fff;font:600 12.5px Inter,sans-serif;color:#0F1E35;display:inline-flex;align-items:center;gap:7px;white-space:nowrap}" +
     ".sx-c.on{background:#0F1E35;border-color:#0F1E35;color:#fff}.sx-c i{font-style:normal;background:#F4EEDF;color:#0F1E35;border-radius:10px;padding:1px 7px;font-size:11px}.sx-c.on i{background:#C9A24B}.sx-c[disabled]{opacity:.45;cursor:not-allowed}" +
     ".sx-go:focus-visible,.sx-c:focus-visible,.sx-x:focus-visible{outline:2px solid #C9A24B;outline-offset:2px}" +
+    ".sx-md{display:inline-flex;background:#F4EEDF;border-radius:10px;padding:3px;gap:2px}.sx-md button{all:unset;cursor:pointer;height:34px;padding:0 14px;border-radius:8px;font:600 13px Inter,sans-serif;color:#5B6270;display:inline-flex;align-items:center}" +
+    ".sx-md button.on{background:#0F1E35;color:#fff}.sx-md button:focus-visible{outline:2px solid #C9A24B}.sx-brand #sxDeep,.sx-brand label.sx-ck{display:none!important}" +
     ".sx-ck{display:inline-flex;gap:7px;align-items:center;font-size:13px;cursor:pointer}" +
     ".sx-p{padding:12px 24px;background:#fff;border-bottom:1px solid #E7E1D3}.sx-p textarea{width:100%;height:76px;border:1.33px dashed #C9A24B;border-radius:10px;padding:10px 12px;font:13px Inter,sans-serif;color:#0F1E35;background:#FFFDF8;outline:none;resize:vertical}" +
     ".sx-p p{margin:0 0 8px;color:#4A4F5C;line-height:1.55}.sx-p .n{margin-top:6px;font-weight:600}" +
@@ -69,7 +75,7 @@
     return out;
   }
   var ourName = function (id) { for (var a in ours) if (ours[a] === id) return ACC[a] || a; return ""; };
-  var nameOf = function (id) { var o = ourName(id); if (o) return o; try { return (typeof getSpapiSellerName === "function" && getSpapiSellerName(id)) || id; } catch (e) { return id; } };
+  var nameOf = function (id) { if (isBrandKey(id)) return "Brand: " + ((IDX[id] && IDX[id].nm) || (cur && cur.seller === id && cur.brand) || id.slice(2)); var o = ourName(id); if (o) return o; try { return (typeof getSpapiSellerName === "function" && getSpapiSellerName(id)) || id; } catch (e) { return id; } };
   /* LOTS price list (already on the page, 0 reads) by barcode: cost = best slab, MRP. Amazon never gives MRP for listings that are not ours. */
   var lotsMap = null, lotsN = 0, bc = function (x) { return String(x || "").replace(/\D/g, "").replace(/^0+/, ""); };
   function lotsFill() {
@@ -83,7 +89,8 @@
   }
   function prep(L) {
     L.forEach(function (r) {
-      r.me = r.o.find(function (o) { return o[0] === cur.seller; }) || []; r.low = r.o[0] || []; r.bb = r.o.filter(function (o) { return o[4]; });
+      r.me = cur.brand ? (r.o.find(function (o) { return o[4] && !ourName(o[0]); }) || r.o.find(function (o) { return !ourName(o[0]); }) || [])
+        : (r.o.find(function (o) { return o[0] === cur.seller; }) || []); r.low = r.o[0] || []; r.bb = r.o.filter(function (o) { return o[4]; });
       r.us = r.o.find(function (o) { return ourName(o[0]) && o[4]; }) || r.o.find(function (o) { return ourName(o[0]); }) || null; r.tot = r.me[3]; r.lt = r.low[3]; r.ns = r.o.length; r.ut = r.us ? r.us[3] : null; r.meBB = !!r.me[4];
       plan(r);
     }); return L;
@@ -105,7 +112,8 @@
 
   /* ---------- load a saved list ---------- */
   function openSeller(id) {
-    cur = { seller: id }; rows = []; tick = {}; openRow = {}; show = 150; q = ""; $("sxQ").value = ""; view = "all"; $("sxId").value = id;
+    cur = { seller: id }; rows = []; tick = {}; openRow = {}; show = 150; q = ""; $("sxQ").value = ""; view = "all";
+    setMode(isBrandKey(id) ? "brand" : "seller"); $("sxId").value = isBrandKey(id) ? ((IDX[id] && IDX[id].nm) || id.slice(2)) : id;
     $("sxS").innerHTML = '<div class="sx-e">Loading the saved list…</div>'; $("sxT").hidden = true;
     return col().doc("sellerx_" + id).get().then(function (d) {
       if (!d.exists) { draw(); return; }
@@ -120,7 +128,7 @@
   function recent() {
     var k = Object.keys(IDX).sort(function (a, b) { return IDX[b].at - IDX[a].at; });
     $("sxRec").hidden = !k.length;
-    $("sxRec").innerHTML = '<option value="">Saved sellers (' + k.length + ")</option>" + k.map(function (s) { return '<option value="' + s + '">' + esc(nameOf(s)) + " · " + IDX[s].n + " products</option>"; }).join("");
+    $("sxRec").innerHTML = '<option value="">Saved sellers & brands (' + k.length + ")</option>" + k.map(function (s) { return '<option value="' + s + '">' + esc(nameOf(s)) + " · " + IDX[s].n + " products</option>"; }).join("");
   }
   function loadIdx() { return col().doc("sellerx_index").get().then(function (d) { IDX = (d.exists && d.data().s) || {}; recent(); }).catch(function () {}); }
 
@@ -130,16 +138,20 @@
       .then(function (t) { return String(t).replace(/^\s*bearer\s+/i, "").trim(); });
   }
   function status(h, pct, bad) { var j = $("sxJ"); j.hidden = !h; j.className = "sx-j" + (bad ? " bad" : ""); j.innerHTML = h ? h + (pct != null ? '<div class="sx-bar"><i style="width:' + Math.max(3, pct) + '%"></i></div>' : "") : ""; }
-  function setBusy(b) { busy = b; $("sxGo").disabled = b; $("sxGo").textContent = b ? "Extracting…" : "Extract ASINs"; }
+  function setBusy(b) { busy = b; $("sxGo").disabled = b; $("sxGo").textContent = b ? "Extracting…" : mode === "brand" ? "Fetch brand" : "Extract ASINs"; }
   function start() {
-    var id = sellerIn($("sxId").value); if (!id) { toast("Paste the seller's store link or seller ID (starts with A)", true); $("sxId").focus(); return; }
+    var brand = mode === "brand" ? String($("sxId").value || "").replace(/\s+/g, " ").trim().slice(0, 60) : "";
+    var bk = brand.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    if (mode === "brand" && bk.length < 2) { toast("Type the brand name, e.g. Dove", true); $("sxId").focus(); return; }
+    var id = mode === "brand" ? "B_" + bk.toUpperCase().slice(0, 30) : sellerIn($("sxId").value);
+    if (!id) { toast("Paste the seller's store link or seller ID (starts with A)", true); $("sxId").focus(); return; }
     var req = "x" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), deep = $("sxDeep").checked;
     setBusy(true); status("Starting the robot…", 2);
     token().then(function (tok) {
       if (!tok) throw new Error("GitHub key not found. Press any “Sync” button once in the console, then try again.");
       return fetch("https://api.github.com/repos/" + REPO + "/actions/workflows/" + WF + "/dispatches", { method: "POST",
         headers: { Accept: "application/vnd.github+json", Authorization: "Bearer " + tok, "Content-Type": "application/json" },
-        body: JSON.stringify({ ref: "main", inputs: { seller: id, asins: pasted.slice(0, 3000).join(","), deep: deep ? "on" : "off", req_id: req } }) });
+        body: JSON.stringify({ ref: "main", inputs: brand ? { seller: "", brand: brand, asins: pasted.slice(0, 3000).join(","), deep: "off", req_id: req } : { seller: id, brand: "", asins: pasted.slice(0, 3000).join(","), deep: deep ? "on" : "off", req_id: req } }) });
     }).then(function (r) {
       if (r.status !== 204) throw new Error("GitHub answered " + r.status);
       var j = { req: req, seller: id, t: Date.now() }; try { localStorage.setItem(JK, JSON.stringify(j)); } catch (e) {}
@@ -197,7 +209,7 @@
     var h = '<tr class="r"><td class="l"><input type="checkbox" data-t="' + r.a + '" aria-label="Select ' + r.a + '"' + (tick[r.a] ? " checked" : "") + '></td><td class="l"><div class="sx-pr">' +
       (r.i ? '<img loading="lazy" alt="" src="' + esc(r.i) + '">' : '<span class="ni"></span>') + '<div style="min-width:0"><div class="sx-nm" title="' + esc(r.t) + '">' + esc(r.t || r.a) + '</div><div class="sx-sb"><a href="https://www.amazon.in/dp/' + r.a + '" target="_blank" rel="noopener">' + r.a + "</a>" + (r.b ? " · " + esc(r.b) : "") + (r.g ? " · " + (r.g >= 1000 ? +(r.g / 1000).toFixed(2) + " kg" : r.g + " g") : "") + "</div></div></div></td>" +
       "<td><b>" + num(r.r) + '</b><small title="' + esc(r.rc) + '">' + esc(r.rc || "no rank") + "</small></td>" +
-      "<td><b>" + rs(r.tot) + "</b><small>" + rs(r.me[1]) + (r.me[2] ? " + " + rs(r.me[2]) + " ship" : ", free ship") + "</small></td>" +
+      "<td><b>" + rs(r.tot) + "</b><small" + (cur.brand && r.me[0] ? ' title="' + esc(nameOf(r.me[0])) + '">' + esc(nameOf(r.me[0])) + (r.me[4] ? " · Buy Box" : "") : ">" + rs(r.me[1]) + (r.me[2] ? " + " + rs(r.me[2]) + " ship" : ", free ship")) + "</small></td>" +
       "<td><b>" + rs(r.lt) + '</b><small title="' + esc(nameOf(r.low[0])) + '">' + esc(r.low[0] === cur.seller ? "This seller" : nameOf(r.low[0])) + "</small></td>" +
       "<td><b>" + (r.bb.length ? rs(Math.min.apply(null, r.bb.map(function (o) { return o[3]; }))) : "—") + "</b><small" + (r.meBB ? ' class="sx-g"' : "") + ' title="' + esc(bb) + '">' + esc(bb || "no winner") + "</small></td>" +
       "<td>" + (r.us ? '<b class="' + (r.ut <= r.tot ? "sx-g" : "sx-r") + '">' + rs(r.ut) + "</b><small>" + esc(ourName(r.us[0])) + "</small>" : "<small>" + (r.u ? "listed, not live" : "not listed") + "</small>") + "</td>" +
@@ -221,7 +233,7 @@
     var th = function (k, t, l) { return '<th data-k="' + k + '" tabindex="0" aria-sort="' + (sk === k ? (sd > 0 ? "ascending" : "descending") : "none") + '" class="' + (l ? "l " : "") + (sk === k ? "on" : "") + '">' + t + (sk === k ? (sd > 0 ? " ▲" : " ▼") : "") + "</th>"; };
     var all = L.length && L.every(function (r) { return tick[r.a]; });
     $("sxS").innerHTML = '<table class="sx-tb"><colgroup><col style="width:40px"><col><col style="width:128px"><col style="width:134px"><col style="width:134px"><col style="width:140px"><col style="width:120px"><col style="width:128px"><col style="width:70px"><col style="width:320px"></colgroup><thead><tr><th class="l"><input type="checkbox" id="sxAll" aria-label="Select all shown"' + (all ? " checked" : "") + "></th>" +
-      th("t", "Product", 1) + th("r", "Sales rank") + th("tot", "Their total") + th("lt", "Lowest total") + "<th>Buy Box</th>" + th("ut", "Your total") + th("lc", "LOTS cost") + th("ns", "Sellers") + th("gap", "What to do", 1) + "</tr></thead><tbody>" +
+      th("t", "Product", 1) + th("r", "Sales rank") + th("tot", cur.brand ? "Best other seller" : "Their total") + th("lt", "Lowest total") + "<th>Buy Box</th>" + th("ut", "Your total") + th("lc", "LOTS cost") + th("ns", "Sellers") + th("gap", "What to do", 1) + "</tr></thead><tbody>" +
       (L.length ? L.slice(0, show).map(rowHtml).join("") : '<tr><td colspan="10" class="sx-e">Nothing in this view.</td></tr>') + "</tbody></table>" +
       (L.length > show ? '<div style="text-align:center;padding:14px"><button type="button" class="sx-c" id="sxMore">Show ' + Math.min(150, L.length - show) + " more</button></div>" : "");
     var f = "Total = price + shipping. LOTS cost is matched by barcode. Extracted " + new Date(cur.at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) + ".";
@@ -275,7 +287,7 @@
     if ($("sxOv")) return;
     var ov = document.createElement("div"); ov.id = "sxOv"; ov.className = "sx-ov";
     ov.innerHTML = '<div class="sx-box" data-pe-src="seller-asins" role="dialog" aria-modal="true" aria-labelledby="sxTi"><div class="sx-h"><div><h3 id="sxTi">Seller ASINs</h3><div class="s">Get any Amazon seller\'s products with rank, price and all sellers.</div></div><button type="button" class="sx-x" id="sxX" aria-label="Close">×</button></div>' +
-      '<div class="sx-f"><input class="sx-in" id="sxId" style="width:390px" aria-label="Seller store link or seller ID" placeholder="Seller store link or seller ID" autocomplete="off" spellcheck="false"><button type="button" class="sx-go" id="sxGo">Extract ASINs</button>' +
+      '<div class="sx-f"><span class="sx-md" role="group" aria-label="Search by"><button type="button" data-md="seller">Seller</button><button type="button" data-md="brand">Brand</button></span><input class="sx-in" id="sxId" style="width:360px" aria-label="Seller store link or seller ID" placeholder="Seller store link or seller ID" autocomplete="off" spellcheck="false"><button type="button" class="sx-go" id="sxGo">Extract ASINs</button>' +
       '<label class="sx-ck" title="Also searches Amazon\'s catalogue for the brands this seller sells"><input type="checkbox" id="sxDeep" checked> Wider search (finds more, slower)</label><button type="button" class="sx-c" id="sxPb">Add ASINs from the store page</button>' +
       '<select class="sx-in" id="sxRec" aria-label="Saved sellers" style="margin-left:auto;max-width:300px" hidden></select></div>' +
       '<div class="sx-p" id="sxP" hidden><p><b>For the seller\'s full store:</b> open their store on Amazon, press Ctrl+A then Ctrl+C (Mac: Cmd+A, Cmd+C), click in the box and paste. Repeat for each page; the ASINs add up. Then press Extract ASINs.</p><textarea id="sxPa" aria-label="Paste store page or ASINs" placeholder="Paste the store page, product links or ASINs here"></textarea><div class="n" id="sxPn"></div></div>' +
@@ -289,6 +301,7 @@
       var t = e.target, c;
       if (t === ov || t.closest("#sxX")) return close();
       if (t.closest("#sxGo")) return busy || start();
+      if ((c = t.closest("[data-md]"))) { setMode(c.dataset.md); $("sxId").value = ""; $("sxId").focus(); return; }
       if (t.closest("#sxPb")) { $("sxP").hidden = !$("sxP").hidden; if (!$("sxP").hidden) $("sxPa").focus(); return; }
       if (t.closest("#sxPc")) { pasted = []; $("sxPa").value = ""; return countP(); }
       if ((c = t.closest("[data-v]"))) { view = c.dataset.v; show = 150; return draw(); }
@@ -312,10 +325,17 @@
     $("sxQ").addEventListener("input", function () { q = this.value.trim(); show = 150; draw(); });
     ov.addEventListener("keydown", function (e) { var c = e.target.closest && e.target.closest("th[data-k]"); if (c && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); sortBy(c.dataset.k); } });
     document.addEventListener("keydown", function (e) { if (e.key === "Escape" && ov.style.display === "flex") close(); });
-    draw();
+    setMode(mode); draw();
   }
   function sortBy(k) { if (sk === k) sd = -sd; else { sk = k; sd = k === "r" || k === "t" ? 1 : -1; } show = 150; draw(); }
   function keep() { var s = $("sxS"), y = s.scrollTop; draw(); s.scrollTop = y; }
+  function setMode(m) {
+    mode = m === "brand" ? "brand" : "seller"; try { localStorage.setItem("aikm_sx_mode", mode); } catch (e) {}
+    var o = $("sxOv"); if (!o) return; o.classList.toggle("sx-brand", mode === "brand");
+    [].forEach.call(o.querySelectorAll("[data-md]"), function (b) { b.classList.toggle("on", b.dataset.md === mode); b.setAttribute("aria-pressed", b.dataset.md === mode); });
+    var i = $("sxId"); i.placeholder = mode === "brand" ? "Brand name, e.g. Dove or Surf Excel" : "Seller store link or seller ID"; i.setAttribute("aria-label", i.placeholder);
+    $("sxGo").textContent = busy ? "Extracting…" : mode === "brand" ? "Fetch brand" : "Extract ASINs";
+  }
   function head() { $("sxTi").textContent = "Seller ASINs" + (cur ? " · " + nameOf(cur.seller) : ""); }
   function open() {
     shell(); $("sxOv").style.display = "flex"; if (!cur) $("sxId").focus(); loadIdx();

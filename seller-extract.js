@@ -9,7 +9,13 @@ try { require('./fb-meter'); } catch (e) {} // Firebase usage meter (counts only
 const SP = require('amazon-sp-api'), admin = require('firebase-admin');
 const { readSnapKind } = require('./snap-cache');
 const M = 'A21TJRUUN4KGV', ACCTS = ['sastastore', 'praso', 'vishal', 'munda', 'aikm'];
-const SELLER = String(process.env.SELLER || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+/* BRAND MODE (owner 26 Dec 2026, "option for brand name fetch details as well"): BRAND = a brand name instead of a seller. Every ASIN of that brand
+   from Amazon's catalogue search (up to BRAND_PAGES x 20) + our own listings of the brand + the earlier list, each checked live; products with at
+   least one seller are kept, with all sellers. Saved under the key B_<BRAND> in the same sellerx_ docs, so the page treats it like a seller list. */
+const BRAND = String(process.env.BRAND || '').replace(/[^\p{L}\p{N}&'+. -]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 60);
+const bkey = (b) => String(b || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const SELLER = BRAND ? 'B_' + bkey(BRAND).toUpperCase().slice(0, 30) : String(process.env.SELLER || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const BRAND_PAGES = 40;   // 40 x 20 = up to 800 catalogue results per brand
 const PASTED = [...new Set(String(process.env.ASINS || '').toUpperCase().split(/[^A-Z0-9]+/).filter((a) => /^[A-Z0-9]{10}$/.test(a)))].slice(0, 3000);
 const DEEP = String(process.env.DEEP || 'on') === 'on';
 const REQ = String(process.env.REQ_ID || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40) || 'r' + Date.now();
@@ -78,21 +84,37 @@ async function checkOffers(list, step, p0, p1) {
   }));
   if (Q.length) failed += Q.reduce((s, x) => s + x.g.length, 0);
 }
-const sells = (a) => !!(OFF[a] && OFF[a].o.some((o) => o[0] === SELLER));
+const SB = {};   // asin -> brand from the catalogue search (brand mode)
+const brandOk = (b) => { const x = bkey(b), y = bkey(BRAND); return !!x && (x === y || (y.length >= 4 && x.startsWith(y)) || (x.length >= 4 && y.startsWith(x))); };
+const CATREF = {};
+const sells = (a) => !!(OFF[a] && (BRAND ? OFF[a].o.length && brandOk((CATREF[a] || {}).b || SB[a]) : OFF[a].o.some((o) => o[0] === SELLER)));
 
 (async () => {
-  if (!/^A[A-Z0-9]{9,15}$/.test(SELLER)) throw new Error('Seller ID is not valid');
+  if (BRAND ? bkey(BRAND).length < 2 : !/^A[A-Z0-9]{9,15}$/.test(SELLER)) throw new Error(BRAND ? 'Brand name is too short' : 'Seller ID is not valid');
   await job({ status: 'running', step: 'Reading products your accounts already track', pct: 3, found: 0 }, true);
   const known = new Set(), ours = new Set(), ourIds = ((await COL.doc('ourSellers').get()).data() || {}).ids || {};
-  for (const A of ACCTS) (await readSnapKind(db, A, 'pricing')).forEach((p) => { if (!p.asin) return; ours.add(p.asin); if ((p.offers || []).some((o) => o.sellerId === SELLER)) known.add(p.asin); });
+  for (const A of ACCTS) (await readSnapKind(db, A, 'pricing')).forEach((p) => { if (!p.asin) return; ours.add(p.asin); if (!BRAND && (p.offers || []).some((o) => o.sellerId === SELLER)) known.add(p.asin); });
+  if (BRAND) {   // our own listings of this brand (catalogue brand saved by the sync robots, 1 read per account) + Amazon's catalogue search
+    for (const A of ACCTS) { try { Object.entries(JSON.parse(((await COL.doc(A + '_brands').get()).data() || {}).b || '{}')).forEach(([a, v]) => { const b = Array.isArray(v) ? v[0] : v; if (brandOk(b)) { known.add(a); SB[a] = b; } }); } catch (e) {} }
+    const cand = new Set(); let tok = null, pages = 0, errs = 0; const w = clients.find((c) => c.a === 'aikm') || clients[0];
+    while (pages < BRAND_PAGES && errs < 4 && Date.now() < DEADLINE) { try {
+      const q = { keywords: [BRAND], brandNames: [BRAND], marketplaceIds: [M], pageSize: 20, includedData: ['summaries'] }; if (tok) q.pageToken = tok;
+      const r = await w.c.callAPI({ operation: 'searchCatalogItems', endpoint: 'catalogItems', options: { version: '2022-04-01' }, query: q });
+      (r.items || []).forEach((x) => { const b = ((x.summaries || [])[0] || {}).brand || ''; if (brandOk(b)) { cand.add(x.asin); SB[x.asin] = b; } });
+      pages++; tok = (r.pagination || {}).nextToken; await job({ step: `Searching Amazon's catalogue for ${BRAND}: ${cand.size} products found`, pct: Math.min(30, 4 + pages) });
+      await sleep(1100); if (!tok) break;
+    } catch (e) { errs++; console.warn('brand search', e.message || e); await sleep(3000); } }
+    cand.forEach((a) => known.add(a));
+    console.log('brand', BRAND, 'catalogue pages', pages, 'results', cand.size, 'with ours', known.size);
+  }
   // products found in an earlier run are checked again, so the list only grows and gone ones drop out
   const meta = COL.doc('sellerx_' + SELLER), old = (await meta.get()).data(), before = [];
   if (old && old.run) for (let i = 0; i < (old.parts || 0); i++) { try { JSON.parse(((await COL.doc(`sellerx_${SELLER}_${old.run}_${i}`).get()).data() || {}).j || '[]').forEach((r) => before.push(r.a)); } catch (e) {} }
   console.log('tracked', ours.size, 'known', known.size, 'pasted', PASTED.length, 'earlier', before.length);
-  await checkOffers([...new Set([...known, ...before, ...PASTED])], 'Checking live prices', 5, DEEP ? 30 : 80);
+  await checkOffers([...new Set([...known, ...before, ...PASTED])], 'Checking live prices', BRAND ? 32 : 5, DEEP && !BRAND ? 30 : 80);
 
   // catalogue details (rank, brand, MRP, photo, barcode, weight)
-  const CAT = {};
+  const CAT = CATREF;
   const details = async (list) => {
     const Q = chunk(list.filter((a) => !CAT[a]), 20);
     await Promise.all(clients.map(async (w) => { let g; while ((g = Q.shift())) { const t = Date.now();
@@ -104,11 +126,11 @@ const sells = (a) => !!(OFF[a] && OFF[a].o.some((o) => o[0] === SELLER));
       await sleep(Math.max(0, 1200 - (Date.now() - t))); } }));
   };
   await job({ step: 'Reading sales rank, MRP and photos', pct: DEEP ? 32 : 85 }, true);
-  await details(Object.keys(OFF).filter(sells));
+  await details(BRAND ? Object.keys(OFF).filter((a) => OFF[a].o.length) : Object.keys(OFF).filter(sells));
 
   // wider search memory: ASINs checked in the last 14 days (seller not on them) are not checked again, so every run goes further
   let searched = 0, left = 0, brands = [], seen = {}; const SEEN = COL.doc(`sellerx_${SELLER}_seen`), today = Math.floor(Date.now() / 864e5);
-  if (DEEP) {
+  if (DEEP && !BRAND) {
     const cnt = {}; Object.values(CAT).forEach((c) => { if (c.b) { const k = c.b.trim().toLowerCase(); (cnt[k] = cnt[k] || { b: c.b, n: 0 }).n++; } });
     brands = Object.values(cnt).sort((a, b) => b.n - a.n).map((x) => x.b);
     if (brands.length < 10) {   // seller hardly known yet: look through the brands we sell ourselves
@@ -145,8 +167,8 @@ const sells = (a) => !!(OFF[a] && OFF[a].o.some((o) => o[0] === SELLER));
   const run = Date.now().toString(36);
   for (let i = 0; i < parts.length; i++) await COL.doc(`sellerx_${SELLER}_${run}_${i}`).set({ j: JSON.stringify(parts[i]) });
   const stats = { known: rows.filter((r) => r.s === 'k').length, pasted: PASTED.length, pastedIn: PASTED.length - miss.length, wide: rows.filter((r) => r.s === 'w').length, searched, left, brands: brands.length, failed, late: Date.now() >= DEADLINE ? 1 : 0, sec: Math.round((Date.now() - T0) / 1000) };
-  await meta.set({ seller: SELLER, run, parts: parts.length, n: rows.length, at: Date.now(), stats, miss: miss.slice(0, 500), ours: ourIds });
-  await COL.doc('sellerx_index').set({ s: { [SELLER]: { n: rows.length, at: Date.now() } } }, { merge: true });
+  await meta.set({ seller: SELLER, brand: BRAND || null, run, parts: parts.length, n: rows.length, at: Date.now(), stats, miss: miss.slice(0, 500), ours: ourIds });
+  await COL.doc('sellerx_index').set({ s: { [SELLER]: BRAND ? { n: rows.length, at: Date.now(), nm: BRAND } : { n: rows.length, at: Date.now() } } }, { merge: true });
   if (old && old.run) for (let i = 0; i < (old.parts || 0); i++) await COL.doc(`sellerx_${SELLER}_${old.run}_${i}`).delete().catch(() => {});
   await job({ status: 'done', step: 'Done', pct: 100, found: rows.length }, true);
   console.log('DONE', rows.length, JSON.stringify(stats));
