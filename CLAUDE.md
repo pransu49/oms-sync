@@ -1283,6 +1283,9 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   restocks / Central / oms-inventory-push leave them alone). To go live (owner's OK): set vendorStock ctlLive = true + stopLive = true. AUTO GO-LIVE (owner 27 Dec 2026, "when all listings get mapped then make it live"): `map-count.yml` runs daily 03:47 UTC with GO_LIVE=on -> Telegram "N of M still need linking" and, once 0 live self-ship listings are left without a mapping or a Live / Stop mark (and > 100 listings were read), sets ctlLive + stopLive ONCE (liveBy auto-all-mapped). Central inventory push per account and OMS Guru's own stock sync are NOT changed by it. 0 extra robot reads.
   Mapping count: read-only `map-count.yml` (tools/map-count.js, 8 main reads). First count 26 Dec 2026: 2,978 live self-ship listings - 2,021 LOTS-mapped,
   363 vendor-mapped, 594 not mapped (122 of them sold in 30 days, 704 units; Munda 324).
+- **Stock counts follow new mappings at once** (owner 27 Dec 2026, "mapped some products but count is not reducing"): stock-control.js groups()
+  cached the "one row per product" list on a stamp that only changed when kidx() ran, so Not linked / Auto counts stayed old. `mapSig()` (number of
+  saved mappings + newest savedAt, re-checked every 3 s) is now part of the groups + kidx cache key. 0 Firebase.
 - **Name links are NOT shown as linked** (owner 27 Dec 2026): products matched to LOTS only BY NAME (Order Mapper / order scanner, masterMapping)
   stay "Not linked" on the stock screen. Two tries were removed the same night: saving them as ASIN mappings, then showing them as linked -
   owner: "that mapping is wrong, it does not count combo and pack of". A name link has no pack size / combo parts; only a saved ASIN mapping

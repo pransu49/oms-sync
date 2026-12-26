@@ -91,10 +91,17 @@
     var p = m.parts || []; if (p.length > 1) return "C:" + asin;
     var c = (p[0] && p[0].code) || m.code; return c ? "L:" + c : null;
   }
+  /* owner 27 Dec 2026 "mapped some products but count is not reducing": the product list was cached on an old stamp that
+     only changed when kidx() ran - now any new / changed saved mapping (count + newest savedAt) rebuilds groups and counts. */
+  var MS = { o: null, n: -1, s: "" };
+  function mapSig() { var M = mapOf(), ks = Object.keys(M); if (MS.o === M && MS.n === ks.length && !MS.dirty) return MS.s;
+    var mx = ""; ks.forEach(function (k) { var t = String((M[k] && M[k].savedAt) || ""); if (t > mx) mx = t; });
+    MS = { o: M, n: ks.length, s: ks.length + ":" + mx }; return MS.s; }
+  setInterval(function () { MS.dirty = 1; }, 3000);
   function kidx() {
     var M = mapOf(), n = Object.keys(M).length;
-    if (KX && n === kxN && Date.now() - kxAt < 6e4) return KX;
-    KX = { k: {}, g: {} }; kxN = n; kxAt = Date.now();
+    if (KX && n === kxN && Date.now() - kxAt < 6e4 && KX.sig === mapSig()) return KX;
+    KX = { k: {}, g: {}, sig: mapSig() }; kxN = n; kxAt = Date.now();
     Object.keys(M).forEach(function (a) { var k = keyRec(a, M[a]); if (!k) return; KX.k[a] = k; (KX.g[k] = KX.g[k] || []).push(a); });
     return KX;
   }
@@ -148,7 +155,7 @@
   }
   function lotsName(code) { try { var p = lotsPriceByCode[code]; return p && p.name; } catch (e) { return ""; } }
   function groups() {
-    var sig = lixAt + "|" + kxN + "|" + (D.__v || 0); if (G && G.sig === sig) return G.list;
+    var sig = lixAt + "|" + mapSig() + "|" + (D.__v || 0); if (G && G.sig === sig) return G.list;
     var by = {}, M = mapOf();
     Object.keys(LIX || {}).forEach(function (a) {
       var d = LIX[a], sk = d.skus || {}, nx = {}; try { nx = JSON.parse(d.nx || "{}"); } catch (e) {}
