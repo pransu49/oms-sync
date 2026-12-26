@@ -313,7 +313,7 @@
   function hideOld() {
     if (document.getElementById("aikmHideOldCss")) return;
     var st = document.createElement("style"); st.id = "aikmHideOldCss";
-    st.textContent = 'html body .backend-access a[href*="oms-sync/actions"], html body #backendLink, html body .tabbtn[data-tab="labelprinter"]{display:none !important}';
+    st.textContent = 'html body .backend-access a[href*="oms-sync/actions"], html body #backendLink{display:none !important} html#aikm body .tabbtn.tabbtn.tabbtn[data-tab="labelprinter"], html body .tabbtn.tabbtn.tabbtn[data-tab="labelprinter"]{display:none !important}';
     document.head.appendChild(st);
     window.aikmBackend = function () { var b = document.getElementById("backendLink"); if (b) b.click(); };
   }
