@@ -34,8 +34,8 @@
       if (!others.length) return; nAsin++;
       others.forEach(function (o) {
         var s = S[o.sellerId] || (S[o.sellerId] = { id: o.sellerId, list: [], bb: 0, cheaper: 0, gap: 0, gapN: 0, fast: 0, fb: null });
-        var tl = L(o), isW = !!o.isBuyBoxWinner && !ourWin, shW = !!o.isBuyBoxWinner && ourWin;   // shared Buy Box (owner 20 Dec 2026) = not theirs alone
-        s.list.push({ asin: p.asin, name: nm[p.asin] || p.name || p.title || "", their: tl, ours: myL, bb: isW, sh: shW, ourBB: ourWin, fba: !!o.fba, prime: !!o.prime, h: o.shipH || null });
+        var tl = L(o), ship = mine ? (+mine.shipping || 0) : null, isW = !!o.isBuyBoxWinner && !ourWin, shW = !!o.isBuyBoxWinner && ourWin;   // shared Buy Box (owner 20 Dec 2026) = not theirs alone
+        s.list.push({ asin: p.asin, name: nm[p.asin] || p.name || p.title || "", their: tl, ours: myL, ship: ship, bb: isW, sh: shW, ourBB: ourWin, fba: !!o.fba, prime: !!o.prime, h: o.shipH || null });
         if (isW) s.bb++;
         if (myL != null && tl < myL - 0.5) s.cheaper++;
         if (myL != null) { s.gap += tl - myL; s.gapN++; }
@@ -50,9 +50,9 @@
 
   var css = document.createElement("style"); css.id = "aikmCsCss";
   css.textContent =
-    "#csModal{position:fixed;inset:0;z-index:1600;background:rgba(10,23,48,.55);display:none;align-items:flex-start;justify-content:center;padding:3vh 2vw;backdrop-filter:blur(2px)}" +
+    "#csModal{position:fixed;inset:0;z-index:1600;background:rgba(10,23,48,.55);display:none;align-items:flex-start;justify-content:center;padding:1.5vh 1vw;backdrop-filter:blur(2px)}" +
     "#csModal.on{display:flex}" +
-    "#csBox{width:min(1380px,96vw);max-height:94vh;background:#FBF8F2;border-radius:16px;box-shadow:0 30px 80px rgba(10,23,48,.4);display:flex;flex-direction:column;overflow:hidden;font:13px Inter,sans-serif;color:" + NV + "}" +
+    "#csBox{width:98vw;height:97vh;background:#FBF8F2;border-radius:16px;box-shadow:0 30px 80px rgba(10,23,48,.4);display:flex;flex-direction:column;overflow:hidden;font:13px Inter,sans-serif;color:" + NV + "}" +
     "#csBox .cs-h{background:linear-gradient(180deg,#0A1730,#112544);color:#fff;padding:18px 24px;display:flex;align-items:center;gap:16px}" +
     "#csBox .cs-h h3{margin:0;font:600 18px Lexend,Inter,sans-serif;letter-spacing:-.01em}" +
     "#csBox .cs-h .sub{font-size:12px;color:rgba(255,255,255,.62);margin-top:3px}" +
@@ -92,8 +92,20 @@
     "#csBox .pn{font-weight:500;color:" + NV + ";white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#csBox .il .lk{font:11px ui-monospace,monospace}" +
     "#csBox .pr{font:600 13px Inter,sans-serif;color:" + NV + "}#csBox .sm{display:block;font-size:10.5px;color:#8B909B;margin-top:1px}" +
     "#csBox .more{padding:9px 12px;font-size:12px;color:#8B909B;text-align:center;background:#FBF6EA}" +
-    "#csBox .empty{padding:40px;text-align:center;color:#8B909B}";
+    "#csBox .empty{padding:40px;text-align:center;color:#8B909B}" +
+    "#csBox .cs-s{flex:1}#csBox td.cs-act{text-align:left!important;vertical-align:top!important}#csBox .cs-act .pe-box{margin-top:4px}" +
+    "#csBox .cs-beat{all:unset;cursor:pointer;display:inline-block;height:26px;line-height:26px;padding:0 10px;border-radius:7px;background:#C9A24B;color:#0F1E35;font:700 11.5px Inter,sans-serif}#csBox .cs-beat:hover{filter:brightness(1.07)}" +
+    "#csBox .il td{padding:10px 12px}#csBox .pn{white-space:normal;line-height:1.35}";
 
+  /* WORK ON IT HERE (owner 26 Dec 2026, "make this window for working and wider"): every product row gets the same price box as the
+     Competitor Pricing tab (live profit, Set = queued for Amazon) + a "Beat them" button = their price incl. shipping - Rs 1 - our shipping. */
+  function actCell(x) {
+    if (x.ours == null) return '<td><span class="pl gry">Not selling on this account</span></td>';
+    var box = typeof window.aikmPriceBox === "function" ? window.aikmPriceBox(x.asin) : "";
+    var beat = x.ship != null ? Math.floor(x.their - 1 - x.ship) : null;
+    var b = beat > 0 && x.their < x.ours - 0.5 ? '<button type="button" class="cs-beat" data-beat="' + esc(x.asin) + '" data-v="' + beat + '" title="Their price incl. shipping − ₹1 − your shipping">Beat them · ₹' + beat + "</button>" : "";
+    return '<td class="cs-act">' + b + box + "</td>";
+  }
   function shell() {
     if ($("csModal")) return;
     document.head.appendChild(css);
@@ -106,10 +118,12 @@
       var c = e.target.closest("[data-f]"); if (c) { flt = c.dataset.f; draw(); return; }
       var hh = e.target.closest("th[data-sk]"); if (hh) { if (sk === hh.dataset.sk) sd = -sd; else { sk = hh.dataset.sk; sd = -1; } draw(); return; }
       if (e.target.closest("#csDl")) { dl(); return; }
+      var bt = e.target.closest("[data-beat]"); if (bt) { e.stopPropagation(); if (window.aikmPriceType) window.aikmPriceType(bt.dataset.beat, bt.dataset.v); return; }
       var ed = e.target.closest("[data-ed]"); if (ed) { e.stopPropagation(); if (typeof editSpapiSellerName === "function") Promise.resolve(editSpapiSellerName(ed.dataset.ed)).then(function () { setTimeout(draw, 300); }); return; }
       if (e.target.closest("a")) return;
       var r = e.target.closest("tr.sr"); if (r) { open[r.dataset.id] = !open[r.dataset.id]; draw(); }
     });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && m.classList.contains("on") && !e.target.closest("[data-pe-in]")) m.classList.remove("on"); });
     m.addEventListener("input", function (e) { if (e.target.id === "csQ") { q = e.target.value.trim().toLowerCase(); var p = e.target.selectionStart; draw(); var n = $("csQ"); n.focus(); try { n.setSelectionRange(p, p); } catch (x) {} } });
   }
   function filtered(D) {
@@ -148,8 +162,8 @@
         "<td>" + (s.fb != null ? '<span class="pl ' + (s.fb >= 90 ? "grn" : s.fb >= 70 ? "gld" : "red") + '">' + s.fb + "%</span>" : '<span class="pl gry">—</span>') + "</td></tr>";
       if (op) {
         var L2 = s.list.slice().sort(function (a, b) { var ga = a.ours == null ? -1e9 : a.ours - a.their, gb = b.ours == null ? -1e9 : b.ours - b.their; return (b.bb - a.bb) || (gb - ga); });
-        h += '<tr class="sub"><td colspan="7"><div class="ilw"><table class="il"><colgroup><col><col style="width:150px"><col style="width:130px"><col style="width:150px"><col style="width:140px"></colgroup>' +
-          "<thead><tr><th>Product</th><th>Their price</th><th>Our price</th><th>Difference</th><th>Buy Box</th></tr></thead><tbody>" +
+        h += '<tr class="sub"><td colspan="7"><div class="ilw"><table class="il"><colgroup><col><col style="width:130px"><col style="width:120px"><col style="width:130px"><col style="width:130px"><col style="width:300px"></colgroup>' +
+          "<thead><tr><th>Product</th><th>Their price</th><th>Our price</th><th>Difference</th><th>Buy Box</th><th>Set your price</th></tr></thead><tbody>" +
           L2.slice(0, 200).map(function (x) {
             var d = x.ours == null ? '<span class="pl gry">—</span>' : x.their < x.ours - 0.5 ? '<span class="pl red">₹' + Math.round(x.ours - x.their) + " below us</span>" : x.their > x.ours + 0.5 ? '<span class="pl grn">₹' + Math.round(x.their - x.ours) + " above us</span>" : '<span class="pl gry">Same</span>';
             var tag = [x.fba ? "FBA" : x.prime ? "Prime" : "", x.h ? "ships in " + Math.max(1, Math.round(x.h / 24)) + "d" : ""].filter(Boolean).join(" · ");
@@ -157,7 +171,7 @@
               '<td><span class="pr">' + rs(x.their) + "</span>" + (tag ? '<span class="sm">' + tag + "</span>" : "") + "</td>" +
               "<td>" + (x.ours == null ? '<span class="pl gry">Not selling</span>' : '<span class="pr">' + rs(x.ours) + "</span>") + "</td>" +
               "<td>" + d + "</td>" +
-              "<td>" + (x.bb ? '<span class="pl red">They have it</span>' : x.sh ? '<span class="pl gld" title="Amazon shares the Buy Box between you and this seller">Shared with us</span>' : x.ourBB ? '<span class="pl grn">We have it</span>' : '<span class="pl gry">Other</span>') + "</td></tr>";
+              "<td>" + (x.bb ? '<span class="pl red">They have it</span>' : x.sh ? '<span class="pl gld" title="Amazon shares the Buy Box between you and this seller">Shared with us</span>' : x.ourBB ? '<span class="pl grn">We have it</span>' : '<span class="pl gry">Other</span>') + "</td>" + actCell(x) + "</tr>";
           }).join("") + "</tbody></table>" + (L2.length > 200 ? '<div class="more">Showing 200 of ' + L2.length + " — download Excel for all</div>" : "") + "</div></td></tr>";
       }
       return h;
@@ -177,5 +191,5 @@
     var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + out.map(function (r) { return r.map(q2).join(","); }).join("\n")], { type: "text/csv" }));
     a.download = "Competitor sellers " + (acctName() || "") + ".csv"; document.body.appendChild(a); a.click(); a.remove();
   }
-  window.aikmCompSellers = function () { shell(); q = ""; var i = $("csQ"); if (i) i.value = ""; $("csModal").classList.add("on"); draw(); };
+  window.aikmCompSellers = function () { shell(); q = ""; var i = $("csQ"); if (i) i.value = ""; $("csModal").classList.add("on"); draw(); if (window.aikmPriceLoad) window.aikmPriceLoad().then(draw).catch(function () {}); };
 })();

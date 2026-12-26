@@ -145,6 +145,10 @@
       td.dataset.peBb = key; td.style.verticalAlign = "top"; td.innerHTML = bbHtml(asin, c.by[asin]);
     });
   }
+  /* shared with the Competitor sellers window (owner 26 Dec 2026, "make this window for working"): same price box, same queue */
+  window.aikmPriceBox = function (asin) { var c = cache[acct()]; return c ? boxHtml(asin, c.by[asin]) : '<div class="pe-box"><div class="pe-hint">Loading…</div></div>'; };
+  window.aikmPriceLoad = function () { return load(); };
+  window.aikmPriceType = function (asin, v) { typed[asin] = String(v); var b = document.querySelector('.pe-box[data-pe="' + CSS.escape(asin) + '"]'); if (b) redraw(b); };
   function redraw(box) { var asin = box.getAttribute("data-pe"), c = cache[acct()], x = c && c.by[asin]; if (!x) return;
     var inp = box.querySelector("[data-pe-in]"), pos = inp && document.activeElement === inp; box.outerHTML = boxHtml(asin, x);
     if (pos) { var nb = document.querySelector('.pe-box[data-pe="' + CSS.escape(asin) + '"] [data-pe-in]'); if (nb) { nb.focus(); var l = nb.value.length; try { nb.setSelectionRange(l, l); } catch (e) {} } } }

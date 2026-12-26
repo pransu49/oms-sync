@@ -967,6 +967,9 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   accounts left out via isMineOfferKpi / MY_SELLER_IDS) products shared, Buy Boxes held, cheaper than us, avg landed gap, FBA/Prime %, rating;
   row click = product list (their vs our landed price; Buy Box holders, then biggest undercut first); every column header sorts, highest first (owner 19 Dec 2026 "highest on top for all"; default = products shared, click again = lowest first); storefront link amazon.in/sp?seller=ID; LOOK (owner 19 Dec 2026 "more clear and premium, properly aligned"): fixed column widths (colgroup), centred numbers, open seller row gold-edged, its products = own sub-table (Product / Their price / Our price / Difference / Buy Box); "Save name" = page's editSpapiSellerName
   (aikm_admin/spapiSellerNames); CSV. Data = open account's spapiPricingRaw. 0 Firebase reads (1 write per name saved).
+- **Competitor sellers = working window** (owner 26 Dec 2026, "make this window for working and wider"): #csBox is 98vw x 97vh; each seller's product
+  table has a "Set your price" column = price-edit.js's own price box (window.aikmPriceBox / aikmPriceLoad / aikmPriceType, same live profit + Set ->
+  spapiPriceUpdates source competitor-pricing) + gold "Beat them · Rs X" (their landed - 1 - our shipping) that fills the box; Esc closes. 0 extra Firebase.
 - **Price box on Competitor Pricing** (owner 19 Dec 2026, "option for price update and profit should be visible after price change"): `console/price-edit.js`,
   loader block `aikmPriceEditJs` in amazon-name-search.js (after Competitor sellers - keep it). Adds to every row's "Your price" cell (th data-cm-k "mine"):
   price box + Set, LIVE profit per order while typing ("now ₹x" beside it), Safe ₹f / ₹20-profit ₹t click-to-fill, red above MRP (blocked). Profit = listingIndex
