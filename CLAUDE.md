@@ -246,6 +246,9 @@
   SAVED ASIN mappings only (single / pack / combo; no name guesses, no vendor mappings, no FBA) and QUEUES `spapiMrpUpdates` / `spapiHsnUpdates`
   (source 'nightly'); the next sync's Step 0 sends them. MRP: Amazon missing or 0.65-1.35x of LOTS, no Pack-of-N title on a single item, price <= LOTS MRP.
   GST: current slabs only; HSN: Amazon's longer code starting with LOTS' counts as match. Same target max 2 nights (`tries` in `spapiSnapshots/<acct>_autoFix`).
+  VENDOR MAPPINGS TOO (owner 27 Dec 2026, "if it is mapped with vendors then also update the same"): vendor (purchase-bill) mappings use the MRP / GST / HSN
+  saved with the mapping (vendor.mrp x qty, gst, hsn); mixed combos = LOTS + extra (MRP sum, highest GST + its HSN); Metro Wholesale skipped (not reliable);
+  same guards (0.65-1.35x MRP, current GST slabs, 4-8 digit HSN, price <= MRP, 2 tries). Log/Telegram show the vendor-mapped count.
   Max 250 + 250 per account per night; Telegram summary. Outside the window full runs only log a PREVIEW (0 writes). Env `NIGHTLY_FIX=off` stops it.
   Firebase: 1 read + 1 write per account per night + 1 write per queued fix.
 - **Failed request retry once a day** (owner 10 Dec 2026, main project "Quota exceeded" at 2:30 AM IST, billing off): full syncs re-read ALL

@@ -805,8 +805,30 @@ async function runNightlyTaxMrpFix() {
   const num = (x) => { const n = parseFloat(x); return isNaN(n) ? null : n; };
   const hsnN = (h) => { const d = String(h == null ? '' : h).replace(/\D/g, ''); return d || null; };
   const packOf = (t) => { const r = /pack\s*of\s*(\d{1,2})|set\s*of\s*(\d{1,2})|combo\s*of\s*(\d{1,2})|\b(\d{1,2})\s*-?\s*(?:pack|pcs|pieces|units)\b/i.exec(String(t || '')); const n = r ? +(r[1] || r[2] || r[3] || r[4]) : 1; return n >= 1 && n <= 50 ? n : 1; };
-  function lotsFor(asin) {   // LOTS product (or a pack / combo built from LOTS items) for a SAVED mapping
-    const m = map[asin]; if (!m || (m.vendorName && m.vendorName !== 'LOTS') || m.vendor && m.vendor.key || (Array.isArray(m.extra) && m.extra.length)) return null;   // mixed combos: owner fixes MRP/HSN by hand
+  // owner 27 Dec 2026 "if it is mapped with vendors then also update the same": vendor (purchase-bill) mappings use the MRP / GST / HSN saved
+  // with the mapping (from the vendor's latest bill at mapping time; MRP already x pack qty). Metro Wholesale is skipped (owner: Metro data not reliable).
+  // Mixed combos (LOTS + vendor items): MRP = sum, GST = highest, HSN of the highest-GST item. Missing values are simply not pushed.
+  const gstOk = (g) => g != null && g >= 0 && g <= 40, hsnOk = (h) => !!h && h.length >= 4 && h.length <= 8;
+  function vendorFor(m) {
+    if (/metro/i.test(String(m.vendorName || '') + ' ' + String((m.vendor || {}).vendorFull || ''))) return null;
+    const v = m.vendor || {}, q = Math.max(1, +v.qty || 1), mrp = num(v.mrp), g = num(v.gst), h = hsnN(v.hsn);
+    return { mrp: mrp && mrp > 0 ? Math.round(mrp * 100) / 100 : null, gst: gstOk(g) ? g : null, hsn: hsnOk(h) ? h : null, single: q === 1, vend: 1 };
+  }
+  function lotsFor(asin) {
+    const m = map[asin]; if (!m) return null;
+    if (m.vendorName && m.vendorName !== 'LOTS') return m.vendor ? vendorFor(m) : null;
+    const L = lotsFor0(asin); if (!L || !(Array.isArray(m.extra) && m.extra.length)) return L;
+    let mrp = L.mrp, gst = L.gst, hsn = L.hsn;   // mixed combo: add the vendor parts
+    for (const e of m.extra) {
+      if (/metro/i.test(String(e.vendorName || '') + ' ' + String(e.vendorFull || ''))) return null;
+      const em = num(e.mrp), eg = num(e.gst);
+      mrp = mrp != null && em && em > 0 ? Math.round((mrp + em) * 100) / 100 : null;
+      if (!gstOk(eg)) gst = null; else if (gst != null && eg > gst) { gst = eg; hsn = hsnN(e.hsn); }
+    }
+    return { mrp, gst, hsn: hsnOk(hsn) ? hsn : null, single: false, vend: 1 };
+  }
+  function lotsFor0(asin) {   // LOTS product (or a pack / combo built from LOTS items) for a SAVED mapping
+    const m = map[asin]; if (!m || (m.vendorName && m.vendorName !== 'LOTS')) return null;
     const parts = Array.isArray(m.parts) && m.parts.length ? m.parts : (m.code ? [{ code: m.code, qty: 1 }] : []);
     if (!parts.length) return null;
     let mrp = 0, mrpOk = true, gst = null, hsn = null, gOk = true;
@@ -844,6 +866,7 @@ async function runNightlyTaxMrpFix() {
       if ((fix.taxCode || fix.hsnCode) && !recent && t < 2) { taxQ.push([i, fix]); newTries[key] = t + 1; }
     }
   });
+  const nV = mrpQ.concat(taxQ).filter(([i]) => (lotsFor(i.asin) || {}).vend).length;
   if (!live) {
     console.log(`Nightly MRP + GST/HSN fix PREVIEW (runs for real 2-9 AM IST): would queue ${mrpQ.length} MRP and ${taxQ.length} GST/HSN update(s).`);
     mrpQ.slice(0, 5).forEach(([i, v]) => console.log(`  MRP ${i.sku}: ${i.mrp ?? 'not set'} -> ${v}`));
@@ -860,10 +883,10 @@ async function runNightlyTaxMrpFix() {
   // keep only the tries of targets still open (others are fixed or changed)
   const keep = {}; Object.keys(newTries).forEach((k) => { keep[k] = newTries[k]; });
   await ref.set({ day, at: now, mrp: mrpQ.length, tax: taxQ.length, tries: keep });
-  console.log(`Nightly MRP + GST/HSN fix: queued ${mrpQ.length} MRP and ${taxQ.length} GST/HSN update(s) from LOTS (sent at the next sync).`);
+  console.log(`Nightly MRP + GST/HSN fix: queued ${mrpQ.length} MRP and ${taxQ.length} GST/HSN update(s) from LOTS + vendor bills (${nV} vendor-mapped; sent at the next sync).`);
   if (mrpQ.length || taxQ.length) try {
     const { notify } = require('./telegram');
-    await notify(`🌙 <b>Nightly MRP / GST-HSN fix · ${ACCOUNT_LABEL}</b>\nQueued ${mrpQ.length} MRP + ${taxQ.length} GST/HSN update(s) from LOTS. Amazon is updated at the next sync.`, { html: true, cat: 'system' });
+    await notify(`🌙 <b>Nightly MRP / GST-HSN fix · ${ACCOUNT_LABEL}</b>\nQueued ${mrpQ.length} MRP + ${taxQ.length} GST/HSN update(s) from LOTS + vendor bills (${nV} vendor-mapped). Amazon is updated at the next sync.`, { html: true, cat: 'system' });
   } catch (e) { /* Telegram optional */ }
 }
 
