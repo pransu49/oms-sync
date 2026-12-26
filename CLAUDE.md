@@ -1112,6 +1112,10 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   Robots NEVER change a marked ASIN's stock: spapi-sync.js `loadVendorStock()` -> runStockGuard (OOS rule + both restocks) and runCentralInventory push skip it;
   oms-inventory-push.js skips the whole master SKU when any of its ASINs is marked (no RESET from LOTS). Staff set its stock by hand (OMS Guru / Manual stock)
   and set 0 themselves when the vendor runs out. Firebase: +1 main read per sync run (~500/day) + 1 per OMS robot run; page 1 read per open, 1 write per change.
+  ALWAYS LIVE (owner 26 Dec 2026, "marked vendor has stock -> always stock live across all seller accounts, don't consider SKU codes"): `keepVendorStockLive()`
+  in spapi-sync.js (Step 3a, EVERY run, every account, after the stock guard) sets VENDOR_KEEP_QTY (env, default 50) on each live self-ship listing of a
+  marked ASIN (any SKU incl. new relists) whose Amazon stock is below 5; skips FBA, user-deleted and manual-hold SKUs (typed stock wins 7 days, also 0);
+  max 60 per run. To stop = remove the mark (or env VENDOR_KEEP=off). Pill text "Vendor stock · always live". 0 extra Firebase reads.
 - **Keyboard moves in every table** (owner 26 Dec 2026, "up and down key - everywhere in tool"): `console/keyboard-nav.js`, loader blocks `aikmKeyNavJs` at the END of
   `amazon-name-search.js`, `refund-tab.js` and `aikm-balance.js` (keep them). Up / Down = gold highlight row by row in the table on screen (the top-most pop-up's table
   wins: elementFromPoint test; one-cell rows like detail / "Show more" skipped; nested tables inside a row ignored); inside a typing box in a row = same box in

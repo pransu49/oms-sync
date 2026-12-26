@@ -3510,6 +3510,44 @@ async function loadVendorStock() {
   console.log(`Vendor stock list: ${Object.keys(VENDOR_STOCK).length} ASIN(s) kept out of the LOTS stock rules.`);
   return VENDOR_STOCK;
 }
+// VENDOR STOCK = ALWAYS LIVE (owner 26 Dec 2026, "if any ASIN is marked Vendor has stock, ensure it always has stock live across all
+// seller accounts, don't consider SKU codes"): every run (quick + full), on EVERY account, each live self-ship listing of a marked ASIN
+// (any SKU - relisted / new SKUs too) whose Amazon stock is below VENDOR_KEEP_MIN gets VENDOR_KEEP_QTY. A manual stock typed in the tool
+// (7-day hold) wins, also a typed 0. To stop: remove the "Vendor has stock" mark. 0 extra Firebase reads (vendorStock is read anyway).
+const VENDOR_KEEP_QTY = Math.max(1, parseInt(process.env.VENDOR_KEEP_QTY || '50', 10) || 50);
+const VENDOR_KEEP_MIN = 5;
+async function keepVendorStockLive(sellerId) {
+  if (process.env.VENDOR_KEEP === 'off') { console.log('Vendor-stock keep-alive: off (VENDOR_KEEP=off).'); return; }
+  if (!sellerId || !inventoryFresh) { console.log('Vendor-stock keep-alive skipped: listings report not read this run.'); return; }
+  const VS = await loadVendorStock(); if (!Object.keys(VS).length) return;
+  const todo = [];
+  for (const item of Object.values(SNAP.inventory)) {
+    if (!item || !item.sku || !item.asin || item.account !== ACCOUNT_LABEL || !reportSkus.has(item.sku)) continue;
+    if (!VS[item.asin] || isUserDeleted(item.sku)) continue;
+    if ((item.fulfillmentChannel || 'DEFAULT') !== 'DEFAULT') continue;      // FBA - Amazon controls its stock
+    if (isHeld(item.sku)) continue;                                          // staff typed a number - theirs wins
+    if ((parseInt(item.quantity, 10) || 0) >= VENDOR_KEEP_MIN) continue;
+    todo.push(item);
+  }
+  if (!todo.length) { console.log('Vendor-stock keep-alive: all marked listings have stock.'); return; }
+  let ok = 0, bad = 0;
+  for (const item of todo.slice(0, 60)) {
+    const docId = `${ACCOUNT_LABEL}_${sidSafe(item.sku)}`, was = parseInt(item.quantity, 10) || 0;
+    try {
+      await setAmazonQuantity(sellerId, item.sku, VENDOR_KEEP_QTY);
+      snapPatch('inventory', docId, { quantity: VENDOR_KEEP_QTY, lastStockPush: { status: 'applied', at: Date.now(), qty: VENDOR_KEEP_QTY,
+        reason: `Marked "Vendor has stock" - kept live at ${VENDOR_KEEP_QTY} (Amazon had ${was}).` } });
+      ok++;
+    } catch (e) {
+      bad++;
+      snapPatch('inventory', docId, { lastStockPush: { status: 'failed', at: Date.now(), qty: VENDOR_KEEP_QTY, error: e.message || String(e) } });
+      console.warn(`Vendor-stock keep-alive: could not set ${item.sku}:`, e.message || e);
+    }
+    await new Promise((r) => setTimeout(r, 700));
+  }
+  console.log(`Vendor-stock keep-alive: ${ok} listing(s) set to ${VENDOR_KEEP_QTY}${bad ? `, ${bad} failed` : ''}${todo.length > 60 ? `, ${todo.length - 60} left for next run` : ''}.`);
+}
+
 async function runCentralInventory(sellerId) {
   if (!inventoryFresh) { console.log('Central inventory skipped: listings report not read this run.'); return; }
   const cd = await loadCostData(), lots = cd.lots || {}, amap = cd.map || {};
@@ -4035,6 +4073,7 @@ async function runSync() {
   await runCentralInventory(sellerId).catch((e) => console.warn('Central inventory skipped (sync continues):', e.message || e));
   if (CENTRAL_LIVE) console.log('Out-of-stock rule + restock skipped: this account\'s stock is run by the central inventory.');
   else if (SYNC_MODE === 'full') await runStockGuard(sellerId).catch((e) => console.warn('Stock guard skipped (sync continues):', e.message || e));
+  await keepVendorStockLive(sellerId).catch((e) => console.warn('Vendor-stock keep-alive skipped (sync continues):', e.message || e));
 
   console.log('Step 3a1: relist robot ("Not selling" -> new SKU, old SKU deleted)...');
   if (SYNC_MODE === 'full') await refreshFeeEstimates().catch((e) => console.warn('Fee estimates skipped (sync continues):', e.message || e));

@@ -29,7 +29,7 @@
     var u = {}; u[asin] = on ? { at: Date.now(), by: by, n: String(name || "").slice(0, 80) } : firebase.firestore.FieldValue.delete();
     return REF().set({ s: u, at: Date.now() }, { merge: true }).then(function () {
       if (on) V[asin] = { at: Date.now(), n: name }; else delete V[asin]; paint(true);
-      toast(on ? "✓ " + asin + " marked: other vendor has stock. Robots won't set it to 0 any more — set its stock in OMS Guru (or Manual stock)."
+      toast(on ? "✓ " + asin + " marked: other vendor has stock. It stays live on ALL accounts (every SKU) - the robot keeps 50 in stock."
         : "✓ " + asin + " back on LOTS stock rules — robots manage its stock again");
     }, function (e) { toast("Not saved: " + (e.message || e), true); });
   }
@@ -46,8 +46,8 @@
   }
   function pill(asin, name) {
     var x = V && V[asin];
-    return x ? '<button type="button" class="vs-b on" data-vs="' + esc(asin) + '" data-vs-on="1" title="Marked ' + (x.at ? new Date(x.at).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : "") + (x.by ? " by " + esc(x.by) : "") + ' - the LOTS stock robots leave this product alone. Click to remove.">✓ Vendor stock · robots won\'t set 0<i>×</i></button>'
-      : '<button type="button" class="vs-b off" data-vs="' + esc(asin) + '" data-vs-n="' + esc(name) + '" title="LOTS is out of stock but another vendor can supply it? Mark it - the robots stop setting it to 0 from LOTS stock.">+ Vendor has stock</button>';
+    return x ? '<button type="button" class="vs-b on" data-vs="' + esc(asin) + '" data-vs-on="1" title="Marked ' + (x.at ? new Date(x.at).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : "") + (x.by ? " by " + esc(x.by) : "") + ' - kept live on all accounts (every SKU, 50 in stock). Click to remove.">✓ Vendor stock · always live<i>×</i></button>'
+      : '<button type="button" class="vs-b off" data-vs="' + esc(asin) + '" data-vs-n="' + esc(name) + '" title="LOTS is out of stock but another vendor can supply it? Mark it - it stays live on all accounts (every SKU), 50 in stock.">+ Vendor has stock</button>';
   }
   function colIdx(tbl, key) { var ths = tbl.querySelectorAll("thead th"); for (var i = 0; i < ths.length; i++) if (ths[i].getAttribute("data-cm-k") === key) return i; return -1; }
   function put(td, asin, name, force) {
@@ -77,7 +77,7 @@
   document.addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest("[data-vs]"); if (!b) return; e.preventDefault(); e.stopPropagation();
     var asin = b.getAttribute("data-vs"), on = !b.hasAttribute("data-vs-on");
-    var msg = on ? "• The robots stop setting it to 0 when LOTS is out of stock\n• Stock you type in OMS Guru or Manual stock is kept\n• Set it to 0 yourself when the vendor runs out"
+    var msg = on ? "• Every listing of this ASIN on ALL accounts (any SKU, relisted too) stays live\n• The robot sets 50 when stock drops below 5 (every 15 min)\n• A number you type in Manual stock wins for 7 days\n• Vendor out of stock? Remove this mark"
       : "The robots manage its stock from LOTS again. If LOTS has less than 10, it goes to 0 at the next run.";
     var go = function (ok) { if (!ok) return; b.disabled = true; load().then(function () { save(asin, b.getAttribute("data-vs-n") || "", on); }); };
     if (typeof askPremiumConfirm === "function") askPremiumConfirm({ kicker: on ? "Other vendor supplies it" : "Back to LOTS stock rules", title: esc(asin), message: msg, confirmLabel: on ? "Mark: vendor has stock" : "Remove mark" }).then(go);
