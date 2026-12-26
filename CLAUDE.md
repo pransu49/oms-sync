@@ -1165,3 +1165,8 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
 - **Empty toolbar row removed** (owner 26 Dec 2026, "remove this blank space" on Orders): block "Empty toolbar row removed" at the end of `amazon-name-search.js`
   (keep it). A `.ap-tools` row whose only visible item is `.ap-count` (search moved to the top) gets class `ap-onlycnt` (hidden); the count text shows at the
   right end of `#spapiRtabbar` (`#apTabCnt`, top menu) or as a slim `.ap-slimcnt` line (side menu). Rows with buttons/filters unchanged. 0 Firebase.
+- **Easy menu words + wide search** (owner 26 Dec 2026, "search wider, not cropping on small screen; menu compact + easy for 12th-pass staff"): block
+  "EASY MENU WORDS + WIDE SEARCH" at the end of `amazon-name-search.js` (keep it). NAMES map renames header buttons by id (Add product, New product,
+  Min. qty file, Check seller, Allowed brands, Wrong cost, Loss items, Match products, No sale 15 days, Price tips, Price raised, Robot work) + one-line
+  tooltips; trailing counts kept; group titles ADD / FIX / PRICE. `.ap-act-in` wraps; `.ap-tsearch` flex 1 1 300px, min 280 px, full line under 1100 px.
+  Also keeps `#apTabCnt` as the last item of the tab bar. New header button -> add it to MENUS (SIMPLE HEADER MENUS) AND to NAMES here. 0 Firebase.

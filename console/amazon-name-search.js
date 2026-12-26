@@ -3351,3 +3351,55 @@
   }
   setInterval(tick, 800); tick();
 } catch (e) {} })();
+
+/* ===== EASY MENU WORDS + WIDE SEARCH (owner 26 Dec 2026, "search wider, not cropping on small screen; menu compact and easily understood -
+   employees are 12th pass"). Header group buttons get short plain-English names + a one-line tooltip saying what each does (ids, clicks and
+   count badges unchanged; trailing numbers in the text are kept). Group titles: ADD · FIX · PRICE. The menu row wraps; the search box takes the
+   rest of the row (min 280 px) and drops to its own full line on small screens instead of being cut. Same names in the side menu. Keep this block.
+   Design only, 0 Firebase. ===== */
+(function () { try {
+  if (window.__aikmEasyMenu) return; window.__aikmEasyMenu = 1;
+  var NAMES = {
+    aaOpen: ["Add product", "List a product on Amazon (ASIN, barcode or name)"],
+    nlOpen: ["New product", "Create a product that is not on Amazon yet"],
+    moqOpen: ["Min. qty file", "Make the minimum order quantity file for Amazon"],
+    sxOpen: ["Check seller", "See all products of another seller or brand"],
+    baOpen: ["Allowed brands", "Brands this account is allowed to sell"],
+    cfOpen: ["Wrong cost", "Products whose purchase cost looks wrong - fix them"],
+    llOpen: ["Loss items", "Products selling below cost - raise the price"],
+    amOpen: ["Match products", "Link Amazon products with LOTS / vendor products"],
+    noOpen: ["No sale 15 days", "In stock but no order in 15 days"],
+    psOpen: ["Price tips", "Robot's suggested prices"],
+    lrOpen: ["Price raised", "Prices the robot raised after a loss order"],
+    rsOpen: ["Robot work", "What the robot did and what is waiting"]
+  };
+  var GROUPS = { smnp_list: "Add", smnp_fix: "Fix", smnp_price: "Price" };
+  var st = document.createElement("style"); st.id = "aikmEasyMenuCss";
+  st.textContent =
+    "html body .ap-top .ap-act .ap-act-in{flex-wrap:wrap!important;overflow:visible!important;row-gap:8px!important}" +
+    "html body .ap-top .ap-act .ap-act-in>.ap-tsearch{flex:1 1 300px!important;min-width:280px!important;max-width:none!important;width:auto!important;margin-left:auto!important}" +
+    "html body .ap-top .ap-act .ap-act-in>.ap-tsearch input{min-width:0!important;width:100%!important}" +
+    "@media(max-width:1100px){html body .ap-top .ap-act .ap-act-in>.ap-tsearch{flex:1 1 100%!important;min-width:0!important}}" +
+    "html body .ap-top .ap-act .smn-p{gap:1px!important;padding:2px 3px 2px 8px!important}" +
+    "html body .ap-top .ap-act .smn-p>button{padding:0 8px!important;height:30px!important;font-size:12.5px!important}";
+  function label(b, txt) {
+    var el = b.querySelector(":scope>.aks-t, :scope>.smn-lbl");
+    if (el) { var cur = el.textContent, m = cur.match(/\s(\d[\d,]*)\s*$/); var want = txt + (m ? " " + m[1] : ""); if (cur !== want) el.textContent = want; return; }
+    var tn = [].filter.call(b.childNodes, function (n) { return n.nodeType === 3 && /[a-z]/i.test(n.nodeValue); });
+    if (!tn.length) return;
+    var all = tn.map(function (n) { return n.nodeValue; }).join(" "), mm = all.match(/(\d[\d,]*)\s*$/);
+    var w = " " + txt + (mm ? " · " + mm[1] : "") + " ";
+    if (tn[0].nodeValue !== w) { tn[0].nodeValue = w; tn.slice(1).forEach(function (n) { n.remove(); }); }
+  }
+  function tick() {
+    if (!document.getElementById("aikmEasyMenuCss")) document.head.appendChild(st);
+    else if (st.nextElementSibling && st.parentNode === document.head && document.head.lastElementChild !== st && !st.dataset.moved) { document.head.appendChild(st); st.dataset.moved = "1"; }
+    Object.keys(NAMES).forEach(function (id) { var b = document.getElementById(id); if (!b) return; label(b, NAMES[id][0]); if (b.title !== NAMES[id][1]) b.title = NAMES[id][1]; });
+    Object.keys(GROUPS).forEach(function (id) { var g = document.getElementById(id); var l = g && g.querySelector(".smn-l"); if (l && l.textContent !== GROUPS[id]) l.textContent = GROUPS[id]; });
+    var q = document.getElementById("apTopQ"); if (q && q.placeholder !== "Search product, ASIN, SKU or order ID") q.placeholder = "Search product, ASIN, SKU or order ID";
+    /* the count text in the tab bar must sit at the far right (after Payments & Claims) */
+    var tc = document.getElementById("apTabCnt"); if (tc && tc.parentNode && tc.parentNode.lastElementChild !== tc) tc.parentNode.appendChild(tc);
+  }
+  setInterval(tick, 800); tick();
+  setTimeout(function () { document.head.appendChild(st); }, 20000); /* stay after the ultra skin's late re-append */
+} catch (e) {} })();
