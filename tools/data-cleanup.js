@@ -5,7 +5,7 @@
 //           FINISHED records (applied / stale) not changed for 60 days (pending + failed are never touched).
 //   spapi : spapiMeta (unused), spapiSnapshots test/debug docs (*_debug, omsInventoryTest*, sellerx_job_test* / claudetest*),
 //           old copies spapiInventory / spapiOrders / spapiCompetitivePricing.
-// Daily budget so the free quota is never crossed: main MAX_MAIN deletes (+ same reads), spapi MAX_SPAPI deletes, and the SP-API
+// Daily budget (reads + deletes together, so 16,000 = ~8,000 deletes + 8,000 reads) per project, and the SP-API
 // part also stays under the quota brake (spapiSnapshots/_quota, deletes < 12,000 a day incl. robots).
 // WRITE=on deletes; anything else = DRY RUN (only counts, ~30 reads). Progress in main aikm_admin/dataCleanup.
 require('../fb-meter');
@@ -13,8 +13,8 @@ const admin = require('firebase-admin');
 
 const WRITE = String(process.env.WRITE || '').toLowerCase() === 'on';
 const KEEP_DAYS = 60;
-const MAX_MAIN = Number(process.env.MAX_MAIN || 8000);
-const MAX_SPAPI = Number(process.env.MAX_SPAPI || 8000);
+const MAX_MAIN = Number(process.env.MAX_MAIN || 16000);
+const MAX_SPAPI = Number(process.env.MAX_SPAPI || 16000);
 const CUT = Date.now() - KEEP_DAYS * 864e5;
 const LEGACY = ['spapiInventory', 'spapiOrders', 'spapiCompetitivePricing'];
 const TEST_SNAP = /(^|_)debug$|^omsInventoryTest|^sellerx_job_(test|claudetest)/;
@@ -83,7 +83,7 @@ async function wipe(db, q, budget, keep) {
   try { const s = await sp.collection('spapiSnapshots').doc('_quota').get(); q = s.exists ? s.data() : {}; } catch (e) {}
   const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(new Date());
   const usedD = q.day === day ? (q.d || 0) : 0, usedR = q.day === day ? (q.r || 0) : 0;
-  const bs = { left: Math.max(0, Math.min(MAX_SPAPI, 11000 - usedD, 25000 - usedR)) };
+  const bs = { left: Math.max(0, Math.min(MAX_SPAPI, 2 * (11000 - usedD), 2 * (25000 - usedR))) };
   console.log(`SP-API budget today: ${bs.left} (robots so far: ${usedR} reads, ${usedD} deletes)`);
   if (bs.left > 0) {
     if (snapIds.length) { const b = sp.batch(); snapIds.forEach((id) => b.delete(sp.collection('spapiSnapshots').doc(id))); await b.commit(); bs.left -= snapIds.length; }

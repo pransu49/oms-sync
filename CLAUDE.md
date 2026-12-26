@@ -1094,6 +1094,13 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   7,565, spapiDeletedListings 8,206, aikm_audit 1,481. Unread: main spapiKpiHistory (26), SP-API spapiMeta (1), spapiSnapshots *_debug / omsInventoryTest* /
   sellerx_job_test*. NO data was deleted - deletions wait for the owner's yes. Console screens + code files were clean (every file is loaded / run).
   Dashboard Workspaces links (block at the end of `aikm-balance.js`): Console + Amazon cards now list today's menu (Shipment Tracking, not NimbusPost; no merged tabs).
+- **Data cleanup robot** (owner 26 Dec 2026 "yes delete", after the cleanup scan): `tools/data-cleanup.js` + `data-cleanup.yml` (daily 08:47 UTC =
+  2:17 PM IST, just after the quota day resets; hand run = dry run unless write=on). Deletes ONLY: main spapiKpiHistory, old copies spapiInventory /
+  spapiOrders / spapiCompetitivePricing in BOTH projects (not written since 12 Nov; nothing reads them - SPAPI_LEGACY_MIRROR=on would start filling
+  them again), spapiRelistLog older than 60 days (keeps trimming every day), spapiMrpUpdates / spapiHsnUpdates applied/stale not changed for 60 days
+  (once per 30 days; pending + failed never), SP-API spapiMeta + test docs (*_debug, omsInventoryTest*, sellerx_job_test*/claudetest*). Budget per
+  project per day 16,000 reads+deletes; SP-API part stays under the quota brake (deletes < 11,000 incl. robots). Progress: main aikm_admin/dataCleanup.
+  First run 26 Dec 2026: 8,094 deleted (dry run counted ~55,000 in total: relist log 17,981 old of 95,931, old copies ~35,000, MRP/HSN finished ~9,300).
 - **Console menu groups** (owner 23 Dec 2026, "Metro sitting under Files, should be in Stock"): premium-theme.js GROUPS lists tab ids per group
   (Stock = lotsproducts, metro, omsorders); `placeLate()` + a MutationObserver move tabs that other files add AFTER the grouping into their group.
   New tab -> add its data-tab id to GROUPS.
