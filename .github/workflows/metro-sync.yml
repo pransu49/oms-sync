@@ -1,8 +1,7 @@
 name: Metro Wholesale Price Sync
 # Metro (metrorrl.com / JioMart B2B) prices, slabs and stock -> console tab "Metro Products". No login. Read-only.
 on:
-  schedule:            # ~7:20 AM, 12:20 PM, 4:20 PM, 9:20 PM IST; the first run of a day reads the whole catalogue
-    - cron: '50 1,6,10,15 * * *'
+  # Once a day at 11 AM IST (owner 26 Dec 2026): started by the step "Start the daily 11 AM Metro price sync" in spapi-sync.yml. No own timer (GitHub runs it hours late).
   workflow_dispatch:
     inputs:
       mode:

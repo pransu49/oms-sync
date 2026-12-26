@@ -1101,3 +1101,6 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   `_custom_json.variants`), `markOnline()` sets `y` (metroCatalog row [23]): 1 = sold at our PIN, 0 = not sold online, null = not known. Listed but sold out / dropped from the
   list = out of stock. List unreadable or incomplete = earlier answers kept. metro-tab.js hides y 0 everywhere (tiles, compare, barcode match) behind "Show not sold online (N)";
   metro-map.js skips them. Check 24 Dec: 15 of 15 products outside the list were not orderable, 6 of 6 inside were. 0 extra Firebase.
+- **Metro runs ONCE a day at 11 AM IST** (owner 26 Dec 2026; replaces "4x a day" and the 4.5 h starter above): `metro-sync.yml` has no timer of its own. Step "Start the daily
+  11 AM Metro price sync" in `spapi-sync.yml` (Praso, every ~15 min by cron-job.org) starts it with mode full on the first run after 11:00; failed = tried again, max 3 a day - keep
+  that step. "Sync Metro now" still works any time. metro-tab.js `day()`: the 24h boxes count back from the last update (23 h), not from the clock.

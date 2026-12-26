@@ -53,9 +53,10 @@
      
       off: a[4] > 0 ? Math.round((1 - best / a[4]) * 1000) / 10 : 0, oth: /^others?$/i.test(a[3] || ""), h: (a[1] + " " + a[2] + " " + a[0] + " " + a[3] + " " + (a[16] || "") + " " + (a[17] || "")).toLowerCase() };
   }
-  function mv(r) { return r.w && r.t && Date.now() - r.t < DAY ? (r.low > r.w ? 1 : r.low < r.w ? -1 : 0) : 0; }
+  function day(t) { return ((S.meta && S.meta.at) || Date.now()) - t < 23 * 36e5; } // changes of the latest daily update (runs once a day at 11 AM), so the boxes never go empty while the next one runs
+  function mv(r) { return r.w && r.t && day(r.t) ? (r.low > r.w ? 1 : r.low < r.w ? -1 : 0) : 0; }
   // daily changes like LOTS Products (owner 24 Dec 2026): v = [o out | b back | u up | d down, from, to, when]
-  function sa(r) { return r.v && Date.now() - r.v[3] < DAY ? r.v[0] : ""; }
+  function sa(r) { return r.v && day(r.v[3]) ? r.v[0] : ""; }
   function isNew(r) { return r.f > 1798027200000 && Date.now() - r.f < 7 * DAY; } // first seen on the set-up day (23 Dec 2026, before 12:00 UTC) = not new
   function pct(r) { return mv(r) ? Math.round((r.low / r.w - 1) * 1000) / 10 : 0; }
   function saTxt(r) { var t = sa(r), f = r.v && num(r.v[1]), n = r.v && num(r.v[2]); return !t ? "" : t === "o" ? "Went out of stock (was " + f + ")" : t === "b" ? "Back in stock (" + n + " units)" : "Stock " + (t === "u" ? "+" : "−") + num(Math.abs(r.v[2] - r.v[1])) + " (" + f + " → " + n + ")"; }
