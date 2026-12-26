@@ -463,6 +463,31 @@ async function modeFeediag() {
   const lg = require('./lorrigo-api'); if (lg.has()) { const r = await lg.api('GET', '/orders?page=1&limit=5'); const o = ((r.json || {}).orders || [])[0]; console.log('LORRIGO-ORDER-KEYS', o ? Object.keys(o).join(',') : 'none', o && o.shipment ? JSON.stringify(o.shipment).slice(0, 600) : ''); }
 }
 
+// Read-only (owner 26 Dec 2026, "highlight last scan details"): which last-scan fields ProShip's order list and Lorrigo give.
+// Prints field NAMES everywhere; values only for scan/status/time fields; any buyer field (name, phone, address, pin...) is never printed.
+const PII = /customer|buyer|consignee|recipient|receiver|deliver(y)?_?(name|address|phone|pin)|drop|shipping_?address|billing|name|phone|mobile|email|address|addr|line\d|pincode|zip|landmark|gst/i;
+async function modeScandiag() {
+  await signin();
+  const day = (off) => new Date(Date.now() + 5.5 * 3600e3 + off * 864e5).toISOString().slice(0, 10);
+  const want = /scan|track|locat|remark|event|last|updat|edd|ndr|reason|status|date|time|activity/i;
+  const scan = (list, tag) => { const seen = {};
+    const walk = (x, pre, d) => { if (!x || typeof x !== 'object' || d > 5) return; Object.keys(x).forEach((k) => { const v = x[k], key = pre + k;
+      if (PII.test(k) && !want.test(k)) return;
+      if (Array.isArray(v)) { const s = seen[key + '[]'] || (seen[key + '[]'] = { n: 0, ex: [] }); s.n++; if (v.length && typeof v[0] === 'object') walk(v[v.length - 1], key + '[last].', d + 1); return; }
+      if (v && typeof v === 'object') return walk(v, key + '.', d + 1);
+      const s = seen[key] || (seen[key] = { n: 0, ex: [] }); if (v !== null && v !== '') { s.n++; if (want.test(k) && !PII.test(k) && s.ex.length < 3) s.ex.push(String(v).slice(0, 50)); } }); };
+    list.forEach((o) => walk(o, '', 0));
+    Object.keys(seen).sort().forEach((k) => console.log(tag, k, seen[k].n, seen[k].ex.length ? JSON.stringify(seen[k].ex) : '')); };
+  const j = await getWithBody('/api/order/external/details', { updated_from: day(-5), updated_to: day(1), offset: 0, limit: 50 });
+  const rows = (j && j.data) || []; console.log('SCANDIAG proship rows', rows.length); scan(rows, 'PSFIELD');
+  const lg = require('./lorrigo-api'); if (!lg.has()) return;
+  const r = await lg.api('GET', '/orders?page=1&limit=20&date_field=updated_at&sort=updated_at&sort_order=desc');
+  const lo = (r.json || {}).orders || []; console.log('SCANDIAG lorrigo orders', lo.length); scan(lo, 'LGFIELD');
+  const o = lo.find((x) => x.awb);
+  if (o) for (const path of ['/shipments/' + o.awb + '/track', '/shipments/track/' + o.awb, '/tracking/' + o.awb, '/shipments/' + o.awb, '/orders/' + o.id]) {
+    const t = await lg.api('GET', path); console.log('LGPATH', path, t.status); if (t.status === 200 && t.json) scan([t.json], 'LGTRK' + path.split('/')[1]); }
+}
+
 // One-off (owner 22 Dec 2026): RTO charge (rc) for ProShip shipments already RTO-delivered before rc was saved. Read 30 days of ProShip's list once.
 async function modeRcfill() {
   fb(); await signin();
@@ -664,7 +689,7 @@ if (require.main === module) {
   // the sandbox is for the practice run only: its fake AWBs must never reach the real index / OMS Guru / Amazon
   const prod = /^https:\/\/proship\.prozo\.com$/i.test(BASE), sandbox = /^https:\/\/proshipdev\.prozo\.com$/i.test(BASE);
   if (MODE === 'selftest' ? !sandbox : !prod) { console.error(`FAILED: mode "${MODE}" is not allowed on ${BASE}`); process.exit(1); }
-  ({ check: modeCheck, ship: modeShip, sync: modeSync, jobs: modeJobs, cancel: modeCancel, stat: modeStat, feediag: modeFeediag, rcfill: modeRcfill, backfill: modeBackfill, selftest: modeSelftest }[MODE] || (async () => { throw new Error('Unknown MODE ' + MODE); }))()
+  ({ check: modeCheck, ship: modeShip, sync: modeSync, jobs: modeJobs, cancel: modeCancel, stat: modeStat, feediag: modeFeediag, scandiag: modeScandiag, rcfill: modeRcfill, backfill: modeBackfill, selftest: modeSelftest }[MODE] || (async () => { throw new Error('Unknown MODE ' + MODE); }))()
     .then(() => process.exit(process.exitCode || 0))
     .catch((e) => { console.error('FAILED:', e.message); process.exit(1); });
 }
