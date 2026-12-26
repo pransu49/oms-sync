@@ -218,8 +218,40 @@
       '<span class="h">Auto = LOTS stock decides · Live = always 50 in stock · Stop = 0, not selling · + Link = connect to LOTS first. One choice per product works on all its ASINs (singles + packs), ALL accounts, every SKU.</span>';
     if (b.dataset.h !== h) { b.innerHTML = h; b.dataset.h = h; }
   }
+  /* ---- NAME LINKS -> ASIN LINKS (owner 27 Dec 2026, "product is mapped but shows Not linked"): the LOTS match column also shows
+     matches confirmed earlier by NAME in the Order Mapper / order scanner (masterMapping, "remembered"). Those were never saved per
+     ASIN, so this screen, Central inventory and the go-live count saw them as unlinked. Once per account per visit, every listing of
+     the open account with such a LOTS name link and NO saved record is saved as a normal ASIN mapping (1 write for all). Pack titles
+     ("Pack of 7") are left for a person - the name link does not know the pack size. A saved record is never overwritten. ---- */
+  var LNK = {};
+  function autoLink() {
+    if (Date.now() > Date.parse("2026-12-28T18:29:59Z")) return;   /* owner 27 Dec 2026: "make it fix, after that stop again" - one-time fix, switches off after 28 Dec 2026 IST */
+    var a = acct(); if (!a || LNK[a]) return;
+    var L = {}; try { L = (typeof loadLearned === "function" && loadLearned()) || {}; } catch (e) {}
+    var raw = invList(), M = mapOf(); if (!raw.length || !Object.keys(L).length || !Object.keys(M).length) return;
+    LNK[a] = 1;
+    var patch = {}, n = 0, now = new Date().toISOString();
+    raw.forEach(function (it) {
+      if (!it || !it.asin || !it.name || M[it.asin] || patch[it.asin]) return;
+      var t = null; try { t = learnedFor(it.name); } catch (e) {}
+      if (!t || !t.code || String(t.vendorName || "") !== "LOTS") return;
+      var pk = 1; try { pk = packSizeFromTitle(it.name); } catch (e) {}
+      if (pk > 1) return;
+      var nm = t.name || t.code;
+      patch[it.asin] = { code: String(t.code), name: nm, vendorName: "LOTS", parts: [{ code: String(t.code), name: nm, qty: 1 }], savedAt: now, source: "name-link" }; n++;
+    });
+    if (!n) return;
+    Object.keys(patch).forEach(function (k) { M[k] = patch[k]; });
+    KX = null;
+    try { (window.fsMerge || fsMerge)("spapiAsinLotsMap", "map", patch); } catch (e) { toast("Links not saved: " + (e.message || e), true); return; }
+    try { matchMemo.clear(); } catch (e) {}
+    D.__v = (D.__v || 0) + 1;
+    toast("✓ " + n + " product" + (n > 1 ? "s" : "") + " linked to LOTS from earlier name matches");
+    paint(true);
+  }
   function paint(force) {
     if (!D) { load().then(function (x) { if (x) paint(true); }); return; }
+    if (on()) autoLink();
     document.documentElement.classList.toggle("sc-on", on());
     var box = document.getElementById("spapiInventoryTable_cards"), tbl = box && box.querySelector("table");
     var old = document.getElementById("scBar");
