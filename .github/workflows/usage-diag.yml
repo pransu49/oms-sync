@@ -1,5 +1,8 @@
 name: Firebase usage diagnostic
-on: { workflow_dispatch: {} }
+on:
+  workflow_dispatch:
+    inputs:
+      hours: { description: 'How many hours back (default 30)', required: false, default: '30' }
 jobs:
   d:
     runs-on: ubuntu-latest
@@ -11,6 +14,7 @@ jobs:
       - run: npm install --no-save firebase-admin@12
       - run: node usage-diag.js
         env:
+          HOURS: ${{ inputs.hours }}
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           FIREBASE_SERVICE_ACCOUNT_OMS: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_OMS }}
           FIREBASE_SERVICE_ACCOUNT_SPAPI: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SPAPI }}

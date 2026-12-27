@@ -2,7 +2,7 @@
 const admin = require('firebase-admin');
 const P = [['main', process.env.FIREBASE_SERVICE_ACCOUNT], ['oms', process.env.FIREBASE_SERVICE_ACCOUNT_OMS], ['spapi', process.env.FIREBASE_SERVICE_ACCOUNT_SPAPI]];
 async function ts(token, pid, filter, group, aligner = 'ALIGN_SUM', reducer = 'REDUCE_SUM') {
-  const end = new Date(), start = new Date(end - 30 * 3600e3);
+  const end = new Date(), start = new Date(end - (+process.env.HOURS || 30) * 3600e3);
   const q = new URLSearchParams({ filter, 'interval.startTime': start.toISOString(), 'interval.endTime': end.toISOString(),
     'aggregation.alignmentPeriod': '3600s', 'aggregation.perSeriesAligner': aligner, 'aggregation.crossSeriesReducer': reducer });
   (group || []).forEach((g) => q.append('aggregation.groupByFields', g));
@@ -26,5 +26,8 @@ async function ts(token, pid, filter, group, aligner = 'ALIGN_SUM', reducer = 'R
     await ts(token, pid, 'metric.type="firestore.googleapis.com/api/request_count"', ['metric.labels.api_method']);
     await ts(token, pid, 'metric.type="firestore.googleapis.com/network/snapshot_listeners"', [], 'ALIGN_MAX', 'REDUCE_SUM');
     await ts(token, pid, 'metric.type="firestore.googleapis.com/network/active_connections"', [], 'ALIGN_MAX', 'REDUCE_SUM');
+    // download size (what Google bills as "Internet Data Transfer Out"): bytes sent back per API method
+    await ts(token, pid, 'metric.type="serviceruntime.googleapis.com/api/response_sizes" resource.type="consumed_api" resource.labels.service="firestore.googleapis.com"', ['resource.labels.method'], 'ALIGN_DELTA', 'REDUCE_SUM');
+    await ts(token, pid, 'metric.type="storage.googleapis.com/network/sent_bytes_count"', ['resource.labels.bucket_name'], 'ALIGN_SUM', 'REDUCE_SUM');
   }
 })();
