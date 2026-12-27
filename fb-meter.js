@@ -39,7 +39,7 @@ Module._load = function (request, ...rest) {
 };
 process.on('exit', () => {
   // for the free-quota counter (quota.js / tools/quota-flush.js): one line per project
-  try { Object.entries(counts).forEach(([p, c]) => { if (c.r + c.w + c.d) require('fs').appendFileSync('.fbmeter.jsonl', JSON.stringify({ p, r: c.r, w: c.w, d: c.d }) + '\n'); }); } catch (e) {}
+  if (!process.env.FBMETER_NOJSONL) try { Object.entries(counts).forEach(([p, c]) => { if (c.r + c.w + c.d) require('fs').appendFileSync('.fbmeter.jsonl', JSON.stringify({ p, r: c.r, w: c.w, d: c.d }) + '\n'); }); } catch (e) {}
   const parts = Object.entries(counts).filter(([, c]) => c.r + c.w + c.d).map(([p, c]) => `${p} r=${c.r} w=${c.w} d=${c.d}`);
   const top = Object.entries(bytes).sort((x, y) => y[1].b - x[1].b).slice(0, 10);
   if (top.length) console.log(`FBBYTES ${process.env.GITHUB_WORKFLOW || 'local'}${process.env.ACCOUNT_LABEL ? ' [' + process.env.ACCOUNT_LABEL + ']' : ''} | ` + top.map(([k, v]) => `${k} ${v.n}x ${Math.round(v.b / 1024)}KB`).join(' | '));

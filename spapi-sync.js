@@ -1,3 +1,4 @@
+process.env.FBMETER_NOJSONL = '1'; require('./fb-meter');   // FBBYTES download sizes only - this file keeps its own quota counter
 const SellingPartnerAPI = require('amazon-sp-api');
 const admin = require('firebase-admin');
 
