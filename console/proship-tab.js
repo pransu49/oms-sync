@@ -277,7 +277,7 @@
         if (!s.exists) {
           if (settings.name || settings.address) { setLoaded = true; saveSettings(); pickupNote(); return; }
           // first use: start from the pickup address already typed for Zippy
-          d.collection("aikm_admin").doc("zippySettings").get().then(function (z) {
+          Promise.resolve({ exists: false }).then(function (z) {   /* Zippy settings removed (owner 27 Dec 2026) */
             if (!z.exists || settings.address) return; var x = z.data() || {};
             Object.assign(settings, { name: [x.fn, x.ln].filter(Boolean).join(" ").replace(/\s+\.$/, ""), phone: x.phone || "", email: x.email || "", address: [x.a1, x.a2].filter(Boolean).join(", "),
               city: x.city || "", state: x.state || "", pin: x.pin || "", weight: x.weight || DEF.weight, l: x.l || DEF.l, b: x.b || DEF.b, h: x.h || DEF.h });
@@ -298,7 +298,7 @@
     }
     function loadInFile() {
       var d = db(); if (!d) return;
-      ["nimbusExported", "zippyExported"].forEach(function (name) {
+      [].forEach(function (name) {   /* NimbusPost + Zippy data removed (owner 27 Dec 2026) */
         d.collection("aikm_admin").doc(name).get().then(function (s) {
           var ids = (s.exists && s.data().ids) || {};
           Object.keys(ids).forEach(function (k) { if (!inFile[k] || ids[k] > inFile[k].t) inFile[k] = { t: ids[k], w: name === "nimbusExported" ? "NimbusPost" : "Zippy" }; });

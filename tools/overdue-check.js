@@ -35,7 +35,7 @@ async function json(db, col, id) {
     const m = await sp.collection('spapiSnapshots').doc(a + '_meta').get(); if (!m.exists) continue;
     (await require('../snap-cache').readSnapKind(sp, a, 'orders', m.data())).forEach((o) => { if (o && want[o.orderId]) amz[o.orderId] = { acct: a, st: o.status, es: !!o.isEasyShip, fc: o.fulfillmentChannel, bcr: o.bcr || '' }; });
   }
-  const [px, nb, zp] = await Promise.all([json(main, 'aikm_admin', 'proshipIndex'), json(main, 'nimbusIndex', 'byOrder'), json(main, 'aikm_admin', 'zippyIndex')]);
+  const [px, nb, zp] = [await json(main, 'aikm_admin', 'proshipIndex'), {}, {}];   // NimbusPost + Zippy data removed (owner 27 Dec 2026)
   const conf = ((await main.collection('aikm_admin').doc('amazonConfirm').get()).data() || {}).ids || {};
   const out = {}, groups = {};
   // Buyer cancel request seen straight on Amazon (spapi-sync `bcr`, owner 9 Dec 2026) - shown before OMS says "Cancel Init"

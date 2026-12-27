@@ -116,7 +116,7 @@ async function main() {
   try { Object.entries(((await omsDb.collection('aikm_admin').doc('refundChecks').get()).data() || {}).orders || {}).forEach(([id, v]) => { refunded[id] = v.r || 1; }); } catch (e) {}
   try { Object.values(((await db.collection('aikm_admin').doc('refundUpload').get()).data() || {}).accts || {}).forEach((f) => Object.entries((f && f.orders) || {}).forEach(([id, v]) => { refunded[id] = refunded[id] || (v && v[1]) || 1; })); } catch (e) {}
   let nb = {};
-  try { const d = (await db.collection('nimbusIndex').doc('byOrder').get()).data() || {}; nb = d.data ? JSON.parse(d.data) : (d.orders || {}); } catch (e) {}
+  // NimbusPost data removed (owner 27 Dec 2026) - nb stays empty
 
   items.forEach((x) => {
     const o = ord[x.o], r = rto[x.o], n = nb[x.o];

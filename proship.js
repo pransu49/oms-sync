@@ -337,7 +337,7 @@ async function modeShip() {
     const chunks = await require('./oms-chunks').cachedChunks(omsDb.collection('aikm_admin').doc('omsOrders').collection('chunks'));
     const by = {}; const wanted = new Set(ids);
     chunks.forEach((d) => (d.get('orders') || []).forEach((o) => { const k = nid(o.channelOrderId); if (wanted.has(k)) (by[k] = by[k] || []).push(o); }));
-    const [idx, nimbus, zippy] = await Promise.all([readIndex(), readJsonDoc('nimbusIndex', 'byOrder'), readJsonDoc('aikm_admin', 'zippyIndex')]);
+    const [idx, nimbus, zippy] = [await readIndex(), {}, {}];   // NimbusPost + Zippy data removed (owner 27 Dec 2026)
     const live = (m, id) => { const v = m[id] || m['#' + id]; return v && v.a && v.s !== 'cancelled' ? v : null; };
     // buyer phones saved from the owner's OMS file (aikm_admin/proshipPhones, owner 19 Nov 2026) — used when OMS has none
     let savedPh = {}; try { const sp = await db.collection('aikm_admin').doc('proshipPhones').get(); savedPh = (sp.exists && sp.get('p')) || {}; } catch (e) {}
