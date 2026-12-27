@@ -616,6 +616,13 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   COURIER-WISE LABELS (owner 23 Dec 2026, "ATS labels at one go, Shadowfax at one go, product name sorting"): nimbus_labels.py sorts the label PDF by
   courier group (ATS / Amazon -> Shadowfax -> others A-Z) then product A-Z (single-product first). Shipped / Delivered / RTO tabs: chip row #hubCour
   "Courier · All / ATS N / Shadowfax N / ..." (selCour) filters the table; rows sorted the same way. Pick a courier -> tick all -> Download labels. 0 Firebase.
+- **NimbusPost + Zippy DATA REMOVED** (owner 27 Dec 2026, "remove nimbus and zippy data from tool"): one-off `tools/courier-cleanup.js` (workflow archived in
+  `tools/archived-workflows/courier-cleanup.yml`) deleted main nimbusDash (16 docs), nimbusIndex (2), aikm_admin/nimbusExported, nimbusSettings,
+  zippyExported, zippyIndex, zippySettings, zippyShipmentsIndex (24 records, ~2.1 MB). No robot or screen reads them any more: amazon-confirm,
+  oms-push-tracking, proship.js ship, overdue-check, complaints-sync use only proshipIndex (ProShip + Lorrigo); proship-tab no longer reads the
+  "already in a NimbusPost / Zippy file" marks or Zippy settings; the Zippy file screen loader was removed from refund-tab.js and console/zippy-tab.js
+  is an empty stub; nimbus-sync.yml is archived. nimbus-labels.yml / nimbus_labels.py stay (they are the ProShip + Lorrigo label robot - name only).
+  Do not add NimbusPost / Zippy reads back. The older "NimbusPost + Zippy switched OFF" notes below are history.
 - **NimbusPost + Zippy switched OFF** (owner 13 Nov 2026 — ProShip ships everything): `nimbus-sync.yml` runs only by hand (no schedule / workflow_run);
   `oms-push-tracking.yml` now follows ProShip's scheduled status refresh (workflow_run on 'ProShip', gate = upstream event `schedule`);
   NimbusPost / Zippy pills, panels and the "Upload NimbusPost export" button are hidden by CSS in `console/proship-tab.js` (`aikm-ship-off-css`).
