@@ -1641,6 +1641,31 @@ let costData = null;
 // or a manual upload saves it, so it is kept in a file between runs (GitHub cache, see the workflow)
 // and re-read only when its "savedAt" stamp changed, or at least every 3 hours as a safety net.
 // Each run now costs 1 read for the stamp instead of ~25 for the whole catalogue.
+
+// DOC CACHE (owner 27 Dec 2026, "why billing amount is high": Google bills the DOWNLOAD, and every run downloaded the same big
+// records again - spapiAsinLotsMap 577 KB, omsManagedSkus 341 KB). Such docs are kept in .cache/doc-cache.json (GitHub cache,
+// shared by all accounts) and downloaded again only when Firestore's updateTime changed. The check is a select() query that
+// returns only the doc name + time (same 1 read, ~0 KB). Docs holding Firestore Timestamps are never cached (JSON would change them).
+const DOC_CACHE_FILE = '.cache/doc-cache.json';
+let DOC_CACHE = null;
+function hasTs(v, d = 0) { if (!v || typeof v !== 'object' || d > 6) return false; if (typeof v.toDate === 'function') return true; return Object.values(v).some((x) => hasTs(x, d + 1)); }
+async function cachedGet(ref, key) {
+  const fs = require('fs');
+  try {
+    if (!DOC_CACHE) { try { DOC_CACHE = JSON.parse(fs.readFileSync(DOC_CACHE_FILE, 'utf8')) || {}; } catch (e) { DOC_CACHE = {}; } }
+    const q = await ref.parent.where(admin.firestore.FieldPath.documentId(), '==', ref).select().get();
+    if (q.empty) return { exists: false, data: () => undefined, get: () => undefined };
+    const ut = q.docs[0].updateTime.toMillis(), c = DOC_CACHE[key];
+    if (c && c.ut === ut) { FB_DOC_HITS++; console.log(`doc cache: ${key} unchanged - not downloaded`); return { exists: true, data: () => c.d, get: (f) => c.d[f] }; }
+    const d = await ref.get();
+    if (d.exists && !hasTs(d.data())) {
+      DOC_CACHE[key] = { ut: d.updateTime.toMillis(), d: d.data() };
+      try { fs.mkdirSync('.cache', { recursive: true }); fs.writeFileSync(DOC_CACHE_FILE, JSON.stringify(DOC_CACHE)); } catch (e) {}
+    }
+    return d;
+  } catch (e) { console.warn('doc cache skipped for', key, e.message || e); return ref.get(); }
+}
+let FB_DOC_HITS = 0;
 const LOTS_CACHE_FILE = '.cache/lots-catalog.json';
 const LOTS_CACHE_MAX_AGE = 3 * 3600e3;
 async function loadLotsCatalog(A) {
@@ -1663,7 +1688,7 @@ async function loadLotsCatalog(A) {
 async function loadCostData() {
   if (costData) return costData;
   const A = dbMain.collection('aikm_admin');
-  const [lots, map, map2, man] = await Promise.all([loadLotsCatalog(A), A.doc('spapiAsinLotsMap').get(), A.doc('spapiAsinLotsMap2').get().catch(() => null), A.doc('spapiManualCosts').get()]);
+  const [lots, map, map2, man] = await Promise.all([loadLotsCatalog(A), cachedGet(A.doc('spapiAsinLotsMap'), 'main/spapiAsinLotsMap'), cachedGet(A.doc('spapiAsinLotsMap2'), 'main/spapiAsinLotsMap2').catch(() => null), A.doc('spapiManualCosts').get()]);
   // Owner, 24 Oct 2026: mappings were "not getting saved" - spapiAsinLotsMap is one Firestore document (1 MB limit).
   // The Amazon page now writes to spapiAsinLotsMap2 when the main one is full; the newer record of an ASIN wins.
   const m1 = (map.exists && map.data().map) || {}, m2 = (map2 && map2.exists && map2.data().map) || {};
@@ -3812,7 +3837,7 @@ async function runStockGuard(sellerId) {
   // OMS-managed SKUs are left to OMS Guru (it knows the blocked orders). Only on a fresh OMS SKU list (< 3 h old).
   let restocked = 0;
   try {
-    const od = await db.collection('spapiSnapshots').doc('omsManagedSkus').get();
+    const od = await cachedGet(db.collection('spapiSnapshots').doc('omsManagedSkus'), 'spapi/omsManagedSkus');
     const odd = od.exists ? od.data() : {};
     const om = od.exists && Date.now() - (odd.at || 0) < 3 * 3600e3 ? new Set(String(odd.skus || '').split('\n')) : null;
     // Fix 15 Nov 2026: listings the OMS stock robot really manages. OMS Guru maps more SKUs than the robot updates (combos,

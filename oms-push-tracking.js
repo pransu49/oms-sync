@@ -65,12 +65,14 @@ async function main() {
   // 1) data
   const chunks = await require('./oms-chunks').cachedChunks(omsDb.collection('aikm_admin').doc('omsOrders').collection('chunks'));
   const oms = []; chunks.forEach((d) => oms.push(...(d.get('orders') || [])));
-  const nbDoc = await db.collection('nimbusIndex').doc('byOrder').get();
+    // NimbusPost + Zippy are switched off since 13 Nov 2026 (ProShip / Lorrigo ship everything) - their old records (~530 KB) are not
+  // downloaded any more on every run (owner 27 Dec 2026, Google bills the download). OLD_COURIERS=on reads them again.
+  const nbDoc = process.env.OLD_COURIERS === 'on' ? await db.collection('nimbusIndex').doc('byOrder').get() : { exists: false, get: () => undefined };
   const nimbus = {}; let nbAll = {};
   if (nbDoc.exists) { try { nbAll = nbDoc.get('data') ? JSON.parse(nbDoc.get('data')) : (nbDoc.get('orders') || {}); } catch (e) { nbAll = nbDoc.get('orders') || {}; } }
   Object.entries(nbAll).forEach(([k, v]) => { nimbus[nid(k)] = v; });
   // Zippy AWBs (uploaded in the console: Self-Ship -> Zippy file -> Upload Zippy export) fill in where NimbusPost has none
-  const zpDoc = await db.collection('aikm_admin').doc('zippyIndex').get();
+  const zpDoc = process.env.OLD_COURIERS === 'on' ? await db.collection('aikm_admin').doc('zippyIndex').get() : { exists: false, get: () => undefined };
   let zpAll = {}; try { zpAll = zpDoc.exists && zpDoc.get('data') ? JSON.parse(zpDoc.get('data')) : {}; } catch (e) { zpAll = {}; }
   let fromZippy = 0;
   Object.entries(zpAll).forEach(([k, v]) => {

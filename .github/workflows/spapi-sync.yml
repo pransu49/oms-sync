@@ -87,6 +87,14 @@ jobs:
 
       # Saved copy of the LOTS catalogue (saves ~25 console Firebase reads per run; the script
       # re-reads it only when it changed). Shared by both Amazon accounts.
+      - name: Restore saved big records (doc cache)
+        uses: actions/cache/restore@v4
+        continue-on-error: true
+        with:
+          path: .cache/doc-cache.json
+          key: doc-cache-${{ github.run_id }}
+          restore-keys: doc-cache-
+
       - name: Restore saved LOTS catalogue
         uses: actions/cache/restore@v4
         continue-on-error: true
@@ -127,6 +135,14 @@ jobs:
         with:
           path: .cache/snapshot-copy.json
           key: snap-praso-${{ github.run_id }}
+
+      - name: Keep big records copy for the next run
+        if: always() && hashFiles('.cache/doc-cache.json') != ''
+        uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: .cache/doc-cache.json
+          key: doc-cache-${{ hashFiles('.cache/doc-cache.json') }}
 
       - name: Keep LOTS catalogue copy for the next run
         if: always() && hashFiles('.cache/lots-catalog.json') != ''

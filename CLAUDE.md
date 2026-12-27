@@ -284,6 +284,16 @@
   every account read ALL of main `aikm_admin/masterMapping/chunks` (100+ docs, one `__spapi_live_` doc per confirmed name) in `loadLotsForGuard`
   = ~137 main reads per FAST run x ~240 runs/day. `loadNameMap()` now keeps the name map in `.cache/lots-catalog.json` (mm + mmAt), re-read at most
   every 6 h. Never read masterMapping/chunks per run again. Read-only checks: `fb-probe.yml` (which project is over quota), `sku-diag.yml` (where an ASIN/SKU still lives).
+- **Download meter + doc cache** (owner 27 Dec 2026, "why yesterday billing amount is high" - billing was switched ON again 26 Dec): Google bills
+  Firestore DOWNLOAD (Internet Data Transfer Out) past 10 GiB/month, and reads past 50,000/day. Measured 26 Dec (usage-diag.yml, input hours; now also
+  prints download MB per API method from serviceruntime response_sizes + label bucket bytes): main 1.64 GB (BatchGet 1.28 GB), SP-API 0.65 GB, OMS
+  0.22 GB = ~2.5 GB/day by robots alone (browser listeners not in that metric); main reads 57,800 (cleanup-scan + quota day). fb-meter.js now prints
+  `FBBYTES <workflow> | <project:doc> Nx KB` (sizes are counted twice per get - halve them); spapi-sync loads it with FBMETER_NOJSONL (own quota line).
+  Biggest repeats per run: proshipIndex 783 KB (confirm, push-tracking, ProShip, full syncs), spapiAsinLotsMap 577 KB (every SP-API run), amazonConfirm
+  719 KB, omsTrackingPush 406 KB, omsManagedSkus 341 KB, nimbusIndex 313 KB + zippyIndex 216 KB. Fixes: `cachedGet()` in spapi-sync.js keeps
+  spapiAsinLotsMap(2) + omsManagedSkus in `.cache/doc-cache.json` (GitHub cache step in all 5 spapi-sync*.yml) and downloads them only when
+  Firestore's updateTime changed (select() query = name + time only, same 1 read); amazon-confirm.js + oms-push-tracking.js no longer read
+  nimbusIndex / zippyIndex (NimbusPost + Zippy off since 13 Nov; env OLD_COURIERS=on brings it back). Use cachedGet for any new big, rarely changed doc.
 - **Usage meter**: every robot prints `FBMETER ...` (from `fb-meter.js`, first line of each script) and the sync prints
   `FIREBASE OPS` + `FIREBASE OPS BY COLLECTION` — use these to estimate before shipping. `usage-diag.yml` (manual) prints hourly
   Firestore ops per project from Cloud Monitoring.
