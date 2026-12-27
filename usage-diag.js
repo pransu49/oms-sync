@@ -10,8 +10,9 @@ async function ts(token, pid, filter, group, aligner = 'ALIGN_SUM', reducer = 'R
   const j = await r.json(); if (!r.ok) return console.log(pid, filter, 'ERR', j.error && j.error.message);
   (j.timeSeries || []).forEach((s) => {
     const lab = JSON.stringify({ ...(s.metric.labels || {}), ...(s.resource.labels || {}) }).replace(/"project_id":"[^"]*",?/, '');
-    const pts = (s.points || []).map((p) => `${p.interval.endTime.slice(5, 13)}=${Math.round(Number(p.value.int64Value || p.value.doubleValue || 0))}`).reverse();
-    const tot = (s.points || []).reduce((a, p) => a + Number(p.value.int64Value || p.value.doubleValue || 0), 0);
+    const val = (p) => p.value.distributionValue ? Number(p.value.distributionValue.count || 0) * Number(p.value.distributionValue.mean || 0) : Number(p.value.int64Value || p.value.doubleValue || 0);
+    const pts = (s.points || []).map((p) => `${p.interval.endTime.slice(5, 13)}=${Math.round(val(p))}`).reverse();
+    const tot = (s.points || []).reduce((a, p) => a + val(p), 0);
     console.log(`${pid} ${filter.replace(/metric.type="firestore.googleapis.com\//, '').replace(/"/g, '')} ${lab} TOTAL=${Math.round(tot)}\n   ${pts.join(' ')}`);
   });
 }
