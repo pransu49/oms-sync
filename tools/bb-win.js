@@ -9,7 +9,7 @@ const sp = admin.initializeApp({ credential: admin.credential.cert(JSON.parse(pr
 const main = admin.initializeApp({ credential: admin.credential.cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)) }, 'main').firestore();
 const COL = sp.collection('spapiSnapshots');
 const ACCTS = String(process.env.ACCTS || 'sastastore,munda,vishal,praso,aikm').split(',').map((x) => x.trim()).filter(Boolean);
-const TOP = +(process.env.TOP || 20), MIN_PROFIT = +(process.env.MIN_PROFIT || 15);
+const TOP = +(process.env.TOP || 20), MIN_PROFIT = +(process.env.MIN_PROFIT || 10);
 const WRITE = process.env.WRITE === 'on', PICK = String(process.env.PICK || '').trim();
 const SELF_SHIP = new Set(['sastastore']);
 const sidSafe = (s) => String(s).replace(/\//g, '%2F');

@@ -111,7 +111,7 @@
     return h + "<table><tbody>" + L.map(function (x) {
       var k = KIND[x.k], a = pf(x.pf0), b = pf(x.pf1), lo = low(x), on = !off[key(x)] && !lo;
       return '<tr class="' + (on ? "" : "off") + '" data-k="' + esc(key(x)) + '"><td class="c"><input type="checkbox" aria-label="Include"' + (on ? " checked" : "") + (lo ? " disabled" : "") + '></td><td class="w">' + prod(x, x.u30 + " sold in 30 days") + "</td>" +
-        '<td class="w"><span class="k" style="color:' + k[1] + ";background:" + k[2] + '">' + k[0] + '</span><div class="do">' + (x.k === "relist" ? "List again at ₹" + esc(x.to) : "₹" + esc(x.from) + " → ₹" + esc(x.to)) + '</div><div class="why">' + esc(lo ? "Profit would be under ₹15 after your parcel cost, so it is left out." : x.why) + "</div></td>" +
+        '<td class="w"><span class="k" style="color:' + k[1] + ";background:" + k[2] + '">' + k[0] + '</span><div class="do">' + (x.k === "relist" ? "List again at ₹" + esc(x.to) : "₹" + esc(x.from) + " → ₹" + esc(x.to)) + '</div><div class="why">' + esc(lo ? "Profit would be under ₹10 after your parcel cost, so it is left out." : x.why) + "</div></td>" +
         '<td class="pf"><div class="sb">Profit per order</div>' + (x.k === "relist" ? "" : rs(a) + " → ") + '<b class="' + (b < 0 ? "r" : "") + '">' + rs(b) + '</b></td><td><button class="lk" data-skip>Skip</button></td></tr>'; }).join("") + "</tbody></table>";
   }
   function youTab() {
@@ -149,7 +149,7 @@
     if (t.closest("[data-copy]")) { var L = D.you.filter(function (y) { return y.k === "buy" && !marked(y); });
       try { await navigator.clipboard.writeText("Please share your best rate for these products:\n" + L.map(function (y, i) { return (i + 1) + ". " + y.n + " - target ₹" + y.need; }).join("\n")); say("✓ List copied. Paste it in WhatsApp."); } catch (e2) { say("Could not copy", true); } return; }
     if (t.id === "gpAuto") { var on = !S.auto;
-      if (on && !(await ask("Let the robot do safe actions by itself?", "It will do these without asking you, up to 10 a day:\n• Show hidden products again\n• Lower a price by 5% or less, only if ₹15 or more profit is left\n• Raise prices of products sold at a loss\n• Go back to the old price when a change did not help\n\nTests and price rises on good sellers still wait for you. You can switch this off any time.", "Switch on"))) return;
+      if (on && !(await ask("Let the robot do safe actions by itself?", "It will do these without asking you, up to 10 a day:\n• Show hidden products again\n• Lower a price by 5% or less, only if ₹10 or more profit is left\n• Raise prices of products sold at a loss\n• Go back to the old price when a change did not help\n\nTests and price rises on good sellers still wait for you. You can switch this off any time.", "Switch on"))) return;
       return run(async function () { await commit(MAIN, [{ doc: "aikm_admin/growthPlan", data: { auto: on }, mask: ["auto"] }]); S.auto = on; say(on ? "✓ Switched on. It starts with the next plan." : "✓ Switched off"); }); }
   });
   ov.addEventListener("change", function (e) {

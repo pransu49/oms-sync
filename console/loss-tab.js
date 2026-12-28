@@ -35,7 +35,7 @@
     var x = skus[sku]; if (!x) return null;
     return { acct: ak, sku: sku, asin: x.a || "", price: x.p, mrp: x.m, img: x.i || "", f: x.f, t: x.t, e: x.e, c: x.c, k: x.k, g: x.g, fp: x.fp };
   }
-  var MIN_PROFIT = 15, MIN_PCT = 0.10;   // same as the price robot: a loss order earns under Rs 15 AND under 10% of the order value
+  var MIN_PROFIT = 10, MIN_PCT = 0.10;   // same as the price robot: a loss order earns under Rs 15 AND under 10% of the order value
   function minFor(o) { return Math.min(MIN_PROFIT, MIN_PCT * (num(o.total) || 0)); }
   // Same maths as the price robot, per order: price + 85% of the buyer's shipping charge - product cost - courier
   // - Amazon fees (Amazon's own estimate) - GST on the margin - Rs 3 kept for returns. null = not enough data.
@@ -160,8 +160,8 @@
     var p = document.createElement("div"); p.className = "panel"; p.id = "lxPanel";
     p.innerHTML =
       '<div class="lx-top"><div class="lx-title"><div class="lx-ico">' + IC.trend + '</div><div><h2>Fix loss-making products</h2>' +
-      '<div class="lx-sub">Products that earned under ₹15 per order. Set a price and press Push — Amazon updates in about 15 min.' +
-      '<span class="lx-help" title="A loss order earns under ₹15 (or under 10% of the order). Profit = price + buyer\'s shipping charge − product cost − courier − Amazon fees, the same maths as the price robot. Where an account is not linked or a cost is not mapped, OMS Guru\'s profit is used (marked OMS). The suggested price earns ₹20 per order and is never above MRP. Prices you push here are left alone by the price robot for 7 days.">?</span></div></div></div>' +
+      '<div class="lx-sub">Products that earned under ₹10 per order. Set a price and press Push — Amazon updates in about 15 min.' +
+      '<span class="lx-help" title="A loss order earns under ₹10 (or under 10% of the order). Profit = price + buyer\'s shipping charge − product cost − courier − Amazon fees, the same maths as the price robot. Where an account is not linked or a cost is not mapped, OMS Guru\'s profit is used (marked OMS). The suggested price earns ₹20 per order and is never above MRP. Prices you push here are left alone by the price robot for 7 days.">?</span></div></div></div>' +
       '<div class="lx-seg" id="lxDays"><button type="button" data-d="1">Today</button><button type="button" class="on" data-d="7">7 days</button><button type="button" data-d="30">30 days</button><button type="button" data-d="0">All</button></div></div>' +
       '<div class="lx-kpis" id="lxKpis"></div>' +
       '<div class="lx-bar"><div class="lx-seg" id="lxView"><button type="button" class="on" data-v="fix">Ready to fix<span class="n">0</span></button><button type="button" data-v="all">All products<span class="n">0</span></button></div>' +
@@ -262,7 +262,7 @@
     if (!force && sig === S.lastSig) return; S.lastSig = sig;
     var t = build(), fix = LIST.filter(function (r) { return r.sug; }).length;
     $("lxKpis").innerHTML =
-      kpi(t.n.toLocaleString("en-IN"), "Loss orders", "red", IC.box, "Orders that earned under ₹15 (or under 10% of the order)") +
+      kpi(t.n.toLocaleString("en-IN"), "Loss orders", "red", IC.box, "Orders that earned under ₹10 (or under 10% of the order)") +
       kpi(t.real.toLocaleString("en-IN"), "Sold below cost", t.real ? "red" : "", IC.down, "Orders with profit under ₹0") +
       kpi(inr(t.lost), "Money lost", t.lost ? "red" : "", IC.rupee, "Total loss on the orders sold below cost") +
       kpi(fix, "Prices ready to fix", "gold", IC.tag, "Amazon listings with a suggested price ready to push");

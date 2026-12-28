@@ -2108,7 +2108,7 @@ const MIN_PROFIT = 5, TARGET_PROFIT = 20;
 // charge the buyer pays) - whichever is lower, so cheap items can still win the Buy Box at 10%, never at a loss.
 // Also never below the product's own cost (owner sees that as a loss even when the shipping charge covers it).
 // (MIN_PROFIT above is no longer the floor; it stays only for old log wording.)
-const FLOOR_RS = 15, FLOOR_PCT = 0.10;
+const FLOOR_RS = 10, FLOOR_PCT = 0.10;   // owner 28 Dec 2026: minimum Rs 10 per order (was 15); target stays Rs 20
 const RULE_TXT = `₹${FLOOR_RS} or ${FLOOR_PCT * 100}%`;
 function minProfitAt(price, ship) { return Math.min(FLOOR_RS, FLOOR_PCT * ((Number(price) || 0) + (Number(ship) || 0))); }
 function profitOk(i, cost, price, ship) {

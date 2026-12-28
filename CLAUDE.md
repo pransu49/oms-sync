@@ -1324,3 +1324,10 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   · #12 in <sub-category>" line under each Listings row; window.aikmRankOf / aikmRankHtml shared with stock-control.js, whose "one row per product"
   view now sorts by the product's newest listing date (listingIndex nx od) and shows the rank next to each ASIN ("newest listed" in the meta line).
   Firebase: robot +1 SP-API read + <=1 write per full run; page 1 SP-API read per account per 10 min (5 on the product view).
+- **Minimum profit Rs 10 per order** (owner 28 Dec 2026, "change profit to 10rs per order for all orders"; picked "Minimum only", Self-Ship stays Rs 40):
+  the minimum rule is now Rs 10 OR 10% of the order value (whichever is lower), was Rs 15. Changed: spapi-sync.js FLOOR_RS (price robot, Buy Box cuts,
+  relist / Add ASIN profit check, listingIndex safe price `f`), amazon-name-search.js Add ASIN check (RULE + minAt x2), bulk-price.js, loss-tab.js,
+  loss-alerts.js, tools/bb-lost.js + bb-win.js defaults, tools/growth-plan.js MIN, tools/loss-raise.js Easy Ship / other limit (self-ship 40 kept),
+  and the on-screen texts. NOT changed: target Rs 20 (TARGET_PROFIT, t price), Self-Ship "On hold" Rs 40 (aikm_loss_above), Meesho % rules.
+  Older notes in this file that say "Rs 15" describe the rule before this date.
+

@@ -1,7 +1,7 @@
 try { require('../fb-meter'); } catch (e) {} // Firebase usage meter (counts only)
 // LOSS ORDER -> RAISE PRICE robot (owner 18 Dec 2026: "for all accounts, where any order is loss making, increase the sale price of that
 // ASIN and show me the details on the tool. Loss calculated from OMS and our tool both"; rule: self-ship profit below Rs 40, Easy Ship /
-// other below Rs 15; new price = the Rs 20 profit price).
+// other below Rs 10; new price = the Rs 20 profit price).
 //
 // Runs as a step of overdue-check.yml (same cached OMS chunks + snapshot copies -> almost no extra downloads), once an hour.
 // For every Amazon order of the last 2 days (OMS Guru, all 5 accounts):
@@ -9,7 +9,7 @@ try { require('../fb-meter'); } catch (e) {} // Firebase usage meter (counts onl
 //   our profit  = same maths as Self-Ship (console/proship-tab.js lineProfit): price x qty + buyer shipping x qty - cost - Amazon fees,
 //                 minus shipping once per order (owner 18 Dec 2026): SELF-SHIP = Rs 40 per shipment (average);
 //                 EASY SHIP = the fee Amazon really charged (Finance API events on the order), else Amazon's Easy Ship fee estimate
-//   loss        = BOTH below the limit (40 self-ship, 15 Easy Ship / other); if only one can be worked out, that one decides.
+//   loss        = BOTH below the limit (40 self-ship, 10 Easy Ship / other); if only one can be worked out, that one decides.
 // Single-product orders only (in a mixed order we can't say which product lost). FBA orders skipped.
 // New price = listingIndex t (price that earns Rs 20, robot maths), only if HIGHER than the current price and not above MRP.
 // Queued in SP-API spapiPriceUpdates/<acct>_<sku %2F> (source loss-raise) -> the sync sends it. Same SKU raised at most once per 24 h.
@@ -21,7 +21,7 @@ const main = admin.initializeApp({ credential: admin.credential.cert(JSON.parse(
 const oms = admin.initializeApp({ credential: admin.credential.cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_OMS)) }, 'oms').firestore();
 const sp = admin.initializeApp({ credential: admin.credential.cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_SPAPI)) }, 'sp').firestore();
 const ACCTS = ['praso', 'sastastore', 'vishal', 'munda', 'aikm'];
-const SELF_LIMIT = +(process.env.LOSS_SELF || 40), OTHER_LIMIT = +(process.env.LOSS_OTHER || 15);
+const SELF_LIMIT = +(process.env.LOSS_SELF || 40), OTHER_LIMIT = +(process.env.LOSS_OTHER || 10);
 const DAYS = +(process.env.LOSS_DAYS || 2), MAX_RAISE = 60, KEEP_DAYS = 7;
 const WRITE = process.env.WRITE === 'on';
 const nid = (v) => String(v || '').replace(/^`+/, '').replace(/^#/, '').replace(/\s+/g, '').trim();

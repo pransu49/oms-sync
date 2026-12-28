@@ -8,7 +8,7 @@ const sp = admin.initializeApp({ credential: admin.credential.cert(JSON.parse(pr
 const main = admin.initializeApp({ credential: admin.credential.cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)) }, 'main').firestore();
 const COL = sp.collection('spapiSnapshots');
 const ACCTS = String(process.env.ACCTS || 'sastastore,munda,vishal,praso,aikm').split(',').map((x) => x.trim()).filter(Boolean);
-const MIN = +(process.env.MIN_PROFIT || 15);
+const MIN = +(process.env.MIN_PROFIT || 10);
 const SELF_SHIP = new Set(['sastastore']);
 const WRITE = process.env.WRITE === 'on';   // owner 20 Dec 2026 "Yes": queue the SAFE cuts (>= Rs 15 profit) + duplicate-cleanup old prices
 const ALL = [];

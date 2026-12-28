@@ -5,7 +5,7 @@ try { require('../fb-meter'); } catch (e) {} // Firebase usage meter (counts onl
 // It changes nothing on Amazon unless the owner switched "Do safe actions by itself" on (main aikm_admin/growthPlan.auto === true).
 // THE REPO AND ITS LOGS ARE PUBLIC: print counts only - never products, costs, prices or profit.
 const ACCTS = ['sastastore', 'munda', 'vishal', 'praso', 'aikm'];
-const DAY = 864e5, MIN = 15, TEST_KEEP = 20, WAIT = 7, MAX_TOP = 10, MAX_AUTO = 10;
+const DAY = 864e5, MIN = 10, TEST_KEEP = 20, WAIT = 7, MAX_TOP = 10, MAX_AUTO = 10;
 const r0 = Math.round;
 const selfClose = (p) => (p <= 250 ? 20 : p <= 500 ? 26 : p <= 1000 ? 51 : 61);
 const easyClose = (p) => (p <= 250 ? 2 : p <= 500 ? 23 : p <= 1000 ? 48 : 79);   // Rs 251-300 counted at the higher fee (tables disagree, so the safe side)
@@ -115,7 +115,7 @@ function plan(data, ours, S, now) {
   const fall = Object.values(F).filter((f) => f.p7 >= 4 && f.u7 < f.p7).sort((a, b) => (b.p7 - b.u7) - (a.p7 - a.u7)).slice(0, 20).map((f) => ({ asin: f.asin, n: f.n, i: f.i, a: f.best.A, u7: f.u7, p7: f.p7, why: whyFell(f.best) }));
   return { v: 1, at: now, extra, sum, top, you: [...pickYou('stop', 5), ...pickYou('buy', 10), ...pickYou('cost', 10)], fall, results, found: acts.length };
 }
-// what the robot may do alone once the owner switched it on: never tests or raises; cuts of max 5% that keep Rs 15 profit
+// what the robot may do alone once the owner switched it on: never tests or raises; cuts of max 5% that keep Rs 10 profit
 const isSafe = (a) => a.k === 'relist' || a.k === 'undo' || a.k === 'loss' || (a.k === 'cut' && a.to >= a.from * 0.95 && a.pf1 >= MIN);
 module.exports = { plan, profitAt, isSafe };
 if (require.main !== module) return;

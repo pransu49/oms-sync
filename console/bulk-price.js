@@ -41,7 +41,7 @@
 
   /* ---- profit per order (same maths as the "Buy Box lost" tab and the robot): price + 85% of the shipping you charge
          − cost − courier − Amazon closing/referral fee − GST on the margin − ₹3 packing ---- */
-  var MIN_PROFIT = 15;
+  var MIN_PROFIT = 10;
   function profit(x, p) {
     if (x.cost == null || !x.it) return null;
     var i = x.it, n = Math.max(+i.weightKg || 0.5, 0.5);
@@ -170,14 +170,14 @@
     var ov = document.createElement("div"); ov.className = "bp-ov";
     var title = mode.beat ? "Beat Buy Box by ₹1" : "Drop price by " + inr(mode.by);
     ov.innerHTML = '<div class="bp-box"><div class="bp-head"><div class="bp-k">Bulk price change · ' + esc(((typeof SPAPI_ACCOUNTS !== "undefined" && SPAPI_ACCOUNTS.find(function (a) { return a.label === acct(); })) || {}).name || acct()) + "</div><h3>" + title + "</h3></div>" +
-      '<div class="bp-sum" id="bpSum"></div><div class="bp-opt"><label><input type="checkbox" id="bpSkC" checked> Skip listings that would earn under ₹15/order</label><label><input type="checkbox" id="bpSkB" checked> Skip cuts over 30%</label></div>' +
+      '<div class="bp-sum" id="bpSum"></div><div class="bp-opt"><label><input type="checkbox" id="bpSkC" checked> Skip listings that would earn under ₹10/order</label><label><input type="checkbox" id="bpSkB" checked> Skip cuts over 30%</label></div>' +
       '<div class="bp-scroll" id="bpList"></div><div class="bp-foot"><span class="note">Amazon updates at the next sync — up to 150 listings per sync (every 15 min).</span><button type="button" class="bp-no" data-x>Cancel</button><button type="button" class="bp-go" id="bpGo">Send</button></div></div>';
     document.body.appendChild(ov);
     var rows = [];
     function draw() {
       rows = plan(mode, $("bpSkC").checked, $("bpSkB").checked);
       var go = rows.filter(function (r) { return !r.skip; }), below = rows.filter(function (r) { return r.cls === "bad" && !r.skip; }).length, gain = go.reduce(function (a, r) { return a + (r.pf != null && r.pf0 != null ? r.pf - r.pf0 : 0); }, 0);
-      $("bpSum").innerHTML = "<span>Selected <b>" + rows.length + "</b></span><span>Will change <b>" + go.length + "</b></span><span>Skipped <b>" + (rows.length - go.length) + "</b></span>" + (below ? '<span style="color:#B42318">Under ₹15/order <b>' + below + "</b></span>" : "") + '<span>Profit per order changes by <b>₹' + gain + "</b> in total</span>";
+      $("bpSum").innerHTML = "<span>Selected <b>" + rows.length + "</b></span><span>Will change <b>" + go.length + "</b></span><span>Skipped <b>" + (rows.length - go.length) + "</b></span>" + (below ? '<span style="color:#B42318">Under ₹10/order <b>' + below + "</b></span>" : "") + '<span>Profit per order changes by <b>₹' + gain + "</b> in total</span>";
       $("bpList").innerHTML = '<table class="bp-t"><thead><tr><th>Product</th><th class="r">Now</th><th class="r">New</th><th class="r">Buy Box</th><th class="r">Cost</th><th class="r">Profit now → new</th><th>Check</th></tr></thead><tbody>' +
         rows.map(function (r) { var x = r.x; return '<tr class="' + (r.skip ? "skip" : "") + '"><td>' + esc(String(x.name || "").slice(0, 70)) + '<div style="font-size:11px;color:#8B909B">' + esc(x.sku || "") + " · " + esc(x.asin) + "</div></td>" +
           '<td class="r">' + (x.price != null ? inr(x.price) : "—") + (x.ship ? '<div style="font-size:11px;color:#8B909B">+' + inr(x.ship) + " ship</div>" : "") + '</td><td class="r"><b>' + (r.newP != null && !r.skip ? inr(r.newP) : "—") + "</b></td>" +

@@ -141,14 +141,14 @@
     var K = function (t) { return '<span class="aa-kbd">' + t + "</span>"; };
 
     /* ---- Pricing: same maths as the robot (spapi-sync.js orderProfit), for a new 0.5 kg listing ---- */
-    var TGT_P = 20, RULE = "₹15 or 10%";   // same as the robot: profit >= Rs 15 OR 10% of the order (price + shipping), never below cost
+    var TGT_P = 20, RULE = "₹10 or 10%";   // same as the robot: profit >= Rs 15 OR 10% of the order (price + shipping), never below cost
     var selfShip = function () { return acct() === "sastastore"; };
     var shipChg = function () { return selfShip() ? 74 : 80; };              // shipping charge the customer pays
     var shipCost = function () { return selfShip() ? 40 : 55; };             // our courier / Easy Ship cost
     var fee = function (p) { return (p > 1000 ? p * 0.08 : 0) + (p <= 300 ? 2 : p <= 500 ? 23 : p <= 1000 ? 48 : 79); };
     function profitAt(cost, p, gstPct) { var r = (gstPct != null && !isNaN(gstPct) ? +gstPct : 5) / 100;
       return Math.round(p + 0.85 * shipChg() - cost - shipCost() - fee(p) - (r > 0 ? (p - cost) * r / (1 + r) : 0) - 3); }
-    function minAt(p) { return Math.min(15, 0.10 * (p + shipChg())); }
+    function minAt(p) { return Math.min(10, 0.10 * (p + shipChg())); }
     function okAt(cost, p, gstPct) { return p >= cost && profitAt(cost, p, gstPct) >= minAt(p); }
     function floorFor(cost, gstPct) { for (var p = Math.max(1, Math.ceil(cost)); p < cost * 4 + 500; p++) if (okAt(cost, p, gstPct)) return p; return null; }
     function priceFor(cost, gstPct, want) { for (var p = Math.max(1, Math.floor(cost)); p < cost * 4 + 500; p++) if (profitAt(cost, p, gstPct) >= want) return p; return null; }
@@ -636,7 +636,7 @@
     var self = function () { return (rowAcct || defAcct()) === "sastastore"; }, shipChg = function () { return self() ? 74 : 80; }, shipCost = function () { return self() ? 40 : 55; };
     var fee = function (p) { return ((p > 1000 ? p * 0.08 : 0) + (self() ? (p <= 250 ? 20 : p <= 500 ? 26 : p <= 1000 ? 51 : 61) : (p <= 300 ? 2 : p <= 500 ? 23 : p <= 1000 ? 48 : 79))) * 1.18; };
     var profitAt = function (c, p) { return Math.round(p + shipChg() - c - shipCost() - fee(p)); };
-    var minAt = function (p) { return Math.min(15, 0.10 * (p + shipChg())); };
+    var minAt = function (p) { return Math.min(10, 0.10 * (p + shipChg())); };
     var floorFor = function (c) { for (var p = Math.max(1, Math.ceil(c)); p < c * 4 + 500; p++) if (profitAt(c, p) >= minAt(p)) return p; return null; };
     /* Suggested price (owner 27 Nov 2026 "suggested price including profit for listing, so we can do it in bulk"): lowest price >= cost that
        earns the chosen profit per order (box, default Rs 20; never under the Rs 15 / 10% rule), capped at MRP. If the target can't be reached

@@ -1,7 +1,7 @@
 /* ===== AIKM PRICE BOX ON COMPETITOR PRICING (owner 19 Dec 2026: "deploy option for price update and profit should be visible after make price change") =====
    Adds to the "Your price" cell of every Competitor Pricing row: a price box + "Set" button and the profit per order,
    worked out LIVE while you type (robot maths from listingIndex/<acct>: profit at today's price `e`, moved by the price change
-   and the change in Amazon fees). Shows the safe price (₹15 or 10%) and the ₹20-profit price. Set = confirm box, then
+   and the change in Amazon fees). Shows the safe price (₹10 or 10%) and the ₹20-profit price. Set = confirm box, then
    SP-API spapiPriceUpdates/<acct>_<sku %2F> (source competitor-pricing) - the robot sends it at the next sync.
    Firebase: 1 main read per account per page open (listingIndex/<acct>, cached 5 min); 1 write per price set.
    Loaded by the block "aikmPriceEditJs" in console/amazon-name-search.js. ===== */
@@ -167,7 +167,7 @@
         .catch(function (e) { toast("⚠ Not queued: " + (e.message || e), true); });
     };
     var msg = (ba && ba !== acct() ? "Account: " + ba + "\n" : "") + "₹" + x.p + " → ₹" + n + (pf != null ? "\nProfit per order: " + money(profitAt(x, x.p, ba)) + " → " + money(pf) : "\nNo cost mapped — profit unknown") +
-      (pf != null && pf < 0 ? "\n\n⚠ This price LOSES money on every order." : pf != null && x.f && n < x.f ? "\n\n⚠ Below the safe price ₹" + x.f + " (under ₹15 profit)." : "") + "\n\nAmazon is updated at the next sync.";
+      (pf != null && pf < 0 ? "\n\n⚠ This price LOSES money on every order." : pf != null && x.f && n < x.f ? "\n\n⚠ Below the safe price ₹" + x.f + " (under ₹10 profit)." : "") + "\n\nAmazon is updated at the next sync.";
     if (typeof askPremiumConfirm !== "function") return go();
     askPremiumConfirm({ kicker: "Change price on Amazon", title: esc(x.sku), message: msg, confirmLabel: "Set ₹" + n }).then(function (ok) { ok && go(); });
   }

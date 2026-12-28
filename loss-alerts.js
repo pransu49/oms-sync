@@ -9,7 +9,7 @@ try { require('./fb-meter'); } catch (e) {} // Firebase usage meter (counts only
 const admin = require('firebase-admin');
 const { notify, esc, LINE } = require('./telegram');
 
-const MIN_PROFIT = 15, MIN_PCT = 0.10;
+const MIN_PROFIT = 10, MIN_PCT = 0.10;
 const IST = 5.5 * 3600e3;
 const num = (v) => { const n = parseFloat(String(v == null ? '' : v).replace(/[^0-9.\-]/g, '')); return isNaN(n) ? 0 : n; };
 const inr = (n) => `${n < 0 ? '-' : ''}₹${Math.abs(Math.round(n)).toLocaleString('en-IN')}`;

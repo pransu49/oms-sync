@@ -1,7 +1,7 @@
 /* ===== AIKM LISTINGS IN LOSS (owner 23 Nov 2026: "check for loss and make visible") =====
    Header button "In loss · N" on the Amazon page: every listing of the open account whose profit per order at today's price is
    below ₹0 (robot maths from listingIndex/<acct>: price + buyer shipping - cost - courier - Amazon fees). Listings the robot created
-   (SKU N-...) are tagged "Robot listing". Each row: price now, profit, safe price (lowest that earns ₹15 or 10%), target price
+   (SKU N-...) are tagged "Robot listing". Each row: price now, profit, safe price (lowest that earns ₹10 or 10%), target price
    (₹20 profit) and a price box + Push. "Push safe price to all ticked" queues them in spapiPriceUpdates (same as the Push button).
    Firebase: 1 read per account per page open (main listingIndex/<acct>, cached 5 min); 1 write per price pushed.
    Loaded by the block at the end of console/amazon-name-search.js (aikmLossListJs). ===== */
@@ -81,7 +81,7 @@
   function overlay() {
     var o = $("llOv"); if (o) return o;
     document.body.insertAdjacentHTML("beforeend", '<div class="ll-ov" id="llOv"><div class="ll-box"><div class="ll-head"><div><div class="ll-k">Listings in loss</div><h3 id="llTitle"></h3>' +
-      '<div class="ll-sub">Profit per order at today\'s price, same maths as the robot (price + buyer shipping − cost − courier − Amazon fees). <b>Safe</b> = lowest price earning ₹15 or 10%. <b>Target</b> = ₹20 profit. Numbers refresh after each sync.</div></div>' +
+      '<div class="ll-sub">Profit per order at today\'s price, same maths as the robot (price + buyer shipping − cost − courier − Amazon fees). <b>Safe</b> = lowest price earning ₹10 or 10%. <b>Target</b> = ₹20 profit. Numbers refresh after each sync.</div></div>' +
       '<button type="button" class="ll-x" id="llX" title="Close (Esc)">×</button></div><div class="ll-bar" id="llBar"></div><div class="ll-scroll" id="llBody"></div></div></div>');
     o = $("llOv");
     $("llX").onclick = close; o.addEventListener("click", function (e) { e.target === o && close(); });
@@ -108,7 +108,7 @@
     var s = shown(), f2 = function (v) { return v == null ? "—" : "₹" + (Math.round(v * 100) / 100).toLocaleString("en-IN"); };
     $("llBody").innerHTML = s.length ? '<table class="ll-t"><thead><tr><th><input type="checkbox" id="llAll" title="Tick all shown"></th><th>Product</th><th>Mapped to</th><th class="r">Stock</th><th class="r">Price now</th><th class="r">Cost</th><th class="r">Profit / order</th><th class="r">Safe price</th><th class="r">Target</th><th class="r">MRP</th><th>New price</th></tr></thead><tbody>' +
       s.map(function (r) { var sug = !remapped[r.asin] && r.f && (!r.mrp || r.f <= r.mrp) ? r.f : null;
-        return "<tr><td><input type=\"checkbox\" data-tk=\"" + esc(r.sku) + "\"" + (tick.has(r.sku) ? " checked" : "") + (sug ? "" : " disabled title=\"No price under MRP earns ₹15 - check the cost mapping\"") + "></td>" +
+        return "<tr><td><input type=\"checkbox\" data-tk=\"" + esc(r.sku) + "\"" + (tick.has(r.sku) ? " checked" : "") + (sug ? "" : " disabled title=\"No price under MRP earns ₹10 - check the cost mapping\"") + "></td>" +
           '<td><div class="ll-pc"><a class="ll-im" href="https://www.amazon.in/dp/' + esc(r.asin) + '" target="_blank" rel="noopener">' + (r.img ? '<img loading="lazy" src="' + esc(String(r.img).replace(/\.([a-z]+)$/i, "._SL100_.$1")) + '" alt="">' : "") + "</a><div><div class=\"ll-nm\">" + esc(r.name || r.sku) + "</div>" +
           '<div class="ll-s">' + esc(r.sku) + (r.robot ? '<span class="ll-tag">Robot listing</span>' : "") + " · " + (r.asin ? '<a href="https://www.amazon.in/dp/' + esc(r.asin) + '" target="_blank" rel="noopener" style="color:#1F4E8C" title="Open on Amazon">' + esc(r.asin) + " ↗</a>" : "") + "</div></div></div></td>" +
           (function () { var m = mapOf(r.asin); return '<td style="min-width:180px">' + (remapped[r.asin] ? '<div class="ll-s" style="color:#1E7A4B;font-weight:600">✓ Updated · new profit after next sync</div>' : "") +
@@ -135,12 +135,12 @@
     if (r.mrp && n > r.mrp) return toast("₹" + n + " is above the MRP ₹" + r.mrp, true);
     var go = function () { write([{ r: r, p: n }]).then(function () { toast("✓ ₹" + r.p + " → ₹" + n + " queued — Amazon updates at the next sync (~15 min)"); }).catch(function () {}); };
     if (typeof askPremiumConfirm !== "function") return go();
-    askPremiumConfirm({ kicker: "Push price to Amazon", title: esc(r.name || r.sku), message: "₹" + r.p + " → ₹" + n + (r.f && n < r.f ? "\n\n⚠ Below the safe price ₹" + r.f + " — still a loss / under ₹15 profit." : "") + "\n\nAmazon is updated at the next sync.", confirmLabel: "Push ₹" + n }).then(function (ok) { ok && go(); });
+    askPremiumConfirm({ kicker: "Push price to Amazon", title: esc(r.name || r.sku), message: "₹" + r.p + " → ₹" + n + (r.f && n < r.f ? "\n\n⚠ Below the safe price ₹" + r.f + " — still a loss / under ₹10 profit." : "") + "\n\nAmazon is updated at the next sync.", confirmLabel: "Push ₹" + n }).then(function (ok) { ok && go(); });
   }
   function pushTicked() {
     var list = ROWS.filter(function (r) { return tick.has(r.sku) && !remapped[r.asin] && r.f && (!r.mrp || r.f <= r.mrp); }); if (!list.length) return;
     var go = function () { write(list.map(function (r) { return { r: r, p: r.f }; })).then(function () { toast("✓ " + list.length + " price" + (list.length > 1 ? "s" : "") + " queued — Amazon updates at the next sync"); }).catch(function () {}); };
-    if (typeof askPremiumConfirm === "function") askPremiumConfirm({ kicker: "Push safe prices", title: list.length + " listing" + (list.length > 1 ? "s" : ""), message: "Each ticked listing goes to its SAFE price (lowest that earns ₹15 or 10% per order).\n\nAmazon is updated at the next sync.", confirmLabel: "Queue " + list.length }).then(function (ok) { ok && go(); });
+    if (typeof askPremiumConfirm === "function") askPremiumConfirm({ kicker: "Push safe prices", title: list.length + " listing" + (list.length > 1 ? "s" : ""), message: "Each ticked listing goes to its SAFE price (lowest that earns ₹10 or 10% per order).\n\nAmazon is updated at the next sync.", confirmLabel: "Queue " + list.length }).then(function (ok) { ok && go(); });
     else go();
   }
   // count on the button: after the page has loaded, and again when the account changes
