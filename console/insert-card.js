@@ -46,7 +46,7 @@
     var d = await getDoc("insertCards"), list = [];
     try { list = d && d.c ? JSON.parse(d.c) : []; } catch (e) { list = []; }
     var defOv = list.filter(function (c) { return c.id === "default" && c.v === 2; })[0];   // older spots used the old (box) rule - ignored
-    CARDS = [Object.assign({}, DEF, defOv || {}, { builtIn: true, n: DEF.n })].concat(list.filter(function (c) { return c.id !== "default"; }));
+    CARDS = [Object.assign({}, DEF, defOv || {}, { builtIn: true, n: DEF.n, nm: 1 })].concat(list.filter(function (c) { return c.id !== "default"; }));
     IDX_LOADED = true;
   }
   async function saveIndex() {
@@ -274,15 +274,16 @@
     });
     $("icNmOn").addEventListener("change", function () { cur().nm = this.checked ? 1 : 0; draw(); saveSoon(); });
     $("icFs").addEventListener("input", function () { cur().f = +this.value; draw(); saveSoon(); });
-    $("icName").addEventListener("input", draw); $("icSize").addEventListener("change", function () { try { localStorage.setItem("aikm_ic_n", this.value); } catch (e) {} draw(); }); $("icPages").addEventListener("input", draw);
+    $("icName").addEventListener("input", function () { var c = cur(); if (this.value.trim() && !c.nm) { c.nm = 1; saveSoon(); } draw(); }); $("icSize").addEventListener("change", function () { try { localStorage.setItem("aikm_ic_n", this.value); } catch (e) {} draw(); }); $("icPages").addEventListener("input", draw);
     $("icChips").addEventListener("click", function (e) {
-      var x = e.target.closest("[data-x]"); if (x) { dropName(x.getAttribute("data-x")); draw(); return; }
+      var x = e.target.closest("[data-x]"); if (x) { var xn = x.getAttribute("data-x"); dropName(xn); if ($("icName").value.trim().toLowerCase() === xn.toLowerCase()) $("icName").value = ""; draw(); $("icName").focus(); return; }
       var c = e.target.closest("[data-n]"); if (c) { $("icName").value = c.getAttribute("data-n"); draw(); }
     });
     $("icClose").onclick = function () { ov.remove(); };
     ov.addEventListener("click", function (e) { if (e.target === ov) ov.remove(); });
     $("icPrint").onclick = function () {
       var c = cur(), n = $("icName").value.trim();
+      if (n && !c.nm) { c.nm = 1; saveSoon(); draw(); }   // owner 29 Dec 2026: a typed packer name is always printed
       if (c.nm && n) saveName(n);
       printCards(c, c.builtIn ? IMG : SRC[c.id], c.nm ? n : "", +$("icSize").value, Math.max(1, Math.min(50, +$("icPages").value || 1)));
     };

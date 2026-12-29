@@ -895,6 +895,8 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   the same picture (print = PNG blob, no HTML text, no web font in the print window). Built-in card spot measured on the PNG: dashes x 479-860, line
   y 1435 of 1536 -> x 65.4, y 93.0, w 36, f 4.3. Index rows carry v 2; a saved "default" spot without v 2 (old box rule) is ignored. Never go back to HTML text over the card.
   Firebase: 1 read per pop-up open + 1 per image not cached; 2 writes per upload, 1 per spot change, 2 per delete.
+  NAME ALWAYS PRINTED (owner 29 Dec 2026, "name not printed, can't remove previous option"): built-in card nm forced 1 (a saved nm 0 is ignored);
+  typing a packer name / pressing Print with a name switches the name ON for that card; the x on a name chip also clears the name box.
 - **Speed fixes** (owner 9 Dec 2026, "tool lagging / slow - robot adding, mapping"). Measured first:
   PAGE: Sasta Store's snapshot = ~19 MB in ~96 pieces; the Firebase library (multi-tab persistence shared by ALL open tool tabs, "Failed to obtain
   primary lease") took 1-3 MIN to load it (one piece 8 s). Block "FAST SNAPSHOT LOADER" in `amazon-name-search.js` (keep it) = `window.aikmFastSnap(acct)`:
