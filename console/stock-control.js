@@ -59,6 +59,7 @@
     "#scGrp .sg-m b{color:#0F1B33;font-weight:600}#scGrp .sg-tag{display:inline-block;padding:1px 8px;border-radius:999px;font:600 10.5px Inter,sans-serif;margin-right:6px}" +
     "#scGrp .sg-as{margin-top:8px;display:grid;gap:4px}#scGrp .sg-a{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font:500 11.5px Inter,sans-serif;color:#475569}" +
     "#scGrp .sg-a code{font:500 11.5px ui-monospace,Menlo,monospace;color:#0F1B33;min-width:92px}#scGrp .sg-pk{padding:0 7px;border-radius:6px;background:#F3EAD3;color:#7A5A12;font-weight:600;font-size:10.5px}" +
+    "#scGrp .sg-al{font:600 11.5px ui-monospace,Menlo,monospace;color:#1D4ED8;text-decoration:none;border-bottom:1px dashed #93C5FD;cursor:pointer}#scGrp .sg-al:hover{color:#0F1B33;border-bottom-color:#C9A24A}#scGrp .sg-cp{border:0;background:none;color:#94A3B8;cursor:pointer;font-size:12px;padding:0 4px 0 0;margin-left:-6px}#scGrp .sg-cp:hover{color:#C9A24A}" +
     "#scGrp .sg-ac{padding:0 7px;border-radius:6px;background:#F1F5F9;color:#334155}#scGrp .sg-ac.z{background:#FDECEC;color:#B42318}" +
     "#scGrp .sg-c .sc-w{margin-top:0;padding-top:0;border-top:0}#scGrp .sg-c .sc-k{display:none}#scGrp .sg-more{display:block;margin:12px auto;padding:8px 18px;border-radius:8px;border:1px solid #DCD6C8;background:#fff;font:600 12px Inter,sans-serif;cursor:pointer}" +
     "#scGrp .sg-empty{padding:40px;text-align:center;color:#8B909B;font:500 13px Inter,sans-serif}";
@@ -193,7 +194,7 @@
     var as = g.list.slice(0, 8).map(function (a) {
       var e = g.as[a], pk = packOf(a), acc = Object.keys(e.acc).map(function (x) { return '<span class="sg-ac' + (e.acc[x] > 0 ? "" : " z") + '">' + ACCN[x] + " " + e.acc[x] + "</span>"; }).join("");
       var rk = ""; try { rk = window.aikmRankHtml ? window.aikmRankHtml(window.aikmRankOf(a), true) : ""; } catch (x) {}
-      return '<div class="sg-a"><code>' + esc(a) + "</code>" + (pk > 1 ? '<span class="sg-pk">Pack of ' + (Math.round(pk * 100) / 100) + "</span>" : "") + acc + rk + "</div>";
+      return '<div class="sg-a"><a class="sg-al" href="https://www.amazon.in/dp/' + esc(a) + '" target="_blank" rel="noopener" title="Open on Amazon">' + esc(a) + '</a><button type="button" class="sg-cp" data-sgcp="' + esc(a) + '" title="Copy ASIN">⧉</button>' + (pk > 1 ? '<span class="sg-pk">Pack of ' + (Math.round(pk * 100) / 100) + "</span>" : "") + acc + rk + "</div>";
     }).join("") + (g.list.length > 8 ? '<div class="sg-a">+ ' + (g.list.length - 8) + " more ASINs</div>" : "");
     return '<div class="sg-r"><div class="sg-p"><div class="sg-i">' + (g.img ? '<img loading="lazy" src="' + esc(g.img) + '" alt="">' : "") + '</div><div style="min-width:0"><div class="sg-n">' + esc(g.name) +
       '</div><div class="sg-m">' + meta + '</div><div class="sg-as">' + as + '</div></div></div><div class="sg-c">' + ctl(g.rep, st) + "</div></div>";
@@ -306,6 +307,13 @@
     var q = e.target.closest && e.target.closest("[data-scq]"); if (!q) return;
     var w = q.closest("[data-sca]") || (q.closest(".sg-r") || document).querySelector("[data-sca]"); if (!w) return;
     e.preventDefault(); e.stopPropagation(); var a = w.getAttribute("data-sca"); askQty(a, groupAsins(a).length);
+  }, true);
+  document.addEventListener("click", function (e) {
+    var c = e.target.closest && e.target.closest("[data-sgcp]"); if (!c) return;
+    e.preventDefault(); e.stopPropagation(); var a = c.getAttribute("data-sgcp");
+    var ok = function () { toast("✓ Copied " + a); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(a).then(ok, function () { prompt("Copy ASIN", a); });
+    else prompt("Copy ASIN", a);
   }, true);
   setInterval(function () { paint(false); }, 1500);
   window.aikmStockCtl = { reload: function () { return load(true).then(function () { paint(true); }); }, counts: function () { return D ? counts() : null; } };

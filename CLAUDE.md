@@ -1335,3 +1335,5 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   Robot keepVendorStockLive(): target = mark q (else VENDOR_KEEP_QTY 50); tops up when Amazon stock < min(5, q), and applies a quantity typed after
   the listing's last push once even when stock is above that (mark.at > lastStockPush.at). Marks without q (old "+ Vendor has stock") stay 50. 0 extra Firebase.
 
+- **Stock view ASINs clickable** (owner 29 Dec 2026, "ASIN is not clickable"): in stock-control.js "one row per product" each ASIN is a link to
+  amazon.in/dp/<ASIN> (new tab) + a ⧉ copy button (data-sgcp). 0 Firebase.
