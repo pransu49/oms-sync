@@ -116,6 +116,8 @@
     if (m.vendorName && String(m.vendorName).toUpperCase() !== "LOTS") return "v";
     return "a";
   }
+  /* owner 29 Dec 2026 "option to mention quantity that we make it live": Live keeps the typed quantity (vendorStock s.<ASIN>.q, default 50) */
+  function liveQ(asin) { var g = groupAsins(asin), i; for (i = 0; i < g.length; i++) { var v = D.s[g[i]]; if (v) return Math.max(1, parseInt(v.q, 10) || 50); } return 50; }
   function lotsMapped(asin) { var m = mapOf()[asin]; return !!m && !(m.vendorName && String(m.vendorName).toUpperCase() !== "LOTS"); }
   function lotsQty(asin) {
     var m = mapOf()[asin], code = m && (m.code || (m.parts && m.parts[0] && m.parts[0].code)); if (!code) return null;
@@ -124,7 +126,7 @@
   function why(st, asin) { var g = groupAsins(asin).length, tail = g > 1 ? " · all " + g + " ASINs" : ""; return why0(st, asin).replace("</span>", tail + "</span>"); }
   function why0(st, asin) {
     if (st === "s") return '<span class="sc-why s">Stop selling · 0 on all accounts' + (D.stopLive ? "" : " (switches on after owner OK)") + "</span>";
-    if (st === "l") return '<span class="sc-why l">Always 50 · all accounts</span>';
+    if (st === "l") return '<span class="sc-why l">Always ' + liveQ(asin) + ' in stock · all accounts · <u data-scq="1" style="cursor:pointer">change qty</u></span>';
     if (st === "n") return '<span class="sc-why n">Not linked · link to LOTS first</span>';
     if (st === "v") return '<span class="sc-why n">Vendor item · choose Live or Stop</span>';
     var q = lotsQty(asin), sasta = acct() === "sastastore";
@@ -135,12 +137,12 @@
       : (st === "v" ? '<button class="m" data-scmap="1" title="Linked to a vendor - click to link it to LOTS instead">LOTS</button>'
       : '<button class="m" data-scmap="1" title="Not linked - click to link this product to LOTS">+ Link</button>');
     var seg = '<span class="sc-seg">' + first +
-      '<button class="l' + (st === "l" ? " on" : "") + '" data-sc="l" title="Always live - another vendor supplies it, kept at 50 on every account">Live</button>' +
+      '<button class="l' + (st === "l" ? " on" : "") + '" data-sc="l" title="Always live - another vendor supplies it. Click to type the quantity kept on every account">' + (st === "l" ? "Live · " + liveQ(asin) : "Live") + '</button>' +
       '<button class="s' + (st === "s" ? " on" : "") + '" data-sc="s" title="Stop selling - 0 on every account">Stop</button></span>';
     return '<span class="sc-w" data-sca="' + esc(asin) + '" data-k="' + esc(asin + "|" + st + "|" + (D.stopLive ? 1 : 0)) + '"><span class="sc-k">Stock mode</span>' + seg + why(st, asin) + "</span>";
   }
   function tagHtml(asin, st, k) {   /* Listings view = read-only: stock is changed ONLY in the Stock view */
-    var L = { a: "Auto · LOTS decides", l: "Live · always 50", s: "Stop · 0", n: "Not linked", v: "Vendor item" };
+    var L = { a: "Auto · LOTS decides", l: "Live · always " + liveQ(asin), s: "Stop · 0", n: "Not linked", v: "Vendor item" };
     return '<span class="sc-w sc-tag" data-k="' + esc(k) + '"><span class="p ' + st + '">' + L[st] + '</span><button data-scv="grp" title="Stock is changed only in the Stock view">Change in Stock view</button></span>';
   }
   function colIdx(tbl, key) { var ths = tbl.querySelectorAll("thead th"); for (var i = 0; i < ths.length; i++) if (ths[i].getAttribute("data-cm-k") === key) return i; return -1; }
@@ -227,7 +229,7 @@
       '<span class="vw"><button data-scv="grp" class="' + (VW === "grp" ? "on" : "") + '">Stock · one row per product</button><button data-scv="list" class="' + (VW === "list" ? "on" : "") + '">Listings · price, MRP, GST (' + (ACCN[acct()] || "this account") + ')</button></span>' +
       '<button class="own" data-scown="1" title="For the owner: what stock the robot sends to Amazon and why (LOTS + own stock - pending orders)">Owner check · Central inventory</button>' +
       (D.stopLive ? "" : '<span class="pv" title="Stop is saved now and starts setting 0 once every product is linked to LOTS or set to Live / Stop">Stop starts when every product is linked</span>') +
-      '<span class="h">Auto = LOTS stock decides · Live = always 50 in stock · Stop = 0, not selling · + Link = connect to LOTS first. One choice per product works on all its ASINs (singles + packs), ALL accounts, every SKU.</span>';
+      '<span class="h">Auto = LOTS stock decides · Live = the quantity you type stays in stock · Stop = 0, not selling · + Link = connect to LOTS first. One choice per product works on all its ASINs (singles + packs), ALL accounts, every SKU.</span>';
     if (b.dataset.h !== h) { b.innerHTML = h; b.dataset.h = h; }
   }
   function paint(force) {
@@ -250,9 +252,10 @@
       var hide = F !== "all" && F !== st; if (tr.classList.contains("sc-hide") !== hide) tr.classList.toggle("sc-hide", hide);
     });
   }
-  function save(asin, to) {
+  function save(asin, to, qq) {
     var by = ""; try { by = (firebase.auth().currentUser || {}).email || ""; } catch (e) {}
-    var del = firebase.firestore.FieldValue.delete(), rec = { at: Date.now(), by: by }, s = {}, x = {}, g = groupAsins(asin);
+    qq = Math.max(1, parseInt(qq, 10) || 50);
+    var del = firebase.firestore.FieldValue.delete(), rec = to === "l" ? { at: Date.now(), by: by, q: qq } : { at: Date.now(), by: by }, s = {}, x = {}, g = groupAsins(asin);
     g.forEach(function (a) { s[a] = to === "l" ? rec : del; x[a] = to === "s" ? rec : del; });
     return REF().set({ s: s, x: x, at: Date.now() }, { merge: true }).then(function () {
       var V = null; try { V = window.aikmVendorStock && window.aikmVendorStock(); } catch (e) {}
@@ -263,7 +266,7 @@
       });
       D.__v = (D.__v || 0) + 1; paint(true);
       var n = g.length > 1 ? " · all " + g.length + " ASINs of this product" : "";
-      toast(to === "l" ? "✓ Live - 50 in stock on every account" + n : to === "s" ? "✓ Stop saved" + n + (D.stopLive ? " - 0 on every account at the next sync" : " (starts once the owner switches it on)") : "✓ Auto - LOTS stock decides again" + n);
+      toast(to === "l" ? "✓ Live - " + qq + " in stock on every account" + n : to === "s" ? "✓ Stop saved" + n + (D.stopLive ? " - 0 on every account at the next sync" : " (starts once the owner switches it on)") : "✓ Auto - LOTS stock decides again" + n);
     }, function (e) { toast("Not saved: " + (e.message || e), true); });
   }
   document.addEventListener("click", function (e) {
@@ -282,13 +285,27 @@
     var b2 = e.target.closest && e.target.closest("[data-sc]"); if (!b2) return;
     e.preventDefault(); e.stopPropagation();
     var w = b2.closest("[data-sca]"), asin = w.getAttribute("data-sca"), to = b2.getAttribute("data-sc"), cur = stateOf(asin), gn = groupAsins(asin).length;
+    if (to === "l") { askQty(asin, gn); return; }
     if (to === cur || (to === "a" && cur === "a")) return;
-    var msg = to === "l" ? "Another vendor supplies it.\n• Kept at 50 on ALL accounts, every SKU\n• Change it back any time" :
+    var msg = to === "l" ? "Another vendor supplies it.\n• Kept at the quantity you type on ALL accounts, every SKU\n• Change it back any time" :
       to === "s" ? "Do not sell this product.\n• 0 on ALL accounts, every SKU\n• Choose Auto or Always live to sell again" : "LOTS stock decides again.\n• Below 10 in LOTS = 0 on Amazon";
     if (gn > 1) msg += "\n\nApplies to all " + gn + " ASINs of this product (singles + packs).";
     var go = function (ok) { if (ok) save(asin, to); };
     if (typeof askPremiumConfirm === "function") askPremiumConfirm({ kicker: to === "l" ? "Always live" : to === "s" ? "Stop selling" : "Auto", title: esc(asin), message: msg, confirmLabel: "Yes, change" }).then(go);
     else go(confirm(asin + "\n\n" + msg));
+  }, true);
+  /* Live = type the quantity (1-999) kept in stock on every account; clicking Live again or "change qty" edits it */
+  function askQty(asin, gn) {
+    var cur = stateOf(asin) === "l" ? liveQ(asin) : 50;
+    var msg = "How many should stay in stock on Amazon?\n• Same quantity on ALL accounts, every SKU\n• The robot tops it up again when it falls below " + Math.min(5, cur) + (gn > 1 ? "\n\nApplies to all " + gn + " ASINs of this product (singles + packs)." : "");
+    var done = function (v) { if (v == null) return; var n = parseInt(String(v).replace(/[^0-9]/g, ""), 10); if (!(n >= 1 && n <= 999)) { toast("Type a quantity from 1 to 999", true); return; } save(asin, "l", n); };
+    if (typeof askTextPrompt === "function") askTextPrompt({ kicker: "Always live · quantity", title: esc(asin), message: msg, defaultValue: String(cur), placeholder: "e.g. 20", confirmLabel: "Make live" }).then(done);
+    else done(prompt(asin + "\n\n" + msg, String(cur)));
+  }
+  document.addEventListener("click", function (e) {
+    var q = e.target.closest && e.target.closest("[data-scq]"); if (!q) return;
+    var w = q.closest("[data-sca]") || (q.closest(".sg-r") || document).querySelector("[data-sca]"); if (!w) return;
+    e.preventDefault(); e.stopPropagation(); var a = w.getAttribute("data-sca"); askQty(a, groupAsins(a).length);
   }, true);
   setInterval(function () { paint(false); }, 1500);
   window.aikmStockCtl = { reload: function () { return load(true).then(function () { paint(true); }); }, counts: function () { return D ? counts() : null; } };

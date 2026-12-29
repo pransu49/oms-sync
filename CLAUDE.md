@@ -1330,4 +1330,8 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   loss-alerts.js, tools/bb-lost.js + bb-win.js defaults, tools/growth-plan.js MIN, tools/loss-raise.js Easy Ship / other limit (self-ship 40 kept),
   and the on-screen texts. NOT changed: target Rs 20 (TARGET_PROFIT, t price), Self-Ship "On hold" Rs 40 (aikm_loss_above), Meesho % rules.
   Older notes in this file that say "Rs 15" describe the rule before this date.
+- **Live = typed quantity** (owner 29 Dec 2026, "option to mention quantity that we make it live"): in the Stock view, Live (and "Live · N" again /
+  "change qty") asks for a quantity 1-999 (askQty in stock-control.js) -> main vendorStock s.<ASIN> {at, by, q} for every ASIN of the product.
+  Robot keepVendorStockLive(): target = mark q (else VENDOR_KEEP_QTY 50); tops up when Amazon stock < min(5, q), and applies a quantity typed after
+  the listing's last push once even when stock is above that (mark.at > lastStockPush.at). Marks without q (old "+ Vendor has stock") stay 50. 0 extra Firebase.
 

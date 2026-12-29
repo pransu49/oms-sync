@@ -3635,22 +3635,26 @@ async function keepVendorStockLive(sellerId) {
     if (isHeld(item.sku)) continue;                                          // staff typed a number - theirs wins
     const q0 = parseInt(item.quantity, 10) || 0;
     if (VS[item.asin].stop) { if (q0 > 0) todo.push(Object.assign({}, item, { __stop: 1 })); continue; }   // Stop selling -> 0
-    if (q0 >= VENDOR_KEEP_MIN) continue;
-    todo.push(item);
+    // owner 29 Dec 2026 "option to mention quantity that we make it live": the mark's own q (typed in the Stock view), else VENDOR_KEEP_QTY.
+    // Topped up when it falls below min(5, q); a quantity typed AFTER the last push is applied once even if stock is still above that.
+    const tq = Math.max(1, parseInt(VS[item.asin].q, 10) || VENDOR_KEEP_QTY), lp = item.lastStockPush || {};
+    const newQ = VS[item.asin].q && (+VS[item.asin].at || 0) > (+lp.at || 0) && q0 !== tq;
+    if (q0 >= Math.min(VENDOR_KEEP_MIN, tq) && !newQ) continue;
+    todo.push(Object.assign({}, item, { __tq: tq }));
   }
   if (!todo.length) { console.log('Vendor-stock keep-alive: all marked listings have stock.'); return; }
   let ok = 0, bad = 0;
   for (const item of todo.slice(0, 60)) {
     const docId = `${ACCOUNT_LABEL}_${sidSafe(item.sku)}`, was = parseInt(item.quantity, 10) || 0;
     try {
-      const tq = item.__stop ? 0 : VENDOR_KEEP_QTY;
+      const tq = item.__stop ? 0 : (item.__tq || VENDOR_KEEP_QTY);
       await setAmazonQuantity(sellerId, item.sku, tq);
       snapPatch('inventory', docId, { quantity: tq, lastStockPush: { status: 'applied', at: Date.now(), qty: tq,
-        reason: item.__stop ? `Marked "Stop selling" - set to 0 on every account (Amazon had ${was}).` : `Marked "Vendor has stock" - kept live at ${VENDOR_KEEP_QTY} (Amazon had ${was}).` } });
+        reason: item.__stop ? `Marked "Stop selling" - set to 0 on every account (Amazon had ${was}).` : `Marked "Vendor has stock" - kept live at ${tq} (Amazon had ${was}).` } });
       ok++;
     } catch (e) {
       bad++;
-      snapPatch('inventory', docId, { lastStockPush: { status: 'failed', at: Date.now(), qty: VENDOR_KEEP_QTY, error: e.message || String(e) } });
+      snapPatch('inventory', docId, { lastStockPush: { status: 'failed', at: Date.now(), qty: item.__stop ? 0 : (item.__tq || VENDOR_KEEP_QTY), error: e.message || String(e) } });
       console.warn(`Vendor-stock keep-alive: could not set ${item.sku}:`, e.message || e);
     }
     await new Promise((r) => setTimeout(r, 700));
