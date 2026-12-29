@@ -1354,3 +1354,5 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   (loader block `aikmLowStockJs` in amazon-name-search.js - keep it): card bottom-right for products that went low since "Got it" on that computer
   (localStorage `aikm_low_seen`), header button "Low stock · N" (#lsOpen, FIX group) = full list, "Change stock" opens the Stock view on that ASIN.
   Firebase: robot 0 extra reads, <= 1 write per run (~250-450/day main); page 1 read per open + 1 per 10 min while the tab is visible.
+- **Purchase cost on Competitor Pricing** (owner 29 Dec 2026, "deploy here purchase cost as well"): price-edit.js paint() adds "Purchase cost ₹c · MRP ₹m"
+  (listingIndex c / m of the listing, packs included) under the LOTS match column; "No purchase cost · map product" in red when c is missing. 0 extra Firebase.

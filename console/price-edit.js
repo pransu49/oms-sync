@@ -138,6 +138,17 @@
       td.insertAdjacentHTML("beforeend", boxHtml(asin, c.by[asin]));
     });
     landedFix(tbl);
+    /* owner 29 Dec 2026 "deploy here purchase cost as well": purchase cost (listingIndex c = robot's cost for this listing, packs included) + MRP
+       under the LOTS match name. 0 extra Firebase (same listingIndex read). */
+    var mi = -1; tbl.querySelectorAll("thead th").forEach(function (th, i) { if (mi < 0 && (th.getAttribute("data-cm-k") === "lots" || /lots match|match/i.test(th.textContent))) mi = i; });
+    if (mi > -1) tbl.querySelectorAll("tbody > tr").forEach(function (tr) {
+      var td = tr.children[mi], asin = asinOf(tr); if (!td || !asin) return; var x = c.by[asin], cost = x && +x.c > 0 ? +x.c : 0;
+      var key = acct() + "|" + asin + "|" + cost + "|" + (x && x.m || ""), old = td.querySelector(".pe-cost"); if (old && old.dataset.k === key) return; if (old) old.remove();
+      td.insertAdjacentHTML("beforeend", '<div class="pe-cost" data-k="' + key + '" style="margin-top:6px;font:600 12px Inter,sans-serif;white-space:nowrap">' +
+        (cost ? '<span style="color:#8B909B;font-weight:500">Purchase cost</span> <span style="color:#0F1E35">₹' + (Math.round(cost * 100) / 100) + "</span>" +
+          (x.m > 0 ? '<span style="color:#8B909B;font-weight:500"> · MRP ₹' + Math.round(x.m) + "</span>" : "")
+          : '<span style="color:#B42318">No purchase cost · map product</span>') + "</div>");
+    });
     var bi = bbCol(tbl); if (bi < 0) return;
     tbl.querySelectorAll("tbody > tr").forEach(function (tr) {
       var td = tr.children[bi], asin = asinOf(tr); if (!td || !asin) return;
