@@ -166,7 +166,7 @@
     dot: '<circle cx="12" cy="12" r="3"/>'
   };
   function icoFor(b, t) {
-    var id = b.id || "", k = /sxOpen/.test(id) ? "store" : /moq/i.test(id + t) ? "box" : /loss → price|price up/i.test(t) ? "up" : /in loss|llOpen/i.test(id + t) ? "down" : /no orders|noOpen/i.test(id + t) ? "moon" :
+    var id = b.id || "", k = /sxOpen/.test(id) ? "store" : /moq|lsOpen/i.test(id + t) ? "box" : /loss → price|price up/i.test(t) ? "up" : /in loss|llOpen/i.test(id + t) ? "down" : /no orders|noOpen/i.test(id + t) ? "moon" :
       /auto map|amOpen/i.test(id + t) ? "wand" : /robot status|rsOpen/i.test(id + t) ? "pulse" : /price|psOpen/i.test(id + t) ? "tag" : /buy box/i.test(t) ? "trophy" :
       /new listing|nlOpen/i.test(id + t) ? "doc" : /fix cost|cfOpen|attention|atOpen/i.test(id + t) ? "alert" : /brand/i.test(t) ? "shield" : "dot";
     return '<span class="ap-ic aks-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + ICO[k] + "</svg></span>";

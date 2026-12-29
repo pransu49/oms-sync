@@ -3985,6 +3985,24 @@ async function publishDeliverByIndex() {
 // Listing index for the Admin Console (MAIN Firebase, listingIndex/<account>): SKU -> ASIN,
 // Amazon selling price and MRP, plus open order id -> Amazon SKUs. One small document,
 // written only when something changed.
+// LOW STOCK POP-UP (owner 29 Dec 2026, "pop up notification when inventory goes below 5"): self-ship ASINs of this account with stock 1-4, or 0 when
+// sold in the last 30 days (LOTS below 10 sets 0 directly, so 0 must count). Row = [asin, qty, sku, since, u7, u30, title]; since = when it went
+// below 5 (or sold out), 0 = already low before. prev = this account's listingIndex doc data (its `lw` + `ax` = last run's stock).
+function lowStockRows(items, sold, prev, stopped, now) {
+  const by = {}, was = {}; let ax0 = {};
+  try { JSON.parse((prev && prev.lw) || '[]').forEach((x) => { was[x[0]] = x; }); } catch (e) {}
+  try { ax0 = JSON.parse((prev && prev.ax) || '{}') || {}; } catch (e) {}
+  items.forEach((i) => { if (!i.asin || (i.fulfillmentChannel || 'DEFAULT') !== 'DEFAULT' || (stopped || {})[i.asin]) return;
+    const q = Math.max(0, Number(i.quantity) || 0), r = by[i.asin] || (by[i.asin] = { q: 0, sku: '', name: '' });
+    r.q += q; if (!r.sku || q > 0) r.sku = i.sku; r.name = r.name || String(i.name || '').slice(0, 70); });
+  const out = [];
+  Object.keys(by).forEach((a) => { const r = by[a], u = (sold || {})[a] || [0, 0, 0, 0]; if (r.q >= 5 || (r.q === 0 && !(u[3] > 0))) return;
+    const w = was[a], b = ax0[a] ? Number(ax0[a][5]) || 0 : null;
+    const since = w ? (r.q === 0 && w[1] > 0 ? now : w[3]) : b != null && b < 5 && !(r.q === 0 && b > 0) ? 0 : (prev && prev.lw) || b != null ? now : 0;
+    out.push([a, r.q, r.sku, since, u[0], u[3], r.name]); });
+  return out.sort((x, y) => y[5] - x[5] || (x[0] < y[0] ? -1 : 1)).slice(0, 400);
+}
+
 async function publishListingIndex() {
   const skus = {}, orders = {}, nx = {};
   // owner 26 Nov 2026 "see ASINs with no orders in the last 15 days, all accounts": lo = last order day of the ASIN on THIS account
@@ -4048,9 +4066,17 @@ async function publishListingIndex() {
   const ref = dbMain.collection('listingIndex').doc(ACCOUNT_LABEL);
   const prev = await ref.get();
   const nxs = JSON.stringify(nx), axs = JSON.stringify(ax);
-  const same = prev.exists && JSON.stringify(prev.data().skus || {}) === JSON.stringify(skus) && JSON.stringify(prev.data().orders || {}) === JSON.stringify(orders) && prev.data().nx === nxs && prev.data().ax === axs;
+  const pd = (prev.exists && prev.data()) || {};
+  let lw = pd.lw || null;
+  try {   // never stops the listing index itself
+    await loadVendorStock();
+    const nw = JSON.stringify(lowStockRows(Object.values(SNAP.inventory).filter((i) => i && i.account === ACCOUNT_LABEL), sold, pd, VENDOR_RAW.x, Date.now()));
+    if (nw !== pd.lw) await dbMain.collection('aikm_admin').doc('lowStock').set({ a: { [ACCOUNT_LABEL]: nw }, at: Date.now() }, { merge: true });
+    lw = nw; console.log(`Low stock: ${JSON.parse(lw).length} product(s) below 5.`);
+  } catch (e) { console.warn('Low stock list not saved (next run tries again):', e.message || e); }
+  const same = prev.exists && (pd.lw || null) === lw && JSON.stringify(prev.data().skus || {}) === JSON.stringify(skus) && JSON.stringify(prev.data().orders || {}) === JSON.stringify(orders) && prev.data().nx === nxs && prev.data().ax === axs;
   if (same) { console.log(`Listing index unchanged (${Object.keys(skus).length} SKUs).`); return; }
-  await ref.set({ account: ACCOUNT_LABEL, skus, orders, nx: nxs, ax: axs, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
+  await ref.set({ account: ACCOUNT_LABEL, skus, orders, nx: nxs, ax: axs, lw, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
   console.log(`Listing index published: ${Object.keys(skus).length} SKUs, ${Object.keys(orders).length} open orders.`);
 }
 

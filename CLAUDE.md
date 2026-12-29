@@ -1346,3 +1346,9 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   per run); left = q - sum(units x pk) of the group on all accounts; every self-ship listing = floor(left / pk), 0 when sold out. New qty typed = new
   stock (new at -> count restarts). Marks without q keep the old 50 top-up. Stock view shows "Live · <left>" + "N left of Q · S sold".
   Accounts sync ~every 15 min, so a sale shows on the OTHER accounts within ~15 min (small oversell risk on the last pieces).
+- **Low stock pop-up** (owner 29 Dec 2026, "pop up notification when inventory goes below 5"): robot `lowStockRows()` in `publishListingIndex()` (spapi-sync.js,
+  every run) = self-ship ASINs with Amazon stock 1-4, or 0 if sold in 30 days ("Stop selling" ones left out; max 400 per account) -> main `aikm_admin/lowStock`
+  {a:{<acct>: JSON [[asin, qty, sku, since, u7, u30, title]]}} + the same string in `listingIndex/<acct>.lw` (its memory). Page `console/low-stock.js`
+  (loader block `aikmLowStockJs` in amazon-name-search.js - keep it): card bottom-right for products that went low since "Got it" on that computer
+  (localStorage `aikm_low_seen`), header button "Low stock · N" (#lsOpen, FIX group) = full list, "Change stock" opens the Stock view on that ASIN.
+  Firebase: robot 0 extra reads, <= 1 write per run (~250-450/day main); page 1 read per open + 1 per 10 min while the tab is visible.

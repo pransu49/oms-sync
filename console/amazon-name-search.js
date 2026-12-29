@@ -2946,7 +2946,7 @@
   var MENUS = [
     { k: "today", t: "Today", ids: ["gpOpen"] },   /* owner 26 Dec 2026: Today's plan */
     { k: "list", t: "List", ids: ["aaOpen", "nlOpen", "moqOpen", "sxOpen", "baOpen"] },
-    { k: "fix", t: "Fix", ids: ["cfOpen", "llOpen", "amOpen", "noOpen"] },
+    { k: "fix", t: "Fix", ids: ["lsOpen", "cfOpen", "llOpen", "amOpen", "noOpen"] },
     { k: "price", t: "Prices & robot", ids: ["psOpen", "lrOpen", "rsOpen"] }
   ];
   var G = "html body .ap-top .ap-act .smn-p";
@@ -2960,8 +2960,8 @@
     G + ">button:hover{background:rgba(255,255,255,.10)!important;color:#fff!important}" +
     G + ">button .ap-ic," + G + ">button>svg{color:#E3C47A!important;display:inline-flex;width:15px;height:15px;flex:none}" +
     G + ">button .ap-ic svg{width:15px;height:15px}" +
-    G + ">button#llOpen," + G + ">button#cfOpen," + G + ">button#noOpen," + G + ">button#amOpen," + G + ">button#rsOpen," + G + ">button#baOpen," + G + ">button#atOpen{background:transparent!important;color:rgba(255,255,255,.85)!important;border:0!important;box-shadow:none!important}" +
-    G + ">button#llOpen:hover," + G + ">button#cfOpen:hover," + G + ">button#noOpen:hover," + G + ">button#amOpen:hover," + G + ">button#rsOpen:hover," + G + ">button#baOpen:hover," + G + ">button#atOpen:hover{background:rgba(255,255,255,.10)!important;color:#fff!important}" +
+    G + ">button#llOpen," + G + ">button#cfOpen," + G + ">button#lsOpen," + G + ">button#noOpen," + G + ">button#amOpen," + G + ">button#rsOpen," + G + ">button#baOpen," + G + ">button#atOpen{background:transparent!important;color:rgba(255,255,255,.85)!important;border:0!important;box-shadow:none!important}" +
+    G + ">button#llOpen:hover," + G + ">button#cfOpen:hover," + G + ">button#lsOpen:hover," + G + ">button#noOpen:hover," + G + ">button#amOpen:hover," + G + ">button#rsOpen:hover," + G + ">button#baOpen:hover," + G + ">button#atOpen:hover{background:rgba(255,255,255,.10)!important;color:#fff!important}" +
     G + ">button span.smn-lbl{all:unset!important;font:inherit!important;color:inherit!important}" +
     G + ">button b," + G + ">button span:not(.ap-ic):not(.smn-lbl){all:unset!important;min-width:18px;height:18px;padding:0 6px!important;border-radius:9px!important;background:rgba(201,162,75,.25)!important;color:#F0D795!important;font:700 11px Inter,sans-serif!important;display:inline-flex!important;align-items:center;justify-content:center;box-sizing:border-box}" +
     G + ">button#cfOpen b," + G + ">button#llOpen b," + G + ">button#cfOpen span:not(.ap-ic):not(.smn-lbl):not(.aks-t)," + G + ">button#llOpen span:not(.ap-ic):not(.smn-lbl):not(.aks-t){background:#E5484D!important;color:#fff!important}" +
@@ -3246,7 +3246,7 @@
   addCss(); var k = 0, iv = setInterval(function () { addCss(); if (++k > 40) clearInterval(iv); }, 500);   // stay the last style while other blocks load
   /* emoji -> line icons on "In loss" / "No orders" */
   var SV = function (p) { return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + p + "</svg>"; };
-  var IC = { llOpen: SV('<path d="M3 7l6 6 4-4 8 8"/><path d="M21 10v7h-7"/>'), noOpen: SV('<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/>') };
+  var IC = { lsOpen: SV('<path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M12 8v5M12 16h.01"/>'), llOpen: SV('<path d="M3 7l6 6 4-4 8 8"/><path d="M21 10v7h-7"/>'), noOpen: SV('<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/>') };
   function icons() {
     Object.keys(IC).forEach(function (id) { var b = document.getElementById(id); if (!b) return;
       var f = b.firstChild; if (f && f.nodeType === 1 && f.classList && f.classList.contains("ap-ic")) return;
@@ -3306,6 +3306,18 @@
     var __u = "https://cdn.jsdelivr.net/gh/pransu49/oms-sync@" + ref + "/console/stock-control.js" + (ref === "main" ? "?v=" + Math.floor(Date.now() / 6e5) : ""); if (ref === "main") { /* jsDelivr @main can lag hours behind (owner 20 Nov 2026): take the file straight from GitHub (5-min cache), CDN if that fails */ fetch("https://raw.githubusercontent.com/pransu49/oms-sync/main/console/stock-control.js?t=" + Math.floor(Date.now() / 6e4)).then(function (r) { if (!r.ok) throw 0; return r.text(); }).then(function (t) { s.src = URL.createObjectURL(new Blob([t], { type: "text/javascript" })); }).catch(function () { s.src = __u; }); } else s.src = __u; s.onerror = function () { if (ref !== "main") { s.remove(); add("main"); } }; /* brand-new version not on the CDN yet -> latest saved copy */ document.head.appendChild(s); }
   var done = false, t = setTimeout(function () { if (!done) { done = true; add("main"); } }, 4000);
   fetch("https://api.github.com/repos/pransu49/oms-sync/commits?path=console/stock-control.js&per_page=1")
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (j) { if (done) return; done = true; clearTimeout(t); add(j && j[0] && j[0].sha ? j[0].sha : "main"); })
+    .catch(function () { if (!done) { done = true; clearTimeout(t); add("main"); } });
+} catch (e) {} })();
+
+/* ===== DO NOT REMOVE — loads the Low stock pop-up (console/low-stock.js, owner 29 Dec 2026: pop-up when Amazon stock goes below 5).
+   Keep this block when replacing this file. ===== */
+(function () { try { if (document.getElementById("aikmLowStockJs")) return;
+  function add(ref) { if (document.getElementById("aikmLowStockJs")) return; var s = document.createElement("script"); s.id = "aikmLowStockJs"; s.defer = true;
+    var __u = "https://cdn.jsdelivr.net/gh/pransu49/oms-sync@" + ref + "/console/low-stock.js" + (ref === "main" ? "?v=" + Math.floor(Date.now() / 6e5) : ""); if (ref === "main") { /* jsDelivr @main can lag hours behind (owner 20 Nov 2026): take the file straight from GitHub (5-min cache), CDN if that fails */ fetch("https://raw.githubusercontent.com/pransu49/oms-sync/main/console/low-stock.js?t=" + Math.floor(Date.now() / 6e4)).then(function (r) { if (!r.ok) throw 0; return r.text(); }).then(function (t) { s.src = URL.createObjectURL(new Blob([t], { type: "text/javascript" })); }).catch(function () { s.src = __u; }); } else s.src = __u; s.onerror = function () { if (ref !== "main") { s.remove(); add("main"); } }; /* brand-new version not on the CDN yet -> latest saved copy */ document.head.appendChild(s); }
+  var done = false, t = setTimeout(function () { if (!done) { done = true; add("main"); } }, 4000);
+  fetch("https://api.github.com/repos/pransu49/oms-sync/commits?path=console/low-stock.js&per_page=1")
     .then(function (r) { return r.ok ? r.json() : null; })
     .then(function (j) { if (done) return; done = true; clearTimeout(t); add(j && j[0] && j[0].sha ? j[0].sha : "main"); })
     .catch(function () { if (!done) { done = true; clearTimeout(t); add("main"); } });
@@ -3410,6 +3422,7 @@
     cfOpen: ["Wrong cost", "Products whose purchase cost looks wrong - fix them"],
     llOpen: ["Loss items", "Products selling below cost - raise the price"],
     amOpen: ["Match products", "Link Amazon products with LOTS / vendor products"],
+    lsOpen: ["Low stock", "Products with Amazon stock below 5 - all accounts"],
     noOpen: ["No sale 15 days", "In stock but no order in 15 days"],
     psOpen: ["Price tips", "Robot's suggested prices"],
     lrOpen: ["Price raised", "Prices the robot raised after a loss order"],
