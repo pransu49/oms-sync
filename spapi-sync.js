@@ -3605,13 +3605,13 @@ let CENTRAL_LIVE = false;
    marks them OOS again"): main aikm_admin/vendorStock {s:{ASIN:{at,by,n}}} = products marked "Vendor has stock" in the tool (console/vendor-stock.js).
    The out-of-stock rule, Central inventory and the OMS stock robot (oms-inventory-push.js) never change their stock - staff set it by hand
    (OMS Guru or Manual stock). 1 main read per run. */
-let VENDOR_STOCK = null;
+let VENDOR_STOCK = null, VENDOR_RAW = {};
 async function loadVendorStock() {
   if (VENDOR_STOCK) return VENDOR_STOCK;
   // STOP SELLING (owner 26 Dec 2026, simple stock control): field x {ASIN:{at,by,n}} = "Stop selling"; enforced ONLY when stopLive is true
   // (owner switches it on). Stop ASINs are added here with stop:1, so every LOTS rule / restock / Central push leaves them alone too.
   try { const d = await dbMain.collection('aikm_admin').doc('vendorStock').get(), dd = (d.exists && d.data()) || {};
-    VENDOR_STOCK = Object.assign({}, dd.s || {});
+    VENDOR_RAW = dd; VENDOR_STOCK = Object.assign({}, dd.s || {});
     if (dd.stopLive) Object.entries(dd.x || {}).forEach(([a, v]) => { VENDOR_STOCK[a] = Object.assign({}, v, { stop: 1 }); }); }
   catch (e) { console.warn('Vendor stock list not read:', e.message || e); VENDOR_STOCK = {}; }
   console.log(`Vendor stock list: ${Object.keys(VENDOR_STOCK).length} ASIN(s) kept out of the LOTS stock rules.`);
@@ -3627,6 +3627,27 @@ async function keepVendorStockLive(sellerId) {
   if (process.env.VENDOR_KEEP === 'off') { console.log('Vendor-stock keep-alive: off (VENDOR_KEEP=off).'); return; }
   if (!sellerId || !inventoryFresh) { console.log('Vendor-stock keep-alive skipped: listings report not read this run.'); return; }
   const VS = await loadVendorStock(); if (!Object.keys(VS).length) return;
+  /* LIVE QUANTITY = SHARED STOCK (owner 29 Dec 2026, "inventory should be deducted from this available quantity, we have this quantity only"):
+     a Live mark with q is the product's real stock, shared by ALL accounts. Each account saves the units it sold of each marked ASIN since the
+     mark was set in main vendorStock u.<acct> = {ASIN:[units, mark at]} (written only when changed); left = q - sold on all accounts (x pack size,
+     mark pk), every listing gets floor(left / its pack) - 0 when sold out. A new quantity typed in the Stock view = new stock, count starts again. */
+  const sold = {};
+  Object.values(SNAP.orders || {}).forEach((o) => {
+    if (!o || o.account !== ACCOUNT_LABEL || o.isCanceled || /cancel/i.test(o.status || '') || /^AFN$/i.test(o.fulfillmentChannel || '')) return;
+    const t = Date.parse(o.purchaseDate || '') || 0;
+    (o.items || []).forEach((it) => { const m = it && VS[it.asin]; if (!m || !m.q || m.stop || t < (+m.at || 0)) return;
+      sold[it.asin] = sold[it.asin] || [0, +m.at || 0]; sold[it.asin][0] += Math.max(0, Number(it.qty) || 1); });
+  });
+  const U = Object.assign({}, VENDOR_RAW.u || {}); U[ACCOUNT_LABEL] = sold;
+  if (JSON.stringify((VENDOR_RAW.u || {})[ACCOUNT_LABEL] || {}) !== JSON.stringify(sold)) {
+    try { await dbMain.collection('aikm_admin').doc('vendorStock').update({ [`u.${ACCOUNT_LABEL}`]: sold }); }
+    catch (e) { console.warn('Vendor stock: sold count not saved:', e.message || e); } }
+  const groupOf = (a) => (VS[a] && VS[a].g) || (VS[a] && VS[a].q ? `t${VS[a].at}|${VS[a].q}` : a), packOfM = (a) => Math.max(0.01, Number(VS[a] && VS[a].pk) || 1);
+  const soldG = {};
+  Object.values(U).forEach((acc) => Object.entries(acc || {}).forEach(([a, v]) => { const m = VS[a]; if (!m || !m.q || !Array.isArray(v) || +v[1] !== (+m.at || 0)) return;
+    const g = groupOf(a); soldG[g] = (soldG[g] || 0) + (+v[0] || 0) * packOfM(a); }));
+  const leftFor = (a) => { const m = VS[a], q = Math.max(1, parseInt(m.q, 10) || VENDOR_KEEP_QTY), left = Math.max(0, q - (soldG[groupOf(a)] || 0));
+    return Math.max(0, Math.floor(left / packOfM(a) + 1e-9)); };
   const todo = [];
   for (const item of Object.values(SNAP.inventory)) {
     if (!item || !item.sku || !item.asin || item.account !== ACCOUNT_LABEL || !reportSkus.has(item.sku)) continue;
@@ -3637,9 +3658,10 @@ async function keepVendorStockLive(sellerId) {
     if (VS[item.asin].stop) { if (q0 > 0) todo.push(Object.assign({}, item, { __stop: 1 })); continue; }   // Stop selling -> 0
     // owner 29 Dec 2026 "option to mention quantity that we make it live": the mark's own q (typed in the Stock view), else VENDOR_KEEP_QTY.
     // Topped up when it falls below min(5, q); a quantity typed AFTER the last push is applied once even if stock is still above that.
-    const tq = Math.max(1, parseInt(VS[item.asin].q, 10) || VENDOR_KEEP_QTY), lp = item.lastStockPush || {};
-    const newQ = VS[item.asin].q && (+VS[item.asin].at || 0) > (+lp.at || 0) && q0 !== tq;
-    if (q0 >= Math.min(VENDOR_KEEP_MIN, tq) && !newQ) continue;
+    if (VS[item.asin].q) { const tq = leftFor(item.asin); if (q0 === tq) continue;      // shared stock: every listing = what is left
+      todo.push(Object.assign({}, item, tq ? { __tq: tq } : { __stop: 1, __out: 1 })); continue; }
+    const tq = VENDOR_KEEP_QTY;                                              // old marks without a typed quantity: kept at 50
+    if (q0 >= VENDOR_KEEP_MIN) continue;
     todo.push(Object.assign({}, item, { __tq: tq }));
   }
   if (!todo.length) { console.log('Vendor-stock keep-alive: all marked listings have stock.'); return; }
@@ -3650,7 +3672,7 @@ async function keepVendorStockLive(sellerId) {
       const tq = item.__stop ? 0 : (item.__tq || VENDOR_KEEP_QTY);
       await setAmazonQuantity(sellerId, item.sku, tq);
       snapPatch('inventory', docId, { quantity: tq, lastStockPush: { status: 'applied', at: Date.now(), qty: tq,
-        reason: item.__stop ? `Marked "Stop selling" - set to 0 on every account (Amazon had ${was}).` : `Marked "Vendor has stock" - kept live at ${tq} (Amazon had ${was}).` } });
+        reason: item.__out ? `Live stock sold out on our accounts - set to 0 (Amazon had ${was}).` : item.__stop ? `Marked "Stop selling" - set to 0 on every account (Amazon had ${was}).` : `Live stock - ${tq} left after sales on all accounts (Amazon had ${was}).` } });
       ok++;
     } catch (e) {
       bad++;

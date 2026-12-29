@@ -69,7 +69,7 @@
   function load(force) {
     if (D && !force && Date.now() - dAt < 3e5) return Promise.resolve(D); if (busy) return busy;
     if (typeof fbDb === "undefined" || !fbDb) return Promise.resolve(null);
-    busy = REF().get().then(function (d) { D = (d.exists && d.data()) || {}; D.s = D.s || {}; D.x = D.x || {}; dAt = Date.now(); busy = null; return D; }, function () { busy = null; return D; });
+    busy = REF().get().then(function (d) { D = (d.exists && d.data()) || {}; D.s = D.s || {}; D.x = D.x || {}; dAt = Date.now(); busy = null; setTimeout(fillGroups, 4000); return D; }, function () { busy = null; return D; });
     return busy;
   }
   function on() { return !OFF; }   /* LIVE for everyone since 27 Dec 2026 (owner "yes, clean it up"); ?stockctl=0 = old screen in this browser */
@@ -119,6 +119,13 @@
     return "a";
   }
   /* owner 29 Dec 2026 "option to mention quantity that we make it live": Live keeps the typed quantity (vendorStock s.<ASIN>.q, default 50) */
+  function liveRec(asin) { var g = groupAsins(asin), i; for (i = 0; i < g.length; i++) if (D.s[g[i]]) return D.s[g[i]]; return null; }
+  function liveSold(asin) {   /* units sold on ALL accounts since the quantity was set (robot writes vendorStock u.<acct>) */
+    var r = liveRec(asin); if (!r || !r.q) return 0; var n = 0, U = D.u || {};
+    Object.keys(U).forEach(function (ac) { Object.keys(U[ac] || {}).forEach(function (a) { var v = U[ac][a], m = D.s[a];
+      if (m && Array.isArray(v) && +v[1] === +m.at && (m.g ? m.g === r.g : +m.at === +r.at)) n += (+v[0] || 0) * (+m.pk || 1); }); });
+    return Math.round(n * 100) / 100; }
+  function liveLeft(asin) { var r = liveRec(asin); if (!r) return 50; if (!r.q) return 50; return Math.max(0, (parseInt(r.q, 10) || 0) - liveSold(asin)); }
   function liveQ(asin) { var g = groupAsins(asin), i; for (i = 0; i < g.length; i++) { var v = D.s[g[i]]; if (v) return Math.max(1, parseInt(v.q, 10) || 50); } return 50; }
   function vendOf(asin) { var m = mapOf()[asin] || {}; return String(m.vendorName || "vendor").replace(/^M\/S\.?\s*/i, ""); }
   function lotsMapped(asin) { var m = mapOf()[asin]; return !!m && !(m.vendorName && String(m.vendorName).toUpperCase() !== "LOTS"); }
@@ -129,7 +136,8 @@
   function why(st, asin) { var g = groupAsins(asin).length, tail = g > 1 ? " · all " + g + " ASINs" : ""; return why0(st, asin).replace("</span>", tail + "</span>"); }
   function why0(st, asin) {
     if (st === "s") return '<span class="sc-why s">Stop selling · 0 on all accounts' + (D.stopLive ? "" : " (switches on after owner OK)") + "</span>";
-    if (st === "l") return '<span class="sc-why l">Always ' + liveQ(asin) + ' in stock · all accounts · <u data-scq="1" style="cursor:pointer">change qty</u></span>';
+    if (st === "l") { var lr = liveRec(asin), sd = liveSold(asin), lf = liveLeft(asin);
+      return '<span class="sc-why l"' + (lf <= 0 ? ' style="color:#B42318"' : "") + '>' + (lr && lr.q ? (lf <= 0 ? "Sold out · 0 on all accounts" : "<b>" + lf + "</b> left") + " of " + liveQ(asin) + (sd ? " · " + sd + " sold" : "") : "Always 50 in stock") + ' · shared by all accounts · <u data-scq="1" style="cursor:pointer">change qty</u></span>'; }
     if (st === "n") return '<span class="sc-why n">Not linked · link to LOTS first</span>';
     if (st === "v") return '<span class="sc-why n">Mapped to <b>' + esc(vendOf(asin)) + '</b> · choose Live (qty) or Stop</span>';
     var q = lotsQty(asin), sasta = acct() === "sastastore";
@@ -140,12 +148,12 @@
       : (st === "v" ? '<button class="m vd" data-scmap="1" title="Mapped to ' + esc(vendOf(asin)) + ' - click to change the mapping">✓ Vendor</button>'
       : '<button class="m" data-scmap="1" title="Not linked - click to link this product to LOTS">+ Link</button>');
     var seg = '<span class="sc-seg">' + first +
-      '<button class="l' + (st === "l" ? " on" : "") + '" data-sc="l" title="Always live - another vendor supplies it. Click to type the quantity kept on every account">' + (st === "l" ? "Live · " + liveQ(asin) : "Live") + '</button>' +
+      '<button class="l' + (st === "l" ? " on" : "") + '" data-sc="l" title="Live - type the stock you have; every sale on any account is deducted">' + (st === "l" ? "Live · " + liveLeft(asin) : "Live") + '</button>' +
       '<button class="s' + (st === "s" ? " on" : "") + '" data-sc="s" title="Stop selling - 0 on every account">Stop</button></span>';
     return '<span class="sc-w" data-sca="' + esc(asin) + '" data-k="' + esc(asin + "|" + st + "|" + (D.stopLive ? 1 : 0)) + '"><span class="sc-k">Stock mode</span>' + seg + why(st, asin) + "</span>";
   }
   function tagHtml(asin, st, k) {   /* Listings view = read-only: stock is changed ONLY in the Stock view */
-    var L = { a: "Auto · LOTS decides", l: "Live · always " + liveQ(asin), s: "Stop · 0", n: "Not linked", v: "Vendor item" };
+    var L = { a: "Auto · LOTS decides", l: "Live · " + liveLeft(asin) + " left", s: "Stop · 0", n: "Not linked", v: "Vendor item" };
     return '<span class="sc-w sc-tag" data-k="' + esc(k) + '"><span class="p ' + st + '">' + L[st] + '</span><button data-scv="grp" title="Stock is changed only in the Stock view">Change in Stock view</button></span>';
   }
   function colIdx(tbl, key) { var ths = tbl.querySelectorAll("thead th"); for (var i = 0; i < ths.length; i++) if (ths[i].getAttribute("data-cm-k") === key) return i; return -1; }
@@ -255,17 +263,26 @@
       var hide = F !== "all" && F !== st; if (tr.classList.contains("sc-hide") !== hide) tr.classList.toggle("sc-hide", hide);
     });
   }
+  var filled = 0;
+  function fillGroups() {   /* Live marks saved before 29 Dec 2026 have no product id / pack size - add them once (owner's shared-stock rule) */
+    if (filled || !D || !Object.keys(mapOf()).length) return; filled = 1; var up = {}, n = 0;
+    Object.keys(D.s).forEach(function (a) { var m = D.s[a]; if (!m || !m.q || m.g) return; var g = groupAsins(a).filter(function (x) { return D.s[x] && +D.s[x].at === +m.at; });
+      if (g.indexOf(a) < 0) g.push(a); up[a] = Object.assign({}, m, { g: g.slice().sort()[0], pk: packOf(a) }); n++; });
+    if (!n) return; REF().set({ s: up }, { merge: true }).then(function () { Object.keys(up).forEach(function (a) { D.s[a] = up[a]; }); D.__v = (D.__v || 0) + 1; }, function () {});
+  }
   function save(asin, to, qq) {
     var by = ""; try { by = (firebase.auth().currentUser || {}).email || ""; } catch (e) {}
     qq = Math.max(1, parseInt(qq, 10) || 50);
-    var del = firebase.firestore.FieldValue.delete(), rec = to === "l" ? { at: Date.now(), by: by, q: qq } : { at: Date.now(), by: by }, s = {}, x = {}, g = groupAsins(asin);
-    g.forEach(function (a) { s[a] = to === "l" ? rec : del; x[a] = to === "s" ? rec : del; });
+    var del = firebase.firestore.FieldValue.delete(), rec = to === "l" ? { at: Date.now(), by: by, q: qq } : { at: Date.now(), by: by }, s = {}, x = {}, g = groupAsins(asin), gid = g.slice().sort()[0];
+    /* owner 29 Dec 2026 "inventory should be deducted from this quantity": Live q = the product's shared stock; g = product id, pk = units per
+       listing (Pack of N) so the robot counts a Pack of 2 sale as 2 and gives that listing floor(left / 2). */
+    g.forEach(function (a) { s[a] = to === "l" ? Object.assign({}, rec, { g: gid, pk: packOf(a) }) : del; x[a] = to === "s" ? rec : del; });
     return REF().set({ s: s, x: x, at: Date.now() }, { merge: true }).then(function () {
       var V = null; try { V = window.aikmVendorStock && window.aikmVendorStock(); } catch (e) {}
       g.forEach(function (a) {
-        if (to === "l") D.s[a] = rec; else delete D.s[a];
+        if (to === "l") D.s[a] = s[a]; else delete D.s[a];
         if (to === "s") D.x[a] = rec; else delete D.x[a];
-        if (V) { if (to === "l") V[a] = rec; else delete V[a]; }
+        if (V) { if (to === "l") V[a] = s[a]; else delete V[a]; }
       });
       D.__v = (D.__v || 0) + 1; paint(true);
       var n = g.length > 1 ? " · all " + g.length + " ASINs of this product" : "";
@@ -299,8 +316,8 @@
   }, true);
   /* Live = type the quantity (1-999) kept in stock on every account; clicking Live again or "change qty" edits it */
   function askQty(asin, gn) {
-    var cur = stateOf(asin) === "l" ? liveQ(asin) : 50;
-    var msg = "How many should stay in stock on Amazon?\n• Same quantity on ALL accounts, every SKU\n• The robot tops it up again when it falls below " + Math.min(5, cur) + (gn > 1 ? "\n\nApplies to all " + gn + " ASINs of this product (singles + packs)." : "");
+    var cur = stateOf(asin) === "l" ? liveLeft(asin) : 50;
+    var msg = "How many pieces do you have in stock NOW?\n• Shared by ALL accounts - every order on any account is deducted\n• Pack of 2 sale = 2 pieces\n• When it reaches 0 the robot sets 0 on every account\n• Typing a new number later = your new stock (count starts again)" + (gn > 1 ? "\n\nApplies to all " + gn + " ASINs of this product (singles + packs)." : "");
     var done = function (v) { if (v == null) return; var n = parseInt(String(v).replace(/[^0-9]/g, ""), 10); if (!(n >= 1 && n <= 999)) { toast("Type a quantity from 1 to 999", true); return; } save(asin, "l", n); };
     if (typeof askTextPrompt === "function") askTextPrompt({ kicker: "Always live · quantity", title: esc(asin), message: msg, defaultValue: String(cur), placeholder: "e.g. 20", confirmLabel: "Make live" }).then(done);
     else done(prompt(asin + "\n\n" + msg, String(cur)));

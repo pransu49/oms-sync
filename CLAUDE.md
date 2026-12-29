@@ -1339,3 +1339,10 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   amazon.in/dp/<ASIN> (new tab) + a ⧉ copy button (data-sgcp). 0 Firebase.
 - **Vendor-mapped rows say so** (owner 29 Dec 2026, Sensodyne mouthwash mapped to a vendor "showing LOTS"): the Stock view's first button on a
   vendor-mapped product said "LOTS" (= link to LOTS instead). Now "✓ Vendor" (click = change mapping) + "Mapped to <vendor>" in the line and meta.
+- **Live quantity = SHARED STOCK** (owner 29 Dec 2026, "inventory should be deducted from this available quantity, we have this quantity only";
+  replaces the top-up rule of "Live = typed quantity"): a Live mark with q is the product's real stock for ALL accounts. Marks now carry g (product id =
+  first ASIN of the group, sorted) + pk (pack size); the page adds them once to older marks (fillGroups). keepVendorStockLive(): each account saves
+  units sold (orders since mark.at, not cancelled / FBA) in main vendorStock u.<acct> = {ASIN:[units, mark at]} (update only when changed, <= ~1 write
+  per run); left = q - sum(units x pk) of the group on all accounts; every self-ship listing = floor(left / pk), 0 when sold out. New qty typed = new
+  stock (new at -> count restarts). Marks without q keep the old 50 top-up. Stock view shows "Live · <left>" + "N left of Q · S sold".
+  Accounts sync ~every 15 min, so a sale shows on the OTHER accounts within ~15 min (small oversell risk on the last pieces).
