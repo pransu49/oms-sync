@@ -1337,3 +1337,5 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
 
 - **Stock view ASINs clickable** (owner 29 Dec 2026, "ASIN is not clickable"): in stock-control.js "one row per product" each ASIN is a link to
   amazon.in/dp/<ASIN> (new tab) + a ⧉ copy button (data-sgcp). 0 Firebase.
+- **Vendor-mapped rows say so** (owner 29 Dec 2026, Sensodyne mouthwash mapped to a vendor "showing LOTS"): the Stock view's first button on a
+  vendor-mapped product said "LOTS" (= link to LOTS instead). Now "✓ Vendor" (click = change mapping) + "Mapped to <vendor>" in the line and meta.

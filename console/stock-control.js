@@ -27,6 +27,7 @@
     ".sc-seg .a{color:#3B6D11}.sc-seg .a:hover{background:#E3F0D4}.sc-seg .a.on{background:#3B8C1C;color:#fff;box-shadow:0 1px 2px rgba(0,0,0,.15)}" +
     ".sc-seg .l{color:#185FA5}.sc-seg .l:hover{background:#DCEAF8}.sc-seg .l.on{background:#1F6FC0;color:#fff;box-shadow:0 1px 2px rgba(0,0,0,.15)}" +
     ".sc-seg .s{color:#A32D2D}.sc-seg .s:hover{background:#F8DEDE}.sc-seg .s.on{background:#C0392B;color:#fff;box-shadow:0 1px 2px rgba(0,0,0,.15)}" +
+    ".sc-seg .m.vd{border:1px solid #C9A24A;background:#FBF1DA;color:#8A6A1F;font-weight:700}" +
     ".sc-seg .m{color:#0F1E35;background:#fff;border:1px dashed #9CA3AF}.sc-seg .m:hover{background:#0F1E35;color:#E8C877;border-color:#0F1E35}" +
     ".sc-why{display:block;margin-top:5px;font:500 10.5px Inter,sans-serif;line-height:1.35}.sc-why.a{color:#3B6D11}.sc-why.l{color:#185FA5}.sc-why.s{color:#A32D2D}.sc-why.n{color:#8B909B}" +
     "html.sc-on #spapiInventoryTable_cards .sp-tbl th:nth-child(1){width:20%!important}html.sc-on #spapiInventoryTable_cards .sp-tbl th:nth-child(2){width:9%!important}" +
@@ -119,6 +120,7 @@
   }
   /* owner 29 Dec 2026 "option to mention quantity that we make it live": Live keeps the typed quantity (vendorStock s.<ASIN>.q, default 50) */
   function liveQ(asin) { var g = groupAsins(asin), i; for (i = 0; i < g.length; i++) { var v = D.s[g[i]]; if (v) return Math.max(1, parseInt(v.q, 10) || 50); } return 50; }
+  function vendOf(asin) { var m = mapOf()[asin] || {}; return String(m.vendorName || "vendor").replace(/^M\/S\.?\s*/i, ""); }
   function lotsMapped(asin) { var m = mapOf()[asin]; return !!m && !(m.vendorName && String(m.vendorName).toUpperCase() !== "LOTS"); }
   function lotsQty(asin) {
     var m = mapOf()[asin], code = m && (m.code || (m.parts && m.parts[0] && m.parts[0].code)); if (!code) return null;
@@ -129,13 +131,13 @@
     if (st === "s") return '<span class="sc-why s">Stop selling · 0 on all accounts' + (D.stopLive ? "" : " (switches on after owner OK)") + "</span>";
     if (st === "l") return '<span class="sc-why l">Always ' + liveQ(asin) + ' in stock · all accounts · <u data-scq="1" style="cursor:pointer">change qty</u></span>';
     if (st === "n") return '<span class="sc-why n">Not linked · link to LOTS first</span>';
-    if (st === "v") return '<span class="sc-why n">Vendor item · choose Live or Stop</span>';
+    if (st === "v") return '<span class="sc-why n">Mapped to <b>' + esc(vendOf(asin)) + '</b> · choose Live (qty) or Stop</span>';
     var q = lotsQty(asin), sasta = acct() === "sastastore";
     return '<span class="sc-why a">' + (q != null ? "LOTS-GN " + q + (q >= 10 ? " → live" : sasta ? " · LOTS-62 also counts" : " → 0") : (sasta ? "LOTS-GN + LOTS-62 decide" : "LOTS stock decides")) + "</span>";
   }
   function ctl(asin, st) {
     var first = lotsMapped(asin) ? '<button class="a' + (st === "a" ? " on" : "") + '" data-sc="a" title="Auto - LOTS stock decides">Auto</button>'
-      : (st === "v" ? '<button class="m" data-scmap="1" title="Linked to a vendor - click to link it to LOTS instead">LOTS</button>'
+      : (st === "v" ? '<button class="m vd" data-scmap="1" title="Mapped to ' + esc(vendOf(asin)) + ' - click to change the mapping">✓ Vendor</button>'
       : '<button class="m" data-scmap="1" title="Not linked - click to link this product to LOTS">+ Link</button>');
     var seg = '<span class="sc-seg">' + first +
       '<button class="l' + (st === "l" ? " on" : "") + '" data-sc="l" title="Always live - another vendor supplies it. Click to type the quantity kept on every account">' + (st === "l" ? "Live · " + liveQ(asin) : "Live") + '</button>' +
@@ -189,7 +191,7 @@
     var st = g.st, tag = g.k[0] === "N" ? '<span class="sg-tag" style="background:#F2F4F7;color:#667085">Not linked</span>' :
       g.k[0] === "V" ? '<span class="sg-tag" style="background:#FBF1DA;color:#8A6A1F">Vendor</span>' : g.k[0] === "C" ? '<span class="sg-tag" style="background:#EEF2FF;color:#3730A3">Combo</span>' : "";
     var lq = g.code ? lotsQty(g.rep) : null;
-    var meta = tag + (g.code ? "LOTS code <b>" + esc(g.code) + "</b>" + (lq != null ? " · LOTS-GN <b>" + lq + "</b>" : "") : g.k[0] === "N" ? "Link once - then every ASIN of it follows" : g.k[0] === "V" ? "Bought from a vendor" : "Several products in one listing") +
+    var meta = tag + (g.code ? "LOTS code <b>" + esc(g.code) + "</b>" + (lq != null ? " · LOTS-GN <b>" + lq + "</b>" : "") : g.k[0] === "N" ? "Link once - then every ASIN of it follows" : g.k[0] === "V" ? "Mapped to vendor <b>" + esc(vendOf(g.rep)) + "</b>" : "Several products in one listing") +
       ' · <b>' + g.list.length + "</b> ASIN" + (g.list.length > 1 ? "s" : "") + " · <b>" + g.ls + "</b> listing" + (g.ls > 1 ? "s" : "") + (g.od ? " · newest listed <b>" + fmtD(g.od) + "</b>" : "");
     var as = g.list.slice(0, 8).map(function (a) {
       var e = g.as[a], pk = packOf(a), acc = Object.keys(e.acc).map(function (x) { return '<span class="sg-ac' + (e.acc[x] > 0 ? "" : " z") + '">' + ACCN[x] + " " + e.acc[x] + "</span>"; }).join("");
