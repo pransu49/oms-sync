@@ -1395,3 +1395,5 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   {m JSON {orderId: day}, at} (14 days). Page reads it on open + every 5 min on screen (`loadAcc`), button "Check OMS now" = workflow `oms-returns.yml` (mode check = read-only counts).
   OMS's "Return Delivered Date" filter is EMPTY for most RTOs - never use it alone. Never save an export as live orders without the date checks in main(). Never print OMS page content to the logs (public repo).
   Firebase (main): ~+200 reads + ~200 small writes/day; page 1 read per open + 1 per 5 min.
+  LABEL NAMES (owner 31 Dec 2026, "not scanned yet, no record - is both same"): column "In our warehouse" = Accepted / "Pending (under 2 days)" (was "Not scanned yet") /
+  "Missing (2+ days)" (was "No record"; also when the courier gave no return date). Rule unchanged (`missing()`, WAIT 2 days). 0 Firebase.
