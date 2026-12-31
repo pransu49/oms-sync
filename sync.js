@@ -571,6 +571,15 @@ async function fetchReturns() {
   throw new Error('OMS Guru gave a different export file');
 }
 async function returnsMain() {
+  if (RETURNS_ONLY === 'form') {                                      // field names + help texts of the export pages (no order data)
+    const get = async (p) => { const r = await fetch(BASE + p, { headers: { ...BROWSER_HEADERS, Cookie: cookieHeader() }, redirect: 'follow' }); updateCookies(r); return { url: r.url, status: r.status, html: await r.text() }; };
+    const p = await get('/reports/export_data'), h = p.html;
+    console.log('FORM fields', [...h.matchAll(/<(input|select)[^>]*name="([^"]+)"[^>]*>/g)].map((m) => m[2] + ((m[0].match(/type="([^"]+)"/) || [])[1] ? ':' + m[0].match(/type="([^"]+)"/)[1] : '')).join(' | '));
+    console.log('FORM downloads', [...h.matchAll(/\/orders\/download\/(\d+)/g)].map((m) => m[1]).join(','));
+    console.log('FORM help', [...h.matchAll(/<(?:p|label|small|li|h\d|strong)[^>]*>([^<]{4,200})</g)].map((m) => m[1].trim()).filter((x) => /export|date|return|day|order/i.test(x)).slice(0, 60).join(' ## '));
+    console.log('FORM links', [...new Set([...h.matchAll(/href="([^"#]+)"/g)].map((m) => m[1].replace(BASE, '')).filter((x) => /return|report|export|log/i.test(x)))].slice(0, 80).join(' '));
+    return;
+  }
   const rows = await fetchReturns();
   if (RETURNS_ONLY === 'check') {
     const n = (f) => { const m = {}; rows.forEach((o) => { const k = f(o); m[k] = (m[k] || 0) + 1; }); return JSON.stringify(m); };
