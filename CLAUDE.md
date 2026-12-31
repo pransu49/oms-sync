@@ -1397,3 +1397,9 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   Firebase (main): ~+200 reads + ~200 small writes/day; page 1 read per open + 1 per 5 min.
   LABEL NAMES (owner 31 Dec 2026, "not scanned yet, no record - is both same"): column "In our warehouse" = Accepted / "Pending (under 2 days)" (was "Not scanned yet") /
   "Missing (2+ days)" (was "No record"; also when the courier gave no return date). Rule unchanged (`missing()`, WAIT 2 days). 0 Firebase.
+  FULL SCREEN + SIMPLE FOR STAFF (owner 31 Dec 2026, "make this screen full screen, more premium and easy to operate for all our employees"): the screen has 3 views in the navy bar (S.m):
+  p = Parcels (opens first), c = By courier, d = By date (tables only; a blue number opens Parcels with that courier / date). Parcels = 5 boxes (S.v: miss / pend / acc / back / way; with a day
+  chosen the last one is del) + steps line + ONE list. `state(r)` = the one status of a parcel, `scope()` = date / period / account / courier filters, `counts()` = numbers in the boxes.
+  Search looks at EVERY parcel (all dates, accounts, boxes). COLS row = [filter key, heading, value, kind, cell, right-aligned] - a new column needs only a row there. "Courier status" column removed (the box
+  says it); column "In our warehouse" is now "Status". `fit()` sets --rcH so the card fills the window and the list scrolls inside with fixed headings; phones scroll the page. Header buttons:
+  "Update courier status" (was Refresh, 10 min) and "Check OMS now" (2 min). 0 extra Firebase.
