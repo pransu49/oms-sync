@@ -1378,3 +1378,6 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   until "Got it" 1 read per console load / 30 min. 0 extra robot reads / writes.
   DATES CHECKED 31 Dec 2026 (rto-report.yml input mode=rtodates, read-only): 342 RTO delivered on 30 Dec is REAL - Amazon hands RTO back in bulk drops (4, 11, 30 Dec; ProShip scans
   and Easy Ship agree). RTO day = FIRST "RTO Delivered" scan (`rtoBack()`), not the later "RETURN Accepted".
+  EASY SHIP TRACKING IDS (owner 31 Dec 2026, "tracking IDs not visible"): Amazon's API gives none; `saveOmsAwb()` in sync.js (OMS archive run, 2x a day) saves main
+  `aikm_admin/omsAwb` {gz {orderId:[AWB, order day]}} (no Sasta, 100 days), read by mode rtoreport. "Not in OMS" = OMS has none. The new ATS return label number (515...) is NOT in any API.
+  Firebase main: ~2 reads + 2 writes/day + 1 read per report. All styles in rto-courier.js get !important at the end (console styles every <button> with !important).

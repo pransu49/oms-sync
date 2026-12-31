@@ -548,7 +548,22 @@ async function archiveMain() {
     price: o.price ?? '', shippingCharge: o.shippingCharge ?? '', taxRate: o.taxRate ?? '', orderType: o.orderType ?? '' }));
   await pushToFirestore(shipped, ARCHIVE_DOC);
   await saveReturnStatus(all).catch((e) => console.log('OMS return status skipped:', e.message || e));
+  await saveOmsAwb(all).catch((e) => console.log('OMS tracking IDs skipped:', e.message || e));
   console.log(`Archive saved: ${shipped.length} shipped order line(s) of ${all.length}. Done.`);
+}
+
+// ---- Easy Ship tracking IDs for "RTO by courier" (owner 31 Dec 2026, "tracking IDs not visible"): Amazon's order API has none, OMS Guru has them ----
+// Archive run only (2x a day): main aikm_admin/omsAwb { gz: gzip JSON {orderId: [AWB, order day]} }, Amazon accounts except Sasta Store (self-ship: ProShip / Lorrigo
+// already give the AWB), 100 days. Read only by proship.js mode rtoreport. Firebase (main): 1 read + 1 write per archive run. No buyer data.
+async function saveOmsAwb(orders) {
+  const db = mainDb(); if (!db) return; const zlib = require('zlib');
+  const ref = db.collection('aikm_admin').doc('omsAwb'), d = await ref.get(), m = {}, from = new Date(Date.now() - 100 * 864e5).toISOString().slice(0, 10);
+  if (d.exists && d.get('gz')) { const old = JSON.parse(zlib.gunzipSync(d.get('gz')).toString()); Object.keys(old).forEach((k) => { if (old[k][1] >= from) m[k] = old[k]; }); }
+  let n = 0; orders.forEach((o) => { const id = String(o.channelOrderId || '').trim(), a = String(o.awb || '').trim(), day = toIso(o.orderDate) || '';
+    if (!/amazon/i.test(o.channel || '') || /sasta/i.test(o.channel || '') || !/^\d{3}-\d{7}-\d{7}$/.test(id) || !a || day < from) return; m[id] = [a, day]; n++; });
+  const gz = zlib.gzipSync(JSON.stringify(m), { level: 9 }); if (gz.length > 950000) throw new Error('too big: ' + gz.length);
+  await ref.set({ gz, n: Object.keys(m).length, at: Date.now() });
+  console.log(`OMS tracking IDs saved: ${Object.keys(m).length} orders (${n} in this export, ${Math.round(gz.length / 1024)} KB).`);
 }
 
 // ---- "Return not received · Easy Ship" (owner 11 Dec 2026): which Amazon returns OMS Guru has ACCEPTED ----
