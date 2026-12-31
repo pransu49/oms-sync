@@ -1389,3 +1389,9 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   GROUPS, after rto). ONE window element #rcModal: class `pg` = inside #tab-atsrto, else the pop-up (button in Shipment Tracking, renamed ATS RTO too). Shows ALL couriers, not only ATS. 0 extra Firebase.
   DELIVERED ON = TYPED (owner 31 Dec 2026, "option to paste time manually instead of selecting"): COLS type "typed" = text box (`readTime` / `timeOk`): 10:57 PM, 10 PM (whole hour), 6 PM to 11 PM, 22:57,
   30 Dec, 30 Dec 10:57 PM; the times in the list are only suggestions (datalist). Do not bring back the fixed "Before 12 PM / After 4 PM" choices. 0 Firebase.
+  ACCEPTED IN OMS, LIVE (owner 31 Dec 2026, "accepted too many shipments in OMS in the last 1-2 hours, not showing accepted here"): the report + the archive (orders older than 15 days) ran only 2x a day.
+  Now sync.js: `freshExport()` waits for the NEW export file by its download number (~10 s; the page shows the PREVIOUS export first - before this the live sync was one run behind) and skips PDFs / other
+  exports; every 30 min (7 AM - midnight) `returnsMain()` also reads the orders of day 15-60 (3 windows, ~1 min) -> omsReturnStatus + omsReturnLog + new small doc main `aikm_admin/omsAccepted`
+  {m JSON {orderId: day}, at} (14 days). Page reads it on open + every 5 min on screen (`loadAcc`), button "Check OMS now" = workflow `oms-returns.yml` (mode check = read-only counts).
+  OMS's "Return Delivered Date" filter is EMPTY for most RTOs - never use it alone. Never save an export as live orders without the date checks in main(). Never print OMS page content to the logs (public repo).
+  Firebase (main): ~+200 reads + ~200 small writes/day; page 1 read per open + 1 per 5 min.

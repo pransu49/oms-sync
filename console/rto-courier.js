@@ -20,9 +20,32 @@
     busy = true; err = "";
     fbDb.collection("aikm_admin").doc("rtoReport").get().then(function (d) {
       if (!d.exists) { err = "The first report is being made. Open this again in about 15 minutes."; return; }
-      META = d.data(); return new Response(new Blob([META.gz.toUint8Array()]).stream().pipeThrough(new DecompressionStream("gzip"))).json().then(function (j) { R = j; at = Date.now(); });
+      META = d.data(); return new Response(new Blob([META.gz.toUint8Array()]).stream().pipeThrough(new DecompressionStream("gzip"))).json().then(function (j) { R = j; at = Date.now(); useAcc(); });
     }).catch(function () { err = "Could not load the report. Check the internet and press Refresh."; }).then(function () { busy = false; draw(); });
   }
+  /* ACCEPTED IN OMS, LIVE (owner 31 Dec 2026, "accepted too many shipments in OMS in the last 1-2 hours, not showing accepted here"): the report is made 2x a day, so
+     acceptances come from the small doc main aikm_admin/omsAccepted {m: JSON {orderId: day}, at} written by sync.js (orders up to 15 days old every 10 min, 15-60 days old
+     every 30 min). 1 read when the window opens + 1 per 5 min while it is on screen. */
+  var ACC = null, accAt = 0, accTry = 0;
+  function useAcc() { var n = 0; if (R && ACC) R.rows.forEach(function (r) { if (r[6] === "B" && !r[9] && ACC[r[0]]) { r[9] = 1; n++; } }); return n; }
+  function loadAcc() {
+    if (typeof fbDb === "undefined" || !fbDb) return Promise.resolve(); accTry = Date.now();
+    return fbDb.collection("aikm_admin").doc("omsAccepted").get().then(function (d) {
+      if (!d.exists) return; ACC = JSON.parse(d.data().m || "{}"); accAt = d.data().at || 0; var n = useAcc(), ae = document.activeElement, m = $("rcModal");
+      if (R && m && m.offsetWidth) { if (n && !(ae && m.contains(ae) && /INPUT|SELECT/.test(ae.tagName))) draw(); else subText(); }
+    }).catch(function () {});
+  }
+  setInterval(function () { var m = $("rcModal"); if (m && m.offsetWidth && !document.hidden && Date.now() - accTry > 3e5) loadAcc(); }, 2e4);
+  /* "Check OMS now": reads the accepted returns from OMS Guru (about 2 minutes), then the list updates by itself */
+  var chk = 0;
+  function checkOms() {
+    if (typeof window.aikmGhDispatch !== "function") { loadAcc(); return; } if (chk) return; var old = accAt, n = 0; chk = 1; drawList();
+    Promise.resolve(window.aikmGhDispatch("oms-returns.yml", { mode: "save" })).then(function () {
+      toast("Reading OMS Guru. About 2 minutes."); var iv = setInterval(function () { loadAcc().then(function () { if (accAt !== old || ++n > 12) { clearInterval(iv); chk = 0; toast(accAt !== old ? "OMS checked. The list is up to date." : "OMS did not answer in time. Try again."); drawList(); } }); }, 3e4);
+    }, function () { chk = 0; drawList(); toast("Could not start. Try again."); });
+  }
+  function ago(t) { var m = Math.max(0, Math.round((Date.now() - t) / 6e4)); return m < 60 ? m + " min ago" : Math.round(m / 60) + (Math.round(m / 60) === 1 ? " hour ago" : " hours ago"); }
+  function subText() { var s = $("rcSub"); if (s && R) s.textContent = "All couriers. Courier report " + ago(META.at) + (accAt ? ". Accepted in OMS checked " + ago(accAt) : "") + ". " + (S.m === "d" ? "By the day the parcel was delivered or came back." : "By booking date; for Easy Ship, by order date."); }
   function from() { return ist(Date.now() - S.d * DAY); }
   function okRow(day, acc, via) { return day >= from() && (!S.acc || R.acc[acc] === S.acc) && (!S.via || via === S.via); }
   /* came back 2+ days ago (or no return date) and no record of it in OMS returns, RTO Check or Scan returns */
@@ -122,7 +145,7 @@
         if (e.target.id !== "rcQ") return; clearTimeout(qt); qt = setTimeout(function () { S.q = e.target.value; S.n = 200; drawList(); }, 200); });
     }
     var home = page ? pan : document.body; if (m.parentNode !== home) home.appendChild(m); m.classList.toggle("pg", !!page);
-    m.style.display = "flex"; draw(); load();
+    m.style.display = "flex"; draw(); load(); if (Date.now() - accTry > 6e4) loadAcc();
   }
   function shut() { var m = $("rcModal"); if (m && !m.classList.contains("pg")) m.style.display = "none"; }
   /* SIDE MENU ITEM "ATS RTO" below RTO Check (owner 31 Dec 2026). Order in the grouped menu = GROUPS in premium-theme.js; without groups it is kept right after RTO Check here. */
@@ -152,6 +175,7 @@
     else {
       var k = b.dataset.rc;
       if (k === "x") { shut(); return; }
+      if (k === "oms") { checkOms(); return; }
       if (k === "clr") { F = {}; S.n = 200; drawList(); return; }
       if (k === "more") { S.n += 200; drawList(); return; }
       if (k === "copy") { var a = list().map(function (r) { return r[1] || r[0]; }); copy(a.join("\n"), a.length + " copied"); return; }
@@ -180,7 +204,7 @@
   function draw() {
     var body = $("rcBody"); if (!body) return; var sub = $("rcSub");
     if (!R) { sub.textContent = ""; body.innerHTML = '<div class="rc-e">' + (err || "Loading…") + "</div>"; return; }
-    var mins = Math.round((Date.now() - META.at) / 6e4); sub.textContent = "All couriers. Updated " + (mins < 60 ? mins + " min" : Math.round(mins / 60) + (Math.round(mins / 60) === 1 ? " hour" : " hours")) + " ago. " + (S.m === "d" ? "By the day the parcel was delivered or came back." : "By booking date; for Easy Ship, by order date.");
+    subText();
     if (S.m === "d") { drawDays(body); return; }
     var T = table(), tot = { s: 0, d: 0, w: 0, b: 0, l: 0, ds: 0, dn: 0, rc: 0, m: 0 }; T.forEach(function (t) { Object.keys(tot).forEach(function (k) { tot[k] += t[k]; }); });
     var row = function (t, all) {
@@ -211,6 +235,7 @@
   function daily() {
     var t0 = ist(Date.now()); try { if (localStorage.getItem("aikm_rto_day") === t0) return; } catch (e) {}
     if ($("rcCard") || document.hidden || typeof fbDb === "undefined" || !fbDb) return;
+    if (!accTry) loadAcc();
     if (!R || ist(META.at) !== t0) { if (!daily.at || Date.now() - daily.at > 30 * 6e4) { daily.at = Date.now(); load(true); } return; }
     if (!R.days) return; var y = yday(), del = 0, b = 0, by = {};
     R.days.forEach(function (g) { if (g[0] !== y) return; var n = R.cour[g[2]], t = by[n] || (by[n] = [0, 0]); del += g[4]; b += g[5]; t[0] += g[4]; t[1] += g[5]; });
@@ -230,11 +255,11 @@
     var D = S.m === "d", cn = {}; if (D) { if (!R.days) return; var keep = S.c; S.c = ""; dayList(S.day).forEach(function (r) { var n = R.cour[r[2]]; cn[n] = (cn[n] || 0) + 1; }); S.c = keep; }
     if (D && S.v !== "del") S.v = "back";
     box.innerHTML = (D ? '<h4 class="rc-h4">' + nf(S.v === "del" && S.day < delFrom() ? (dayTable().filter(function (t) { return t.n === S.day; })[0] || { del: 0 }).del : B.length) + (S.v === "del" ? " delivered to buyers " : " RTO delivered to you ") + dayName(S.day) + "</h4>" : "") + '<div class="rc-f">' + (D ? chip("v", "back", S.v, "RTO delivered") + chip("v", "del", S.v, "Delivered to buyer") + Object.keys(cn).sort(function (a, b) { return cn[b] - cn[a]; }).map(function (n) { return '<button type="button" class="rc-ch s' + (S.c === n ? " on" : "") + '" data-c="' + esc(n) + '">' + esc(n) + " " + nf(cn[n]) + "</button>"; }).join("") : chip("v", "back", S.v, "RTO delivered") + chip("v", "way", S.v, "RTO on the way") + chip("v", "miss", S.v, "Not accepted here")) + (S.c && !D ? '<button type="button" class="rc-ch on" data-c="' + esc(S.c) + '" title="Show all couriers">' + esc(S.c) + " ×</button>" : "") +
-      '<span class="sp"></span><input type="search" id="rcQ" placeholder="Search order or AWB" value="' + esc(S.q) + '"><button type="button" class="rc-b" data-rc="copy">Copy AWBs</button><button type="button" class="rc-b g" data-rc="csv">Download</button></div>' +
+      '<span class="sp"></span><input type="search" id="rcQ" placeholder="Search order or AWB" value="' + esc(S.q) + '"><button type="button" class="rc-b" data-rc="oms" title="Reads the returns accepted in OMS Guru now"' + (chk ? " disabled" : "") + '>' + (chk ? "Checking OMS…" : "Check OMS now") + '</button><button type="button" class="rc-b" data-rc="copy">Copy AWBs</button><button type="button" class="rc-b g" data-rc="csv">Download</button></div>' +
       (filtered() ? '<div class="rc-f rc-now">Showing <b>' + nf(L.length) + "</b> of " + nf(B.length) + ' <button type="button" class="rc-ch" data-rc="clr">Clear filters</button></div>' : "") +
       (B.length ? '<div class="rc-tw"><table class="rc-l"><thead><tr>' + COLS.map(function (c) { return "<th>" + (c[0] === "dl" && S.v === "way" ? "Last update" : c[1]) + "</th>"; }).join("") + '</tr><tr class="ff">' + COLS.map(function (c) { return filterCell(c, B); }).join("") + "</tr></thead><tbody>" + (L.length ? "" : '<tr><td colspan="' + COLS.length + '">No parcels match these filters.</td></tr>') + L.slice(0, S.n).map(function (r) {
         var g = days(r);
-        return "<tr><td>" + (r[1] ? '<button type="button" class="rc-cp" data-cp="' + esc(r[1]) + '" title="Copy tracking ID">' + esc(r[1]) + "</button>" : '<span class="z" title="OMS Guru has no tracking ID for this order">Not in OMS</span>') + '</td><td><button type="button" class="rc-cp" data-cp="' + esc(r[0]) + '" title="Copy order ID">' + esc(r[0]) + "</button></td><td>" + esc(R.cour[r[2]]) + "</td><td>" + VIA[r[4]] + "</td><td>" + esc(ACCN[R.acc[r[3]]] || "—") + "</td><td>" + dt(r[5]) + "</td><td>" + stat(r) + "</td><td>" + when(r) + "</td><td>" + place(r) + "</td><td>" + (g == null ? "—" : g) + "</td><td>" + (r[8] ? "₹" + r[8] : "—") + "</td><td>" + (r[6] !== "B" ? "—" : r[9] ? '<span class="ok">Accepted</span>' : missing(r) ? '<span class="no">No record</span>' : '<span title="The courier says it was delivered to you, but nobody has scanned / accepted it yet">Not scanned yet</span>') + "</td></tr>";
+        return "<tr><td>" + (r[1] ? '<button type="button" class="rc-cp" data-cp="' + esc(r[1]) + '" title="Copy tracking ID">' + esc(r[1]) + "</button>" : '<span class="z" title="OMS Guru has no tracking ID for this order">Not in OMS</span>') + '</td><td><button type="button" class="rc-cp" data-cp="' + esc(r[0]) + '" title="Copy order ID">' + esc(r[0]) + "</button></td><td>" + esc(R.cour[r[2]]) + "</td><td>" + VIA[r[4]] + "</td><td>" + esc(ACCN[R.acc[r[3]]] || "—") + "</td><td>" + dt(r[5]) + "</td><td>" + stat(r) + "</td><td>" + when(r) + "</td><td>" + place(r) + "</td><td>" + (g == null ? "—" : g) + "</td><td>" + (r[8] ? "₹" + r[8] : "—") + "</td><td>" + (r[6] !== "B" ? "—" : r[9] ? '<span class="ok">Accepted</span>' : missing(r) ? '<span class="no">No record</span>' : '<span title="The courier says it was delivered to you, but it is not accepted in OMS yet">Not scanned yet</span>') + "</td></tr>";
       }).join("") + "</tbody></table></div>" + (L.length > S.n ? '<button type="button" class="rc-b more" data-rc="more">Show 200 more (' + nf(L.length - S.n) + " left)</button>" : "") : '<div class="rc-e">' + (D && S.v === "del" && S.day < delFrom() ? "The shipment list for buyers is kept for 7 days. The count is in the table below." : "No parcels here.") + "</div>");
     if (had) { var i = $("rcQ"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
     var tw = box.querySelector(".rc-tw"); if (tw && sx) tw.scrollLeft = sx; if (fk) { var fe = box.querySelector('[data-f="' + fk + '"]'); if (fe) { fe.focus(); if (fe.tagName === "INPUT" && pos != null) fe.setSelectionRange(pos, pos); } }
@@ -266,7 +291,7 @@
     M + ".rc-t th:not(:first-child)," + M + ".rc-t td:not(:first-child)," + M + ".rc-l th:nth-child(10)," + M + ".rc-l td:nth-child(10)," + M + ".rc-l th:nth-child(11)," + M + ".rc-l td:nth-child(11){text-align:right}" +
     M + ".rc-t tr.on td{background:#FBF4E3}" + M + ".rc-t .tot td{font-weight:700;background:#FAF8F3}" + M + ".rc-c{font-weight:600}" + M + ".rc-c:hover{text-decoration:underline}" + M + ".rc-n{font-weight:600;color:#1D4ED8;border-bottom:1px dashed #93C5FD}" + M + ".r .rc-n{color:#B42318;border-color:#F3B8B1}" + M + ".p{font-weight:700}" + M + ".z{color:#98A2B3}" +
     M + ".rc-h{margin:8px 2px 20px;font-size:12px;color:#64748B}" + M + ".rc-h.w{margin-top:-12px;color:#92400E;font-weight:500}" + M + ".rc-l{font-size:12.5px}" + M + ".rc-l th," + M + ".rc-l td{padding:9px 8px}" + M + ".rc-l .ff th{padding:0 4px 8px}" + M + ".rc-l .ff select{width:100%;min-width:76px;max-width:150px;height:30px;padding:0 6px;font-size:12px;font-weight:500}" + M + ".rc-l .ff input{width:100%;min-width:150px;height:30px;padding:0 8px;font-size:12px;font-weight:500}" + M + ".ff input.on," + M + ".ff select.on{border-color:#C9A24A;background:#FBF4E3;font-weight:700}" + M + ".rc-now{font-size:13px;color:#475467}" + M + ".rc-cp{font:500 12px ui-monospace,Menlo,monospace;color:#0F1E35}" + M + ".rc-cp:hover{color:#1D4ED8;text-decoration:underline}" + M + ".way{color:#92400E;font-weight:600}" + M + ".lc{display:inline-block;max-width:170px;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}" + M + ".rc-tk{color:#1D4ED8;font-weight:600;border-bottom:1px dashed #93C5FD}" + M + ".ok{color:#1E7A4B;font-weight:600}" + M + ".no{color:#B42318;font-weight:600}" + M + ".rc-e{padding:50px 20px;text-align:center;color:#64748B}" +
-    M + ".rc-sw{display:inline-flex;gap:4px;padding:3px;border-radius:999px;background:#F3EEE1;margin-right:6px}" + M + ".rc-sw .rc-ch{border-color:transparent}" + M + ".rc-h4{margin:4px 0 12px;font-size:17px;font-weight:700;color:#0F1E35}" + M + ".rc-days{margin-top:22px}" + M + "input[type=date]{width:150px}" +
+    M + ".rc-sw{display:inline-flex;gap:4px;padding:3px;border-radius:999px;background:#F3EEE1;margin-right:6px}" + M + ".rc-sw .rc-ch{border-color:transparent}" + M + ".rc-h4{margin:4px 0 12px;font-size:17px;font-weight:700;color:#0F1E35}" + M + ".rc-days{margin-top:22px}" + M + "input[type=date]{width:150px}" + M + "#rcQ{width:165px}" + M + ".rc-f .rc-b{padding:8px 11px}" + M + ".rc-l .ff th:nth-child(3) select{max-width:110px}" +
     "html body #rcCard{position:fixed;right:20px;bottom:20px;z-index:1400;width:min(360px,calc(100vw - 24px));max-height:80vh;overflow:auto;box-sizing:border-box;padding:18px;border-radius:14px;background:#fff;color:#0F1E35;border-top:4px solid #C9A24A;box-shadow:0 20px 50px -12px rgba(15,30,53,.45);font:400 13px Inter,Arial,sans-serif}" +
     "#rcCard *{box-sizing:border-box}html body #rcCard button{all:unset;box-sizing:border-box;cursor:pointer}html body #rcCard button:focus-visible{outline:2px solid #C9A24A}#rcCard h4{margin:0 24px 12px 0;font-size:16px;color:#0F1E35}html body #rcCard .x{position:absolute;right:12px;top:10px;font-size:22px;padding:0 6px;color:#64748B}" +
     "#rcCard .b{display:flex;gap:10px}html body #rcCard .b button{flex:1;padding:10px 12px;border-radius:10px;background:#FAF8F3;color:#475467;font-size:12px}#rcCard .b b{display:block;font-size:22px;color:#0F1E35}#rcCard table{width:100%;border-collapse:collapse;margin:12px 0 0;font-variant-numeric:tabular-nums}#rcCard th,#rcCard td{padding:5px 2px;text-align:right;font-size:12.5px;background:none;color:inherit;border:0;border-bottom:1px solid #F0EBE0}#rcCard th{color:#64748B;font-weight:600}#rcCard th:first-child,#rcCard td:first-child{text-align:left}" +

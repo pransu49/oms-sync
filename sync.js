@@ -615,6 +615,8 @@ async function returnsCheck(rows) {
   const n = (l, f) => { const m = {}; l.forEach((o) => { const k = f(o); m[k] = (m[k] || 0) + 1; }); return JSON.stringify(m); }, acc = new Set(rows.filter((o) => RECEIVED.test(String(o.status || '').trim())).map((o) => String(o.channelOrderId).trim()));
   console.log('RETCHECK by status', n(rows, (o) => o.status)); console.log('RETCHECK received by channel', n(rows.filter((o) => acc.has(String(o.channelOrderId).trim())), (o) => o.channel));
   const d = await mainDb().collection('aikm_admin').doc('rtoReport').get(), R = JSON.parse(require('zlib').gunzipSync(d.get('gz')).toString()), y = new Date(Date.now() + 5.5 * 3600e3 - 864e5).toISOString().slice(0, 10);
+  const a = await mainDb().collection('aikm_admin').doc('omsAccepted').get(), am = a.exists ? JSON.parse(a.get('m') || '{}') : {}, st = {}; rows.forEach((o) => { st[String(o.channelOrderId).trim()] = o.status; });
+  console.log('RETCHECK back yesterday, still not accepted anywhere: OMS status', n(R.rows.filter((r) => r[6] === 'B' && r[7] === y && !r[9] && !acc.has(r[0]) && !am[r[0]]), (r) => st[r[0]] || 'order newer than 15 days'));
   for (const [name, l] of [['back yesterday', R.rows.filter((r) => r[6] === 'B' && r[7] === y)], ['back, all 90 days', R.rows.filter((r) => r[6] === 'B')]])
     console.log('RETCHECK', name, n(l, (r) => R.acc[r[3]] + (r[4] === 'E' ? ' easy ship' : ' self-ship') + (r[9] ? ' accepted in report' : acc.has(r[0]) ? ' ACCEPTED NOW' : ' not accepted')));
 }
