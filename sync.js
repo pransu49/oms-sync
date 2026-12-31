@@ -18,6 +18,8 @@ const DAYS_BACK = parseInt(process.env.OMS_DAYS_BACK || '15', 10);
 // Archive mode (oms-archive.yml): saves a longer window of SHIPPED orders to aikm_admin/<OMS_ARCHIVE_DOC>
 // for Auto sale bills. It never touches the live omsOrders data or any other job.
 const ARCHIVE_DOC = (process.env.OMS_ARCHIVE_DOC || '').trim();
+// Returns only (oms-returns.yml): reads just the returns accepted in the last days, any order age. 'check' = prints counts, saves nothing.
+const RETURNS_ONLY = (process.env.OMS_RETURNS_ONLY || '').trim();
 const BASE = 'https://client.omsguru.com';
 
 // Reduces the chance of being flagged as a bot and served a different/degraded
@@ -83,7 +85,7 @@ async function login() {
   }
 }
 
-async function requestExport(daysBack, endDaysAgo = 0) {
+async function requestExport(daysBack, endDaysAgo = 0, byReturnDate = false) {
   let res = await fetch(BASE + '/reports/export_data', { headers: { ...BROWSER_HEADERS, 'Cookie': cookieHeader() } });
   updateCookies(res);
   let html = await res.text();
@@ -110,12 +112,12 @@ async function requestExport(daysBack, endDaysAgo = 0) {
   const body = new URLSearchParams({
     '_method': 'POST',
     'data[Invoice][oms_token]': csrf,
-    'data[Invoice][order_date_start]': fmtDate(start),
-    'data[Invoice][order_date_end]': fmtDate(end),
+    'data[Invoice][order_date_start]': byReturnDate ? '' : fmtDate(start),
+    'data[Invoice][order_date_end]': byReturnDate ? '' : fmtDate(end),
     'data[Invoice][invoice_date_start]': '',
     'data[Invoice][invoice_date_end]': '',
-    'data[Invoice][return_date_start]': '',
-    'data[Invoice][return_date_end]': '',
+    'data[Invoice][return_date_start]': byReturnDate ? fmtDate(start) : '',
+    'data[Invoice][return_date_end]': byReturnDate ? fmtDate(end) : '',
     'data[Invoice][company_id]': '0',
     'data[Invoice][channel_company_id]': '0',
     'data[Invoice][warehouse_id]': '0',
@@ -409,6 +411,7 @@ async function main() {
   await login();
   await new Promise(r => setTimeout(r, 1500 + Math.floor(Math.random() * 1500))); // brief pause, less bot-like than an instant next request
   if (ARCHIVE_DOC) return archiveMain();
+  if (RETURNS_ONLY) return returnsMain();
   console.log(`Requesting export for last ${DAYS_BACK} days...`);
   const link = await requestExport(DAYS_BACK);
   console.log('Export queued, polling for download...');
@@ -550,6 +553,30 @@ async function archiveMain() {
   await saveReturnStatus(all).catch((e) => console.log('OMS return status skipped:', e.message || e));
   await saveOmsAwb(all).catch((e) => console.log('OMS tracking IDs skipped:', e.message || e));
   console.log(`Archive saved: ${shipped.length} shipped order line(s) of ${all.length}. Done.`);
+}
+
+// ---- Returns ACCEPTED in OMS Guru, by RETURN date (owner 31 Dec 2026: "accepted too many shipments in the last 1-2 hours, not showing accepted here") ----
+// The live export has only orders of the last 15 days, but most RTOs are older: those were read only by the archive run (2x a day).
+const RETURN_DAYS = 3;
+async function fetchReturns() {
+  const from = new Date(Date.now() + 5.5 * 3600e3 - (RETURN_DAYS + 1) * 864e5).toISOString().slice(0, 10);
+  const link = await requestExport(RETURN_DAYS, 0, true);
+  for (let i = 1; i <= 3; i++) {
+    const rows = parseOrders(await pollAndDownload(link, 12)).map(slimOrder);
+    const ok = rows.filter((o) => (toIso(o.returnDate) || '') >= from);
+    console.log(`OMS returns export: ${rows.length} rows, ${ok.length} with a return date from ${from}.`);
+    if (!rows.length || ok.length >= rows.length * 0.8) return ok;       // else OMS Guru handed back another export: wait and read again
+    await new Promise((r) => setTimeout(r, 12000));
+  }
+  throw new Error('OMS Guru gave a different export file');
+}
+async function returnsMain() {
+  const rows = await fetchReturns();
+  if (RETURNS_ONLY === 'check') {
+    const n = (f) => { const m = {}; rows.forEach((o) => { const k = f(o); m[k] = (m[k] || 0) + 1; }); return JSON.stringify(m); };
+    console.log('RETCHECK by return date', n((o) => o.returnDate)); console.log('RETCHECK by status', n((o) => o.status)); console.log('RETCHECK by channel', n((o) => o.channel));
+    console.log('RETCHECK order age', n((o) => { const g = Math.round((Date.now() - Date.parse(toIso(o.orderDate))) / 864e5); return g <= 15 ? '0-15 d' : g <= 30 ? '16-30 d' : g <= 60 ? '31-60 d' : '61+ d'; }));
+  }
 }
 
 // ---- Easy Ship tracking IDs for "RTO by courier" (owner 31 Dec 2026, "tracking IDs not visible"): Amazon's order API has none, OMS Guru has them ----
