@@ -179,19 +179,20 @@ async function exportPageIds() {
   return exportIds(await res.text());
 }
 async function freshExport(ask, ok, maxMs = 120000) {
-  const skip = new Set(await exportPageIds()); await ask(); const t0 = Date.now();
+  const skip = new Set(await exportPageIds()); await ask(); const t0 = Date.now(), seen = {};
   while (Date.now() - t0 < maxMs) {
     await new Promise((r) => setTimeout(r, 6000));
     for (const id of (await exportPageIds()).filter((x) => !skip.has(x))) {
       const res = await fetch(`${BASE}/orders/download/${id}`, { headers: { ...BROWSER_HEADERS, 'Cookie': cookieHeader() }, redirect: 'follow' });
       const ct = res.headers.get('content-type') || '';
-      if (ct.includes('html')) continue;                                  // not ready yet
+      seen[id] = ct.split(';')[0]; if (ct.includes('html')) continue;                                  // not ready yet
       if (ct.includes('pdf')) { skip.add(id); continue; }
       let rows; try { rows = parseOrders(Buffer.from(await res.arrayBuffer())).map(slimOrder); } catch (e) { skip.add(id); continue; }
       if (ok(rows)) { console.log(`New export file after ${Math.round((Date.now() - t0) / 1000)} s (${rows.length} rows).`); return rows; }
-      console.log(`Skipped another export file (${rows.length} rows).`); skip.add(id);
+      console.log(`Skipped another export file (${rows.length} rows, ${rows.filter((o) => toIso(o.returnDate)).length} with a return date, order days ${rows.map((o) => toIso(o.orderDate)).filter(Boolean).sort().filter((x, i, l) => !i || i === l.length - 1).join(' to ')}).`); skip.add(id);
     }
   }
+  console.log(`No new export in ${Math.round(maxMs / 1000)} s. New files seen: ${Object.values(seen).join(', ') || 'none'}.`);
   return null;
 }
 
@@ -589,7 +590,7 @@ const RETURN_DAYS = 3;
 async function fetchReturns() {
   const from = new Date(Date.now() + 5.5 * 3600e3 - (RETURN_DAYS + 1) * 864e5).toISOString().slice(0, 10);
   const inWin = (o) => (toIso(o.returnDate) || '') >= from;
-  const rows = await freshExport(() => requestExport(RETURN_DAYS, 0, true), (r) => r.length > 0 && r.filter(inWin).length >= r.length * 0.8);
+  const rows = await freshExport(() => requestExport(RETURN_DAYS, 0, true), (r) => r.length > 0 && r.filter(inWin).length >= r.length * 0.8, 240000);
   if (rows) { console.log(`OMS returns export: ${rows.length} rows from ${from}.`); return rows.filter(inWin); }
   throw new Error('the returns export was not ready in time');
 }
