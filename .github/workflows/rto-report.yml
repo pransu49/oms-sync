@@ -1,7 +1,7 @@
 name: RTO by courier report
 # Owner 31 Dec 2026. Reads 90 days of ProShip + Lorrigo parcels and the Easy Ship orders saved by the Amazon sync, writes ONE small record
 # (main aikm_admin/rtoReport) for Shipment Tracking -> "RTO by courier" (console/rto-courier.js). ~11 reads + 1 write per run. Books / changes nothing.
-# Started 2 times a day by spapi-sync.yml (Praso) and by the Refresh button. Own queue: never makes a ship job wait. Logs show counts only.
+# Started 2 times a day (after 8 AM and 9 PM IST) by spapi-sync.yml (Praso) and by the "Update courier status" button. Own queue: never makes a ship job wait. Logs show counts only.
 on:
   workflow_dispatch:
     inputs:

@@ -4033,22 +4033,25 @@ function lowStockRows(items, sold, prev, stopped, now) {
 }
 
 // RTO BY COURIER (owner 31 Dec 2026, "also deploy for Amazon Easy Ship"): this account's orders of 90 days for proship.js mode rtoreport ->
-// main aikm_admin/rtoSrc_<acct> { gz: gzip JSON { es: [[order, order day, result code, day of that result]], ss: [self-ship order ids] } }.
+// main aikm_admin/rtoSrc_<acct> { gz: gzip JSON { es: [[order, order day, result code, day of that result, time, Amazon's status word]], ss: [self-ship order ids],
+// ea / sa: order values in Rs, same order as es / ss (owner 31 Dec 2026 "add order value amount") } }.
 // Full runs only: 0 reads, 1 write. Order ids + status only, no buyer data. A separate small doc so no page or other robot downloads it.
 async function writeRtoSource() {
   if (SYNC_MODE !== 'full') return;
-  const { codeEs } = require('./rto-report'), es = [], ss = [], from = Date.now() - 90 * 864e5, open = {};
+  const { codeEs } = require('./rto-report'), es = [], ss = [], ea = [], sa = [], from = Date.now() - 90 * 864e5, open = {};
   const ist = (x) => { const t = Date.parse(x || ''); return isNaN(t) ? '' : new Date(t + 5.5 * 3600e3).toISOString().slice(0, 10); };
   const hm = (x) => { const t = Date.parse(x || ''); return isNaN(t) ? '' : new Date(t + 5.5 * 3600e3).toISOString().slice(11, 16); };
   Object.values(SNAP.orders).forEach((o) => { if (!o || o.account !== ACCOUNT_LABEL || !o.orderId || o.isCanceled || o.fulfillmentChannel === 'AFN') return;
     const t = Date.parse(o.purchaseDate || ''); if (!(t > from)) return;
-    if (!o.isEasyShip) { ss.push(o.orderId); return; }
-    const k = codeEs(o.esSt); es.push([o.orderId, ist(o.purchaseDate), k, ...(k === 'W' || k === 'B' || k === 'D' ? [ist(o.esAt), hm(o.esAt)] : [''])]);
+    const am = Math.round(parseFloat(o.total) || (o.items || []).reduce((a, it) => a + (Number(it && it.price) || 0), 0)) || 0;
+    if (!o.isEasyShip) { ss.push(o.orderId); sa.push(am); return; } ea.push(am);
+    const k = codeEs(o.esSt); es.push([o.orderId, ist(o.purchaseDate), k, ...(k === 'W' || k === 'B' || k === 'D' ? [ist(o.esAt), hm(o.esAt), String(o.esSt || '').slice(0, 30)] : [''])]);
     if (k === 'O' && Date.now() - t > 15 * 864e5) open[o.esSt] = (open[o.esSt] || 0) + 1; });
-  const gz = require('zlib').gzipSync(JSON.stringify({ es, ss }), { level: 9 });
+  const zip = (x) => require('zlib').gzipSync(JSON.stringify(x), { level: 9 }); let gz = zip({ es, ss, ea, sa });
+  if (gz.length > 950000) gz = zip({ es, ss });                       // too big for one record: leave the order values out, never the orders
   if (gz.length > 950000) { console.warn('RTO source too big, not saved:', gz.length); return; }
   await dbMain.collection('aikm_admin').doc(`rtoSrc_${ACCOUNT_LABEL}`).set({ gz, at: Date.now() });
-  console.log(`RTO source: ${es.length} Easy Ship + ${ss.length} self-ship orders (${Math.round(gz.length / 1024)} KB); Easy Ship 15+ days old still open: ${JSON.stringify(open)}`);
+  console.log(`RTO source: ${es.length} Easy Ship + ${ss.length} self-ship orders, with an order value ${ea.concat(sa).filter((x) => x > 0).length} (${Math.round(gz.length / 1024)} KB); Easy Ship 15+ days old still open: ${JSON.stringify(open)}`);
 }
 
 async function publishListingIndex() {

@@ -1403,3 +1403,7 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   Search looks at EVERY parcel (all dates, accounts, boxes). COLS row = [filter key, heading, value, kind, cell, right-aligned] - a new column needs only a row there. "Courier status" column removed (the box
   says it); column "In our warehouse" is now "Status". `fit()` sets --rcH so the card fills the window and the list scrolls inside with fixed headings; phones scroll the page. Header buttons:
   "Update courier status" (was Refresh, 10 min) and "Check OMS now" (2 min). 0 extra Firebase.
+  8 AM + 9 PM, ORDER VALUE, AWB STATUS (owner 31 Dec 2026, "add for 9 PM and skip for 4 PM, also add order value amount, AWB status as per courier"): the report starts after 8 AM and after 9 PM IST (step in
+  `spapi-sync.yml`; the older "8 AM and 4 PM" above is history). rows / del carry [12] order value in Rs (Amazon order total, else item prices; spapi-sync writeRtoSource `ea` / `sa` = same order as es / ss, FULL
+  runs) and [13] the courier's own status word (ProShip orderStatus, Lorrigo status, Easy Ship EasyShipShipmentStatus; `word()` on the page makes it plain English). Never save scan remarks here (may hold names).
+  List line shows the total order value of the parcels in the list (each order counted once). 0 extra Firebase reads / writes, rtoSrc docs a little bigger (dropped to ids only above 950 KB).

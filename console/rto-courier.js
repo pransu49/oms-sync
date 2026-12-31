@@ -79,12 +79,20 @@
   }
   /* COLUMN FILTERS (owner 31 Dec 2026, "deploy filter option + aggregator name"): one drop-down under each list heading. F = {column: value}; they work on the
      list, Copy AWBs and Download only (not on the tables) and are cleared when a button / date / account above the list changes. */
+  /* the courier's own status word in plain English: RTO_IN_TRANSIT -> "RTO in transit", ReturnedToSeller -> "Returned to seller" */
+  function word(s) {
+    s = String(s || "").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_\s-]+/g, " ").trim().toLowerCase().replace(/\bintransit\b/g, "in transit").replace(/\bofd\b/g, "out for delivery").replace(/\brto(?=[a-z])/g, "rto ");
+    return s ? (s.charAt(0).toUpperCase() + s.slice(1)).replace(/\brto\b/ig, "RTO").replace(/\bndr\b/ig, "NDR") : "Not known";
+  }
+  var AMT = ["Above ₹1,000", "₹501–1,000", "₹201–500", "Up to ₹200", "Not known"];
   function idCell(v, what) { return '<button type="button" class="rc-cp" data-cp="' + esc(v) + '" title="Click to copy the ' + what + '">' + esc(v) + "</button>"; }
   /* [filter key, heading, filter value, filter kind, cell, right-aligned] */
   var COLS = [
     ["", "Tracking ID", null, "", function (r) { return r[1] ? idCell(r[1], "tracking ID") : '<span class="z" title="OMS Guru has no tracking ID for this order">Not in OMS</span>'; }],
     ["", "Order ID", null, "", function (r) { return idCell(r[0], "order ID"); }],
     ["wh", "Status", function (r) { return STN[state(r)]; }, "", function (r) { var v = state(r); return '<span class="pl ' + v + '">' + STN[v] + "</span>"; }],
+    ["cs", "AWB status (courier)", function (r) { return word(r[13]); }],
+    ["am", "Order value", function (r) { var a = r[12]; return !a ? "Not known" : a <= 200 ? "Up to ₹200" : a <= 500 ? "₹201–500" : a <= 1000 ? "₹501–1,000" : "Above ₹1,000"; }, "amt", function (r) { return r[12] ? "₹" + nf(r[12]) : "—"; }, 1],
     ["dl", "Delivered on", function (r) { return when(r); }, "typed", function (r) { return when(r); }],
     ["co", "Courier", function (r) { return R.cour[r[2]]; }],
     ["ag", "Aggregator", function (r) { return VIA[r[4]]; }],
@@ -129,7 +137,7 @@
   function filterCell(c, B) {
     if (!c[0]) return "<th></th>"; if (c[3] === "typed") return typedCell(c, B); var n = {}; B.forEach(function (r) { if (pass(r, c[0])) { var v = c[2](r); n[v] = (n[v] || 0) + 1; } });
     if (F[c[0]] != null && !n[F[c[0]]]) n[F[c[0]]] = 0;
-    var isD = function (v) { return /^\d{4}-/.test(v); }, k = Object.keys(n).sort(c[3] === "days" ? function (a, b) { return (parseInt(a, 10) || 0) - (parseInt(b, 10) || 0); } : c[3] === "date" ? function (a, b) { return a < b ? 1 : -1; } : function (a, b) { return n[b] - n[a] || (a < b ? -1 : 1); });
+    var isD = function (v) { return /^\d{4}-/.test(v); }, k = Object.keys(n).sort(c[3] === "amt" ? function (a, b) { return AMT.indexOf(a) - AMT.indexOf(b); } : c[3] === "days" ? function (a, b) { return (parseInt(a, 10) || 0) - (parseInt(b, 10) || 0); } : c[3] === "date" ? function (a, b) { return a < b ? 1 : -1; } : function (a, b) { return n[b] - n[a] || (a < b ? -1 : 1); });
     return '<th' + rt(c) + '><select data-f="' + c[0] + '" class="' + (F[c[0]] != null ? "on" : "") + '" aria-label="Filter by ' + c[1] + '"><option value="">All</option>' + k.map(function (v) { return '<option value="=' + esc(v) + '"' + (F[c[0]] === v ? " selected" : "") + ">" + esc(isD(v) ? dt(v) : v || "Not known") + (F[c[0]] === v ? "" : " (" + nf(n[v]) + ")") + "</option>"; }).join("") + "</select></th>";
   }
   function list() { return base().filter(function (r) { return pass(r); }); }
@@ -215,8 +223,8 @@
   function csv() {
     var L = list(); if (!L.length) { toast("Nothing to download"); return; }
     var q = function (v) { v = String(v == null ? "" : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
-    var h = ["Order ID", "AWB", "Courier", "Aggregator", "Account", "Booked on", "Status", "Delivered / last update on", "Time", "Last location", "Days", "RTO charge", "Accepted in warehouse"];
-    var t = [h.join(",")].concat(L.map(function (r) { return [r[0], r[1] ? "'" + r[1] : "", R.cour[r[2]], VIA[r[4]], ACCN[R.acc[r[3]]] || "", r[5], r[6] === "B" ? STN[state(r)] : r[6] === "D" ? "Delivered to buyer" : "RTO on the way", r[7], r[10] || "", r[11] || "", r[6] !== "W" ? gap(r[5], r[7]) : "", r[8] || "", r[6] === "D" ? "" : r[9] ? "Yes" : "No"].map(q).join(","); }));
+    var h = ["Order ID", "AWB", "Courier", "Aggregator", "Account", "Order value", "Booked on", "Status", "AWB status (courier)", "Delivered / last update on", "Time", "Last location", "Days", "RTO charge", "Accepted in warehouse"];
+    var t = [h.join(",")].concat(L.map(function (r) { return [r[0], r[1] ? "'" + r[1] : "", R.cour[r[2]], VIA[r[4]], ACCN[R.acc[r[3]]] || "", r[12] || "", r[5], r[6] === "B" ? STN[state(r)] : r[6] === "D" ? "Delivered to buyer" : "RTO on the way", r[13] ? word(r[13]) : "", r[7], r[10] || "", r[11] || "", r[6] !== "W" ? gap(r[5], r[7]) : "", r[8] || "", r[6] === "D" ? "" : r[9] ? "Yes" : "No"].map(q).join(","); }));
     var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + t.join("\r\n")], { type: "text/csv" })); a.download = "RTO " + (S.q ? "search" : { miss: "missing", pend: "pending", acc: "accepted", way: "on the way", back: "all came back", del: "delivered to buyers" }[S.v]) + " " + (S.c ? S.c + " " : "") + (S.day || ist(Date.now())) + ".csv"; document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); }, 500);
   }
   function chip(attr, v, cur, t) { return '<button type="button" class="rc-ch' + (String(cur) === String(v) ? " on" : "") + '" data-' + attr + '="' + v + '">' + t + "</button>"; }
@@ -282,10 +290,10 @@
     back: "Every parcel the courier returned to us.", del: "Delivered to buyers. Nothing to do."
   };
   function drawList(fk) {
-    var box = $("rcList"); if (!box || !R) return; var ae = document.activeElement, pos = fk && ae && ae.tagName === "INPUT" && ae.dataset.f === fk ? ae.selectionStart : null, B = base(), L = list(), old = box.querySelector(".rc-tw"), sx = old ? old.scrollLeft : 0, sy = old && S.n > 200 && !fk ? old.scrollTop : 0, q = S.q.trim(), g = STEP[S.v];
+    var box = $("rcList"); if (!box || !R) return; var ae = document.activeElement, pos = fk && ae && ae.tagName === "INPUT" && ae.dataset.f === fk ? ae.selectionStart : null, B = base(), L = list(), old = box.querySelector(".rc-tw"), sx = old ? old.scrollLeft : 0, sy = old && S.n > 200 && !fk ? old.scrollTop : 0, q = S.q.trim(), g = STEP[S.v], val = 0, sn = {}; L.forEach(function (r) { if (!sn[r[0]]) { sn[r[0]] = 1; val += r[12] || 0; } });
     $("rcBody").classList.toggle("srch", !!q);
     box.innerHTML = '<div class="rc-st"><div class="tx">' + (q ? "<span><b>" + nf(B.length) + (B.length === 1 ? " parcel" : " parcels") + ' found</b> in all dates and accounts</span><button type="button" class="rc-ch" data-rc="cq">Clear search</button>' : typeof g === "string" ? g : g.map(function (t, i) { return '<span class="sn"><i>' + (i + 1) + "</i>" + t + "</span>"; }).join("")) +
-      (filtered() ? '<span class="rc-now">Showing <b>' + nf(L.length) + "</b> of " + nf(B.length) + ' <button type="button" class="rc-ch" data-rc="clr">Clear filters</button></span>' : "") + '</div><button type="button" class="rc-b" data-rc="copy"' + (L.length ? "" : " disabled") + ' title="Copies the tracking IDs of the parcels in this list">Copy AWBs</button><button type="button" class="rc-b" data-rc="csv"' + (L.length ? "" : " disabled") + ' title="Downloads this list. Opens in Excel.">Download</button></div>' +
+      (filtered() ? '<span class="rc-now">Showing <b>' + nf(L.length) + "</b> of " + nf(B.length) + ' <button type="button" class="rc-ch" data-rc="clr">Clear filters</button></span>' : "") + '</div>' + (val ? '<span class="rc-vl" title="Order value of the parcels in this list">Order value <b>₹' + nf(Math.round(val)) + "</b></span>" : "") + '<button type="button" class="rc-b" data-rc="copy"' + (L.length ? "" : " disabled") + ' title="Copies the tracking IDs of the parcels in this list">Copy AWBs</button><button type="button" class="rc-b" data-rc="csv"' + (L.length ? "" : " disabled") + ' title="Downloads this list. Opens in Excel.">Download</button></div>' +
       (B.length ? '<div class="rc-tw"><table class="rc-l"><thead><tr>' + COLS.map(function (c) { return "<th" + rt(c) + ">" + (c[0] === "dl" && S.v === "way" && !q ? "Last update" : c[1]) + "</th>"; }).join("") + '</tr><tr class="ff">' + COLS.map(function (c) { return filterCell(c, B); }).join("") + "</tr></thead><tbody>" + (L.length ? "" : '<tr><td colspan="' + COLS.length + '">No parcels match these filters.</td></tr>') +
         L.slice(0, S.n).map(function (r) { return "<tr>" + COLS.map(function (c) { return "<td" + rt(c) + ">" + (c[4] ? c[4](r) : esc(c[2](r))) + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table>" + (L.length > S.n ? '<button type="button" class="rc-b more" data-rc="more">Show 200 more (' + nf(L.length - S.n) + " left)</button>" : "") + "</div>"
         : '<div class="rc-e">' + (q ? "No parcel with this number in the last 90 days. Check the number and try again." : S.v === "miss" ? "Nothing is missing here." : S.v === "pend" ? "Nothing is waiting here." : S.v === "del" && S.day < delFrom() ? "The list of parcels delivered to buyers is kept for 7 days." : "No parcels here.") + "</div>");
@@ -318,7 +326,7 @@
     M + ".tl span{font-size:13.5px;font-weight:700;color:#0F1E35}" + M + ".tl small{grid-column:1;font-size:12.5px;color:#64748B}" + M + ".tl b{grid-column:2;grid-row:1/3;font-size:28px;font-weight:700;color:var(--k);font-variant-numeric:tabular-nums}" + M + ".tl.on{background:#0F1E35;border-color:#0F1E35;border-left-color:var(--k)}" + M + ".tl.on span{color:#fff}" + M + ".tl.on small{color:#B9C4D6}" + M + ".tl.on b{color:#E8C877}" +
     M + ".miss{--k:#C0342B}" + M + ".pend{--k:#B7791F}" + M + ".acc{--k:#1E7A4B}" + M + ".back{--k:#0F1E35}" + M + ".tl.back.on{border-left-color:#C9A24A}" + M + ".way{--k:#2F5D9B}" + M + ".del{--k:#2F5D9B}" + M + ".srch .rc-tl{opacity:.5}" +
     M + "#rcList{flex:1;min-height:0;display:flex;flex-direction:column}" + M + ".rc-st{display:flex;align-items:center;gap:8px;margin-bottom:10px;flex:none}" + M + ".rc-st .tx{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;font-size:13.5px;color:#475467}" + M + ".sn{display:inline-flex;align-items:center;gap:7px}" + M + ".sn i{display:inline-flex;align-items:center;justify-content:center;width:21px;height:21px;border-radius:50%;background:#FBF0D5;color:#7A5A12;font:700 12px Inter,Arial}" +
-    M + ".rc-b{padding:9px 15px;border-radius:10px;border:1px solid #0F1E35;color:#0F1E35;background:#fff;font-size:13px;font-weight:600;white-space:nowrap}" + M + ".rc-b.more{display:block;margin:12px auto 60px;width:max-content}" +
+    M + ".rc-vl{font-size:13.5px;color:#475467;white-space:nowrap;margin-right:6px}" + M + ".rc-vl b{color:#0F1E35;font-size:15px}" + M + ".rc-b{padding:9px 15px;border-radius:10px;border:1px solid #0F1E35;color:#0F1E35;background:#fff;font-size:13px;font-weight:600;white-space:nowrap}" + M + ".rc-b.more{display:block;margin:12px auto 60px;width:max-content}" +
     M + ".rc-tw{flex:0 1 auto;min-height:0;overflow:auto;border:1px solid #ECE6D8;border-radius:12px 12px 0 0}" + M + "table{width:100%;border-collapse:separate;border-spacing:0;font-size:13.5px;font-variant-numeric:tabular-nums}" + M + "thead{position:sticky;top:0;z-index:2}" +
     M + "th{background:#F7F3E9;padding:10px 14px;font-size:12.5px;font-weight:700;color:#475467;text-align:left;white-space:nowrap}" + M + "td{padding:11px 14px;border-top:1px solid #F0EBE0;text-align:left;background:none;color:#0F1E35;white-space:nowrap}" + M + "tbody tr:hover td{background:#FCFAF4}" +
     M + ".rc-t{font-size:14px}" + M + ".rc-t th:not(:first-child)," + M + ".rc-t td:not(:first-child)," + M + "th.rt," + M + "td.rt{text-align:right}" +
