@@ -171,6 +171,30 @@ async function requestExport(daysBack, endDaysAgo = 0, byReturnDate = false) {
   return m[1];
 }
 
+// OMS Guru's page shows the PREVIOUS export until the new one is ready. Every file has its own download number: note the numbers before asking, then
+// wait for a new number (31 Dec 2026). PDFs (labels / picklists made by staff at the same moment) and files that fail ok(rows) are skipped. null = not ready in time.
+const exportIds = (html) => [...new Set([...html.matchAll(/\/orders\/download\/(\d+)/g)].map((m) => m[1]))];
+async function exportPageIds() {
+  const res = await fetch(BASE + '/reports/export_data', { headers: { ...BROWSER_HEADERS, 'Cookie': cookieHeader() } }); updateCookies(res);
+  return exportIds(await res.text());
+}
+async function freshExport(ask, ok, maxMs = 120000) {
+  const skip = new Set(await exportPageIds()); await ask(); const t0 = Date.now();
+  while (Date.now() - t0 < maxMs) {
+    await new Promise((r) => setTimeout(r, 6000));
+    for (const id of (await exportPageIds()).filter((x) => !skip.has(x))) {
+      const res = await fetch(`${BASE}/orders/download/${id}`, { headers: { ...BROWSER_HEADERS, 'Cookie': cookieHeader() }, redirect: 'follow' });
+      const ct = res.headers.get('content-type') || '';
+      if (ct.includes('html')) continue;                                  // not ready yet
+      if (ct.includes('pdf')) { skip.add(id); continue; }
+      let rows; try { rows = parseOrders(Buffer.from(await res.arrayBuffer())).map(slimOrder); } catch (e) { skip.add(id); continue; }
+      if (ok(rows)) { console.log(`New export file after ${Math.round((Date.now() - t0) / 1000)} s (${rows.length} rows).`); return rows; }
+      console.log(`Skipped another export file (${rows.length} rows).`); skip.add(id);
+    }
+  }
+  return null;
+}
+
 async function pollAndDownload(url, tries = 30, delayMs = 6000) {
   for (let i = 0; i < tries; i++) {
     const res = await fetch(url, { headers: { ...BROWSER_HEADERS, 'Cookie': cookieHeader() }, redirect: 'follow' });
@@ -564,32 +588,12 @@ async function archiveMain() {
 const RETURN_DAYS = 3;
 async function fetchReturns() {
   const from = new Date(Date.now() + 5.5 * 3600e3 - (RETURN_DAYS + 1) * 864e5).toISOString().slice(0, 10);
-  const link = await requestExport(RETURN_DAYS, 0, true);
-  for (let i = 1; i <= 3; i++) {
-    const rows = parseOrders(await pollAndDownload(link, 12)).map(slimOrder);
-    const ok = rows.filter((o) => (toIso(o.returnDate) || '') >= from);
-    console.log(`OMS returns export: ${rows.length} rows, ${ok.length} with a return date from ${from}.`);
-    if (!rows.length || ok.length >= rows.length * 0.8) return ok;       // else OMS Guru handed back another export: wait and read again
-    await new Promise((r) => setTimeout(r, 12000));
-  }
-  throw new Error('OMS Guru gave a different export file');
+  const inWin = (o) => (toIso(o.returnDate) || '') >= from;
+  const rows = await freshExport(() => requestExport(RETURN_DAYS, 0, true), (r) => r.length > 0 && r.filter(inWin).length >= r.length * 0.8);
+  if (rows) { console.log(`OMS returns export: ${rows.length} rows from ${from}.`); return rows.filter(inWin); }
+  throw new Error('the returns export was not ready in time');
 }
 async function returnsMain() {
-  if (RETURNS_ONLY === 'form') {                                      // field names + help texts of the export pages (no order data)
-    const get = async (p) => { const r = await fetch(BASE + p, { headers: { ...BROWSER_HEADERS, Cookie: cookieHeader() }, redirect: 'follow' }); updateCookies(r); return { url: r.url, status: r.status, html: await r.text() }; };
-    const mask = (t) => t.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().replace(/[a-z]/g, 'a').replace(/[A-Z]/g, 'A').replace(/\d/g, '9').slice(0, 60);
-    for (const path of ['/return_logs', '/reports/returns_received']) {
-      const p = await get(path), h = p.html;
-      console.log('FORM page', path, p.status, p.url.replace(BASE, ''), h.length);
-      console.log('FORM fields', [...h.matchAll(/<(?:input|select)[^>]*name="([^"]+)"/g)].map((m) => m[1]).join(' | '));
-      console.log('FORM heads', [...h.matchAll(/<th[^>]*>([\s\S]*?)<\/th>/g)].map((m) => m[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()).join(' | '));
-      const trs = [...h.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)].map((m) => [...m[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((x) => mask(x[1]))).filter((x) => x.length > 2);
-      console.log('FORM rows', trs.length, JSON.stringify(trs.slice(0, 3)));
-      console.log('FORM paging', [...new Set([...h.matchAll(/(?:href|action)="([^"#]+)"/g)].map((m) => m[1].replace(BASE, '')).filter((x) => /return_logs|returns_received|page:/i.test(x)))].map((x) => x.replace(/\d{6,}/g, 'N')).slice(0, 25).join('  '));
-      console.log('FORM counts', (h.match(/(?:page|showing|total)[^<]{0,80}\d+[^<]{0,60}/gi) || []).slice(0, 8).join(' ## '));
-    }
-    return;
-  }
   const rows = await fetchReturns();
   if (RETURNS_ONLY === 'check') {
     const n = (f) => { const m = {}; rows.forEach((o) => { const k = f(o); m[k] = (m[k] || 0) + 1; }); return JSON.stringify(m); };
