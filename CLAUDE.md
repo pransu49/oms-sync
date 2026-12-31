@@ -1385,3 +1385,5 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   time = Amazon LastUpdateDate (rtoSrc es row [4]), no place in any API -> "Track on Amazon" (copies the ID, opens track.amazon.in). Column "Courier status"; not accepted within 2 days = "Not scanned yet".
   COLUMN FILTERS + AGGREGATOR (owner 31 Dec 2026): column "Aggregator" (ProShip (Prozo) / Lorrigo / Easy Ship) and a filter drop-down under each heading (`COLS`, state `F`): list, Copy AWBs
   and Download only; cleared when a button / date / account above changes. New list column = add it to COLS and keep the nth-child numbers of the right-aligned columns right. 0 Firebase.
+  SIDE MENU TAB "ATS RTO" (owner 31 Dec 2026, "deploy with name ATS RTO in left side menu, below RTO Check"): `mount()` in rto-courier.js adds tab `atsrto` (`?tab=atsrto`; Ship group in premium-theme.js
+  GROUPS, after rto). ONE window element #rcModal: class `pg` = inside #tab-atsrto, else the pop-up (button in Shipment Tracking, renamed ATS RTO too). Shows ALL couriers, not only ATS. 0 extra Firebase.

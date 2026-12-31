@@ -16,7 +16,7 @@
   function gap(a, b) { return a && b ? Math.max(0, Math.round((Date.parse(b) - Date.parse(a)) / DAY)) : null; }
   function toast(m) { var t = document.createElement("div"); t.className = "rc-toast"; t.textContent = m; document.body.appendChild(t); setTimeout(function () { t.remove(); }, 2200); }
   function load(force) {
-    if (busy || (!force && at && Date.now() - at < 6e5)) return; if (typeof fbDb === "undefined" || !fbDb) { err = "Not connected yet. Try again in a few seconds."; draw(); return; }
+    if (busy || (!force && at && Date.now() - at < 6e5)) return; if (typeof fbDb === "undefined" || !fbDb) { err = "Connecting…"; draw(); clearTimeout(load.t); load.t = setTimeout(function () { load(force); }, 2000); return; }
     busy = true; err = "";
     fbDb.collection("aikm_admin").doc("rtoReport").get().then(function (d) {
       if (!d.exists) { err = "The first report is being made. Open this again in about 15 minutes."; return; }
@@ -81,18 +81,39 @@
       return !q || (r[0] + " " + r[1]).toLowerCase().indexOf(q) >= 0;
     });
   }
-  function open() {
+  /* page = shown inside the side-menu tab "ATS RTO"; otherwise the pop-up. ONE window element, moved between the two. */
+  function open(page) {
+    var pan = $("tab-atsrto"); page = pan && (page === true || pan.classList.contains("active"));
     var m = $("rcModal");
     if (!m) {
-      m = document.createElement("div"); m.id = "rcModal"; m.innerHTML = '<div class="rc-box" role="dialog" aria-label="RTO by courier"><div class="rc-hd"><div><h3>RTO by courier</h3><p id="rcSub"></p></div><button type="button" data-rc="go">Refresh</button><button type="button" class="x" data-rc="x" aria-label="Close">×</button></div><div class="rc-bd" id="rcBody"></div></div>';
+      m = document.createElement("div"); m.id = "rcModal"; m.innerHTML = '<div class="rc-box" role="dialog" aria-label="ATS RTO"><div class="rc-hd"><div><h3>ATS RTO</h3><p id="rcSub"></p></div><button type="button" data-rc="go">Refresh</button><button type="button" class="x" data-rc="x" aria-label="Close">×</button></div><div class="rc-bd" id="rcBody"></div></div>';
       document.body.appendChild(m); m.addEventListener("click", click);
       m.addEventListener("change", function (e) { var fk = e.target.dataset.f; if (fk) { if (e.target.value) F[fk] = e.target.value.slice(1); else delete F[fk]; S.n = 200; drawList(fk); return; } if (e.target.id === "rcAcc" || e.target.id === "rcDay") F = {}; if (e.target.id === "rcAcc") { S.acc = e.target.value; S.n = 200; draw(); } if (e.target.id === "rcDay" && e.target.value) { S.day = e.target.value; S.c = ""; S.n = 200; draw(); } });
       var qt; m.addEventListener("input", function (e) { if (e.target.id !== "rcQ") return; clearTimeout(qt); qt = setTimeout(function () { S.q = e.target.value; S.n = 200; drawList(); }, 200); });
     }
+    var home = page ? pan : document.body; if (m.parentNode !== home) home.appendChild(m); m.classList.toggle("pg", !!page);
     m.style.display = "flex"; draw(); load();
   }
+  function shut() { var m = $("rcModal"); if (m && !m.classList.contains("pg")) m.style.display = "none"; }
+  /* SIDE MENU ITEM "ATS RTO" below RTO Check (owner 31 Dec 2026). Order in the grouped menu = GROUPS in premium-theme.js; without groups it is kept right after RTO Check here. */
+  var T0 = Date.now(), tabB = null;
+  function mount() {
+    var bar = $("mainTabbar"), content = document.querySelector(".app-content"); if (!bar || !content) return;
+    var rto = bar.querySelector('[data-tab="rto"]');
+    if (tabB) { if (rto && !bar.getAttribute("data-prem-grouped") && rto.nextElementSibling !== tabB) rto.insertAdjacentElement("afterend", tabB); return; }
+    if (!rto && Date.now() - T0 < 15000) return;
+    var b = tabB = document.createElement("button"), p = document.createElement("div"); b.className = "tabbtn"; b.dataset.tab = "atsrto"; b.innerHTML = '<i class="ti ti-truck-delivery tab-ic"></i>ATS RTO'; b.title = "RTO parcels of every courier: which came back, when, and which are not accepted yet";
+    p.id = "tab-atsrto"; p.className = "tabpanel"; content.appendChild(p); if (rto) rto.insertAdjacentElement("afterend", b); else bar.appendChild(b);
+    b.addEventListener("click", function () {
+      document.querySelectorAll(".tabbtn").forEach(function (x) { x.classList.remove("active"); }); document.querySelectorAll(".tabpanel").forEach(function (x) { x.classList.remove("active"); });
+      document.querySelectorAll(".subtabbar").forEach(function (x) { x.style.display = "none"; });
+      b.classList.add("active"); p.classList.add("active"); try { document.body.classList.remove("sidebar-open"); $("appSidebarBackdrop").classList.remove("show"); } catch (e) {}
+      open(true);
+    });
+    if (/[?&]tab=atsrto(&|$)/.test(location.search)) setTimeout(function () { b.click(); }, 300);
+  }
   function click(e) {
-    if (e.target.id === "rcModal") { e.currentTarget.style.display = "none"; return; }
+    if (e.target.id === "rcModal") { shut(); return; }
     var b = e.target.closest("[data-tk],[data-m],[data-day],[data-rc],[data-d],[data-via],[data-v],[data-c],[data-cp]"); if (!b) return;
     if (b.dataset.tk) { copy(b.dataset.tk, "Copied. Paste it on Amazon's page"); window.open("https://track.amazon.in/", "_blank", "noopener"); return; }
     if (b.dataset.cp) { copy(b.dataset.cp, "Copied " + b.dataset.cp); return; }
@@ -100,7 +121,7 @@
     else if (b.dataset.d) S.d = +b.dataset.d; else if (b.dataset.via != null) { S.via = b.dataset.via; S.c = ""; } else if (b.dataset.c != null) { S.c = S.c === b.dataset.c && !b.dataset.cv ? "" : b.dataset.c; if (b.dataset.cv) S.v = b.dataset.cv; } else if (b.dataset.v) S.v = b.dataset.v;
     else {
       var k = b.dataset.rc;
-      if (k === "x") { $("rcModal").style.display = "none"; return; }
+      if (k === "x") { shut(); return; }
       if (k === "clr") { F = {}; S.n = 200; drawList(); return; }
       if (k === "more") { S.n += 200; drawList(); return; }
       if (k === "copy") { var a = list().map(function (r) { return r[1] || r[0]; }); copy(a.join("\n"), a.length + " copied"); return; }
@@ -129,7 +150,7 @@
   function draw() {
     var body = $("rcBody"); if (!body) return; var sub = $("rcSub");
     if (!R) { sub.textContent = ""; body.innerHTML = '<div class="rc-e">' + (err || "Loading…") + "</div>"; return; }
-    var mins = Math.round((Date.now() - META.at) / 6e4); sub.textContent = "Updated " + (mins < 60 ? mins + " min" : Math.round(mins / 60) + (Math.round(mins / 60) === 1 ? " hour" : " hours")) + " ago. " + (S.m === "d" ? "By the day the parcel was delivered or came back." : "By booking date; for Easy Ship, by order date.");
+    var mins = Math.round((Date.now() - META.at) / 6e4); sub.textContent = "All couriers. Updated " + (mins < 60 ? mins + " min" : Math.round(mins / 60) + (Math.round(mins / 60) === 1 ? " hour" : " hours")) + " ago. " + (S.m === "d" ? "By the day the parcel was delivered or came back." : "By booking date; for Easy Ship, by order date.");
     if (S.m === "d") { drawDays(body); return; }
     var T = table(), tot = { s: 0, d: 0, w: 0, b: 0, l: 0, ds: 0, dn: 0, rc: 0, m: 0 }; T.forEach(function (t) { Object.keys(tot).forEach(function (k) { tot[k] += t[k]; }); });
     var row = function (t, all) {
@@ -188,17 +209,20 @@
     if (had) { var i = $("rcQ"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
     var tw = box.querySelector(".rc-tw"); if (tw && sx) tw.scrollLeft = sx; if (fk) { var fe = box.querySelector('[data-f="' + fk + '"]'); if (fe) fe.focus(); }
   }
-  document.addEventListener("keydown", function (e) { var m = $("rcModal"); if (e.key === "Escape" && m) m.style.display = "none"; });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") shut(); });
   function btn() {
     if ($("rcOpen")) return; var head = document.querySelector("#ndDaysPanel .nd-days-head"); if (!head) return; var ref = $("agStuck") || $("agOpen");
-    if (!ref && window.__aikmShipAging) return; var b = document.createElement("button"); b.type = "button"; b.id = "rcOpen"; b.textContent = "RTO by courier"; b.title = "How many parcels each courier returned: ProShip, Lorrigo and Amazon Easy Ship"; b.onclick = open;
+    if (!ref && window.__aikmShipAging) return; var b = document.createElement("button"); b.type = "button"; b.id = "rcOpen"; b.textContent = "ATS RTO"; b.title = "How many parcels each courier returned: ProShip, Lorrigo and Amazon Easy Ship"; b.onclick = function () { open(); };
     if (ref) ref.parentNode.insertBefore(b, ref); else head.appendChild(b);
   }
-  setInterval(btn, 2000); btn();
-  var M = "html body #rcModal ", st = document.createElement("style"); st.id = "aikmRtoCourierCss";
+  setInterval(function () { btn(); mount(); }, 1500); btn(); mount();
+  var M = "html body #rcModal#rcModal ", st = document.createElement("style"); st.id = "aikmRtoCourierCss";
   st.textContent =
     "html body #rcOpen{all:unset;cursor:pointer;display:inline-flex;align-items:center;margin-left:8px;padding:6px 13px;border-radius:8px;font:600 12px Inter,Arial,sans-serif;color:#E8C877;background:#0F1E35;white-space:nowrap}html body #rcOpen:hover{background:#1C3050}" +
     "html body #rcModal{position:fixed;inset:0;z-index:1500;display:none;align-items:center;justify-content:center;padding:2vh 2vw;background:rgba(15,30,53,.55);font-family:Inter,Arial,sans-serif;color:#0F1E35}" +
+    /* inside the tab: a normal page card, no dark backdrop; doubled id (M) beats the theme's table / input styles */
+    "html body #rcModal#rcModal.pg{position:static;z-index:auto;padding:0;background:none;display:block}" + "html body #rcModal#rcModal.pg .rc-box{width:100%;height:auto;border-radius:16px;box-shadow:0 10px 30px -18px rgba(15,30,53,.35)}html body #rcModal#rcModal.pg .rc-bd{overflow:visible}html body #rcModal#rcModal.pg .rc-hd .x{display:none}" +
+    M + "table," + M + "th," + M + "td{font-family:Inter,Arial,sans-serif;letter-spacing:0;text-transform:none}" + M + "tr{background:none}" +
     M + "*{box-sizing:border-box}" + M + "button{all:unset;box-sizing:border-box;cursor:pointer}" + M + "button:focus-visible{outline:2px solid #C9A24A;outline-offset:2px}" +
     M + ".rc-box{width:min(1480px,97vw);height:94vh;display:flex;flex-direction:column;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 30px 80px -20px rgba(0,0,0,.5)}" +
     M + ".rc-hd{display:flex;align-items:center;gap:10px;padding:16px 22px;background:#0F1E35;color:#fff}" + M + ".rc-hd>div{flex:1;min-width:0}" + M + ".rc-hd h3{margin:0;font-size:18px;font-weight:700;color:#fff}" + M + ".rc-hd p{margin:3px 0 0;font-size:12.5px;color:#B9C4D6}" +
@@ -211,7 +235,7 @@
     M + "th{background:#FAF8F3;padding:10px 14px;font-size:12px;font-weight:600;color:#64748B;text-align:left;white-space:nowrap}" + M + "td{padding:10px 14px;border-top:1px solid #F0EBE0;text-align:left;background:none;color:inherit;white-space:nowrap}" +
     M + ".rc-t th:not(:first-child)," + M + ".rc-t td:not(:first-child)," + M + ".rc-l th:nth-child(10)," + M + ".rc-l td:nth-child(10)," + M + ".rc-l th:nth-child(11)," + M + ".rc-l td:nth-child(11){text-align:right}" +
     M + ".rc-t tr.on td{background:#FBF4E3}" + M + ".rc-t .tot td{font-weight:700;background:#FAF8F3}" + M + ".rc-c{font-weight:600}" + M + ".rc-c:hover{text-decoration:underline}" + M + ".rc-n{font-weight:600;color:#1D4ED8;border-bottom:1px dashed #93C5FD}" + M + ".r .rc-n{color:#B42318;border-color:#F3B8B1}" + M + ".p{font-weight:700}" + M + ".z{color:#98A2B3}" +
-    M + ".rc-h{margin:8px 2px 20px;font-size:12px;color:#64748B}" + M + ".rc-h.w{margin-top:-12px;color:#92400E;font-weight:500}" + M + ".rc-l{font-size:12.5px}" + M + ".rc-l th," + M + ".rc-l td{padding:9px 10px}" + M + ".rc-l .ff th{padding:0 6px 8px}" + M + ".rc-l .ff select{width:100%;min-width:84px;max-width:170px;height:30px;padding:0 6px;font-size:12px;font-weight:500}" + M + ".ff select.on{border-color:#C9A24A;background:#FBF4E3;font-weight:700}" + M + ".rc-now{font-size:13px;color:#475467}" + M + ".rc-cp{font:500 12px ui-monospace,Menlo,monospace;color:#0F1E35}" + M + ".rc-cp:hover{color:#1D4ED8;text-decoration:underline}" + M + ".way{color:#92400E;font-weight:600}" + M + ".lc{display:inline-block;max-width:220px;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}" + M + ".rc-tk{color:#1D4ED8;font-weight:600;border-bottom:1px dashed #93C5FD}" + M + ".ok{color:#1E7A4B;font-weight:600}" + M + ".no{color:#B42318;font-weight:600}" + M + ".rc-e{padding:50px 20px;text-align:center;color:#64748B}" +
+    M + ".rc-h{margin:8px 2px 20px;font-size:12px;color:#64748B}" + M + ".rc-h.w{margin-top:-12px;color:#92400E;font-weight:500}" + M + ".rc-l{font-size:12.5px}" + M + ".rc-l th," + M + ".rc-l td{padding:9px 8px}" + M + ".rc-l .ff th{padding:0 4px 8px}" + M + ".rc-l .ff select{width:100%;min-width:76px;max-width:150px;height:30px;padding:0 6px;font-size:12px;font-weight:500}" + M + ".ff select.on{border-color:#C9A24A;background:#FBF4E3;font-weight:700}" + M + ".rc-now{font-size:13px;color:#475467}" + M + ".rc-cp{font:500 12px ui-monospace,Menlo,monospace;color:#0F1E35}" + M + ".rc-cp:hover{color:#1D4ED8;text-decoration:underline}" + M + ".way{color:#92400E;font-weight:600}" + M + ".lc{display:inline-block;max-width:170px;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}" + M + ".rc-tk{color:#1D4ED8;font-weight:600;border-bottom:1px dashed #93C5FD}" + M + ".ok{color:#1E7A4B;font-weight:600}" + M + ".no{color:#B42318;font-weight:600}" + M + ".rc-e{padding:50px 20px;text-align:center;color:#64748B}" +
     M + ".rc-sw{display:inline-flex;gap:4px;padding:3px;border-radius:999px;background:#F3EEE1;margin-right:6px}" + M + ".rc-sw .rc-ch{border-color:transparent}" + M + ".rc-h4{margin:4px 0 12px;font-size:17px;font-weight:700;color:#0F1E35}" + M + ".rc-days{margin-top:22px}" + M + "input[type=date]{width:150px}" +
     "html body #rcCard{position:fixed;right:20px;bottom:20px;z-index:1400;width:min(360px,calc(100vw - 24px));max-height:80vh;overflow:auto;box-sizing:border-box;padding:18px;border-radius:14px;background:#fff;color:#0F1E35;border-top:4px solid #C9A24A;box-shadow:0 20px 50px -12px rgba(15,30,53,.45);font:400 13px Inter,Arial,sans-serif}" +
     "#rcCard *{box-sizing:border-box}html body #rcCard button{all:unset;box-sizing:border-box;cursor:pointer}html body #rcCard button:focus-visible{outline:2px solid #C9A24A}#rcCard h4{margin:0 24px 12px 0;font-size:16px;color:#0F1E35}html body #rcCard .x{position:absolute;right:12px;top:10px;font-size:22px;padding:0 6px;color:#64748B}" +
