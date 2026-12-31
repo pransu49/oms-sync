@@ -484,6 +484,26 @@ async function modeFeediag() {
 // Read-only (owner 26 Dec 2026, "highlight last scan details"): which last-scan fields ProShip's order list and Lorrigo give.
 // Prints field NAMES everywhere; values only for scan/status/time fields; any buyer field (name, phone, address, pin...) is never printed.
 const PII = /customer|buyer|consignee|recipient|receiver|deliver(y)?_?(name|address|phone|pin)|drop|shipping_?address|billing|name|phone|mobile|email|address|addr|line\d|pincode|zip|landmark|gst/i;
+// Read-only check of the END dates used by "RTO by courier" (owner 31 Dec 2026): prints day histograms + courier scan words, no order ids, no buyer data.
+async function modeRtodates() {
+  const zlib = require('zlib'), R = require('./rto-report'); fb(); const ist = (ms) => new Date(ms + 5.5 * 3600e3).toISOString().slice(0, 10);
+  const top = (h, n = 16) => Object.keys(h).sort((a, b) => h[b] - h[a]).slice(0, n).map((k) => `${k}: ${h[k]}`).join(' | ');
+  for (const ac of ['praso', 'vishal', 'munda']) { const d = await db.collection('aikm_admin').doc('rtoSrc_' + ac).get(); if (!d.exists) continue; const j = JSON.parse(zlib.gunzipSync(d.get('gz')).toString());
+    for (const k of ['B', 'D', 'W']) { const h = {}; j.es.filter((r) => r[2] === k).forEach((r) => { h[r[3] || 'none'] = (h[r[3] || 'none'] || 0) + 1; }); console.log(`ES ${ac} ${k}:`, top(h)); } }
+  await signin(); const last = {}, first = {}, lastW = {}, lag = {}, seq = [], dl = {}, dw = {};
+  for (let ms = Date.parse('2026-11-14T06:30:00Z'); ms < Date.now() - 6 * 864e5; ms += 2 * 864e5) for (let offset = 0; offset < 3000; offset += 50) {
+    const j = await getWithBody('/api/order/external/details', { created_from: ist(ms), created_to: ist(ms), offset, limit: 50 }), rows = (j && j.data) || [];
+    rows.forEach((o) => { const k = R.codeOf(o.orderStatus); if (k !== 'B' && k !== 'D') return;
+      const ev = (o.order_history || []).map((h) => [Date.parse(h.timestamp || h.creationDate), String(h.orderStatus || h.status || h.orderStatusDescription || '').slice(0, 40), String(h.remark || '').slice(0, 40), Date.parse(h.creationDate || '') || 0]).filter((e) => !isNaN(e[0])).sort((a, b) => a[0] - b[0]);
+      if (!ev.length) { last[k + ' none'] = (last[k + ' none'] || 0) + 1; return; } const L = ev[ev.length - 1];
+      if (k === 'D') { dl[ist(L[0])] = (dl[ist(L[0])] || 0) + 1; dw[L[1]] = (dw[L[1]] || 0) + 1; return; }
+      const f = ev.find((e) => /rto.?_?.*deliver|return.*deliver|deliver.*(origin|seller|return)/i.test(e[1] + ' ' + e[2])) || null;
+      last[ist(L[0])] = (last[ist(L[0])] || 0) + 1; lastW[L[1] + ' / ' + L[2]] = (lastW[L[1] + ' / ' + L[2]] || 0) + 1; if (f) { first[ist(f[0])] = (first[ist(f[0])] || 0) + 1; const g = Math.round((L[0] - f[0]) / 864e5); lag[g] = (lag[g] || 0) + 1; } else first.none = (first.none || 0) + 1;
+      if (seq.length < 6 && ist(L[0]) === ist(Date.now() - 864e5)) seq.push(ev.slice(-7).map((e) => ist(e[0]).slice(5) + ' ' + e[1] + (e[3] ? ' (added ' + ist(e[3]).slice(5) + ')' : '')).join(' > ')); });
+    if (rows.length < 50) break; await sleep(150); }
+  console.log('PS RTO last scan day:', top(last, 40)); console.log('PS RTO first rto-delivered scan day:', top(first, 40)); console.log('PS RTO lag days first->last:', top(lag)); console.log('PS RTO last words:', top(lastW)); console.log('PS delivered last day:', top(dl)); console.log('PS delivered last word:', top(dw)); seq.forEach((x) => console.log('PS SEQ', x));
+}
+
 async function modeScandiag() {
   await signin();
   const day = (off) => new Date(Date.now() + 5.5 * 3600e3 + off * 864e5).toISOString().slice(0, 10);
@@ -774,7 +794,7 @@ if (require.main === module) {
   // the sandbox is for the practice run only: its fake AWBs must never reach the real index / OMS Guru / Amazon
   const prod = /^https:\/\/proship\.prozo\.com$/i.test(BASE), sandbox = /^https:\/\/proshipdev\.prozo\.com$/i.test(BASE);
   if (MODE === 'selftest' ? !sandbox : !prod) { console.error(`FAILED: mode "${MODE}" is not allowed on ${BASE}`); process.exit(1); }
-  ({ check: modeCheck, ship: modeShip, sync: modeSync, jobs: modeJobs, cancel: modeCancel, stat: modeStat, rtoreport: modeRtoreport, feediag: modeFeediag, scandiag: modeScandiag, rcfill: modeRcfill, backfill: modeBackfill, selftest: modeSelftest }[MODE] || (async () => { throw new Error('Unknown MODE ' + MODE); }))()
+  ({ check: modeCheck, ship: modeShip, sync: modeSync, jobs: modeJobs, cancel: modeCancel, stat: modeStat, rtoreport: modeRtoreport, rtodates: modeRtodates, feediag: modeFeediag, scandiag: modeScandiag, rcfill: modeRcfill, backfill: modeBackfill, selftest: modeSelftest }[MODE] || (async () => { throw new Error('Unknown MODE ' + MODE); }))()
     .then(() => process.exit(process.exitCode || 0))
     .catch((e) => { console.error('FAILED:', e.message); process.exit(1); });
 }

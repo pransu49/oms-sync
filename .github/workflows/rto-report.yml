@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       dry: { description: 'on = check only, nothing saved', default: 'off' }
+      mode: { description: 'rtoreport, or rtodates = read-only check of the dates', default: 'rtoreport' }
 permissions: { contents: read }
 concurrency: { group: rto-report, cancel-in-progress: false }
 jobs:
@@ -19,7 +20,7 @@ jobs:
       - run: npm install --no-save firebase-admin@12
       - run: node proship.js
         env:
-          MODE: rtoreport
+          MODE: ${{ inputs.mode || 'rtoreport' }}
           DRY: ${{ inputs.dry }}
           PROSHIP_USERNAME: ${{ secrets.PROSHIP_USERNAME }}
           PROSHIP_PASSWORD: ${{ secrets.PROSHIP_PASSWORD }}
