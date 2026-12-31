@@ -427,6 +427,10 @@ async function main() {
   const newest = orders.map((o) => toIso(o.orderDate)).filter(Boolean).sort().pop() || '';
   const oldestOk = new Date(Date.now() + 5.5 * 3600e3 - 3 * 864e5).toISOString().slice(0, 10);
   if (orders.length && newest && newest < oldestOk) throw new Error(`Export looks old (newest order ${newest}) — live orders NOT overwritten. Will retry next run.`);
+  // Safety 2 (31 Dec 2026): OMS Guru hands back the PREVIOUS export, which can be another kind (returns / archive window): many orders older than asked, or far too few days.
+  const isoDays = orders.map((o) => toIso(o.orderDate)).filter(Boolean), oldLimit = new Date(Date.now() + 5.5 * 3600e3 - (DAYS_BACK + 2) * 864e5).toISOString().slice(0, 10);
+  const tooOld = isoDays.filter((d) => d < oldLimit).length;
+  if (!isoDays.length || tooOld > isoDays.length * 0.05 || new Set(isoDays).size < Math.min(8, DAYS_BACK)) throw new Error(`Different export file (${isoDays.length} rows, ${tooOld} older than ${oldLimit}, ${new Set(isoDays).size} days) - live orders NOT overwritten. Will retry next run.`);
   if (ARCHIVE_DOC) {
     const shipped = orders.filter((o) => String(o.shipmentDate || '').trim());
     await pushToFirestore(shipped, ARCHIVE_DOC);
