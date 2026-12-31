@@ -18,7 +18,8 @@ function codeEs(status) {
   if (u === 'RETURNEDTOSELLER') return 'B';
   if (/^(RETURNINGTOSELLER|UNDELIVERABLE|REJECTEDBYBUYER)/.test(u)) return 'W';
   if (/^(LOST|DAMAGED)/.test(u)) return 'L';
-  if (!u || /^(PENDING|LABELCANCEL)/.test(u)) return 'P';
+  if (!u) return 'U';                                        // Amazon status not read yet (spapi-sync refreshEasyShip fills it)
+  if (/^(PENDING|LABELCANCEL)/.test(u)) return 'P';
   return 'O';
 }
 function courierName(c) {
@@ -32,15 +33,16 @@ function courierName(c) {
 const VIA = { P: 'ProShip', L: 'Lorrigo', E: 'Easy Ship' };
 // parcels: [{o order, a awb, c courier, ac account label, v via, d booked day, k code, e end day, rc charge}]; got(order) = accepted back in our warehouse
 function build(parcels, got) {
-  const acc = [], cour = [], ix = (l, x) => { let i = l.indexOf(x); if (i < 0) i = l.push(x) - 1; return i; }, ag = {}, rows = [];
+  const acc = [], cour = [], ix = (l, x) => { let i = l.indexOf(x); if (i < 0) i = l.push(x) - 1; return i; }, ag = {}, rows = [], unk = {};
   parcels.forEach((p) => {
     if (p.k === 'P' || !p.d) return;
-    const a = ix(acc, p.ac || '?'), c = ix(cour, courierName(p.c)), key = [p.d, a, c, p.v].join('|');
+    const a = ix(acc, p.ac || '?'); if (p.k === 'U') { unk[p.ac] = (unk[p.ac] || 0) + 1; return; }
+    const c = ix(cour, courierName(p.c)), key = [p.d, a, c, p.v].join('|');
     const g = ag[key] || (ag[key] = [p.d, a, c, p.v, 0, 0, 0, 0, 0]);          // [day, acc, courier, via, shipped, delivered, way, back, lost]
     g[4]++; if (p.k === 'D') g[5]++; else if (p.k === 'W') g[6]++; else if (p.k === 'B') g[7]++; else if (p.k === 'L') g[8]++;
     if (p.k === 'W' || p.k === 'B') rows.push([p.o, p.a || '', c, a, p.v, p.d, p.k, p.e || '', p.rc > 0 ? Math.round(p.rc * 100) / 100 : 0, got(p.o) ? 1 : 0]);
   });
   rows.sort((x, y) => (x[5] < y[5] ? 1 : x[5] > y[5] ? -1 : 0));
-  return { acc, cour, agg: Object.values(ag), rows };
+  return { acc, cour, agg: Object.values(ag), rows, unk };
 }
 module.exports = { codeOf, codeEs, courierName, build, VIA };

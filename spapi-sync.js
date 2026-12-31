@@ -1023,6 +1023,7 @@ async function syncOrders() {
   if (financeFailCount > 0) console.log(`Finances API still blocked (${financeFailCount}/${orders.length} orders)`);
   await fillMissingDeliveryDates().catch((e) => console.warn('Deliver-by refresh skipped:', e.message || e));
   await refreshCodOrders().catch((e) => console.warn('COD refresh skipped:', e.message || e));
+  await refreshEasyShip().catch((e) => console.warn('Easy Ship status check skipped:', e.message || e));
   return orders;
 }
 
@@ -1124,6 +1125,34 @@ async function refreshCodOrders() {
     await new Promise((r) => setTimeout(r, 2000));
   }
   console.log(`COD refresh: ${checked} orders checked (${cod} COD), ${Math.max(0, due.length - checked)} left for next runs`);
+}
+
+// EASY SHIP STATUS CATCH-UP (owner 31 Dec 2026, RTO by courier): esSt is saved only since 8 Dec 2026 and refreshCodOrders re-checks COD orders of 20 days
+// only, so ~1,000+ older / prepaid Easy Ship orders per account had NO delivery status. FULL runs: asks Amazon for shipped Easy Ship orders of 90 days
+// without a status (once a week per order) or still open / on the way back (every 2 days). Max 6 getOrders calls (50 ids each) per run, newest first. 0 Firebase reads.
+async function refreshEasyShip() {
+  if (SYNC_MODE !== 'full') return;
+  const now = Date.now(), MAX_CALLS = 6;
+  const due = Object.values(SNAP.orders).filter((o) => {
+    if (o.account !== ACCOUNT_LABEL || !o.isEasyShip || o.isCanceled || !o.orderId || o.fulfillmentChannel === 'AFN' || !/^shipped/i.test(o.status || '')) return false;
+    const t = Date.parse(o.purchaseDate); if (isNaN(t) || t < now - 90 * 864e5 || t > now - 2 * 864e5) return false;
+    if (/^(Delivered|ReturnedToSeller|Lost|Damaged|LabelCanceled)$/i.test(o.esSt || '')) return false;
+    return now - (o.esChk || 0) > (o.esSt ? 2 : 7) * 864e5;
+  }).sort((a, b) => String(b.purchaseDate).localeCompare(String(a.purchaseDate)));
+  if (!due.length) return;
+  let n = 0; const got = {};
+  for (let i = 0; i < due.length && i / 50 < MAX_CALLS; i += 50) {
+    const ids = due.slice(i, i + 50).map((o) => o.orderId);
+    const res = await spClient.callAPI({ operation: 'getOrders', endpoint: 'orders', query: { MarketplaceIds: [MARKETPLACE_ID], AmazonOrderIds: ids } });
+    const byId = {}; (res.Orders || res.payload?.Orders || []).forEach((o) => { byId[o.AmazonOrderId] = o; });
+    for (const id of ids) {
+      const a = byId[id], key = `${ACCOUNT_LABEL}_${sidSafe(id)}`, patch = { esChk: now }, st = a && a.EasyShipShipmentStatus;
+      if (st && st !== (SNAP.orders[key] || {}).esSt) { patch.esSt = st; patch.esAt = a.LastUpdateDate || new Date(now).toISOString(); }
+      got[st || 'none'] = (got[st || 'none'] || 0) + 1; snapPatch('orders', key, patch); n++;
+    }
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+  console.log(`Easy Ship status: ${n} orders checked (${Object.keys(got).map((k) => k + ' ' + got[k]).join(', ')}), ${due.length - n} left for next runs`);
 }
 
 async function fillMissingDeliveryDates() {

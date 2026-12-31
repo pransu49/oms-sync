@@ -680,7 +680,7 @@ async function modeRtoreport() {
   Object.keys(T).sort().forEach((n) => console.log(`  ${n}: picked up ${T[n][0]} · delivered ${T[n][1]} · RTO on the way ${T[n][2]} · RTO delivered ${T[n][3]} · lost ${T[n][4]}`));
   const back = out1.rows.filter((r) => r[6] === 'B'); console.log(`  RTO delivered ${back.length}: accepted in our warehouse ${back.filter((r) => r[9]).length}, with a return date ${back.filter((r) => r[7]).length}, with a charge ${back.filter((r) => r[8] > 0).length}`);
   const esOld = parcels.filter((p) => p.v === 'E' && p.k === 'O' && p.d < ist(Date.now() - 15 * 864e5)).length; console.log(`  Easy Ship orders older than 15 days still "moving": ${esOld}`);
-  ACCTS.forEach((ac) => { const l = parcels.filter((p) => p.v === 'E' && p.ac === ac), o = l.filter((p) => p.d < ist(Date.now() - 7 * 864e5)); if (l.length) console.log(`  Easy Ship ${ac}: ${l.length} orders, older than 7 days ${o.length}, of those without a pickup status ${o.filter((p) => p.k === 'P').length}`); });
+  ACCTS.forEach((ac) => { const l = parcels.filter((p) => p.v === 'E' && p.ac === ac), o = l.filter((p) => p.d < ist(Date.now() - 7 * 864e5)); if (l.length) console.log(`  Easy Ship ${ac}: ${l.length} orders, older than 7 days ${o.length}, status not read yet ${o.filter((p) => p.k === 'U').length}, label cancelled / not picked ${o.filter((p) => p.k === 'P').length}`); });
   if (String(process.env.DRY || '') === 'on') { console.log('DRY - nothing saved.'); return; }
   const gz = zlib.gzipSync(JSON.stringify(out1), { level: 9 }); if (gz.length > 950000) throw new Error('report too big: ' + gz.length);
   await A.doc('rtoReport').set({ gz, at: Date.now(), from: first, n: out1.rows.length, miss });
