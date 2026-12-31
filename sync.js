@@ -577,11 +577,17 @@ async function fetchReturns() {
 async function returnsMain() {
   if (RETURNS_ONLY === 'form') {                                      // field names + help texts of the export pages (no order data)
     const get = async (p) => { const r = await fetch(BASE + p, { headers: { ...BROWSER_HEADERS, Cookie: cookieHeader() }, redirect: 'follow' }); updateCookies(r); return { url: r.url, status: r.status, html: await r.text() }; };
-    const p = await get('/reports/export_data'), h = p.html;
-    console.log('FORM fields', [...h.matchAll(/<(input|select)[^>]*name="([^"]+)"[^>]*>/g)].map((m) => m[2] + ((m[0].match(/type="([^"]+)"/) || [])[1] ? ':' + m[0].match(/type="([^"]+)"/)[1] : '')).join(' | '));
-    console.log('FORM downloads', [...h.matchAll(/\/orders\/download\/(\d+)/g)].map((m) => m[1]).join(','));
-    console.log('FORM help', [...h.matchAll(/<(?:p|label|small|li|h\d|strong)[^>]*>([^<]{4,200})</g)].map((m) => m[1].trim()).filter((x) => /export|date|return|day|order/i.test(x)).slice(0, 60).join(' ## '));
-    console.log('FORM links', [...new Set([...h.matchAll(/href="([^"#]+)"/g)].map((m) => m[1].replace(BASE, '')).filter((x) => /return|report|export|log/i.test(x)))].slice(0, 80).join(' '));
+    const mask = (t) => t.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().replace(/[a-z]/g, 'a').replace(/[A-Z]/g, 'A').replace(/\d/g, '9').slice(0, 60);
+    for (const path of ['/return_logs', '/reports/returns_received']) {
+      const p = await get(path), h = p.html;
+      console.log('FORM page', path, p.status, p.url.replace(BASE, ''), h.length);
+      console.log('FORM fields', [...h.matchAll(/<(?:input|select)[^>]*name="([^"]+)"/g)].map((m) => m[1]).join(' | '));
+      console.log('FORM heads', [...h.matchAll(/<th[^>]*>([\s\S]*?)<\/th>/g)].map((m) => m[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()).join(' | '));
+      const trs = [...h.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)].map((m) => [...m[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((x) => mask(x[1]))).filter((x) => x.length > 2);
+      console.log('FORM rows', trs.length, JSON.stringify(trs.slice(0, 3)));
+      console.log('FORM paging', [...new Set([...h.matchAll(/(?:href|action)="([^"#]+)"/g)].map((m) => m[1].replace(BASE, '')).filter((x) => /return_logs|returns_received|page:/i.test(x)))].map((x) => x.replace(/\d{6,}/g, 'N')).slice(0, 25).join('  '));
+      console.log('FORM counts', (h.match(/(?:page|showing|total)[^<]{0,80}\d+[^<]{0,60}/gi) || []).slice(0, 8).join(' ## '));
+    }
     return;
   }
   const rows = await fetchReturns();
