@@ -592,8 +592,8 @@ const ORDER_BACK = parseInt(process.env.OMS_ORDER_BACK || '60', 10);   // the fo
 async function fetchReturns() {
   const from = new Date(Date.now() + 5.5 * 3600e3 - (RETURN_DAYS + 1) * 864e5).toISOString().slice(0, 10);
   const inWin = (o) => (toIso(o.returnDate) || '') >= from;
-  const rows = await freshExport(() => requestExport(RETURN_DAYS, 0, true), (r) => r.length > 0 && r.filter(inWin).length >= r.length * 0.8, 240000);
-  if (rows) { console.log(`OMS returns export: ${rows.length} rows from ${from}.`); return rows.filter(inWin); }
+  const rows = await freshExport(() => requestExport(RETURN_DAYS, 0, true), (r) => r.length > 0 && r.filter((o) => toIso(o.returnDate)).length >= r.length * 0.95, 240000);   // the live / archive files are mostly orders without a return
+  if (rows) { console.log(`OMS returns export: ${rows.length} rows, ${rows.filter(inWin).length} with return date from ${from}.`); return rows; }
   throw new Error('the returns export was not ready in time');
 }
 async function returnsMain() {
