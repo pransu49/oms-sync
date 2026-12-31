@@ -439,16 +439,10 @@ async function main() {
   if (ARCHIVE_DOC) return archiveMain();
   if (RETURNS_ONLY) return returnsMain();
   console.log(`Requesting export for last ${DAYS_BACK} days...`);
-  const link = await requestExport(DAYS_BACK);
-  console.log('Export queued, polling for download...');
-  const buf = await pollAndDownload(link);
-  console.log('Downloaded, parsing CSV...');
-  const rawRows = parseOrders(buf);
-  console.log(`Parsed ${rawRows.length} rows.`);
-  if (rawRows.length) {
-    console.log('DEBUG — actual column headers in this export:', Object.keys(rawRows[0]).join(' | '));
-  }
-  const orders = rawRows.map(slimOrder);
+  const recent = new Date(Date.now() + 5.5 * 3600e3 - 2 * 864e5).toISOString().slice(0, 10), limit = new Date(Date.now() + 5.5 * 3600e3 - (DAYS_BACK + 2) * 864e5).toISOString().slice(0, 10);
+  let link = '', orders = await freshExport(async () => { link = await requestExport(DAYS_BACK); }, (rows) => { const d = rows.map((o) => toIso(o.orderDate)).filter(Boolean); return d.some((x) => x >= recent) && d.filter((x) => x < limit).length <= d.length * 0.05 && new Set(d).size >= Math.min(8, DAYS_BACK); }, 60000);
+  if (!orders) { console.log('Using the last export file.'); orders = parseOrders(await pollAndDownload(link, 15)).map(slimOrder); }
+  console.log(`Parsed ${orders.length} rows.`);
   // Safety: OMS Guru sometimes hands back an older export file. Never overwrite live orders with it.
   const newest = orders.map((o) => toIso(o.orderDate)).filter(Boolean).sort().pop() || '';
   const oldestOk = new Date(Date.now() + 5.5 * 3600e3 - 3 * 864e5).toISOString().slice(0, 10);
@@ -468,6 +462,8 @@ async function main() {
   await saveReadyToConfirm(orders);
   await saveReturnStatus(orders).catch((e) => console.log('OMS return status skipped:', e.message || e));
   slaCheck(orders);
+  const hr = new Date(Date.now() + 5.5 * 3600e3).getUTCHours();          // 7 AM - midnight IST: returns accepted for OLDER orders too
+  if (hr >= 7) await returnsMain().catch((e) => console.log('OMS accepted returns skipped (next run tries again):', e.message || e));
   console.log('Done.');
 }
 
@@ -587,7 +583,7 @@ async function archiveMain() {
 
 // ---- Returns ACCEPTED in OMS Guru, by RETURN date (owner 31 Dec 2026: "accepted too many shipments in the last 1-2 hours, not showing accepted here") ----
 // The live export has only orders of the last 15 days, but most RTOs are older: those were read only by the archive run (2x a day).
-const RETURN_DAYS = 3;
+const RETURN_DAYS = 14;                                                   // the form filters on OMS's "Return Delivered Date"
 const ORDER_BACK = parseInt(process.env.OMS_ORDER_BACK || '60', 10);   // the form wants order dates too
 async function fetchReturns() {
   const from = new Date(Date.now() + 5.5 * 3600e3 - (RETURN_DAYS + 1) * 864e5).toISOString().slice(0, 10);
@@ -598,11 +594,25 @@ async function fetchReturns() {
 }
 async function returnsMain() {
   const rows = await fetchReturns();
-  if (RETURNS_ONLY === 'check') {
-    const n = (f) => { const m = {}; rows.forEach((o) => { const k = f(o); m[k] = (m[k] || 0) + 1; }); return JSON.stringify(m); };
-    console.log('RETCHECK by return date', n((o) => o.returnDate)); console.log('RETCHECK by status', n((o) => o.status)); console.log('RETCHECK by channel', n((o) => o.channel));
-    console.log('RETCHECK order age', n((o) => { const g = Math.round((Date.now() - Date.parse(toIso(o.orderDate))) / 864e5); return g <= 15 ? '0-15 d' : g <= 30 ? '16-30 d' : g <= 60 ? '31-60 d' : '61+ d'; }));
-  }
+  if (RETURNS_ONLY === 'check') return returnsCheck(rows);
+  await saveReturnStatus(rows);                                          // also adds them to omsReturnLog
+}
+// main aikm_admin/omsAccepted { m: JSON {orderId: day first seen accepted}, at: last time OMS was read } - last 14 days only, small (~50 KB): the ATS RTO page reads it every
+// 5 min while open, so an acceptance shows within ~10-15 min. Firebase (main): 1 read + 1 write per call (~290 + 290 a day). No buyer data.
+async function saveAccepted(db, orders) {
+  const ref = db.collection('aikm_admin').doc('omsAccepted'), d = await ref.get(), today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10), keep = new Date(Date.now() - 14 * 864e5).toISOString().slice(0, 10);
+  const old = d.exists ? JSON.parse(d.get('m') || '{}') : {}, m = {}; let add = 0; Object.keys(old).forEach((k) => { if (old[k] >= keep) m[k] = old[k]; });
+  orders.forEach((o) => { const id = String(o.channelOrderId || '').replace(/^'/, '').trim(); if (!/amazon/i.test(o.channel || '') || !/^\d{3}-\d{7}-\d{7}$/.test(id) || !RECEIVED.test(String(o.status || '').trim()) || m[id]) return; m[id] = today; add++; });
+  await ref.set({ m: JSON.stringify(m), n: Object.keys(m).length, at: Date.now() });
+  console.log(`OMS accepted returns: ${add} new, ${Object.keys(m).length} in the last 14 days.`);
+}
+// read-only: counts per account, this export against the last ATS RTO report
+async function returnsCheck(rows) {
+  const n = (l, f) => { const m = {}; l.forEach((o) => { const k = f(o); m[k] = (m[k] || 0) + 1; }); return JSON.stringify(m); }, acc = new Set(rows.filter((o) => RECEIVED.test(String(o.status || '').trim())).map((o) => String(o.channelOrderId).trim()));
+  console.log('RETCHECK by status', n(rows, (o) => o.status)); console.log('RETCHECK received by channel', n(rows.filter((o) => acc.has(String(o.channelOrderId).trim())), (o) => o.channel));
+  const d = await mainDb().collection('aikm_admin').doc('rtoReport').get(), R = JSON.parse(require('zlib').gunzipSync(d.get('gz')).toString()), y = new Date(Date.now() + 5.5 * 3600e3 - 864e5).toISOString().slice(0, 10);
+  for (const [name, l] of [['back yesterday', R.rows.filter((r) => r[6] === 'B' && r[7] === y)], ['back, all 90 days', R.rows.filter((r) => r[6] === 'B')]])
+    console.log('RETCHECK', name, n(l, (r) => R.acc[r[3]] + (r[4] === 'E' ? ' easy ship' : ' self-ship') + (r[9] ? ' accepted in report' : acc.has(r[0]) ? ' ACCEPTED NOW' : ' not accepted')));
 }
 
 // ---- Easy Ship tracking IDs for "RTO by courier" (owner 31 Dec 2026, "tracking IDs not visible"): Amazon's order API has none, OMS Guru has them ----
@@ -646,6 +656,7 @@ async function saveReturnStatus(orders) {
     await ref.set({ s: body, n: Object.keys(next).length, at: admin.firestore.FieldValue.serverTimestamp() });
     console.log(`OMS return status saved: ${Object.keys(next).length} Amazon returns (${Math.round(body.length / 1024)} KB).`);
   }
+  await saveAccepted(db, orders).catch((e) => console.log('OMS accepted returns not saved:', e.message || e));
   await saveAutoReturnLog(db, orders).catch((e) => console.log('OMS return log (auto) skipped:', e.message || e));
 }
 
