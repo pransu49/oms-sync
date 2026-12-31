@@ -1376,3 +1376,5 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   window; rtoReport also holds `days` [end day, acc, courier, via, delivered to buyer, RTO delivered] and `del` (parcels delivered to buyers, last 7 days). End day = courier's
   last scan (Easy Ship: Amazon LastUpdateDate, esAt). Card `#rcCard` on the console once a day per computer after that day's report (localStorage `aikm_rto_day`);
   until "Got it" 1 read per console load / 30 min. 0 extra robot reads / writes.
+  DATES CHECKED 31 Dec 2026 (rto-report.yml input mode=rtodates, read-only): 342 RTO delivered on 30 Dec is REAL - Amazon hands RTO back in bulk drops (4, 11, 30 Dec; ProShip scans
+  and Easy Ship agree). RTO day = FIRST "RTO Delivered" scan (`rtoBack()`), not the later "RETURN Accepted".

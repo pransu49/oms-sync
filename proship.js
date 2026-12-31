@@ -654,6 +654,8 @@ async function modeBackfill() {
 // RTO BY COURIER (owner 31 Dec 2026): once / twice a day, own workflow rto-report.yml. Reads the last 90 days from ProShip's order list (by booking day) and
 // Lorrigo's order list + Easy Ship orders saved by spapi-sync.js (main aikm_admin/rtoSrc_<acct>) -> ONE gzip doc main aikm_admin/rtoReport.
 // "Accepted back" = OMS return log / OMS return status / RTO Check / Bulk Refund scan. DRY=on prints counts only, saves nothing. No buyer data.
+// day an RTO really came back = FIRST "RTO Delivered" scan (couriers add "RETURN Accepted" up to 16 days later)
+function rtoBack(o) { let t0 = 0; (o.order_history || []).forEach((h) => { const t = Date.parse(h && (h.timestamp || h.creationDate)); if (!isNaN(t) && /^rto.?delivered/i.test(String(h.orderStatus || h.status || h.orderStatusDescription || '')) && (!t0 || t < t0)) t0 = t; }); return t0 ? [t0] : null; }
 async function modeRtoreport() {
   const zlib = require('zlib'), R = require('./rto-report'), DAYS = 90;
   fb();
@@ -682,7 +684,7 @@ async function modeRtoreport() {
       const j = await getWithBody('/api/order/external/details', { created_from: d, created_to: d, offset, limit: 50 }), rows = (j && j.data) || [];
       if (!Array.isArray((j || {}).data) && j && j.message) throw new Error('ProShip order list: ' + clip(j.message, 160));
       rows.forEach((o) => { const awb = String(o.awbNumber || ''), ref = nid(o.reference || o.referenceNumber); if (!awb || !ref || have[awb]) return; have[awb] = 1; psN++;
-        const k = (idx[ref] && String(idx[ref].a) === awb && idx[ref].s === 'cancelled') ? 'P' : R.codeOf(o.orderStatus), ls = k === 'W' || k === 'B' || k === 'D' ? psLastScan(o) : null;
+        const k = (idx[ref] && String(idx[ref].a) === awb && idx[ref].s === 'cancelled') ? 'P' : R.codeOf(o.orderStatus), ls = k === 'W' || k === 'B' || k === 'D' ? (k === 'B' && rtoBack(o)) || psLastScan(o) : null;
         parcels.push({ o: ref, a: awb, c: courierOf(o.courierDetail), ac: acct(ref), v: 'P', d, k, e: ls ? ist(ls[0]) : '', rc: num((o.merchantPricing || {}).rtoCharge || 0) }); });
       if (rows.length < 50) break; await sleep(150);
     }
@@ -703,6 +705,7 @@ async function modeRtoreport() {
   ACCTS.forEach((ac) => { const l = parcels.filter((p) => p.v === 'E' && p.ac === ac), o = l.filter((p) => p.d < ist(Date.now() - 7 * 864e5)); if (l.length) console.log(`  Easy Ship ${ac}: ${l.length} orders, older than 7 days ${o.length}, status not read yet ${o.filter((p) => p.k === 'U').length}, label cancelled / not picked ${o.filter((p) => p.k === 'P').length}`); });
   const yd = ist(Date.now() - 864e5), yv = {}; out1.days.filter((g) => g[0] === yd).forEach((g) => { const n = out1.cour[g[2]] + ' / ' + R.VIA[g[3]], t = yv[n] || (yv[n] = [0, 0]); t[0] += g[4]; t[1] += g[5]; });
   console.log(`  Yesterday ${yd}: ` + (Object.keys(yv).map((n) => `${n} delivered ${yv[n][0]}, RTO delivered ${yv[n][1]}`).join(' · ') || 'nothing') + ` | delivered without a date ${parcels.filter((p) => p.k === 'D' && !p.e).length}`);
+  { const l = out1.rows.filter((r) => r[6] === 'B' && r[7] === yd); console.log(`  Yesterday RTO delivered ${l.length}: accepted in our warehouse ${l.filter((r) => r[9]).length}`); }
   if (String(process.env.DRY || '') === 'on') { console.log('DRY - nothing saved.'); return; }
   const gz = zlib.gzipSync(JSON.stringify(out1), { level: 9 }); if (gz.length > 950000) throw new Error('report too big: ' + gz.length);
   await A.doc('rtoReport').set({ gz, at: Date.now(), from: first, n: out1.rows.length, miss });
