@@ -8,6 +8,9 @@ on:
       mode:
         description: 'save or check (check = read-only)'
         default: 'save'
+      order_back:
+        description: 'Order dates to include (days back)'
+        default: '60'
 
 permissions:
   contents: read
@@ -31,5 +34,6 @@ jobs:
           OMS_EMAIL: ${{ secrets.OMS_EMAIL }}
           OMS_PASSWORD: ${{ secrets.OMS_PASSWORD }}
           FIREBASE_SERVICE_ACCOUNT_MAIN: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          OMS_ORDER_BACK: ${{ github.event.inputs.order_back || '60' }}
           OMS_RETURNS_ONLY: ${{ github.event.inputs.mode || 'save' }}
         run: node sync.js

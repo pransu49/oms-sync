@@ -112,8 +112,8 @@ async function requestExport(daysBack, endDaysAgo = 0, byReturnDate = false) {
   const body = new URLSearchParams({
     '_method': 'POST',
     'data[Invoice][oms_token]': csrf,
-    'data[Invoice][order_date_start]': byReturnDate ? '' : fmtDate(start),
-    'data[Invoice][order_date_end]': byReturnDate ? '' : fmtDate(end),
+    'data[Invoice][order_date_start]': byReturnDate ? fmtDate(new Date(end.getTime() - ORDER_BACK * 864e5)) : fmtDate(start),
+    'data[Invoice][order_date_end]': fmtDate(end),
     'data[Invoice][invoice_date_start]': '',
     'data[Invoice][invoice_date_end]': '',
     'data[Invoice][return_date_start]': byReturnDate ? fmtDate(start) : '',
@@ -148,6 +148,7 @@ async function requestExport(daysBack, endDaysAgo = 0, byReturnDate = false) {
       console.log('DEBUG — export confirmation not recognized. Nearby HTML:\n' + snippet);
       throw new Error('Export was not queued — OMS Guru may have changed the export form.');
     }
+    if (byReturnDate) { const al = html.match(/class="[^"]*alert-(?:danger|warning|error)[^"]*"[^>]*>([\s\S]{0,400}?)<\/div>/i); console.log('OMS returns form message:', al ? al[1].replace(/<[^>]+>/g, ' ').replace(/\d/g, '9').replace(/\s+/g, ' ').trim().slice(0, 160) : 'none'); }
     console.log('NOTE: exact phrase "queued successfully" not found, but a similar confirmation phrase was — continuing.');
   }
 
@@ -587,6 +588,7 @@ async function archiveMain() {
 // ---- Returns ACCEPTED in OMS Guru, by RETURN date (owner 31 Dec 2026: "accepted too many shipments in the last 1-2 hours, not showing accepted here") ----
 // The live export has only orders of the last 15 days, but most RTOs are older: those were read only by the archive run (2x a day).
 const RETURN_DAYS = 3;
+const ORDER_BACK = parseInt(process.env.OMS_ORDER_BACK || '60', 10);   // the form wants order dates too
 async function fetchReturns() {
   const from = new Date(Date.now() + 5.5 * 3600e3 - (RETURN_DAYS + 1) * 864e5).toISOString().slice(0, 10);
   const inWin = (o) => (toIso(o.returnDate) || '') >= from;
