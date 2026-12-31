@@ -147,7 +147,7 @@
   function stat(r) { return r[6] === "B" ? '<span class="ok">RTO delivered</span>' : r[6] === "D" ? '<span class="ok">Delivered to buyer</span>' : '<span class="way">RTO on the way</span>'; }
   function when(r) { if (!r[7]) return "—"; var t = r[10] ? r[10].split(":") : null; return dt(r[7]) + (t ? ", " + ((+t[0] % 12) || 12) + ":" + t[1] + (+t[0] < 12 ? " AM" : " PM") : ""); }
   /* Amazon gives no place for Easy Ship -> button copies the tracking ID and opens Amazon's own tracking page */
-  function place(r) { return r[11] ? '<span class="lc" title="' + esc(r[11]) + '">' + esc(r[11]) + "</span>" : r[4] === "E" && r[1] ? '<button type="button" class="rc-tk" data-tk="' + esc(r[1]) + '" title="Copies the tracking ID and opens Amazon\'s tracking page. Paste it there.">Track on Amazon</button>' : "—"; }
+  function place(r) { return r[11] ? '<span class="lc" title="' + esc(r[11]) + '">' + esc(r[11]) + "</span>" : /^Amazon/.test(R.cour[r[2]]) && r[1] ? '<button type="button" class="rc-tk" data-tk="' + esc(r[1]) + '" title="Copies the tracking ID and opens Amazon\'s tracking page. Paste it there.">Track on Amazon</button>' : "—"; }
   function drawList() {
     var box = $("rcList"); if (!box) return; var L = list(), had = document.activeElement && document.activeElement.id === "rcQ";
     var D = S.m === "d", cn = {}; if (D) { if (!R.days) return; var keep = S.c; S.c = ""; dayList(S.day).forEach(function (r) { var n = R.cour[r[2]]; cn[n] = (cn[n] || 0) + 1; }); S.c = keep; }
