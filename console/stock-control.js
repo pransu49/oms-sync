@@ -266,7 +266,14 @@
   var filled = 0;
   function fillGroups() {   /* Live marks saved before 29 Dec 2026 have no product id / pack size - add them once (owner's shared-stock rule) */
     if (filled || !D || !Object.keys(mapOf()).length) return; filled = 1; var up = {}, n = 0;
-    Object.keys(D.s).forEach(function (a) { var m = D.s[a]; if (!m || !m.q || m.g) return; var g = groupAsins(a).filter(function (x) { return D.s[x] && +D.s[x].at === +m.at; });
+    /* owner 31 Dec 2026 "deploy inventory deduction where we have entered quantity": old Live marks with NO quantity ("Always 50",
+       only topped up, sales never taken off) become shared stock q 50, counted from NOW (never from the old mark date - that would zero
+       them at once). Same time stamp for every ASIN of the product so they share one stock. */
+    var now = Date.now(), seen = {};
+    Object.keys(D.s).forEach(function (a) { var m = D.s[a]; if (!m || m.q || seen[a]) return; var g = groupAsins(a).filter(function (x) { return D.s[x] && !D.s[x].q; });
+      if (g.indexOf(a) < 0) g.push(a); var gid = g.slice().sort()[0];
+      g.forEach(function (x) { seen[x] = 1; up[x] = Object.assign({}, D.s[x], { q: 50, at: now, g: gid, pk: packOf(x), conv: "old-mark" }); n++; }); });
+    Object.keys(D.s).forEach(function (a) { var m = D.s[a]; if (!m || !m.q || m.g || up[a]) return; var g = groupAsins(a).filter(function (x) { return D.s[x] && +D.s[x].at === +m.at; });
       if (g.indexOf(a) < 0) g.push(a); up[a] = Object.assign({}, m, { g: g.slice().sort()[0], pk: packOf(a) }); n++; });
     if (!n) return; REF().set({ s: up }, { merge: true }).then(function () { Object.keys(up).forEach(function (a) { D.s[a] = up[a]; }); D.__v = (D.__v || 0) + 1; }, function () {});
   }

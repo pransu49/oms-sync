@@ -1348,6 +1348,9 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   per run); left = q - sum(units x pk) of the group on all accounts; every self-ship listing = floor(left / pk), 0 when sold out. New qty typed = new
   stock (new at -> count restarts). Marks without q keep the old 50 top-up. Stock view shows "Live · <left>" + "N left of Q · S sold".
   Accounts sync ~every 15 min, so a sale shows on the OTHER accounts within ~15 min (small oversell risk on the last pieces).
+- **Old Live marks get deduction** (owner 31 Dec 2026, "deploy inventory deduction where we have entered quantity"; Keo Karpin showed
+  "Always 50", Munda 153 / 0): stock-control.js fillGroups() turns every Live mark WITHOUT q into shared stock q 50 counted from NOW (at = now,
+  same stamp for the product's ASINs, g + pk, conv "old-mark") once, 4 s after an Amazon page load. Never count from the old mark date (would zero it).
 - **Low stock pop-up** (owner 29 Dec 2026, "pop up notification when inventory goes below 5"): robot `lowStockRows()` in `publishListingIndex()` (spapi-sync.js,
   every run) = self-ship ASINs with Amazon stock 1-4, or 0 if sold in 30 days ("Stop selling" ones left out; max 400 per account) -> main `aikm_admin/lowStock`
   {a:{<acct>: JSON [[asin, qty, sku, since, u7, u30, title]]}} + the same string in `listingIndex/<acct>.lw` (its memory). Page `console/low-stock.js`
