@@ -1369,3 +1369,6 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   Easy Ship from main `aikm_admin/rtoSrc_<acct>` (gzip, order ids + status only) written by spapi-sync.js `writeRtoSource()` on FULL runs. Started after 8 AM and
   4 PM IST by a step in `spapi-sync.yml` (keep it) + the Refresh button. Easy Ship RTO charge is not known ("-"). First run 31 Dec 2026: 10,770 courier parcels
   since 13 Nov, 333 RTO delivered. Firebase: report 9 main + 1 OMS read + 1 write per run (~2 MB download), sync ~60 writes/day (main), page 1 read per open (10 min cache).
+  EASY SHIP STATUS CATCH-UP (same day): `esSt` is saved only since 8 Dec 2026, so older orders had none (Praso 1,044, Vishal 1,001). `refreshEasyShip()` in spapi-sync.js
+  (FULL runs, max 6 getOrders calls = 300 orders) fills them and re-checks open / returning ones every 2 days (`esChk` on the order, snapshot only, 0 extra reads).
+  Until then code `U` = left out, and the screen shows "N Easy Ship orders are not counted yet".

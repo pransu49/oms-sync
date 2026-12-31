@@ -97,7 +97,11 @@
     body.innerHTML = '<div class="rc-f">' + [30, 60, 90].map(function (d) { return chip("d", d, S.d, "Last " + d + " days"); }).join("") + '<span class="sp"></span>' + chip("via", "", S.via, "All") + ["P", "L", "E"].map(function (v) { return chip("via", v, S.via, VIA[v]); }).join("") +
       '<select id="rcAcc" aria-label="Account"><option value="">All accounts</option>' + Object.keys(ACCN).map(function (a) { return '<option value="' + a + '"' + (S.acc === a ? " selected" : "") + ">" + ACCN[a] + "</option>"; }).join("") + "</select></div>" +
       (T.length ? '<div class="rc-tw"><table class="rc-t"><thead><tr><th>Courier</th><th>Picked up</th><th>Delivered</th><th>RTO on the way</th><th>RTO delivered</th><th title="RTO out of all parcels that finished: delivered + RTO + lost. Parcels still moving are left out.">RTO %</th><th>Avg time to come back</th><th title="RTO charge given by ProShip / Lorrigo. Amazon does not give it for Easy Ship.">RTO charges</th><th title="Courier says RTO delivered 2+ days ago, but there is no record in OMS returns, RTO Check or Scan returns">Not accepted here</th></tr></thead><tbody>' + T.map(function (t) { return row(t); }).join("") + row(tot, 1) + "</tbody></table></div>" : '<div class="rc-e">No parcels in this filter.</div>') +
-      '<p class="rc-h">RTO % counts finished parcels only (delivered, RTO or lost). Click a number to see those parcels.</p><div id="rcList"></div>'; drawList();
+      '<p class="rc-h">RTO % counts finished parcels only (delivered, RTO or lost). Click a number to see those parcels.</p>' + unkNote() + '<div id="rcList"></div>'; drawList();
+  }
+  function unkNote() {
+    if (S.via === "P" || S.via === "L" || !R.unk) return ""; var n = 0; Object.keys(R.unk).forEach(function (a) { if (!S.acc || a === S.acc) n += R.unk[a]; });
+    return n > 50 ? '<p class="rc-h w">' + nf(n) + " Easy Ship orders are not counted yet. The tool is still reading their status from Amazon, so Easy Ship numbers will go up.</p>" : "";
   }
   function drawList() {
     var box = $("rcList"); if (!box) return; var L = list(), had = document.activeElement && document.activeElement.id === "rcQ";
@@ -132,7 +136,7 @@
     M + "th{background:#FAF8F3;padding:10px 14px;font-size:12px;font-weight:600;color:#64748B;text-align:left;white-space:nowrap}" + M + "td{padding:10px 14px;border-top:1px solid #F0EBE0;text-align:left;background:none;color:inherit;white-space:nowrap}" +
     M + ".rc-t th:not(:first-child)," + M + ".rc-t td:not(:first-child)," + M + ".rc-l th:nth-child(7)," + M + ".rc-l td:nth-child(7)," + M + ".rc-l th:nth-child(8)," + M + ".rc-l td:nth-child(8){text-align:right}" +
     M + ".rc-t tr.on td{background:#FBF4E3}" + M + ".rc-t .tot td{font-weight:700;background:#FAF8F3}" + M + ".rc-c{font-weight:600}" + M + ".rc-c:hover{text-decoration:underline}" + M + ".rc-n{font-weight:600;color:#1D4ED8;border-bottom:1px dashed #93C5FD}" + M + ".r .rc-n{color:#B42318;border-color:#F3B8B1}" + M + ".p{font-weight:700}" + M + ".z{color:#98A2B3}" +
-    M + ".rc-h{margin:8px 2px 20px;font-size:12px;color:#64748B}" + M + ".rc-l{font-size:12.5px}" + M + ".rc-cp{font:500 12px ui-monospace,Menlo,monospace;color:#0F1E35}" + M + ".rc-cp:hover{color:#1D4ED8;text-decoration:underline}" + M + ".ok{color:#1E7A4B;font-weight:600}" + M + ".no{color:#B42318;font-weight:600}" + M + ".rc-e{padding:50px 20px;text-align:center;color:#64748B}" +
+    M + ".rc-h{margin:8px 2px 20px;font-size:12px;color:#64748B}" + M + ".rc-h.w{margin-top:-12px;color:#92400E;font-weight:500}" + M + ".rc-l{font-size:12.5px}" + M + ".rc-cp{font:500 12px ui-monospace,Menlo,monospace;color:#0F1E35}" + M + ".rc-cp:hover{color:#1D4ED8;text-decoration:underline}" + M + ".ok{color:#1E7A4B;font-weight:600}" + M + ".no{color:#B42318;font-weight:600}" + M + ".rc-e{padding:50px 20px;text-align:center;color:#64748B}" +
     ".rc-toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:1700;background:#0F1E35;color:#E8C877;padding:10px 16px;border-radius:10px;font:600 13px Inter,Arial}" +
     "@media(max-width:700px){" + M + ".rc-hd," + M + ".rc-bd{padding-left:14px;padding-right:14px}" + M + ".sp{display:none}}";
   document.head.appendChild(st);
