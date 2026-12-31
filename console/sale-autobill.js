@@ -1371,7 +1371,9 @@
       if (r.kind !== "bill") continue; const b = r.data; if (!b || b.paymentStatus === "Paid") continue;
       const sup = supOf(b), cd = sup && sup.creditDays !== "" && sup.creditDays != null ? num(sup.creditDays) : null;
       const credit = b.docType === "credit", amt = (credit ? -1 : 1) * Math.abs(num(b.total));
-      const due = /^\d{4}-\d{2}-\d{2}$/.test(b.dueDate || "") ? b.dueDate : addD(b.billDate || today, cd || 0);
+      /* owner 31 Dec 2026 (Rana 31 days showed "72 days overdue"): the supplier's credit days WIN over the due date
+         printed / captured on the bill (invoice capture copies the bill date into it). No days set = the bill's own due date. */
+      const due = cd != null && b.billDate ? addD(b.billDate, cd) : /^\d{4}-\d{2}-\d{2}$/.test(b.dueDate || "") ? b.dueDate : addD(b.billDate || today, 0);
       const k = b.supplier || "—", v = V.get(k) || { name: k, sup, cd, bills: [], total: 0, due: 0, soon: 0, oldest: "" };
       v.bills.push({ id: r.id, b, amt, due, credit, late: Math.round((Date.parse(today) - Date.parse(due)) / 864e5) });
       v.total += amt; if (credit || due <= today) v.due += amt; else if (due <= addD(today, 3)) v.soon += amt;
