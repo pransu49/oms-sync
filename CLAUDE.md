@@ -1407,3 +1407,7 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   `spapi-sync.yml`; the older "8 AM and 4 PM" above is history). rows / del carry [12] order value in Rs (Amazon order total, else item prices; spapi-sync writeRtoSource `ea` / `sa` = same order as es / ss, FULL
   runs) and [13] the courier's own status word (ProShip orderStatus, Lorrigo status, Easy Ship EasyShipShipmentStatus; `word()` on the page makes it plain English). Never save scan remarks here (may hold names).
   List line shows the total order value of the parcels in the list (each order counted once). 0 extra Firebase reads / writes, rtoSrc docs a little bigger (dropped to ids only above 950 KB).
+  HEADING MENUS (owner 1 Jan 2027, "make this more premium like big brands SaaS software"): the second heading row of drop-downs is gone. ONE heading line (`headCell`); a click opens the panel `#rcPop`
+  (on document.body, own CSS prefix P) with Sort + tick boxes (several values, counts, search box when 8+) or the typed time box (Delivered on; same `readTime` / `timeOk`). F[key] = ARRAY of values (typed = text),
+  S.so = [key, 1 | -1] (also used for Copy AWBs / Download). Active filters = chips above the list (`chips()`). COLS row [3] "id" = sort only, [6] = sort value. `quiet`: drawList restores the sideways
+  scroll, which must not close the open panel. 0 Firebase.
