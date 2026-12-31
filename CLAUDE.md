@@ -1359,3 +1359,13 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   Firebase: robot 0 extra reads, <= 1 write per run (~250-450/day main); page 1 read per open + 1 per 10 min while the tab is visible.
 - **Purchase cost on Competitor Pricing** (owner 29 Dec 2026, "deploy here purchase cost as well"): price-edit.js paint() adds "Purchase cost ₹c · MRP ₹m"
   (listingIndex c / m of the listing, packs included) under the LOTS match column; "No purchase cost · map product" in red when c is missing. 0 extra Firebase.
+
+- **RTO by courier** (owner 31 Dec 2026, "how many shipments get RTO delivered from Amazon shipping, Xpressbees, Delhivery" + "also Amazon Easy Ship"):
+  button "RTO by courier" (#rcOpen) in Shipment Tracking next to Delayed shipments, `console/rto-courier.js`, loader block `aikmRtoCourierJs` at the end of
+  `console/proship-tab.js` (keep it). Per courier: picked up / delivered / RTO on the way / RTO delivered / RTO % (finished parcels only) / days to come back /
+  RTO charges / "Not accepted here" (RTO delivered 2+ days ago with no OMS return, RTO Check or Scan returns record). 30/60/90 days, account, ProShip / Lorrigo / Easy Ship.
+  proshipIndex keeps finished parcels only 15 days, so NEVER count RTO delivered from it. Data = ONE gzip doc main `aikm_admin/rtoReport` made by proship.js mode
+  `rtoreport` (own workflow `rto-report.yml`, own queue, input dry=on = check only; rules in `rto-report.js`): ProShip order list by booking day + Lorrigo list,
+  Easy Ship from main `aikm_admin/rtoSrc_<acct>` (gzip, order ids + status only) written by spapi-sync.js `writeRtoSource()` on FULL runs. Started after 8 AM and
+  4 PM IST by a step in `spapi-sync.yml` (keep it) + the Refresh button. Easy Ship RTO charge is not known ("-"). First run 31 Dec 2026: 10,770 courier parcels
+  since 13 Nov, 333 RTO delivered. Firebase: report 9 main + 1 OMS read + 1 write per run (~2 MB download), sync ~60 writes/day (main), page 1 read per open (10 min cache).
