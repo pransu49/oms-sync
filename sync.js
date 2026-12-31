@@ -85,7 +85,7 @@ async function login() {
   }
 }
 
-async function requestExport(daysBack, endDaysAgo = 0, byReturnDate = false) {
+async function requestExport(daysBack, endDaysAgo = 0) {
   let res = await fetch(BASE + '/reports/export_data', { headers: { ...BROWSER_HEADERS, 'Cookie': cookieHeader() } });
   updateCookies(res);
   let html = await res.text();
@@ -112,12 +112,12 @@ async function requestExport(daysBack, endDaysAgo = 0, byReturnDate = false) {
   const body = new URLSearchParams({
     '_method': 'POST',
     'data[Invoice][oms_token]': csrf,
-    'data[Invoice][order_date_start]': byReturnDate ? fmtDate(new Date(end.getTime() - ORDER_BACK * 864e5)) : fmtDate(start),
+    'data[Invoice][order_date_start]': fmtDate(start),
     'data[Invoice][order_date_end]': fmtDate(end),
     'data[Invoice][invoice_date_start]': '',
     'data[Invoice][invoice_date_end]': '',
-    'data[Invoice][return_date_start]': byReturnDate ? fmtDate(start) : '',
-    'data[Invoice][return_date_end]': byReturnDate ? fmtDate(end) : '',
+    'data[Invoice][return_date_start]': '',
+    'data[Invoice][return_date_end]': '',
     'data[Invoice][company_id]': '0',
     'data[Invoice][channel_company_id]': '0',
     'data[Invoice][warehouse_id]': '0',
@@ -148,7 +148,6 @@ async function requestExport(daysBack, endDaysAgo = 0, byReturnDate = false) {
       console.log('DEBUG — export confirmation not recognized. Nearby HTML:\n' + snippet);
       throw new Error('Export was not queued — OMS Guru may have changed the export form.');
     }
-    if (byReturnDate) { const al = html.match(/class="[^"]*alert-(?:danger|warning|error)[^"]*"[^>]*>([\s\S]{0,400}?)<\/div>/i); console.log('OMS returns form message:', al ? al[1].replace(/<[^>]+>/g, ' ').replace(/\d/g, '9').replace(/\s+/g, ' ').trim().slice(0, 160) : 'none'); }
     console.log('NOTE: exact phrase "queued successfully" not found, but a similar confirmation phrase was — continuing.');
   }
 
@@ -462,8 +461,8 @@ async function main() {
   await saveReadyToConfirm(orders);
   await saveReturnStatus(orders).catch((e) => console.log('OMS return status skipped:', e.message || e));
   slaCheck(orders);
-  const hr = new Date(Date.now() + 5.5 * 3600e3).getUTCHours();          // 7 AM - midnight IST: returns accepted for OLDER orders too
-  if (hr >= 7) await returnsMain().catch((e) => console.log('OMS accepted returns skipped (next run tries again):', e.message || e));
+  const ist = new Date(Date.now() + 5.5 * 3600e3), hr = ist.getUTCHours();          // 7 AM - midnight IST, every 30 min: returns accepted for OLDER orders too
+  if (hr >= 7 && ist.getUTCMinutes() % 30 < 10) await returnsMain().catch((e) => console.log('OMS accepted returns skipped (next run tries again):', e.message || e));
   console.log('Done.');
 }
 
@@ -583,14 +582,19 @@ async function archiveMain() {
 
 // ---- Returns ACCEPTED in OMS Guru, by RETURN date (owner 31 Dec 2026: "accepted too many shipments in the last 1-2 hours, not showing accepted here") ----
 // The live export has only orders of the last 15 days, but most RTOs are older: those were read only by the archive run (2x a day).
-const RETURN_DAYS = 14;                                                   // the form filters on OMS's "Return Delivered Date"
-const ORDER_BACK = parseInt(process.env.OMS_ORDER_BACK || '60', 10);   // the form wants order dates too
+// OMS's return-date filter works on "Return Delivered Date", which is EMPTY for most RTOs (all Sasta self-ship ones), so it misses them: read the orders of day 15-60
+// in 14-day windows instead (a new file is ready in ~10 s). Never ask by return date alone (the form refuses empty order dates).
 async function fetchReturns() {
-  const from = new Date(Date.now() + 5.5 * 3600e3 - (RETURN_DAYS + 1) * 864e5).toISOString().slice(0, 10);
-  const inWin = (o) => (toIso(o.returnDate) || '') >= from;
-  const rows = await freshExport(() => requestExport(RETURN_DAYS, 0, true), (r) => r.length > 0 && r.filter((o) => toIso(o.returnDate)).length >= r.length * 0.95, 240000);   // the live / archive files are mostly orders without a return
-  if (rows) { console.log(`OMS returns export: ${rows.length} rows, ${rows.filter(inWin).length} with return date from ${from}.`); return rows; }
-  throw new Error('the returns export was not ready in time');
+  const all = []; let got = 0;
+  for (const ago of [14, 28, 42]) {
+    const day = (n) => new Date(Date.now() + 5.5 * 3600e3 - n * 864e5).toISOString().slice(0, 10), from = day(ago + 15), to = day(ago - 1);
+    const inWin = (o) => { const d = toIso(o.orderDate); return d && d >= from && d <= to; };
+    const rows = await freshExport(() => requestExport(14, ago), (r) => r.length > 0 && r.filter(inWin).length >= r.length * 0.95, 75000);
+    if (rows) { got++; all.push(...rows); } else console.log(`OMS orders ${from} to ${to}: not ready, next run tries again.`);
+  }
+  if (!got) throw new Error('no export file was ready in time');
+  console.log(`OMS older orders read: ${all.length} rows, ${got} of 3 windows.`);
+  return all;
 }
 async function returnsMain() {
   const rows = await fetchReturns();

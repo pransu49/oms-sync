@@ -1,6 +1,6 @@
 name: OMS returns accepted
 
-# Returns accepted in OMS Guru in the last 3 days, any order age (owner 31 Dec 2026). By hand / from the ATS RTO page; the 10-min OMS sync does the same by itself.
+# Returns accepted in OMS Guru for orders 15-60 days old (owner 31 Dec 2026). By hand / from the ATS RTO page (Refresh); the OMS sync does the same every 30 min.
 # mode check = print counts only, save nothing. Same group as the live OMS sync, so two exports are never asked for at the same time.
 on:
   workflow_dispatch:
@@ -8,9 +8,6 @@ on:
       mode:
         description: 'save or check (check = read-only)'
         default: 'save'
-      order_back:
-        description: 'Order dates to include (days back)'
-        default: '60'
 
 permissions:
   contents: read
@@ -34,6 +31,5 @@ jobs:
           OMS_EMAIL: ${{ secrets.OMS_EMAIL }}
           OMS_PASSWORD: ${{ secrets.OMS_PASSWORD }}
           FIREBASE_SERVICE_ACCOUNT_MAIN: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          OMS_ORDER_BACK: ${{ github.event.inputs.order_back || '60' }}
           OMS_RETURNS_ONLY: ${{ github.event.inputs.mode || 'save' }}
         run: node sync.js
