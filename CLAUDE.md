@@ -1381,3 +1381,5 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   EASY SHIP TRACKING IDS (owner 31 Dec 2026, "tracking IDs not visible"): Amazon's API gives none; `saveOmsAwb()` in sync.js (OMS archive run, 2x a day) saves main
   `aikm_admin/omsAwb` {gz {orderId:[AWB, order day]}} (no Sasta, 100 days), read by mode rtoreport. "Not in OMS" = OMS has none. The new ATS return label number (515...) is NOT in any API.
   Firebase main: ~2 reads + 2 writes/day + 1 read per report. All styles in rto-courier.js get !important at the end (console styles every <button> with !important).
+  DELIVERED TIME + LAST LOCATION (owner 31 Dec 2026): rows / del carry [10] "HH:MM" IST and [11] place = newest scan with a place (ProShip currentLocation, Lorrigo event location). Easy Ship:
+  time = Amazon LastUpdateDate (rtoSrc es row [4]), no place in any API -> "Track on Amazon" (copies the ID, opens track.amazon.in). Column "Courier status"; not accepted within 2 days = "Not scanned yet".

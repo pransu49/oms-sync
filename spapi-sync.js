@@ -4039,10 +4039,11 @@ async function writeRtoSource() {
   if (SYNC_MODE !== 'full') return;
   const { codeEs } = require('./rto-report'), es = [], ss = [], from = Date.now() - 90 * 864e5, open = {};
   const ist = (x) => { const t = Date.parse(x || ''); return isNaN(t) ? '' : new Date(t + 5.5 * 3600e3).toISOString().slice(0, 10); };
+  const hm = (x) => { const t = Date.parse(x || ''); return isNaN(t) ? '' : new Date(t + 5.5 * 3600e3).toISOString().slice(11, 16); };
   Object.values(SNAP.orders).forEach((o) => { if (!o || o.account !== ACCOUNT_LABEL || !o.orderId || o.isCanceled || o.fulfillmentChannel === 'AFN') return;
     const t = Date.parse(o.purchaseDate || ''); if (!(t > from)) return;
     if (!o.isEasyShip) { ss.push(o.orderId); return; }
-    const k = codeEs(o.esSt); es.push([o.orderId, ist(o.purchaseDate), k, k === 'W' || k === 'B' || k === 'D' ? ist(o.esAt) : '']);
+    const k = codeEs(o.esSt); es.push([o.orderId, ist(o.purchaseDate), k, ...(k === 'W' || k === 'B' || k === 'D' ? [ist(o.esAt), hm(o.esAt)] : [''])]);
     if (k === 'O' && Date.now() - t > 15 * 864e5) open[o.esSt] = (open[o.esSt] || 0) + 1; });
   const gz = require('zlib').gzipSync(JSON.stringify({ es, ss }), { level: 9 });
   if (gz.length > 950000) { console.warn('RTO source too big, not saved:', gz.length); return; }

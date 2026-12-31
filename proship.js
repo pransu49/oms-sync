@@ -656,10 +656,12 @@ async function modeBackfill() {
 // "Accepted back" = OMS return log / OMS return status / RTO Check / Bulk Refund scan. DRY=on prints counts only, saves nothing. No buyer data.
 // day an RTO really came back = FIRST "RTO Delivered" scan (couriers add "RETURN Accepted" up to 16 days later)
 function rtoBack(o) { let t0 = 0; (o.order_history || []).forEach((h) => { const t = Date.parse(h && (h.timestamp || h.creationDate)); if (!isNaN(t) && /^rto.?delivered/i.test(String(h.orderStatus || h.status || h.orderStatusDescription || '')) && (!t0 || t < t0)) t0 = t; }); return t0 ? [t0] : null; }
+// newest scan that HAS a place (the final RTO Delivered scan often has none)
+function scanPlace(o) { let b = null; (o.order_history || []).forEach((h) => { const t = Date.parse(h && (h.timestamp || h.creationDate)), l = String((h && h.currentLocation) || '').trim(); if (l && !isNaN(t) && (!b || t >= b[0])) b = [t, l]; }); return b ? b[1] : ''; }
 async function modeRtoreport() {
   const zlib = require('zlib'), R = require('./rto-report'), DAYS = 90;
   fb();
-  const A = db.collection('aikm_admin'), ist = (ms) => new Date(ms + 5.5 * 3600e3).toISOString().slice(0, 10), today = ist(Date.now()), first = ist(Date.now() - DAYS * 864e5);
+  const hm = (ms) => new Date(ms + 5.5 * 3600e3).toISOString().slice(11, 16), A = db.collection('aikm_admin'), ist = (ms) => new Date(ms + 5.5 * 3600e3).toISOString().slice(0, 10), today = ist(Date.now()), first = ist(Date.now() - DAYS * 864e5);
   const ACCTS = ['praso', 'sastastore', 'vishal', 'munda', 'aikm'];
   const js = (d, f) => { try { return d.exists ? JSON.parse(d.get(f) || '{}') : {}; } catch (e) { return {}; } };
   const [log, st, rec, idxD, ...src] = await Promise.all(['omsReturnLog', 'omsReturnStatus', 'rtoReceived', 'proshipIndex'].concat(ACCTS.map((a) => 'rtoSrc_' + a)).map((k) => A.doc(k).get()));
@@ -673,20 +675,20 @@ async function modeRtoreport() {
   const accOf = {}, parcels = [], miss = [];
   src.forEach((d, i) => { if (!d.exists || !d.get('gz')) { miss.push(ACCTS[i]); return; }
     const j = JSON.parse(zlib.gunzipSync(d.get('gz')).toString()); (j.ss || []).forEach((o) => { accOf[o] = ACCTS[i]; });
-    (j.es || []).forEach((r) => { accOf[r[0]] = ACCTS[i]; if (r[1] >= first) parcels.push({ o: r[0], a: (omsAwb[r[0]] || [''])[0], c: 'Easy Ship', ac: ACCTS[i], v: 'E', d: r[1], k: r[2], e: r[3] || '', rc: 0 }); }); });
+    (j.es || []).forEach((r) => { accOf[r[0]] = ACCTS[i]; if (r[1] >= first) parcels.push({ o: r[0], a: (omsAwb[r[0]] || [''])[0], c: 'Easy Ship', ac: ACCTS[i], v: 'E', d: r[1], k: r[2], e: r[3] || '', tm: r[4] || '', rc: 0 }); }); });
   if (miss.length) console.log('No Amazon order list yet for:', miss.join(', '));
   const byName = (n) => (/sasta/i.test(n) ? 'sastastore' : /praso/i.test(n) ? 'praso' : /vishal/i.test(n) ? 'vishal' : /munda/i.test(n) ? 'munda' : /aikm/i.test(n) ? 'aikm' : '');
   const acct = (o) => accOf[o] || byName(String((idx[o] || {}).ac || '')) || '?';
   // ProShip: 1 call per 50 parcels, day by day (first shipment 13 Nov 2026)
-  await signin(); let psN = 0; const have = {};
+  await signin(); let psN = 0, rawT = ''; const have = {};
   for (let ms = Math.max(Date.parse('2026-11-12T06:30:00Z'), Date.now() - DAYS * 864e5); ist(ms) <= today; ms += 864e5) {
     const d = ist(ms);
     for (let offset = 0; offset < 6000; offset += 50) {
       const j = await getWithBody('/api/order/external/details', { created_from: d, created_to: d, offset, limit: 50 }), rows = (j && j.data) || [];
       if (!Array.isArray((j || {}).data) && j && j.message) throw new Error('ProShip order list: ' + clip(j.message, 160));
-      rows.forEach((o) => { const awb = String(o.awbNumber || ''), ref = nid(o.reference || o.referenceNumber); if (!awb || !ref || have[awb]) return; have[awb] = 1; psN++;
+      rows.forEach((o) => { const awb = String(o.awbNumber || ''), ref = nid(o.reference || o.referenceNumber); if (!awb || !ref || have[awb]) return; if (!rawT && (o.order_history || []).length) rawT = o.order_history[0].timestamp; have[awb] = 1; psN++;
         const k = (idx[ref] && String(idx[ref].a) === awb && idx[ref].s === 'cancelled') ? 'P' : R.codeOf(o.orderStatus), ls = k === 'W' || k === 'B' || k === 'D' ? (k === 'B' && rtoBack(o)) || psLastScan(o) : null;
-        parcels.push({ o: ref, a: awb, c: courierOf(o.courierDetail), ac: acct(ref), v: 'P', d, k, e: ls ? ist(ls[0]) : '', rc: num((o.merchantPricing || {}).rtoCharge || 0) }); });
+        parcels.push({ o: ref, a: awb, c: courierOf(o.courierDetail), ac: acct(ref), v: 'P', d, k, e: ls ? ist(ls[0]) : '', tm: ls ? hm(ls[0]) : '', lo: ls ? clip(scanPlace(o), 48) : '', rc: num((o.merchantPricing || {}).rtoCharge || 0) }); });
       if (rows.length < 50) break; await sleep(150);
     }
   }
@@ -695,13 +697,15 @@ async function modeRtoreport() {
   if (LG.has()) { const live = await LG.updatedSince(DAYS, 400);
     Object.keys(live).forEach((awb) => { const x = live[awb], ref = nid(x.orderNumber), v = idx[ref] && String(idx[ref].a) === awb ? idx[ref] : null; if (have[awb]) return; have[awb] = 1; lgN++;
       const t = x.ca || (v && v.t) || x.ev0 || 0, k = R.codeOf(x.status);
-      parcels.push({ o: ref, a: awb, c: x.courier, ac: acct(ref), v: 'L', d: t ? ist(t) : '', k, e: (k === 'W' || k === 'B' || k === 'D') && x.ev ? ist(x.ev[0]) : '', rc: x.rc || (v && (v.rc || v.rq)) || 0 }); }); }
+      parcels.push({ o: ref, a: awb, c: x.courier, ac: acct(ref), v: 'L', d: t ? ist(t) : '', k, ...((k === 'W' || k === 'B' || k === 'D') && x.ev ? { e: ist(x.ev[0]), tm: hm(x.ev[0]), lo: clip(x.evLoc || x.ev[1] || '', 48) } : { e: '' }), rc: x.rc || (v && (v.rc || v.rq)) || 0 }); }); }
   const out1 = R.build(parcels.filter((p) => !p.d || p.d >= first), got, ist(Date.now() - 7 * 864e5));
   const noDay = parcels.filter((p) => !p.d && p.k !== 'P').length, noAcc = parcels.filter((p) => p.ac === '?' && p.k !== 'P').length;
   console.log(`RTO REPORT - ProShip ${psN}, Lorrigo ${lgN}, Easy Ship ${parcels.filter((p) => p.v === 'E').length} parcels read; no booking day ${noDay}, account not known ${noAcc}`);
   const T = {}; out1.agg.forEach((g) => { const n = out1.cour[g[2]] + ' / ' + R.VIA[g[3]], t = T[n] || (T[n] = [0, 0, 0, 0, 0]); for (let i = 0; i < 5; i++) t[i] += g[4 + i]; });
   Object.keys(T).sort().forEach((n) => console.log(`  ${n}: picked up ${T[n][0]} · delivered ${T[n][1]} · RTO on the way ${T[n][2]} · RTO delivered ${T[n][3]} · lost ${T[n][4]}`));
   { const e = out1.rows.filter((r) => r[4] === 'E'), f = ist(Date.now() - 45 * 864e5), y = e.filter((r) => r[5] >= f); console.log(`  Easy Ship RTO rows ${e.length}: with a tracking ID ${e.filter((r) => r[1]).length}; ordered in the last 45 days ${y.length}: with a tracking ID ${y.filter((r) => r[1]).length}; delivered list ${out1.del.filter((r) => r[4] === 'E').length}: ${out1.del.filter((r) => r[4] === 'E' && r[1]).length}`); }
+  ['P', 'L', 'E'].forEach((v) => { const l = out1.rows.concat(out1.del).filter((r) => r[4] === v && r[7]); if (l.length) console.log(`  ${R.VIA[v]} listed parcels with an end day ${l.length}: with a time ${l.filter((r) => r[10]).length}, with a place ${l.filter((r) => r[11]).length}`); });
+  { const h = {}; out1.rows.concat(out1.del).forEach((r) => { if (r[10]) { const k = R.VIA[r[4]], x = h[k] || (h[k] = Array(24).fill(0)); x[+r[10].slice(0, 2)]++; } }); Object.keys(h).forEach((k) => console.log(`  Hour of day (IST) ${k}: ${h[k].join(' ')}`)); if (rawT) console.log('  ProShip time looks like: ' + String(rawT).replace(/\d/g, '9')); }
   const back = out1.rows.filter((r) => r[6] === 'B'); console.log(`  RTO delivered ${back.length}: accepted in our warehouse ${back.filter((r) => r[9]).length}, with a return date ${back.filter((r) => r[7]).length}, with a charge ${back.filter((r) => r[8] > 0).length}`);
   const esOld = parcels.filter((p) => p.v === 'E' && p.k === 'O' && p.d < ist(Date.now() - 15 * 864e5)).length; console.log(`  Easy Ship orders older than 15 days still "moving": ${esOld}`);
   ACCTS.forEach((ac) => { const l = parcels.filter((p) => p.v === 'E' && p.ac === ac), o = l.filter((p) => p.d < ist(Date.now() - 7 * 864e5)); if (l.length) console.log(`  Easy Ship ${ac}: ${l.length} orders, older than 7 days ${o.length}, status not read yet ${o.filter((p) => p.k === 'U').length}, label cancelled / not picked ${o.filter((p) => p.k === 'P').length}`); });
