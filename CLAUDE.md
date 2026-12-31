@@ -1387,3 +1387,5 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   and Download only; cleared when a button / date / account above changes. New list column = add it to COLS and keep the nth-child numbers of the right-aligned columns right. 0 Firebase.
   SIDE MENU TAB "ATS RTO" (owner 31 Dec 2026, "deploy with name ATS RTO in left side menu, below RTO Check"): `mount()` in rto-courier.js adds tab `atsrto` (`?tab=atsrto`; Ship group in premium-theme.js
   GROUPS, after rto). ONE window element #rcModal: class `pg` = inside #tab-atsrto, else the pop-up (button in Shipment Tracking, renamed ATS RTO too). Shows ALL couriers, not only ATS. 0 extra Firebase.
+  DELIVERED ON = TYPED (owner 31 Dec 2026, "option to paste time manually instead of selecting"): COLS type "typed" = text box (`readTime` / `timeOk`): 10:57 PM, 10 PM (whole hour), 6 PM to 11 PM, 22:57,
+  30 Dec, 30 Dec 10:57 PM; the times in the list are only suggestions (datalist). Do not bring back the fixed "Before 12 PM / After 4 PM" choices. 0 Firebase.

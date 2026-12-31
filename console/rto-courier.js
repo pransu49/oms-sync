@@ -56,19 +56,47 @@
     ["ac", "Account", function (r) { return ACCN[R.acc[r[3]]] || "—"; }],
     ["bk", "Booked", function (r) { return r[5] || ""; }, "date"],
     ["", "Courier status"],
-    ["dl", "Delivered on", function (r) { if (S.m !== "d") return r[7] || ""; var h = r[10] ? +r[10].slice(0, 2) : -1; return h < 0 ? "Time not known" : h < 12 ? "Before 12 PM" : h < 16 ? "12 PM to 4 PM" : "After 4 PM"; }, "date"],
+    ["dl", "Delivered on", function (r) { return when(r); }, "typed"],
     ["lo", "Last location", function (r) { return r[11] || "Not given"; }],
     ["dy", "Days", function (r) { var g = days(r); return g == null ? "Not known" : g <= 7 ? "0–7 days" : g <= 14 ? "8–14 days" : g <= 21 ? "15–21 days" : "22+ days"; }, "days"],
     ["ch", "RTO charge", function (r) { return r[8] ? "With charge" : "No charge shown"; }],
     ["wh", "In our warehouse", function (r) { return r[6] !== "B" ? "—" : r[9] ? "Accepted" : missing(r) ? "No record" : "Not scanned yet"; }]
   ];
   function days(r) { return r[6] === "W" ? gap(r[5], ist(Date.now())) : gap(r[5], r[7]); }
-  function pass(r, skip) { return COLS.every(function (c) { return !c[0] || c[0] === skip || F[c[0]] == null || c[2](r) === F[c[0]]; }); }
+  function pass(r, skip) { return COLS.every(function (c) { return !c[0] || c[0] === skip || F[c[0]] == null || (c[3] === "typed" ? timeOk(r, F[c[0]]) : c[2](r) === F[c[0]]); }); }
+  /* DELIVERED ON = TYPED OR PASTED (owner 31 Dec 2026, "paste time manually instead of selecting"): "10:57 PM", "10 PM" (whole hour), "6 PM to 11 PM", "22:57", "30 Dec", "30 Dec, 10:57 PM".
+     Half-typed text matches the start of a word of what the list shows. */
+  var MON = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+  function readTime(q) {
+    var o = { d: 0, m: 0, t: null }, x = q;
+    x = x.replace(/\b20\d\d-(\d\d)-(\d\d)\b/, function (a, m, d) { o.m = +m; o.d = +d; return " "; });
+    x = x.replace(/\b(\d{1,2})[\/\-](\d{1,2})[\/\-](?:20)?\d\d\b|\b(\d{1,2})\/(\d{1,2})\b/, function (a, d, m, d2, m2) { o.d = +(d || d2); o.m = +(m || m2); return " "; });
+    x = x.replace(/\b(\d{1,2})(?:st|nd|rd|th)?[\s\-]*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b(?:[\s\-]+20\d\d\b(?!:))?/, function (a, d, m) { o.d = +d; o.m = MON.indexOf(m) + 1; return " "; });
+    var T = [], bad = false;
+    x = x.replace(/\b(\d{1,2})(?:[:.](\d\d)(?::\d\d)?)?(?:\s*([ap])\.?m?\b\.?)?(?![:.\d])/g, function (a, h, m, p) { h = +h; if (h > 23 || +(m || 0) > 59 || (p && (h > 12 || !h))) bad = true; T.push({ h: h, m: m == null ? null : +m, p: p || "" }); return " "; });
+    if (bad || T.length > 2 || (!T.length && !o.d) || /[^\s,\-–]/.test(x.replace(/\bto\b/g, " "))) return null;
+    var mins = function (t) { return (t.p ? t.h % 12 + (t.p === "p" ? 12 : 0) : t.h) * 60 + (t.m || 0); };
+    if (T.length === 2) { if (!T[0].p && T[1].p && T[0].h < 13) T[0].p = T[1].p; o.t = [[mins(T[0]), mins(T[1])]]; }
+    else if (T.length) { var a = mins(T[0]), w = T[0].m == null ? 59 : 0; o.t = [[a, a + w]]; if (!T[0].p && T[0].h < 13) { a = (a + 720) % 1440; o.t.push([a, a + w]); } }
+    return o;
+  }
+  function timeOk(r, txt) {
+    var q = txt.toLowerCase().replace(/[\s\u00a0\u202f,]+/g, " ").trim(); if (!q) return true; if (!r[7]) return false;
+    if ((" " + when(r).toLowerCase().replace(/,/g, "")).indexOf(" " + q) >= 0) return true;
+    if (timeOk.q !== q) { timeOk.q = q; timeOk.o = readTime(q); }
+    var o = timeOk.o; if (!o || (o.d && (+r[7].slice(8, 10) !== o.d || +r[7].slice(5, 7) !== o.m))) return false; if (!o.t) return true; if (!r[10]) return false;
+    var n = +r[10].slice(0, 2) * 60 + +r[10].slice(3, 5); return o.t.some(function (g) { return g[0] <= g[1] ? n >= g[0] && n <= g[1] : n >= g[0] || n <= g[1]; });
+  }
+  function typedCell(c, B) {
+    var n = {}, day = S.m === "d"; B.forEach(function (r) { if (!r[7] || !pass(r, c[0])) return; var v = day ? when(r).split(", ")[1] : dt(r[7]); if (v) n[v] = (n[v] || 0) + 1; });
+    return '<th><input type="text" data-f="' + c[0] + '" list="rcTimes" autocomplete="off" class="' + (F[c[0]] != null ? "on" : "") + '" aria-label="Type or paste a time" title="Type or paste a time: 10:57 PM, 10 PM, 6 PM to 11 PM' + (day ? "" : ", 30 Dec, or 30 Dec, 10:57 PM") + '" placeholder="' + (day ? "Paste time, 10:57 PM" : "Paste date or time") + '" value="' + esc(F[c[0]] || "") + '"><datalist id="rcTimes">' +
+      Object.keys(n).sort(function (a, b) { return n[b] - n[a]; }).slice(0, 40).map(function (v) { return '<option value="' + esc(v) + '">' + nf(n[v]) + (n[v] === 1 ? " parcel" : " parcels") + "</option>"; }).join("") + "</datalist></th>";
+  }
   function filtered() { return Object.keys(F).length > 0; }
   function filterCell(c, B) {
-    if (!c[0]) return "<th></th>"; var n = {}; B.forEach(function (r) { if (pass(r, c[0])) { var v = c[2](r); n[v] = (n[v] || 0) + 1; } });
+    if (!c[0]) return "<th></th>"; if (c[3] === "typed") return typedCell(c, B); var n = {}; B.forEach(function (r) { if (pass(r, c[0])) { var v = c[2](r); n[v] = (n[v] || 0) + 1; } });
     if (F[c[0]] != null && !n[F[c[0]]]) n[F[c[0]]] = 0;
-    var isD = function (v) { return /^\d{4}-/.test(v); }, k = Object.keys(n).sort(c[3] === "days" ? function (a, b) { return (parseInt(a, 10) || 0) - (parseInt(b, 10) || 0); } : c[3] === "date" && S.m + c[0] !== "ddl" ? function (a, b) { return a < b ? 1 : -1; } : function (a, b) { return n[b] - n[a] || (a < b ? -1 : 1); });
+    var isD = function (v) { return /^\d{4}-/.test(v); }, k = Object.keys(n).sort(c[3] === "days" ? function (a, b) { return (parseInt(a, 10) || 0) - (parseInt(b, 10) || 0); } : c[3] === "date" ? function (a, b) { return a < b ? 1 : -1; } : function (a, b) { return n[b] - n[a] || (a < b ? -1 : 1); });
     return '<th><select data-f="' + c[0] + '" class="' + (F[c[0]] != null ? "on" : "") + '" aria-label="Filter by ' + c[1] + '"><option value="">All</option>' + k.map(function (v) { return '<option value="=' + esc(v) + '"' + (F[c[0]] === v ? " selected" : "") + ">" + esc(isD(v) ? dt(v) : v || "Not known") + (F[c[0]] === v ? "" : " (" + nf(n[v]) + ")") + "</option>"; }).join("") + "</select></th>";
   }
   function list() { return base().filter(function (r) { return pass(r); }); }
@@ -88,8 +116,10 @@
     if (!m) {
       m = document.createElement("div"); m.id = "rcModal"; m.innerHTML = '<div class="rc-box" role="dialog" aria-label="ATS RTO"><div class="rc-hd"><div><h3>ATS RTO</h3><p id="rcSub"></p></div><button type="button" data-rc="go">Refresh</button><button type="button" class="x" data-rc="x" aria-label="Close">×</button></div><div class="rc-bd" id="rcBody"></div></div>';
       document.body.appendChild(m); m.addEventListener("click", click);
-      m.addEventListener("change", function (e) { var fk = e.target.dataset.f; if (fk) { if (e.target.value) F[fk] = e.target.value.slice(1); else delete F[fk]; S.n = 200; drawList(fk); return; } if (e.target.id === "rcAcc" || e.target.id === "rcDay") F = {}; if (e.target.id === "rcAcc") { S.acc = e.target.value; S.n = 200; draw(); } if (e.target.id === "rcDay" && e.target.value) { S.day = e.target.value; S.c = ""; S.n = 200; draw(); } });
-      var qt; m.addEventListener("input", function (e) { if (e.target.id !== "rcQ") return; clearTimeout(qt); qt = setTimeout(function () { S.q = e.target.value; S.n = 200; drawList(); }, 200); });
+      m.addEventListener("change", function (e) { var fk = e.target.dataset.f; if (fk && e.target.tagName !== "SELECT") return; if (fk) { if (e.target.value) F[fk] = e.target.value.slice(1); else delete F[fk]; S.n = 200; drawList(fk); return; } if (e.target.id === "rcAcc" || e.target.id === "rcDay") F = {}; if (e.target.id === "rcAcc") { S.acc = e.target.value; S.n = 200; draw(); } if (e.target.id === "rcDay" && e.target.value) { S.day = e.target.value; S.c = ""; S.n = 200; draw(); } });
+      var qt, ft; m.addEventListener("input", function (e) {
+        var k = e.target.tagName === "INPUT" && e.target.dataset.f; if (k) { clearTimeout(ft); ft = setTimeout(function () { var v = e.target.value; if (!e.target.isConnected) return; if (v.trim()) F[k] = v; else delete F[k]; S.n = 200; drawList(k); }, 350); return; }
+        if (e.target.id !== "rcQ") return; clearTimeout(qt); qt = setTimeout(function () { S.q = e.target.value; S.n = 200; drawList(); }, 200); });
     }
     var home = page ? pan : document.body; if (m.parentNode !== home) home.appendChild(m); m.classList.toggle("pg", !!page);
     m.style.display = "flex"; draw(); load();
@@ -196,7 +226,7 @@
   /* Amazon gives no place for Easy Ship -> button copies the tracking ID and opens Amazon's own tracking page */
   function place(r) { return r[11] ? '<span class="lc" title="' + esc(r[11]) + '">' + esc(r[11]) + "</span>" : /^Amazon/.test(R.cour[r[2]]) && r[1] ? '<button type="button" class="rc-tk" data-tk="' + esc(r[1]) + '" title="Copies the tracking ID and opens Amazon\'s tracking page. Paste it there.">Track on Amazon</button>' : "—"; }
   function drawList(fk) {
-    var box = $("rcList"); if (!box) return; var B = base(), L = list(), old = box.querySelector(".rc-tw"), sx = old ? old.scrollLeft : 0, had = document.activeElement && document.activeElement.id === "rcQ";
+    var box = $("rcList"); if (!box) return; var ae = document.activeElement, pos = fk && ae && ae.tagName === "INPUT" && ae.dataset.f === fk ? ae.selectionStart : null, B = base(), L = list(), old = box.querySelector(".rc-tw"), sx = old ? old.scrollLeft : 0, had = document.activeElement && document.activeElement.id === "rcQ";
     var D = S.m === "d", cn = {}; if (D) { if (!R.days) return; var keep = S.c; S.c = ""; dayList(S.day).forEach(function (r) { var n = R.cour[r[2]]; cn[n] = (cn[n] || 0) + 1; }); S.c = keep; }
     if (D && S.v !== "del") S.v = "back";
     box.innerHTML = (D ? '<h4 class="rc-h4">' + nf(S.v === "del" && S.day < delFrom() ? (dayTable().filter(function (t) { return t.n === S.day; })[0] || { del: 0 }).del : B.length) + (S.v === "del" ? " delivered to buyers " : " RTO delivered to you ") + dayName(S.day) + "</h4>" : "") + '<div class="rc-f">' + (D ? chip("v", "back", S.v, "RTO delivered") + chip("v", "del", S.v, "Delivered to buyer") + Object.keys(cn).sort(function (a, b) { return cn[b] - cn[a]; }).map(function (n) { return '<button type="button" class="rc-ch s' + (S.c === n ? " on" : "") + '" data-c="' + esc(n) + '">' + esc(n) + " " + nf(cn[n]) + "</button>"; }).join("") : chip("v", "back", S.v, "RTO delivered") + chip("v", "way", S.v, "RTO on the way") + chip("v", "miss", S.v, "Not accepted here")) + (S.c && !D ? '<button type="button" class="rc-ch on" data-c="' + esc(S.c) + '" title="Show all couriers">' + esc(S.c) + " ×</button>" : "") +
@@ -207,7 +237,7 @@
         return "<tr><td>" + (r[1] ? '<button type="button" class="rc-cp" data-cp="' + esc(r[1]) + '" title="Copy tracking ID">' + esc(r[1]) + "</button>" : '<span class="z" title="OMS Guru has no tracking ID for this order">Not in OMS</span>') + '</td><td><button type="button" class="rc-cp" data-cp="' + esc(r[0]) + '" title="Copy order ID">' + esc(r[0]) + "</button></td><td>" + esc(R.cour[r[2]]) + "</td><td>" + VIA[r[4]] + "</td><td>" + esc(ACCN[R.acc[r[3]]] || "—") + "</td><td>" + dt(r[5]) + "</td><td>" + stat(r) + "</td><td>" + when(r) + "</td><td>" + place(r) + "</td><td>" + (g == null ? "—" : g) + "</td><td>" + (r[8] ? "₹" + r[8] : "—") + "</td><td>" + (r[6] !== "B" ? "—" : r[9] ? '<span class="ok">Accepted</span>' : missing(r) ? '<span class="no">No record</span>' : '<span title="The courier says it was delivered to you, but nobody has scanned / accepted it yet">Not scanned yet</span>') + "</td></tr>";
       }).join("") + "</tbody></table></div>" + (L.length > S.n ? '<button type="button" class="rc-b more" data-rc="more">Show 200 more (' + nf(L.length - S.n) + " left)</button>" : "") : '<div class="rc-e">' + (D && S.v === "del" && S.day < delFrom() ? "The shipment list for buyers is kept for 7 days. The count is in the table below." : "No parcels here.") + "</div>");
     if (had) { var i = $("rcQ"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
-    var tw = box.querySelector(".rc-tw"); if (tw && sx) tw.scrollLeft = sx; if (fk) { var fe = box.querySelector('[data-f="' + fk + '"]'); if (fe) fe.focus(); }
+    var tw = box.querySelector(".rc-tw"); if (tw && sx) tw.scrollLeft = sx; if (fk) { var fe = box.querySelector('[data-f="' + fk + '"]'); if (fe) { fe.focus(); if (fe.tagName === "INPUT" && pos != null) fe.setSelectionRange(pos, pos); } }
   }
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") shut(); });
   function btn() {
@@ -235,7 +265,7 @@
     M + "th{background:#FAF8F3;padding:10px 14px;font-size:12px;font-weight:600;color:#64748B;text-align:left;white-space:nowrap}" + M + "td{padding:10px 14px;border-top:1px solid #F0EBE0;text-align:left;background:none;color:inherit;white-space:nowrap}" +
     M + ".rc-t th:not(:first-child)," + M + ".rc-t td:not(:first-child)," + M + ".rc-l th:nth-child(10)," + M + ".rc-l td:nth-child(10)," + M + ".rc-l th:nth-child(11)," + M + ".rc-l td:nth-child(11){text-align:right}" +
     M + ".rc-t tr.on td{background:#FBF4E3}" + M + ".rc-t .tot td{font-weight:700;background:#FAF8F3}" + M + ".rc-c{font-weight:600}" + M + ".rc-c:hover{text-decoration:underline}" + M + ".rc-n{font-weight:600;color:#1D4ED8;border-bottom:1px dashed #93C5FD}" + M + ".r .rc-n{color:#B42318;border-color:#F3B8B1}" + M + ".p{font-weight:700}" + M + ".z{color:#98A2B3}" +
-    M + ".rc-h{margin:8px 2px 20px;font-size:12px;color:#64748B}" + M + ".rc-h.w{margin-top:-12px;color:#92400E;font-weight:500}" + M + ".rc-l{font-size:12.5px}" + M + ".rc-l th," + M + ".rc-l td{padding:9px 8px}" + M + ".rc-l .ff th{padding:0 4px 8px}" + M + ".rc-l .ff select{width:100%;min-width:76px;max-width:150px;height:30px;padding:0 6px;font-size:12px;font-weight:500}" + M + ".ff select.on{border-color:#C9A24A;background:#FBF4E3;font-weight:700}" + M + ".rc-now{font-size:13px;color:#475467}" + M + ".rc-cp{font:500 12px ui-monospace,Menlo,monospace;color:#0F1E35}" + M + ".rc-cp:hover{color:#1D4ED8;text-decoration:underline}" + M + ".way{color:#92400E;font-weight:600}" + M + ".lc{display:inline-block;max-width:170px;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}" + M + ".rc-tk{color:#1D4ED8;font-weight:600;border-bottom:1px dashed #93C5FD}" + M + ".ok{color:#1E7A4B;font-weight:600}" + M + ".no{color:#B42318;font-weight:600}" + M + ".rc-e{padding:50px 20px;text-align:center;color:#64748B}" +
+    M + ".rc-h{margin:8px 2px 20px;font-size:12px;color:#64748B}" + M + ".rc-h.w{margin-top:-12px;color:#92400E;font-weight:500}" + M + ".rc-l{font-size:12.5px}" + M + ".rc-l th," + M + ".rc-l td{padding:9px 8px}" + M + ".rc-l .ff th{padding:0 4px 8px}" + M + ".rc-l .ff select{width:100%;min-width:76px;max-width:150px;height:30px;padding:0 6px;font-size:12px;font-weight:500}" + M + ".rc-l .ff input{width:100%;min-width:150px;height:30px;padding:0 8px;font-size:12px;font-weight:500}" + M + ".ff input.on," + M + ".ff select.on{border-color:#C9A24A;background:#FBF4E3;font-weight:700}" + M + ".rc-now{font-size:13px;color:#475467}" + M + ".rc-cp{font:500 12px ui-monospace,Menlo,monospace;color:#0F1E35}" + M + ".rc-cp:hover{color:#1D4ED8;text-decoration:underline}" + M + ".way{color:#92400E;font-weight:600}" + M + ".lc{display:inline-block;max-width:170px;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}" + M + ".rc-tk{color:#1D4ED8;font-weight:600;border-bottom:1px dashed #93C5FD}" + M + ".ok{color:#1E7A4B;font-weight:600}" + M + ".no{color:#B42318;font-weight:600}" + M + ".rc-e{padding:50px 20px;text-align:center;color:#64748B}" +
     M + ".rc-sw{display:inline-flex;gap:4px;padding:3px;border-radius:999px;background:#F3EEE1;margin-right:6px}" + M + ".rc-sw .rc-ch{border-color:transparent}" + M + ".rc-h4{margin:4px 0 12px;font-size:17px;font-weight:700;color:#0F1E35}" + M + ".rc-days{margin-top:22px}" + M + "input[type=date]{width:150px}" +
     "html body #rcCard{position:fixed;right:20px;bottom:20px;z-index:1400;width:min(360px,calc(100vw - 24px));max-height:80vh;overflow:auto;box-sizing:border-box;padding:18px;border-radius:14px;background:#fff;color:#0F1E35;border-top:4px solid #C9A24A;box-shadow:0 20px 50px -12px rgba(15,30,53,.45);font:400 13px Inter,Arial,sans-serif}" +
     "#rcCard *{box-sizing:border-box}html body #rcCard button{all:unset;box-sizing:border-box;cursor:pointer}html body #rcCard button:focus-visible{outline:2px solid #C9A24A}#rcCard h4{margin:0 24px 12px 0;font-size:16px;color:#0F1E35}html body #rcCard .x{position:absolute;right:12px;top:10px;font-size:22px;padding:0 6px;color:#64748B}" +
