@@ -662,7 +662,7 @@ async function modeRtoreport() {
       const j = await getWithBody('/api/order/external/details', { created_from: d, created_to: d, offset, limit: 50 }), rows = (j && j.data) || [];
       if (!Array.isArray((j || {}).data) && j && j.message) throw new Error('ProShip order list: ' + clip(j.message, 160));
       rows.forEach((o) => { const awb = String(o.awbNumber || ''), ref = nid(o.reference || o.referenceNumber); if (!awb || !ref || have[awb]) return; have[awb] = 1; psN++;
-        const k = (idx[ref] && String(idx[ref].a) === awb && idx[ref].s === 'cancelled') ? 'P' : R.codeOf(o.orderStatus), ls = k === 'W' || k === 'B' ? psLastScan(o) : null;
+        const k = (idx[ref] && String(idx[ref].a) === awb && idx[ref].s === 'cancelled') ? 'P' : R.codeOf(o.orderStatus), ls = k === 'W' || k === 'B' || k === 'D' ? psLastScan(o) : null;
         parcels.push({ o: ref, a: awb, c: courierOf(o.courierDetail), ac: acct(ref), v: 'P', d, k, e: ls ? ist(ls[0]) : '', rc: num((o.merchantPricing || {}).rtoCharge || 0) }); });
       if (rows.length < 50) break; await sleep(150);
     }
@@ -672,8 +672,8 @@ async function modeRtoreport() {
   if (LG.has()) { const live = await LG.updatedSince(DAYS, 400);
     Object.keys(live).forEach((awb) => { const x = live[awb], ref = nid(x.orderNumber), v = idx[ref] && String(idx[ref].a) === awb ? idx[ref] : null; if (have[awb]) return; have[awb] = 1; lgN++;
       const t = x.ca || (v && v.t) || x.ev0 || 0, k = R.codeOf(x.status);
-      parcels.push({ o: ref, a: awb, c: x.courier, ac: acct(ref), v: 'L', d: t ? ist(t) : '', k, e: (k === 'W' || k === 'B') && x.ev ? ist(x.ev[0]) : '', rc: x.rc || (v && (v.rc || v.rq)) || 0 }); }); }
-  const out1 = R.build(parcels.filter((p) => !p.d || p.d >= first), got);
+      parcels.push({ o: ref, a: awb, c: x.courier, ac: acct(ref), v: 'L', d: t ? ist(t) : '', k, e: (k === 'W' || k === 'B' || k === 'D') && x.ev ? ist(x.ev[0]) : '', rc: x.rc || (v && (v.rc || v.rq)) || 0 }); }); }
+  const out1 = R.build(parcels.filter((p) => !p.d || p.d >= first), got, ist(Date.now() - 7 * 864e5));
   const noDay = parcels.filter((p) => !p.d && p.k !== 'P').length, noAcc = parcels.filter((p) => p.ac === '?' && p.k !== 'P').length;
   console.log(`RTO REPORT - ProShip ${psN}, Lorrigo ${lgN}, Easy Ship ${parcels.filter((p) => p.v === 'E').length} parcels read; no booking day ${noDay}, account not known ${noAcc}`);
   const T = {}; out1.agg.forEach((g) => { const n = out1.cour[g[2]] + ' / ' + R.VIA[g[3]], t = T[n] || (T[n] = [0, 0, 0, 0, 0]); for (let i = 0; i < 5; i++) t[i] += g[4 + i]; });
@@ -681,6 +681,8 @@ async function modeRtoreport() {
   const back = out1.rows.filter((r) => r[6] === 'B'); console.log(`  RTO delivered ${back.length}: accepted in our warehouse ${back.filter((r) => r[9]).length}, with a return date ${back.filter((r) => r[7]).length}, with a charge ${back.filter((r) => r[8] > 0).length}`);
   const esOld = parcels.filter((p) => p.v === 'E' && p.k === 'O' && p.d < ist(Date.now() - 15 * 864e5)).length; console.log(`  Easy Ship orders older than 15 days still "moving": ${esOld}`);
   ACCTS.forEach((ac) => { const l = parcels.filter((p) => p.v === 'E' && p.ac === ac), o = l.filter((p) => p.d < ist(Date.now() - 7 * 864e5)); if (l.length) console.log(`  Easy Ship ${ac}: ${l.length} orders, older than 7 days ${o.length}, status not read yet ${o.filter((p) => p.k === 'U').length}, label cancelled / not picked ${o.filter((p) => p.k === 'P').length}`); });
+  const yd = ist(Date.now() - 864e5), yv = {}; out1.days.filter((g) => g[0] === yd).forEach((g) => { const n = out1.cour[g[2]] + ' / ' + R.VIA[g[3]], t = yv[n] || (yv[n] = [0, 0]); t[0] += g[4]; t[1] += g[5]; });
+  console.log(`  Yesterday ${yd}: ` + (Object.keys(yv).map((n) => `${n} delivered ${yv[n][0]}, RTO delivered ${yv[n][1]}`).join(' · ') || 'nothing') + ` | delivered without a date ${parcels.filter((p) => p.k === 'D' && !p.e).length}`);
   if (String(process.env.DRY || '') === 'on') { console.log('DRY - nothing saved.'); return; }
   const gz = zlib.gzipSync(JSON.stringify(out1), { level: 9 }); if (gz.length > 950000) throw new Error('report too big: ' + gz.length);
   await A.doc('rtoReport').set({ gz, at: Date.now(), from: first, n: out1.rows.length, miss });

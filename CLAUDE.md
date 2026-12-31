@@ -1372,3 +1372,7 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   EASY SHIP STATUS CATCH-UP (same day): `esSt` is saved only since 8 Dec 2026, so older orders had none (Praso 1,044, Vishal 1,001). `refreshEasyShip()` in spapi-sync.js
   (FULL runs, max 6 getOrders calls = 300 orders) fills them and re-checks open / returning ones every 2 days (`esChk` on the order, snapshot only, 0 extra reads).
   Until then code `U` = left out, and the screen shows "N Easy Ship orders are not counted yet".
+  BY DATE + YESTERDAY POP-UP (owner 31 Dec 2026, "date wise like yesterday delivered, pop-up yesterday these shipments delivered"): switch "By courier | By date" in the
+  window; rtoReport also holds `days` [end day, acc, courier, via, delivered to buyer, RTO delivered] and `del` (parcels delivered to buyers, last 7 days). End day = courier's
+  last scan (Easy Ship: Amazon LastUpdateDate, esAt). Card `#rcCard` on the console once a day per computer after that day's report (localStorage `aikm_rto_day`);
+  until "Got it" 1 read per console load / 30 min. 0 extra robot reads / writes.

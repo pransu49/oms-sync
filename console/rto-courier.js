@@ -7,7 +7,7 @@
 (function () {
   if (window.__aikmRtoCourier) return; window.__aikmRtoCourier = true;
   var DAY = 864e5, WAIT = 2, ACCN = { praso: "Praso", sastastore: "Sasta Store", vishal: "Vishal", munda: "Munda", aikm: "AIKM Pharma" }, VIA = { P: "ProShip", L: "Lorrigo", E: "Easy Ship" };
-  var R = null, META = null, at = 0, busy = false, err = "", S = { d: 60, acc: "", via: "", c: "", v: "back", q: "", n: 200 };
+  var R = null, META = null, at = 0, busy = false, err = "", S = { m: "c", day: "", d: 60, acc: "", via: "", c: "", v: "back", q: "", n: 200 };
   var $ = function (id) { return document.getElementById(id); };
   function esc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function nf(n) { return Number(n || 0).toLocaleString("en-IN"); }
@@ -35,8 +35,21 @@
   }
   function pct(t) { var f = t.d + t.w + t.b + t.l; return f ? (t.w + t.b) / f * 100 : null; }
   function pctTxt(t) { var p = pct(t); return p == null ? "—" : p.toFixed(1) + "%"; }
+  function yday() { return ist(Date.now() - DAY); }
+  function dayName(d) { return d === yday() ? "yesterday" : d === ist(Date.now()) ? "today" : dt(d); }
+  /* BY DATE (owner 31 Dec 2026, "date wise like yesterday delivered"): the day the parcel was delivered to the buyer / came back to us */
+  function dayTable() {
+    var by = {}; (R.days || []).forEach(function (g) { if (!okRow(g[0], g[1], g[3])) return; var t = by[g[0]] || (by[g[0]] = { n: g[0], del: 0, b: 0, c: {} }), n = R.cour[g[2]]; t.del += g[4]; t.b += g[5]; if (g[5]) t.c[n] = (t.c[n] || 0) + g[5]; });
+    var t0 = ist(Date.now()); if (S.day && !by[S.day] && S.day <= t0 && S.day >= from()) by[S.day] = { n: S.day, del: 0, b: 0, c: {} };
+    return Object.keys(by).sort().reverse().map(function (k) { return by[k]; });
+  }
+  function delFrom() { return ist(META.at - 7 * DAY); }
+  function dayList(day) {
+    return (S.v === "del" ? R.del || [] : R.rows).filter(function (r) { return r[7] === day && r[6] !== "W" && (!S.acc || R.acc[r[3]] === S.acc) && (!S.via || r[4] === S.via) && (!S.c || R.cour[r[2]] === S.c); });
+  }
   function list() {
     var q = S.q.toLowerCase().trim();
+    if (S.m === "d") return dayList(S.day).filter(function (r) { return !q || (r[0] + " " + r[1]).toLowerCase().indexOf(q) >= 0; });
     return R.rows.filter(function (r) {
       if (!okRow(r[5], r[3], r[4]) || (S.c && R.cour[r[2]] !== S.c)) return false;
       if (S.v === "back" ? r[6] !== "B" : S.v === "way" ? r[6] !== "W" : !missing(r)) return false;
@@ -48,16 +61,17 @@
     if (!m) {
       m = document.createElement("div"); m.id = "rcModal"; m.innerHTML = '<div class="rc-box" role="dialog" aria-label="RTO by courier"><div class="rc-hd"><div><h3>RTO by courier</h3><p id="rcSub"></p></div><button type="button" data-rc="go">Refresh</button><button type="button" class="x" data-rc="x" aria-label="Close">×</button></div><div class="rc-bd" id="rcBody"></div></div>';
       document.body.appendChild(m); m.addEventListener("click", click);
-      m.addEventListener("change", function (e) { if (e.target.id === "rcAcc") { S.acc = e.target.value; S.n = 200; draw(); } });
+      m.addEventListener("change", function (e) { if (e.target.id === "rcAcc") { S.acc = e.target.value; S.n = 200; draw(); } if (e.target.id === "rcDay" && e.target.value) { S.day = e.target.value; S.c = ""; S.n = 200; draw(); } });
       var qt; m.addEventListener("input", function (e) { if (e.target.id !== "rcQ") return; clearTimeout(qt); qt = setTimeout(function () { S.q = e.target.value; S.n = 200; drawList(); }, 200); });
     }
     m.style.display = "flex"; draw(); load();
   }
   function click(e) {
     if (e.target.id === "rcModal") { e.currentTarget.style.display = "none"; return; }
-    var b = e.target.closest("[data-rc],[data-d],[data-via],[data-v],[data-c],[data-cp]"); if (!b) return;
+    var b = e.target.closest("[data-m],[data-day],[data-rc],[data-d],[data-via],[data-v],[data-c],[data-cp]"); if (!b) return;
     if (b.dataset.cp) { copy(b.dataset.cp, "Copied " + b.dataset.cp); return; }
-    if (b.dataset.d) S.d = +b.dataset.d; else if (b.dataset.via != null) { S.via = b.dataset.via; S.c = ""; } else if (b.dataset.c != null) { S.c = S.c === b.dataset.c && !b.dataset.cv ? "" : b.dataset.c; if (b.dataset.cv) S.v = b.dataset.cv; } else if (b.dataset.v) S.v = b.dataset.v;
+    if (b.dataset.m) { S.m = b.dataset.m; S.c = ""; S.v = "back"; if (S.m === "d" && !S.day) S.day = yday(); } else if (b.dataset.day) { S.day = b.dataset.day; S.c = ""; if (b.dataset.dv) S.v = b.dataset.dv; }
+    else if (b.dataset.d) S.d = +b.dataset.d; else if (b.dataset.via != null) { S.via = b.dataset.via; S.c = ""; } else if (b.dataset.c != null) { S.c = S.c === b.dataset.c && !b.dataset.cv ? "" : b.dataset.c; if (b.dataset.cv) S.v = b.dataset.cv; } else if (b.dataset.v) S.v = b.dataset.v;
     else {
       var k = b.dataset.rc;
       if (k === "x") { $("rcModal").style.display = "none"; return; }
@@ -80,21 +94,22 @@
   function csv() {
     var L = list(); if (!L.length) { toast("Nothing to download"); return; }
     var q = function (v) { v = String(v == null ? "" : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
-    var h = ["Order ID", "AWB", "Courier", "Booked through", "Account", "Booked on", "Status", "Came back on", "Days", "RTO charge", "Accepted in warehouse"];
-    var t = [h.join(",")].concat(L.map(function (r) { return [r[0], r[1] ? "'" + r[1] : "", R.cour[r[2]], VIA[r[4]], ACCN[R.acc[r[3]]] || "", r[5], r[6] === "B" ? "RTO delivered" : "RTO on the way", r[6] === "B" ? r[7] : "", r[6] === "B" ? gap(r[5], r[7]) : "", r[8] || "", r[9] ? "Yes" : "No"].map(q).join(","); }));
-    var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + t.join("\r\n")], { type: "text/csv" })); a.download = "RTO " + (S.c || "all couriers") + " " + ist(Date.now()) + ".csv"; document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); }, 500);
+    var h = ["Order ID", "AWB", "Courier", "Booked through", "Account", "Booked on", "Status", "Delivered / came back on", "Days", "RTO charge", "Accepted in warehouse"];
+    var t = [h.join(",")].concat(L.map(function (r) { return [r[0], r[1] ? "'" + r[1] : "", R.cour[r[2]], VIA[r[4]], ACCN[R.acc[r[3]]] || "", r[5], r[6] === "B" ? "RTO delivered" : r[6] === "D" ? "Delivered to buyer" : "RTO on the way", r[6] !== "W" ? r[7] : "", r[6] !== "W" ? gap(r[5], r[7]) : "", r[8] || "", r[6] === "D" ? "" : r[9] ? "Yes" : "No"].map(q).join(","); }));
+    var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + t.join("\r\n")], { type: "text/csv" })); a.download = (S.v === "del" ? "Delivered " : "RTO ") + (S.c || "all couriers") + " " + (S.m === "d" ? S.day : ist(Date.now())) + ".csv"; document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); }, 500);
   }
   function chip(attr, v, cur, t) { return '<button type="button" class="rc-ch' + (String(cur) === String(v) ? " on" : "") + '" data-' + attr + '="' + v + '">' + t + "</button>"; }
   function draw() {
     var body = $("rcBody"); if (!body) return; var sub = $("rcSub");
     if (!R) { sub.textContent = ""; body.innerHTML = '<div class="rc-e">' + (err || "Loading…") + "</div>"; return; }
-    var mins = Math.round((Date.now() - META.at) / 6e4); sub.textContent = "Updated " + (mins < 60 ? mins + " min" : Math.round(mins / 60) + (Math.round(mins / 60) === 1 ? " hour" : " hours")) + " ago. By booking date; for Easy Ship, by order date.";
+    var mins = Math.round((Date.now() - META.at) / 6e4); sub.textContent = "Updated " + (mins < 60 ? mins + " min" : Math.round(mins / 60) + (Math.round(mins / 60) === 1 ? " hour" : " hours")) + " ago. " + (S.m === "d" ? "By the day the parcel was delivered or came back." : "By booking date; for Easy Ship, by order date.");
+    if (S.m === "d") { drawDays(body); return; }
     var T = table(), tot = { s: 0, d: 0, w: 0, b: 0, l: 0, ds: 0, dn: 0, rc: 0, m: 0 }; T.forEach(function (t) { Object.keys(tot).forEach(function (k) { tot[k] += t[k]; }); });
     var row = function (t, all) {
       var c = all ? "" : esc(t.n), num = function (n, v) { return n ? '<button type="button" class="rc-n" data-c="' + c + '" data-cv="' + v + '">' + nf(n) + "</button>" : '<span class="z">0</span>'; };
       return '<tr class="' + (all ? "tot" : S.c === t.n ? "on" : "") + '"><td>' + (all ? "All couriers" : '<button type="button" class="rc-c" data-c="' + c + '">' + c + "</button>") + "</td><td>" + nf(t.s) + "</td><td>" + nf(t.d) + "</td><td>" + num(t.w, "way") + "</td><td>" + num(t.b, "back") + '</td><td class="p">' + pctTxt(t) + "</td><td>" + (t.dn ? Math.round(t.ds / t.dn) + " days" : "—") + "</td><td>" + (t.rc ? "₹" + nf(Math.round(t.rc)) : "—") + "</td><td>" + (t.m ? '<span class="r">' + num(t.m, "miss") + "</span>" : '<span class="z">0</span>') + "</td></tr>";
     };
-    body.innerHTML = '<div class="rc-f">' + [30, 60, 90].map(function (d) { return chip("d", d, S.d, "Last " + d + " days"); }).join("") + '<span class="sp"></span>' + chip("via", "", S.via, "All") + ["P", "L", "E"].map(function (v) { return chip("via", v, S.via, VIA[v]); }).join("") +
+    body.innerHTML = '<div class="rc-f">' + modes() + [30, 60, 90].map(function (d) { return chip("d", d, S.d, "Last " + d + " days"); }).join("") + '<span class="sp"></span>' + chip("via", "", S.via, "All") + ["P", "L", "E"].map(function (v) { return chip("via", v, S.via, VIA[v]); }).join("") +
       '<select id="rcAcc" aria-label="Account"><option value="">All accounts</option>' + Object.keys(ACCN).map(function (a) { return '<option value="' + a + '"' + (S.acc === a ? " selected" : "") + ">" + ACCN[a] + "</option>"; }).join("") + "</select></div>" +
       (T.length ? '<div class="rc-tw"><table class="rc-t"><thead><tr><th>Courier</th><th>Picked up</th><th>Delivered</th><th>RTO on the way</th><th>RTO delivered</th><th title="RTO out of all parcels that finished: delivered + RTO + lost. Parcels still moving are left out.">RTO %</th><th>Avg time to come back</th><th title="RTO charge given by ProShip / Lorrigo. Amazon does not give it for Easy Ship.">RTO charges</th><th title="Courier says RTO delivered 2+ days ago, but there is no record in OMS returns, RTO Check or Scan returns">Not accepted here</th></tr></thead><tbody>' + T.map(function (t) { return row(t); }).join("") + row(tot, 1) + "</tbody></table></div>" : '<div class="rc-e">No parcels in this filter.</div>') +
       '<p class="rc-h">RTO % counts finished parcels only (delivered, RTO or lost). Click a number to see those parcels.</p>' + unkNote() + '<div id="rcList"></div>'; drawList();
@@ -103,14 +118,41 @@
     if (S.via === "P" || S.via === "L" || !R.unk) return ""; var n = 0; Object.keys(R.unk).forEach(function (a) { if (!S.acc || a === S.acc) n += R.unk[a]; });
     return n > 50 ? '<p class="rc-h w">' + nf(n) + " Easy Ship orders are not counted yet. The tool is still reading their status from Amazon, so Easy Ship numbers will go up.</p>" : "";
   }
+  function modes() { return '<span class="rc-sw">' + chip("m", "c", S.m, "By courier") + chip("m", "d", S.m, "By date") + "</span>"; }
+  function accSel() { return '<select id="rcAcc" aria-label="Account"><option value="">All accounts</option>' + Object.keys(ACCN).map(function (a) { return '<option value="' + a + '"' + (S.acc === a ? " selected" : "") + ">" + ACCN[a] + "</option>"; }).join("") + "</select>"; }
+  function drawDays(body) {
+    var T = dayTable(), t0 = ist(Date.now()), cs = {}; T.forEach(function (t) { Object.keys(t.c).forEach(function (n) { cs[n] = (cs[n] || 0) + t.c[n]; }); }); cs = Object.keys(cs).sort(function (a, b) { return cs[b] - cs[a]; });
+    var cell = function (n, day, v) { return n ? '<button type="button" class="rc-n" data-day="' + day + '" data-dv="' + v + '">' + nf(n) + "</button>" : '<span class="z">0</span>'; };
+    body.innerHTML = '<div class="rc-f">' + modes() + chip("day", yday(), S.day, "Yesterday") + chip("day", t0, S.day, "Today") + '<input type="date" id="rcDay" aria-label="Choose a date" value="' + S.day + '" min="' + ist(Date.now() - 90 * DAY) + '" max="' + t0 + '"><span class="sp"></span>' + chip("via", "", S.via, "All") + ["P", "L", "E"].map(function (v) { return chip("via", v, S.via, VIA[v]); }).join("") + accSel() + "</div>" +
+      (!R.days ? '<div class="rc-e">The date-wise report is being made. Press Refresh, or open this again in 15 minutes.</div>' : '<div id="rcList"></div><div class="rc-tw rc-days"><table class="rc-t"><thead><tr><th>Date</th><th>Delivered to buyer</th><th>RTO delivered to us</th>' + cs.map(function (n) { return "<th>" + esc(n) + " RTO</th>"; }).join("") + "</tr></thead><tbody>" + T.map(function (t) {
+        return '<tr class="' + (S.day === t.n ? "on" : "") + '"><td><button type="button" class="rc-c" data-day="' + t.n + '">' + dt(t.n) + (t.n === t0 ? " (today)" : t.n === yday() ? " (yesterday)" : "") + "</button></td><td>" + (t.n >= delFrom() ? cell(t.del, t.n, "del") : nf(t.del)) + "</td><td>" + cell(t.b, t.n, "back") + "</td>" + cs.map(function (n) { return "<td>" + (t.c[n] ? nf(t.c[n]) : '<span class="z">0</span>') + "</td>"; }).join("") + "</tr>";
+      }).join("") + "</tbody></table></div>") + '<p class="rc-h">Dates come from the courier\'s last scan. For Easy Ship, Amazon can send the update 1–2 days late, so a date can still go up.</p>';
+    drawList();
+  }
+  /* "Yesterday" pop-up card, once a day per computer, after that day's report is made */
+  function daily() {
+    var t0 = ist(Date.now()); try { if (localStorage.getItem("aikm_rto_day") === t0) return; } catch (e) {}
+    if ($("rcCard") || document.hidden || typeof fbDb === "undefined" || !fbDb) return;
+    if (!R || ist(META.at) !== t0) { if (!daily.at || Date.now() - daily.at > 30 * 6e4) { daily.at = Date.now(); load(true); } return; }
+    if (!R.days) return; var y = yday(), del = 0, b = 0, by = {};
+    R.days.forEach(function (g) { if (g[0] !== y) return; var n = R.cour[g[2]], t = by[n] || (by[n] = [0, 0]); del += g[4]; b += g[5]; t[0] += g[4]; t[1] += g[5]; });
+    if (!del && !b) return;
+    var no = R.rows.filter(function (r) { return r[6] === "B" && r[7] === y && !r[9]; }).length, c = document.createElement("div"); c.id = "rcCard"; c.setAttribute("role", "status");
+    c.innerHTML = '<button type="button" class="x" data-k="ok" aria-label="Close">×</button><h4>Yesterday, ' + dt(y) + '</h4><div class="b"><button type="button" data-k="back"><b>' + nf(b) + '</b>RTO delivered to you</button><button type="button" data-k="del"><b>' + nf(del) + "</b>Delivered to buyers</button></div><table><tr><th>Courier</th><th>RTO</th><th>Buyer</th></tr>" + Object.keys(by).sort(function (p, q) { return by[q][1] - by[p][1] || by[q][0] - by[p][0]; }).map(function (n) { return "<tr><td>" + esc(n) + "</td><td>" + nf(by[n][1]) + "</td><td>" + nf(by[n][0]) + "</td></tr>"; }).join("") + "</table>" + (no ? "<p>" + nf(no) + " of the RTO parcels have no record in your warehouse yet.</p>" : "") + '<div class="f"><button type="button" class="g" data-k="back">See shipments</button><button type="button" data-k="ok">Got it</button></div>';
+    c.onclick = function (e) { var k = e.target.closest("[data-k]"); if (!k) return; k = k.dataset.k; try { localStorage.setItem("aikm_rto_day", t0); } catch (x) {} c.remove(); if (k === "ok") return; S.m = "d"; S.day = y; S.v = k; S.acc = S.via = S.c = S.q = ""; S.n = 200; open(); };
+    document.body.appendChild(c);
+  }
+  setTimeout(daily, 9000); setInterval(daily, 6e4);
   function drawList() {
     var box = $("rcList"); if (!box) return; var L = list(), had = document.activeElement && document.activeElement.id === "rcQ";
-    box.innerHTML = '<div class="rc-f">' + chip("v", "back", S.v, "RTO delivered") + chip("v", "way", S.v, "RTO on the way") + chip("v", "miss", S.v, "Not accepted here") + (S.c ? '<button type="button" class="rc-ch on" data-c="' + esc(S.c) + '" title="Show all couriers">' + esc(S.c) + " ×</button>" : "") +
+    var D = S.m === "d", cn = {}; if (D) { if (!R.days) return; var keep = S.c; S.c = ""; dayList(S.day).forEach(function (r) { var n = R.cour[r[2]]; cn[n] = (cn[n] || 0) + 1; }); S.c = keep; }
+    if (D && S.v !== "del") S.v = "back";
+    box.innerHTML = (D ? '<h4 class="rc-h4">' + nf(S.v === "del" && S.day < delFrom() ? (dayTable().filter(function (t) { return t.n === S.day; })[0] || { del: 0 }).del : L.length) + (S.v === "del" ? " delivered to buyers " : " RTO delivered to you ") + dayName(S.day) + "</h4>" : "") + '<div class="rc-f">' + (D ? chip("v", "back", S.v, "RTO delivered") + chip("v", "del", S.v, "Delivered to buyer") + Object.keys(cn).sort(function (a, b) { return cn[b] - cn[a]; }).map(function (n) { return '<button type="button" class="rc-ch s' + (S.c === n ? " on" : "") + '" data-c="' + esc(n) + '">' + esc(n) + " " + nf(cn[n]) + "</button>"; }).join("") : chip("v", "back", S.v, "RTO delivered") + chip("v", "way", S.v, "RTO on the way") + chip("v", "miss", S.v, "Not accepted here")) + (S.c && !D ? '<button type="button" class="rc-ch on" data-c="' + esc(S.c) + '" title="Show all couriers">' + esc(S.c) + " ×</button>" : "") +
       '<span class="sp"></span><input type="search" id="rcQ" placeholder="Search order or AWB" value="' + esc(S.q) + '"><button type="button" class="rc-b" data-rc="copy">Copy AWBs</button><button type="button" class="rc-b g" data-rc="csv">Download</button></div>' +
-      (L.length ? '<div class="rc-tw"><table class="rc-l"><thead><tr><th>AWB</th><th>Order</th><th>Courier</th><th>Account</th><th>Booked</th><th>' + (S.v === "way" ? "Last update" : "Came back") + "</th><th>Days</th><th>RTO charge</th><th>In our warehouse</th></tr></thead><tbody>" + L.slice(0, S.n).map(function (r) {
+      (L.length ? '<div class="rc-tw"><table class="rc-l"><thead><tr><th>AWB</th><th>Order</th><th>Courier</th><th>Account</th><th>Booked</th><th>' + (S.v === "way" ? "Last update" : S.v === "del" ? "Delivered" : "Came back") + "</th><th>Days</th><th>RTO charge</th><th>In our warehouse</th></tr></thead><tbody>" + L.slice(0, S.n).map(function (r) {
         var g = S.v === "way" ? gap(r[5], ist(Date.now())) : gap(r[5], r[7]);
-        return "<tr><td>" + (r[1] ? '<button type="button" class="rc-cp" data-cp="' + esc(r[1]) + '" title="Copy AWB">' + esc(r[1]) + "</button>" : "—") + '</td><td><button type="button" class="rc-cp" data-cp="' + esc(r[0]) + '" title="Copy order ID">' + esc(r[0]) + "</button></td><td>" + esc(R.cour[r[2]]) + (r[4] === "L" ? " · Lorrigo" : "") + "</td><td>" + esc(ACCN[R.acc[r[3]]] || "—") + "</td><td>" + dt(r[5]) + "</td><td>" + dt(r[7]) + "</td><td>" + (g == null ? "—" : g) + "</td><td>" + (r[8] ? "₹" + r[8] : "—") + "</td><td>" + (r[6] === "W" ? "—" : r[9] ? '<span class="ok">Accepted</span>' : missing(r) ? '<span class="no">No record</span>' : "Just came back") + "</td></tr>";
-      }).join("") + "</tbody></table></div>" + (L.length > S.n ? '<button type="button" class="rc-b more" data-rc="more">Show 200 more (' + nf(L.length - S.n) + " left)</button>" : "") : '<div class="rc-e">No parcels here.</div>');
+        return "<tr><td>" + (r[1] ? '<button type="button" class="rc-cp" data-cp="' + esc(r[1]) + '" title="Copy AWB">' + esc(r[1]) + "</button>" : "—") + '</td><td><button type="button" class="rc-cp" data-cp="' + esc(r[0]) + '" title="Copy order ID">' + esc(r[0]) + "</button></td><td>" + esc(R.cour[r[2]]) + (r[4] === "L" ? " · Lorrigo" : "") + "</td><td>" + esc(ACCN[R.acc[r[3]]] || "—") + "</td><td>" + dt(r[5]) + "</td><td>" + dt(r[7]) + "</td><td>" + (g == null ? "—" : g) + "</td><td>" + (r[8] ? "₹" + r[8] : "—") + "</td><td>" + (r[6] !== "B" ? "—" : r[9] ? '<span class="ok">Accepted</span>' : missing(r) ? '<span class="no">No record</span>' : "Just came back") + "</td></tr>";
+      }).join("") + "</tbody></table></div>" + (L.length > S.n ? '<button type="button" class="rc-b more" data-rc="more">Show 200 more (' + nf(L.length - S.n) + " left)</button>" : "") : '<div class="rc-e">' + (D && S.v === "del" && S.day < delFrom() ? "The shipment list for buyers is kept for 7 days. The count is in the table below." : "No parcels here.") + "</div>");
     if (had) { var i = $("rcQ"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
   }
   document.addEventListener("keydown", function (e) { var m = $("rcModal"); if (e.key === "Escape" && m) m.style.display = "none"; });
@@ -137,6 +179,11 @@
     M + ".rc-t th:not(:first-child)," + M + ".rc-t td:not(:first-child)," + M + ".rc-l th:nth-child(7)," + M + ".rc-l td:nth-child(7)," + M + ".rc-l th:nth-child(8)," + M + ".rc-l td:nth-child(8){text-align:right}" +
     M + ".rc-t tr.on td{background:#FBF4E3}" + M + ".rc-t .tot td{font-weight:700;background:#FAF8F3}" + M + ".rc-c{font-weight:600}" + M + ".rc-c:hover{text-decoration:underline}" + M + ".rc-n{font-weight:600;color:#1D4ED8;border-bottom:1px dashed #93C5FD}" + M + ".r .rc-n{color:#B42318;border-color:#F3B8B1}" + M + ".p{font-weight:700}" + M + ".z{color:#98A2B3}" +
     M + ".rc-h{margin:8px 2px 20px;font-size:12px;color:#64748B}" + M + ".rc-h.w{margin-top:-12px;color:#92400E;font-weight:500}" + M + ".rc-l{font-size:12.5px}" + M + ".rc-cp{font:500 12px ui-monospace,Menlo,monospace;color:#0F1E35}" + M + ".rc-cp:hover{color:#1D4ED8;text-decoration:underline}" + M + ".ok{color:#1E7A4B;font-weight:600}" + M + ".no{color:#B42318;font-weight:600}" + M + ".rc-e{padding:50px 20px;text-align:center;color:#64748B}" +
+    M + ".rc-sw{display:inline-flex;gap:4px;padding:3px;border-radius:999px;background:#F3EEE1;margin-right:6px}" + M + ".rc-sw .rc-ch{border-color:transparent}" + M + ".rc-h4{margin:4px 0 12px;font-size:17px;font-weight:700;color:#0F1E35}" + M + ".rc-days{margin-top:22px}" + M + "input[type=date]{width:150px}" +
+    "html body #rcCard{position:fixed;right:20px;bottom:20px;z-index:1400;width:min(360px,calc(100vw - 24px));max-height:80vh;overflow:auto;box-sizing:border-box;padding:18px;border-radius:14px;background:#fff;color:#0F1E35;border-top:4px solid #C9A24A;box-shadow:0 20px 50px -12px rgba(15,30,53,.45);font:400 13px Inter,Arial,sans-serif}" +
+    "#rcCard *{box-sizing:border-box}html body #rcCard button{all:unset;box-sizing:border-box;cursor:pointer}html body #rcCard button:focus-visible{outline:2px solid #C9A24A}#rcCard h4{margin:0 24px 12px 0;font-size:16px;color:#0F1E35}html body #rcCard .x{position:absolute;right:12px;top:10px;font-size:22px;padding:0 6px;color:#64748B}" +
+    "#rcCard .b{display:flex;gap:10px}html body #rcCard .b button{flex:1;padding:10px 12px;border-radius:10px;background:#FAF8F3;color:#475467;font-size:12px}#rcCard .b b{display:block;font-size:22px;color:#0F1E35}#rcCard table{width:100%;border-collapse:collapse;margin:12px 0 0;font-variant-numeric:tabular-nums}#rcCard th,#rcCard td{padding:5px 2px;text-align:right;font-size:12.5px;background:none;color:inherit;border:0;border-bottom:1px solid #F0EBE0}#rcCard th{color:#64748B;font-weight:600}#rcCard th:first-child,#rcCard td:first-child{text-align:left}" +
+    "#rcCard p{margin:10px 0 0;color:#B42318;font-weight:500}#rcCard .f{display:flex;gap:8px;margin-top:14px}html body #rcCard .f button{flex:1;text-align:center;padding:9px;border-radius:9px;border:1px solid #DCD6C8;font-weight:600}html body #rcCard .f .g{background:#0F1E35;border-color:#0F1E35;color:#E8C877}" +
     ".rc-toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:1700;background:#0F1E35;color:#E8C877;padding:10px 16px;border-radius:10px;font:600 13px Inter,Arial}" +
     "@media(max-width:700px){" + M + ".rc-hd," + M + ".rc-bd{padding-left:14px;padding-right:14px}" + M + ".sp{display:none}}";
   document.head.appendChild(st);
