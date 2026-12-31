@@ -132,7 +132,10 @@ async function updatedSince(days, maxPages) {
     rows.forEach((o) => { if (!o.awb) return;
       // newest tracking event = last scan (owner 26 Dec 2026): [time ms, location, description]
       let ev = null; (o.trackingEvents || []).forEach((e) => { const t = Date.parse(e && e.timestamp); if (!isNaN(t) && (!ev || t >= ev[0])) ev = [t, String(e.location || ''), String(e.description || e.status || '')]; });
-      out[String(o.awb)] = { status: o.status, courier: o.courier, orderNumber: o.orderNumber, id: o.id, ev }; });
+      // ca booking time, ev0 first event, rc RTO charge (RTO by courier report, owner 31 Dec 2026)
+      let ev0 = 0; (o.trackingEvents || []).forEach((e) => { const t = Date.parse(e && e.timestamp); if (!isNaN(t) && (!ev0 || t < ev0)) ev0 = t; });
+      const ca = Date.parse(o.createdAt || o.created_at || o.orderDate || o.order_date || '') || 0;
+      out[String(o.awb)] = { status: o.status, courier: o.courier, orderNumber: o.orderNumber, id: o.id, ev, ev0, ca, rc: r2(num((o.shipment || {}).rto_charge || o.rto_charge || o.rtoCharge || 0)) }; });
     if (rows.length < 100 || page >= num(r.json.totalPages)) break;
     await sleep(150);
   }

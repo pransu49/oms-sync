@@ -4003,6 +4003,24 @@ function lowStockRows(items, sold, prev, stopped, now) {
   return out.sort((x, y) => y[5] - x[5] || (x[0] < y[0] ? -1 : 1)).slice(0, 400);
 }
 
+// RTO BY COURIER (owner 31 Dec 2026, "also deploy for Amazon Easy Ship"): this account's orders of 90 days for proship.js mode rtoreport ->
+// main aikm_admin/rtoSrc_<acct> { gz: gzip JSON { es: [[order, order day, result code, day of that result]], ss: [self-ship order ids] } }.
+// Full runs only: 0 reads, 1 write. Order ids + status only, no buyer data. A separate small doc so no page or other robot downloads it.
+async function writeRtoSource() {
+  if (SYNC_MODE !== 'full') return;
+  const { codeEs } = require('./rto-report'), es = [], ss = [], from = Date.now() - 90 * 864e5, open = {};
+  const ist = (x) => { const t = Date.parse(x || ''); return isNaN(t) ? '' : new Date(t + 5.5 * 3600e3).toISOString().slice(0, 10); };
+  Object.values(SNAP.orders).forEach((o) => { if (!o || o.account !== ACCOUNT_LABEL || !o.orderId || o.isCanceled || o.fulfillmentChannel === 'AFN') return;
+    const t = Date.parse(o.purchaseDate || ''); if (!(t > from)) return;
+    if (!o.isEasyShip) { ss.push(o.orderId); return; }
+    const k = codeEs(o.esSt); es.push([o.orderId, ist(o.purchaseDate), k, k === 'W' || k === 'B' ? ist(o.esAt) : '']);
+    if (k === 'O' && Date.now() - t > 15 * 864e5) open[o.esSt] = (open[o.esSt] || 0) + 1; });
+  const gz = require('zlib').gzipSync(JSON.stringify({ es, ss }), { level: 9 });
+  if (gz.length > 950000) { console.warn('RTO source too big, not saved:', gz.length); return; }
+  await dbMain.collection('aikm_admin').doc(`rtoSrc_${ACCOUNT_LABEL}`).set({ gz, at: Date.now() });
+  console.log(`RTO source: ${es.length} Easy Ship + ${ss.length} self-ship orders (${Math.round(gz.length / 1024)} KB); Easy Ship 15+ days old still open: ${JSON.stringify(open)}`);
+}
+
 async function publishListingIndex() {
   const skus = {}, orders = {}, nx = {};
   // owner 26 Nov 2026 "see ASINs with no orders in the last 15 days, all accounts": lo = last order day of the ASIN on THIS account
@@ -4256,6 +4274,7 @@ async function runSync() {
     .catch((e) => console.warn('Payments & Claims skipped (sync continues):', e.message || e));
   await checkPiiAccess().catch((e) => console.warn('PII check skipped:', e.message || e));
   await publishDeliverByIndex().catch((e) => console.warn('Deliver-by index skipped (sync continues):', e.message || e));
+  await writeRtoSource().catch((e) => console.warn('RTO source skipped (sync continues):', e.message || e));
   await publishListingIndex().catch((e) => console.warn('Listing index skipped (sync continues):', e.message || e));
 
   if (SYNC_MODE === 'fast') { console.log(`Quick sync complete in ${Math.round((Date.now() - RUN_STARTED) / 1000)}s.`); return; }
