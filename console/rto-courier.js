@@ -20,7 +20,7 @@
     busy = true; err = "";
     fbDb.collection("aikm_admin").doc("rtoReport").get().then(function (d) {
       if (!d.exists) { err = "The first report is being made. Open this again in about 15 minutes."; return; }
-      META = d.data(); return new Response(new Blob([META.gz.toUint8Array()]).stream().pipeThrough(new DecompressionStream("gzip"))).json().then(function (j) { R = j; at = Date.now(); useLive(); useAcc(); });
+      META = d.data(); return new Response(new Blob([META.gz.toUint8Array()]).stream().pipeThrough(new DecompressionStream("gzip"))).json().then(function (j) { R = j; R.cour = R.cour.map(function (n) { return n === "Amazon Shipping (ATS)" ? ATSN : n; }); at = Date.now(); useLive(); useAcc(); });
     }).catch(function () { err = "Could not load the report. Check the internet and press Refresh."; }).then(function () { busy = false; draw(); });
   }
   /* ACCEPTED IN OMS, LIVE (owner 31 Dec 2026, "accepted too many shipments in OMS in the last 1-2 hours, not showing accepted here"): the report is made 2x a day, so
@@ -33,7 +33,8 @@
      Checked on 342 past returns: Xpressbees / Delhivery came back the same day as "out for delivery" 84 of 88 times; Amazon Shipping only 35 of 254 (waits at Noida for a bulk drop) -> never "today" for ATS. */
   var LIVE = null, liveAt = 0;
   function hm(ms) { return new Date(ms + 5.5 * 36e5).toISOString().slice(11, 16); }
-  function courOf(n) { n = String(n || ""); return /amazon|\bats\b|\bamz\b/i.test(n) ? "Amazon Shipping (ATS)" : /xpress ?bees/i.test(n) ? "Xpressbees" : /delhivery/i.test(n) ? "Delhivery" : /shadow ?fax/i.test(n) ? "Shadowfax" : n || "Not known"; }
+  var ATSN = "3rd Party"; /* name shown for Amazon Shipping (ATS), owner 1 Jan 2027 */
+  function courOf(n) { n = String(n || ""); return /amazon|\bats\b|\bamz\b/i.test(n) ? ATSN : /xpress ?bees/i.test(n) ? "Xpressbees" : /delhivery/i.test(n) ? "Delhivery" : /shadow ?fax/i.test(n) ? "Shadowfax" : n || "Not known"; }
   function ixOf(l, x) { var i = l.indexOf(x); return i < 0 ? l.push(x) - 1 : i; }
   function useLive() {
     if (!R || !LIVE) return 0; var n = 0, by = {}; R.rows.forEach(function (x) { if (x[1]) by[x[1]] = x; });
@@ -50,7 +51,7 @@
   /* one answer per parcel on its way back */
   var EXN = { today: "Coming today", hub: "In Noida, any day", way: "Still on the way", es: "No date from Amazon" };
   function exp(x) {
-    if (x[6] !== "W") return ""; if (x[4] === "E") return "es"; var ats = R.cour[x[2]] === "Amazon Shipping (ATS)", of = x[14] ? ist(x[14]) : "";
+    if (x[6] !== "W") return ""; if (x[4] === "E") return "es"; var ats = R.cour[x[2]] === ATSN, of = x[14] ? ist(x[14]) : "";
     if (of && !ats && of === ist(Date.now())) return "today"; return of || x[15] || (x[14] == null && /noida/i.test(x[11] || "")) ? "hub" : "way";
   }
   function loadAcc() {
@@ -337,7 +338,7 @@
     var row = function (a, t, all) { return '<tr class="' + (all ? "tot" : "") + '"><td>' + (all ? "All accounts" : esc(ACCN[a] || "Account not known")) + "</td>" + K.map(function (k) { return "<td>" + (k === "today" && t[k] ? "<strong>" + num(t[k], a, k) + "</strong>" : num(t[k], a, k)) + "</td>"; }).join("") + "<td>" + (t.v ? "₹" + nf(Math.round(t.v)) : "—") + "</td></tr>"; };
     body.innerHTML = '<div class="rc-tl">' + tile("today", "acc", "Coming today", "Out for delivery to us") + tile("hub", "pend", "In Noida, any day", "Near us, no fixed day") + tile("came", "back", "Came back today", "Accept these in OMS") + tile("way", "way", "Still on the way", "Not in Noida yet") + tile("es", "way", "Easy Ship returning", "No date from Amazon") + "</div>" +
       '<div class="rc-tw"><table class="rc-t"><thead><tr><th>Account</th><th>Coming today</th><th>In Noida, any day</th><th>Came back today</th><th>Still on the way</th><th>Easy Ship returning</th><th title="Order value of the parcels coming today or waiting in Noida">Value close to us</th></tr></thead><tbody>' + Object.keys(by).filter(function (a) { return ACCN[a] || K.some(function (k) { return by[a][k]; }); }).map(function (a) { return row(a === "?" ? "?" : a, by[a]); }).join("") + row("", tot, 1) + "</tbody></table></div>" +
-      '<p class="rc-h"><b>Coming today</b> = Xpressbees, Delhivery and other couriers that scanned the parcel "out for delivery" to us today. Past returns: 84 of 88 came the same day. <b>In Noida</b> = reached the Noida hub. Amazon Shipping keeps parcels there and brings them together, so the day is not fixed. The list is read again every 30 minutes; couriers usually scan in the morning.</p>';
+      '<p class="rc-h"><b>Coming today</b> = Xpressbees, Delhivery and other couriers that scanned the parcel "out for delivery" to us today. Past returns: 84 of 88 came the same day. <b>In Noida</b> = reached the Noida hub. 3rd Party keeps parcels there and brings them together, so the day is not fixed. The list is read again every 30 minutes; couriers usually scan in the morning.</p>';
   }
   function drawDays(body) {
     var T = dayTable(), t0 = ist(Date.now()), cs = {}; T.forEach(function (t) { Object.keys(t.c).forEach(function (n) { cs[n] = (cs[n] || 0) + t.c[n]; }); }); cs = Object.keys(cs).sort(function (a, b) { return cs[b] - cs[a]; });
@@ -364,7 +365,7 @@
   setTimeout(daily, 9000); setInterval(daily, 6e4);
   function when(r) { if (!r[7]) return "—"; var t = r[10] ? r[10].split(":") : null; return dt(r[7]) + (t ? ", " + ((+t[0] % 12) || 12) + ":" + t[1] + (+t[0] < 12 ? " AM" : " PM") : ""); }
   /* Amazon gives no place for Easy Ship -> button copies the tracking ID and opens Amazon's own tracking page */
-  function place(r) { return r[11] ? '<span class="lc" title="' + esc(r[11]) + '">' + esc(r[11]) + "</span>" : /^Amazon/.test(R.cour[r[2]]) && r[1] ? '<button type="button" class="rc-tk" data-tk="' + esc(r[1]) + '" title="Copies the tracking ID and opens Amazon\'s tracking page. Paste it there.">Track on Amazon</button>' : "—"; }
+  function place(r) { return r[11] ? '<span class="lc" title="' + esc(r[11]) + '">' + esc(r[11]) + "</span>" : /^(Amazon|3rd Party)/.test(R.cour[r[2]]) && r[1] ? '<button type="button" class="rc-tk" data-tk="' + esc(r[1]) + '" title="Copies the tracking ID and opens Amazon\'s tracking page. Paste it there.">Track on Amazon</button>' : "—"; }
   var STEP = {
     miss: ["Look for the parcel in the warehouse.", "Found: accept it in OMS, then press Check OMS now.", "Not found: press Copy AWBs and ask the courier for proof of delivery."],
     pend: ["These came back in the last 2 days.", "Accept them in OMS, then press Check OMS now."], acc: "Received in our warehouse. Nothing to do.", way: "Coming back to us. Nothing to do yet.",

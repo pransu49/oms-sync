@@ -1426,3 +1426,5 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   rtosoon, read-only): Xpressbees / Delhivery same day 84 of 88; ATS only 35 of 254 and 11 of 251 within 48 h of reaching Noida (bulk drops) - never call an ATS parcel "today".
   Live data: proship.js `writeRtoToday()` in every 30-min sync -> main `aikm_admin/rtoToday` {j JSON {awb: [order, acct, courier, via, booked ms, W|B, ms, ofd ms, hub 1, status]}, at}; page `useLive()` puts it over the
   2x-a-day report (new returns, parcels back since, latest scan). rows [14] ofd ms, [15] hub. Firebase main: ~48 reads + 48 writes/day (14 KB doc), page +1 read per open and per 5 min on screen.
+  COURIER NAME "3rd Party" (owner 1 Jan 2027, "Amazon Shipping (ATS) RTO rename it to 3rd Party"): on the ATS RTO screen Amazon Shipping (ATS) is SHOWN as "3rd Party" (`ATSN` in rto-courier.js, swapped when the
+  report loads). The report and robots keep the old name; the "never today" rule and Track on Amazon button use ATSN. Menu name ATS RTO, Amazon Easy Ship and other screens not changed. 0 Firebase.
