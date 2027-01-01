@@ -1436,3 +1436,4 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   one per Gmail, reads those mails only when asked; answers only a staff sign-in (`staff_()` asks Firestore __staffcheck with the idt that aikm-auth.js adds). Links: main `aikm_admin/otpMail` {links:[{u, at}]}
   (only script.google.com/macros/s/.../exec is accepted). The OTP, agent name and phone are NEVER saved, logged or sent to Telegram. Amazon's mail says: do NOT tell the OTP to the delivery boy, type it on his device
   yourself - keep that line on the screen. Gmail asked every 60 s only while the view is open. Firebase: 1 read per view open, 1 write per link change.
+  OTP MAILS IN TRASH (1 Jan 2027): 23-30 Dec OTP mails of prabhat786kushwah@gmail.com were in Trash, unread -> QUERY has in:anywhere; keep it. Old mail text stays only in Gmail.

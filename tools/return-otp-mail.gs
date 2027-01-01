@@ -4,7 +4,8 @@
  * It only READS the OTP emails of Amazon Shipping and Flipkart. It sends nothing, changes nothing, saves nothing.
  * Only signed-in AIKM staff get an answer.
  */
-var QUERY = '(from:shipping.amazon.in OR (from:rmo.flipkart.com subject:OTP)) newer_than:2d';
+/* in:anywhere = also Trash: unread OTP mails were found deleted there (1 Jan 2027) */
+var QUERY = 'in:anywhere (from:shipping.amazon.in OR (from:rmo.flipkart.com subject:OTP)) newer_than:2d';
 var DB = 'https://firestore.googleapis.com/v1/projects/aikm--order-file/databases/(default)/documents/aikm_admin/__staffcheck';
 
 function doGet() { return out_({ ok: false, error: 'Open this from the AIKM console.' }); }
