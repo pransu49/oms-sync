@@ -1351,6 +1351,11 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
 - **Old Live marks get deduction** (owner 31 Dec 2026, "deploy inventory deduction where we have entered quantity"; Keo Karpin showed
   "Always 50", Munda 153 / 0): stock-control.js fillGroups() turns every Live mark WITHOUT q into shared stock q 50 counted from NOW (at = now,
   same stamp for the product's ASINs, g + pk, conv "old-mark") once, 4 s after an Amazon page load. Never count from the old mark date (would zero it).
+- **Removed from LOTS** (owner 1 Jan 2027, approved "Yes, publish the removed-from-LOTS fix"): a mapped LOTS code missing from the catalogue was skipped,
+  so its listings kept old stock. lots-price-sync sets `lotsCatalog.complete` (every category loaded); spapi-sync `lotsGoneCodes()` counts a mapped code as
+  removed only when missing from a COMPLETE catalogue on 2 saves 12 h+ apart (memory `gone` in .cache/lots-catalog.json) -> runStockGuard treats it as LOTS
+  stock 0 (reason "LOTS no longer sells this product"); Live / Stop / hold / vendor win, same 60% breaker. stock-control.js: code not in lotsVendor.products
+  (3,000+ loaded) = red "Removed from LOTS · link again", state Not linked, "+ Link". 0 Firebase.
 - **Low stock pop-up** (owner 29 Dec 2026, "pop up notification when inventory goes below 5"): robot `lowStockRows()` in `publishListingIndex()` (spapi-sync.js,
   every run) = self-ship ASINs with Amazon stock 1-4, or 0 if sold in 30 days ("Stop selling" ones left out; max 400 per account) -> main `aikm_admin/lowStock`
   {a:{<acct>: JSON [[asin, qty, sku, since, u7, u30, title]]}} + the same string in `listingIndex/<acct>.lw` (its memory). Page `console/low-stock.js`

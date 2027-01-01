@@ -110,11 +110,19 @@
   function keyOf(asin) { return kidx().k[asin] || null; }
   function groupAsins(asin) { var k = keyOf(asin), g = k && k[0] !== "C" ? kidx().g[k] : null; if (!g) return [asin]; return g.indexOf(asin) < 0 ? g.concat([asin]) : g.slice(); }
   function packOf(asin) { var m = mapOf()[asin], p = m && m.parts && m.parts[0]; if (!p) return 1; return (+p.qty || 1) / Math.max(1, parseInt(p.lotsPack) || 1); }
+  /* owner 1 Jan 2027 "LOTS mapped products deleted from LOTS side, still showing": a LOTS code that is no longer in the LOTS catalogue
+     (page's full LOTS list, 3,000+ products loaded) = removed from LOTS -> shown as "Removed from LOTS - link again" and counted as Not linked. */
+  var LC = { n: -1, s: null };
+  function lotsCodes() { var P = []; try { P = (typeof lotsVendor !== "undefined" && lotsVendor && lotsVendor.products) || []; if (!Array.isArray(P)) P = Object.values(P); } catch (e) {}
+    if (P.length !== LC.n) { LC.n = P.length; LC.s = null; if (P.length >= 3000) { LC.s = {}; P.forEach(function (p) { if (p && p.code != null) LC.s[String(p.code)] = 1; }); } } return LC.s; }
+  function goneCode(asin) { var S = lotsCodes(), m = mapOf()[asin]; if (!S || !m || (m.vendorName && String(m.vendorName).toUpperCase() !== "LOTS")) return "";
+    var ps = m.parts && m.parts.length ? m.parts : [{ code: m.code }], i; for (i = 0; i < ps.length; i++) { var c = ps[i] && ps[i].code; if (c && !S[String(c)]) return String(c); } return ""; }
+  window.aikmLotsGone = goneCode;
   function stateOf(asin) {
     var g = groupAsins(asin), i;
     for (i = 0; i < g.length; i++) if (D.x[g[i]]) return "s";
     for (i = 0; i < g.length; i++) if (D.s[g[i]]) return "l";
-    var m = mapOf()[asin]; if (!m) return "n";
+    var m = mapOf()[asin]; if (!m || goneCode(asin)) return "n";
     if (m.vendorName && String(m.vendorName).toUpperCase() !== "LOTS") return "v";
     return "a";
   }
@@ -144,7 +152,7 @@
     return '<span class="sc-why a">' + (q != null ? "LOTS-GN " + q + (q >= 10 ? " → live" : sasta ? " · LOTS-62 also counts" : " → 0") : (sasta ? "LOTS-GN + LOTS-62 decide" : "LOTS stock decides")) + "</span>";
   }
   function ctl(asin, st) {
-    var first = lotsMapped(asin) ? '<button class="a' + (st === "a" ? " on" : "") + '" data-sc="a" title="Auto - LOTS stock decides">Auto</button>'
+    var first = lotsMapped(asin) && !goneCode(asin) ? '<button class="a' + (st === "a" ? " on" : "") + '" data-sc="a" title="Auto - LOTS stock decides">Auto</button>'
       : (st === "v" ? '<button class="m vd" data-scmap="1" title="Mapped to ' + esc(vendOf(asin)) + ' - click to change the mapping">✓ Vendor</button>'
       : '<button class="m" data-scmap="1" title="Not linked - click to link this product to LOTS">+ Link</button>');
     var seg = '<span class="sc-seg">' + first +
@@ -168,7 +176,7 @@
   }
   function lotsName(code) { try { var p = lotsPriceByCode[code]; return p && p.name; } catch (e) { return ""; } }
   function groups() {
-    var sig = lixAt + "|" + mapSig() + "|" + (D.__v || 0); if (G && G.sig === sig) return G.list;
+    lotsCodes(); var sig = lixAt + "|" + mapSig() + "|" + (D.__v || 0) + "|" + LC.n; if (G && G.sig === sig) return G.list;
     var by = {}, M = mapOf();
     Object.keys(LIX || {}).forEach(function (a) {
       var d = LIX[a], sk = d.skus || {}, nx = {}; try { nx = JSON.parse(d.nx || "{}"); } catch (e) {}
@@ -198,7 +206,8 @@
   function gRow(g) {
     var st = g.st, tag = g.k[0] === "N" ? '<span class="sg-tag" style="background:#F2F4F7;color:#667085">Not linked</span>' :
       g.k[0] === "V" ? '<span class="sg-tag" style="background:#FBF1DA;color:#8A6A1F">Vendor</span>' : g.k[0] === "C" ? '<span class="sg-tag" style="background:#EEF2FF;color:#3730A3">Combo</span>' : "";
-    var lq = g.code ? lotsQty(g.rep) : null;
+    var lq = g.code ? lotsQty(g.rep) : null, gc = goneCode(g.rep);
+    if (gc) tag = '<span class="sg-tag" style="background:#FEE4E2;color:#B42318" title="LOTS no longer lists code ' + esc(gc) + '. The robot sets these listings to 0. Link it to another supplier, or set Live with your own stock.">Removed from LOTS · link again</span>';
     var meta = tag + (g.code ? "LOTS code <b>" + esc(g.code) + "</b>" + (lq != null ? " · LOTS-GN <b>" + lq + "</b>" : "") : g.k[0] === "N" ? "Link once - then every ASIN of it follows" : g.k[0] === "V" ? "Mapped to vendor <b>" + esc(vendOf(g.rep)) + "</b>" : "Several products in one listing") +
       ' · <b>' + g.list.length + "</b> ASIN" + (g.list.length > 1 ? "s" : "") + " · <b>" + g.ls + "</b> listing" + (g.ls > 1 ? "s" : "") + (g.od ? " · newest listed <b>" + fmtD(g.od) + "</b>" : "");
     var as = g.list.slice(0, 8).map(function (a) {

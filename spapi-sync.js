@@ -1696,11 +1696,37 @@ async function cachedGet(ref, key) {
 }
 let FB_DOC_HITS = 0;
 const LOTS_CACHE_FILE = '.cache/lots-catalog.json';
+let LOTS_META = { stamp: null, complete: false };
+/* REMOVED FROM LOTS (owner 1 Jan 2027, "some LOTS mapped products have been deleted from LOTS side, but they are showing"): a mapped LOTS code
+   missing from the LOTS catalogue was simply skipped, so its Amazon listing kept its old stock for ever. A code counts as REMOVED only when it
+   is missing from a COMPLETE catalogue (lots-price-sync sets lotsCatalog.complete when every category loaded) on two different catalogue saves
+   at least 12 h apart (memory `gone` in the LOTS cache file). Then the out-of-stock rule treats it as LOTS stock 0. Live / Stop marks, typed
+   stock (hold) and vendor mappings still win. 0 extra Firebase. */
+const LOTS_GONE_MS = 12 * 3600e3;
+function lotsGoneCodes(lots, asinMap) {
+  const fs = require('fs');
+  let cur = {}; try { cur = JSON.parse(fs.readFileSync(LOTS_CACHE_FILE, 'utf8')) || {}; } catch (e) {}
+  const mem = cur.gone || {}, out = new Set();
+  if (!LOTS_META.complete || Object.keys(lots).length < 3000) { console.log('LOTS removed products: check skipped (LOTS catalogue not marked complete).'); return out; }
+  const codes = new Set();
+  Object.values(asinMap || {}).forEach((m) => { if (!m || (m.vendorName && String(m.vendorName).toUpperCase() !== 'LOTS')) return;
+    (Array.isArray(m.parts) && m.parts.length ? m.parts : [{ code: m.code }]).forEach((x) => { if (x && x.code) codes.add(String(x.code)); }); });
+  codes.forEach((c) => {
+    if (lots[c]) { delete mem[c]; return; }
+    const r = mem[c]; if (!r) { mem[c] = [LOTS_META.stamp, Date.now()]; return; }
+    if (r[0] !== LOTS_META.stamp && Date.now() - r[1] >= LOTS_GONE_MS) out.add(c);
+  });
+  Object.keys(mem).forEach((c) => { if (!codes.has(c) || lots[c]) delete mem[c]; });
+  try { fs.mkdirSync('.cache', { recursive: true }); cur.gone = mem; fs.writeFileSync(LOTS_CACHE_FILE, JSON.stringify(cur)); } catch (e) {}
+  console.log(`LOTS removed products: ${out.size} mapped LOTS code(s) removed from LOTS, ${Object.keys(mem).length - out.size} waiting for a 2nd check.`);
+  return out;
+}
 const LOTS_CACHE_MAX_AGE = 3 * 3600e3;
 async function loadLotsCatalog(A) {
   const fs = require('fs');
   const parent = await A.doc('lotsCatalog').get();
   const stamp = parent.exists ? JSON.stringify(parent.get('savedAt') ?? null) : null;
+  LOTS_META = { stamp, complete: parent.exists && parent.get('complete') === true };
   let cached = null;
   try { cached = JSON.parse(fs.readFileSync(LOTS_CACHE_FILE, 'utf8')); } catch (e) { /* no cache yet */ }
   if (cached && stamp && stamp !== 'null' && cached.stamp === stamp && Date.now() - (cached.readAt || 0) < LOTS_CACHE_MAX_AGE && cached.lots) {
@@ -1711,7 +1737,7 @@ async function loadLotsCatalog(A) {
   const lots = {};
   chunks.docs.forEach((d) => (d.data().products || []).forEach((p) => { if (p && p.code) lots[String(p.code)] = p; }));
   console.log(`LOTS catalogue: read fresh (${chunks.size} document(s), ${Object.keys(lots).length} products).`);
-  try { fs.mkdirSync('.cache', { recursive: true }); let cur = {}; try { cur = JSON.parse(fs.readFileSync(LOTS_CACHE_FILE, 'utf8')) || {}; } catch (e) {} fs.writeFileSync(LOTS_CACHE_FILE, JSON.stringify({ ...(cur.mm ? { mm: cur.mm, mmAt: cur.mmAt } : {}), stamp, readAt: Date.now(), lots })); } catch (e) { console.warn('LOTS cache not saved:', e.message || e); }
+  try { fs.mkdirSync('.cache', { recursive: true }); let cur = {}; try { cur = JSON.parse(fs.readFileSync(LOTS_CACHE_FILE, 'utf8')) || {}; } catch (e) {} fs.writeFileSync(LOTS_CACHE_FILE, JSON.stringify({ ...(cur.mm ? { mm: cur.mm, mmAt: cur.mmAt } : {}), ...(cur.gone ? { gone: cur.gone } : {}), stamp, readAt: Date.now(), lots })); } catch (e) { console.warn('LOTS cache not saved:', e.message || e); }
   return lots;
 }
 async function loadCostData() {
@@ -3848,26 +3874,29 @@ async function runStockGuard(sellerId) {
   const lotsCount = Object.keys(L.lotsByCode).length;
   if (lotsCount < 500) { console.warn(`Out-of-stock rule STOPPED: LOTS catalogue has only ${lotsCount} products - looks incomplete.`); return; }
 
-  const toZero = [], VS = await loadVendorStock();
-  let linkedInStock = 0, vendorKept = 0;
+  const toZero = [], VS = await loadVendorStock(), GONE = lotsGoneCodes(L.lotsByCode, L.asinMap);
+  let linkedInStock = 0, vendorKept = 0, goneN = 0;
   for (const item of Object.values(SNAP.inventory)) {
     if (!item || !item.sku || item.account !== ACCOUNT_LABEL || !reportSkus.has(item.sku)) continue; // live listings only
     if ((item.fulfillmentChannel || 'DEFAULT') !== 'DEFAULT') continue;                            // FBA - Amazon controls stock
     const docId = `${ACCOUNT_LABEL}_${sidSafe(item.sku)}`;
-    const lots = confirmedLotsFor(item, L), lotsQty = lots ? parseFloat(lots.qty) : NaN;
+    const am = item.asin && L.asinMap[item.asin], amParts = am && (am.vendorName || 'LOTS') === 'LOTS' ? (Array.isArray(am.parts) && am.parts.length ? am.parts : [{ code: am.code }]) : [];
+    const gone = GONE.size > 0 && amParts.some((x) => x && x.code && GONE.has(String(x.code)));
+    const lots = gone ? { qty: 0 } : confirmedLotsFor(item, L), lotsQty = lots ? parseFloat(lots.qty) : NaN;
     const amzQty = parseInt(item.quantity, 10) || 0;
     SNAP.inventory[docId].lotsQty = isNaN(lotsQty) ? null : lotsQty;
     SNAP.inventory[docId].stockGuard = null;
     if (isNaN(lotsQty) || amzQty <= 0 || isHeld(item.sku)) continue;
     if (item.asin && VS[item.asin]) { if (lotsQty < OOS_LOTS_BELOW) vendorKept++; continue; }   // another vendor supplies it
     linkedInStock++;
-    if (lotsQty < OOS_LOTS_BELOW) toZero.push({ item, lotsQty, amzQty });
+    if (lotsQty < OOS_LOTS_BELOW) { toZero.push({ item, lotsQty, amzQty, gone }); if (gone) goneN++; }
   }
   if (toZero.length >= 20 && toZero.length > linkedInStock * 0.6) {
     console.warn(`Out-of-stock rule STOPPED: ${toZero.length} of ${linkedInStock} LOTS-linked listings are below ${OOS_LOTS_BELOW} in LOTS - LOTS stock looks broken. Nothing changed.`);
     await guardRef.set({ items: {}, blocked: { at: Date.now(), wouldZero: toZero.length, of: linkedInStock }, rule: 'lots_zero', updatedAt: Date.now() });
     return;
   }
+  if (goneN) console.log(`Out-of-stock rule: ${goneN} listing(s) mapped to a product LOTS removed - set to 0.`);
   if (vendorKept) console.log(`Out-of-stock rule: ${vendorKept} listing(s) low in LOTS kept in stock - marked "Vendor has stock".`);
   if (toZero.length > 100) console.log(`Out-of-stock rule: ${toZero.length} to mark - doing 100 now, the rest next run.`);
   toZero.splice(100);
@@ -3877,7 +3906,7 @@ async function runStockGuard(sellerId) {
     try {
       await setAmazonQuantity(sellerId, z.item.sku, 0);
       snapPatch('inventory', docId, { quantity: 0, lastStockPush: { status: 'applied', at: Date.now(), qty: 0,
-        reason: `LOTS stock ${z.lotsQty}${LOTS62_STOCK ? ' (LOTS-GN and LOTS-62)' : ''} is below ${OOS_LOTS_BELOW} - marked out of stock (Amazon had ${z.amzQty}). OMS Guru restocks it.` } });
+        reason: z.gone ? `LOTS no longer sells this product (removed from LOTS) - marked out of stock (Amazon had ${z.amzQty}). Map it to another supplier or set Live in the Stock view.` : `LOTS stock ${z.lotsQty}${LOTS62_STOCK ? ' (LOTS-GN and LOTS-62)' : ''} is below ${OOS_LOTS_BELOW} - marked out of stock (Amazon had ${z.amzQty}). OMS Guru restocks it.` } });
       await db.collection('spapiInventory').doc(docId).set({ quantity: 0 }, { merge: true });
       zeroed++;
     } catch (e) {
