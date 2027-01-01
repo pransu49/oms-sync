@@ -1429,3 +1429,10 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   COURIER NAME "ATS - SELF SHIP" (owner 1 Jan 2027; was "3rd Party" for a few minutes): on the ATS RTO screen Amazon Shipping (ATS) is SHOWN as "ATS - SELF SHIP" (`ATSN` in rto-courier.js, swapped when the
   report loads). The report and robots keep the old name; the "never today" rule and Track on Amazon button use ATSN. Menu name ATS RTO, Amazon Easy Ship and other screens not changed. 0 Firebase.
   DARK HEADING ROW (owner 1 Jan 2027, "change this menu option in dark colour"): every table heading on ATS RTO = navy #16294A, light text, gold bottom line; a heading with an active filter = gold. CSS only, 0 Firebase.
+  COMPACT BY DATE (owner 1 Jan 2027, "make this compact, too much blank space"): short rows (28 px); from 1,180 px width the dates are shown in 2 tables side by side (`.rc-2`, `part()`). Courier columns = RTO delivered to us.
+  RETURN OTP VIEW (owner 1 Jan 2027, "deploy return OTP that we need to share with delivery boy"): button "Return OTP" in the navy bar (S.m "o", `drawOtp`). Checked first (rto-report.yml mode=otpdiag, field names
+  only): ProShip (1,168 rows, 265 returns) and Lorrigo (1,500) give NO OTP; Amazon Shipping has an OTP webhook only for the integrator (ProShip / Lorrigo must ask Amazon for it). The OTP comes by EMAIL
+  from no-reply@shipping.amazon.in ("OTP for delivery of packages", valid that day; "Packages delivered with OTP" = handed over) and no-reply@rmo.flipkart.com. `tools/return-otp-mail.gs` = Google Apps Script web app,
+  one per Gmail, reads those mails only when asked; answers only a staff sign-in (`staff_()` asks Firestore __staffcheck with the idt that aikm-auth.js adds). Links: main `aikm_admin/otpMail` {links:[{u, at}]}
+  (only script.google.com/macros/s/.../exec is accepted). The OTP, agent name and phone are NEVER saved, logged or sent to Telegram. Amazon's mail says: do NOT tell the OTP to the delivery boy, type it on his device
+  yourself - keep that line on the screen. Gmail asked every 60 s only while the view is open. Firebase: 1 read per view open, 1 write per link change.

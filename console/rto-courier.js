@@ -257,7 +257,8 @@
   }
   function click(e) {
     if (e.target.id === "rcModal") { shut(); return; }
-    var b = e.target.closest("[data-tk],[data-m],[data-day],[data-rc],[data-d],[data-via],[data-v],[data-c],[data-cp],[data-h],[data-fx],[data-ta]"); if (!b) return;
+    var b = e.target.closest("[data-tk],[data-m],[data-day],[data-rc],[data-d],[data-via],[data-v],[data-c],[data-cp],[data-h],[data-fx],[data-ta],[data-ot]"); if (!b) return;
+    if (b.dataset.ot) { otpClick(b); return; }
     if (b.dataset.h) { openPop(b); return; }
     if (b.dataset.fx) { delete F[b.dataset.fx]; S.n = 200; drawList(); return; }
     if (b.dataset.tk) { copy(b.dataset.tk, "Copied. Paste it on Amazon's page"); window.open("https://track.amazon.in/", "_blank", "noopener"); return; }
@@ -300,13 +301,14 @@
   }
   function chip(attr, v, cur, t) { return '<button type="button" class="rc-ch' + (String(cur) === String(v) ? " on" : "") + '" data-' + attr + '="' + v + '">' + t + "</button>"; }
   function head() {
-    var n = $("rcNav"); if (!n) return; n.innerHTML = [["t", "Today"], ["p", "Parcels"], ["c", "By courier"], ["d", "By date"]].map(function (x) { return '<button type="button" data-m="' + x[0] + '" class="' + (S.m === x[0] ? "on" : "") + '">' + x[1] + "</button>"; }).join("");
+    var n = $("rcNav"); if (!n) return; n.innerHTML = [["t", "Today"], ["o", "Return OTP"], ["p", "Parcels"], ["c", "By courier"], ["d", "By date"]].map(function (x) { return '<button type="button" data-m="' + x[0] + '" class="' + (S.m === x[0] ? "on" : "") + '">' + x[1] + "</button>"; }).join("");
     var b = $("rcTop").querySelector("[data-rc=oms]"); b.disabled = !!chk; b.textContent = chk ? "Checking OMS…" : "Check OMS now"; subText();
   }
   function perSel() { return '<select id="rcPer" aria-label="Booked in the last">' + [30, 60, 90].map(function (d) { return '<option value="' + d + '"' + (S.d === d ? " selected" : "") + ">Booked in last " + d + " days</option>"; }).join("") + "</select>"; }
   function viaChips() { return chip("via", "", S.via, "All") + ["P", "L", "E"].map(function (v) { return chip("via", v, S.via, VIA[v]); }).join(""); }
   function draw() {
     var body = $("rcBody"); if (!body) return; head();
+    if (S.m === "o") { drawOtp(body); return; }
     if (!R) { body.innerHTML = '<div class="rc-e">' + (err || "Loading…") + "</div>"; return; }
     if (S.m === "t") { drawToday(body); return; } if (S.m === "d") { drawDays(body); return; } if (S.m === "p") { drawParcels(body); return; }
     var T = table(), tot = { s: 0, d: 0, w: 0, b: 0, l: 0, ds: 0, dn: 0, rc: 0, m: 0 }; T.forEach(function (t) { Object.keys(tot).forEach(function (k) { tot[k] += t[k]; }); });
@@ -343,10 +345,70 @@
   function drawDays(body) {
     var T = dayTable(), t0 = ist(Date.now()), cs = {}; T.forEach(function (t) { Object.keys(t.c).forEach(function (n) { cs[n] = (cs[n] || 0) + t.c[n]; }); }); cs = Object.keys(cs).sort(function (a, b) { return cs[b] - cs[a]; });
     var cell = function (n, day, v) { return n ? '<button type="button" class="rc-n" data-day="' + day + '" data-dv="' + v + '">' + nf(n) + "</button>" : '<span class="z">0</span>'; };
+    /* COMPACT (owner 1 Jan 2027, "too much blank space"): short rows, and on a wide screen the dates sit in 2 tables side by side */
+    var part = function (P) { return '<div class="rc-tw"><table class="rc-t sm"><thead><tr><th>Date</th><th>Delivered to buyer</th><th>RTO delivered to us</th>' + cs.map(function (n) { return '<th title="' + esc(n) + ' RTO delivered to us">' + esc(n) + "</th>"; }).join("") + "</tr></thead><tbody>" + P.map(function (t) {
+      return '<tr><td><button type="button" class="rc-c" data-day="' + t.n + '" data-dv="back">' + dt(t.n) + (t.n === t0 ? " (today)" : t.n === yday() ? " (yesterday)" : "") + "</button></td><td>" + (t.n >= delFrom() ? cell(t.del, t.n, "del") : nf(t.del)) + "</td><td>" + cell(t.b, t.n, "back") + "</td>" + cs.map(function (n) { return "<td>" + (t.c[n] ? nf(t.c[n]) : '<span class="z">0</span>') + "</td>"; }).join("") + "</tr>";
+    }).join("") + "</tbody></table></div>"; };
+    var two = body.clientWidth >= 1180 && T.length > 12, h = Math.ceil(T.length / 2);
     body.innerHTML = '<div class="rc-f">' + accSel() + '<span class="sp"></span>' + viaChips() + "</div>" +
-      (!R.days ? '<div class="rc-e">The date-wise report is being made. Open this again in 15 minutes.</div>' : '<div class="rc-tw"><table class="rc-t"><thead><tr><th>Date</th><th>Delivered to buyer</th><th>RTO delivered to us</th>' + cs.map(function (n) { return "<th>" + esc(n) + " RTO</th>"; }).join("") + "</tr></thead><tbody>" + T.map(function (t) {
-        return '<tr><td><button type="button" class="rc-c" data-day="' + t.n + '" data-dv="back">' + dt(t.n) + (t.n === t0 ? " (today)" : t.n === yday() ? " (yesterday)" : "") + "</button></td><td>" + (t.n >= delFrom() ? cell(t.del, t.n, "del") : nf(t.del)) + "</td><td>" + cell(t.b, t.n, "back") + "</td>" + cs.map(function (n) { return "<td>" + (t.c[n] ? nf(t.c[n]) : '<span class="z">0</span>') + "</td>"; }).join("") + "</tr>";
-      }).join("") + "</tbody></table></div>") + '<p class="rc-h">Click a blue number to see those parcels. Dates come from the courier\'s last scan. For Easy Ship it is Amazon\'s last update, which can come 1–2 days late, so a date can still go up. Easy Ship deliveries to buyers before 12 Dec 2026 are not complete.</p>';
+      (!R.days ? '<div class="rc-e">The date-wise report is being made. Open this again in 15 minutes.</div>' : two ? '<div class="rc-2">' + part(T.slice(0, h)) + part(T.slice(h)) + "</div>" : part(T)) +
+      '<p class="rc-h">Click a blue number to see those parcels. The courier columns show RTO delivered to us. Easy Ship dates can come 1–2 days late. Easy Ship deliveries to buyers before 12 Dec 2026 are not complete.</p>';
+  }
+  /* RETURN OTP (owner 1 Jan 2027, "deploy return OTP that we need to share with delivery boy"). No courier API gives it to us (checked ProShip + Lorrigo fields); Amazon Shipping emails it to the seller.
+     Each Gmail that gets those emails runs tools/return-otp-mail.gs (Google Apps Script web app). This page asks it live (aikm-auth.js adds the staff sign-in). The OTP is never saved anywhere.
+     Links: main aikm_admin/otpMail {links: [{u, at}]}. 1 read when the view opens; Gmail is asked every 60 s only while the view is on screen. */
+  var OL = null, OD = {}, otpAt = 0, otpBusy = 0, otpAdd = 0, GS = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]{20,}\/exec$/;
+  function otpOn() { var m = $("rcModal"); return S.m === "o" && m && m.offsetWidth && !document.hidden; }
+  function otpRef() { return fbDb.collection("aikm_admin").doc("otpMail"); }
+  function otpDraw() { if (otpOn() && !(document.activeElement && document.activeElement.id === "rcOl")) drawOtp($("rcBody")); }
+  function otpAsk(u) {
+    return fetch(u, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ a: "otp" }) }).then(function (r) { return r.json(); })
+      .then(function (j) { return j && j.ok && Array.isArray(j.list) ? j : { err: String(j && j.error || "No answer") }; }, function () { return { err: "No answer from Google. Check the link and that access is set to Anyone." }; });
+  }
+  function otpLoad() {
+    if (otpBusy || typeof fbDb === "undefined" || !fbDb) return Promise.resolve(); otpBusy = 1;
+    return (OL ? Promise.resolve() : otpRef().get().then(function (d) { OL = ((d.exists && d.data().links) || []).filter(function (l) { return l && GS.test(l.u); }); }))
+      .then(function () { return Promise.all(OL.map(function (l) { return otpAsk(l.u).then(function (j) { OD[l.u] = j; }); })); })
+      .catch(function () {}).then(function () { otpBusy = 0; otpAt = Date.now(); otpDraw(); });
+  }
+  setInterval(function () { if (otpOn() && Date.now() - otpAt > 6e4) otpLoad(); }, 5e3);
+  function clock(ms) { var t = hm(ms).split(":"); return ((+t[0] % 12) || 12) + ":" + t[1] + (+t[0] < 12 ? " AM" : " PM"); }
+  function drawOtp(body) {
+    if (!otpAt && !otpBusy) otpLoad();
+    if (!OL) { body.innerHTML = '<div class="rc-e">Loading…</div>'; return; }
+    var C = [], t0 = ist(Date.now()), op = {}; body.querySelectorAll("details[open]").forEach(function (d) { op[d.dataset.k] = 1; });
+    OL.forEach(function (l) { var j = OD[l.u]; if (j && j.list) j.list.forEach(function (x) { C.push([x, j.mail]); }); }); C.sort(function (a, b) { return b[0].t - a[0].t; });
+    var card = function (c) {
+      var x = c[0], o = String(x.otp).replace(/\D/g, ""), all = x.p.length && x.got >= x.p.length, k = o + x.who, am = x.src !== "Flipkart", ph = String(x.ph || "").replace(/[^\d+]/g, "");
+      return '<div class="oc' + (all ? " dn" : "") + '"><div class="ot"><span>' + (am ? "Amazon" : "Flipkart") + (x.n ? " · <b>" + nf(x.n) + (x.n === 1 ? " parcel" : " parcels") + "</b>" : "") + "</span><em>" + (all ? "Handed over" : "Valid today") + '</em></div><div class="otpn">' + esc(o.length === 6 ? o.slice(0, 3) + " " + o.slice(3) : o) + "</div>" +
+        '<p>' + (x.who ? "Delivery boy: <b>" + esc(x.who) + "</b>" + (ph ? ' · <a href="tel:' + esc(ph) + '">' + esc(ph) + "</a>" : "") : "Share it with the Flipkart delivery boy") + "</p><p class=\"m\">Email came " + (ist(x.t) === t0 ? "" : dt(ist(x.t)) + ", ") + clock(x.t) + " · " + esc(c[1] || "") + "</p>" +
+        (x.p.length ? '<details data-k="' + esc(k) + '"' + (op[k] ? " open" : "") + "><summary>See the " + nf(x.p.length) + (x.p.length === 1 ? " parcel" : " parcels") + "</summary><ul>" + x.p.map(function (q) { return "<li><b>" + esc(q[0]) + "</b> " + esc(q[1]) + "</li>"; }).join("") + "</ul></details>" : "") + "</div>";
+    };
+    var bad = OL.filter(function (l) { return OD[l.u] && OD[l.u].err; }), set = !OL.length || otpAdd;
+    body.innerHTML = '<div class="oh"><div><b>Count the parcels first.</b> For Amazon, type the OTP yourself on the delivery boy\'s phone. Amazon says do not tell it to him.</div><span class="ct">' + (OL.length ? (otpBusy ? "Checking Gmail…" : "Gmail checked " + ago(otpAt)) : "") + "</span>" +
+      (OL.length ? '<button type="button" class="rc-b" data-ot="now">Check now</button><button type="button" class="rc-b" data-ot="add">' + (otpAdd ? "Close" : "Gmail accounts (" + OL.length + ")") + "</button>" : "") + "</div>" +
+      (OL.length ? C.length ? '<div class="og">' + C.map(card).join("") + "</div>" : otpBusy && !Object.keys(OD).length ? '<div class="rc-e">Checking Gmail…</div>' : '<div class="rc-e">No return OTP today. It shows here by itself about 1 minute after the email comes.</div>' : "") +
+      (bad.length && !set ? '<p class="rc-h w">' + bad.length + " Gmail account" + (bad.length > 1 ? "s are" : " is") + " not answering. Open Gmail accounts to check.</p>" : "") + (set ? setup() : "");
+  }
+  function setup() {
+    return '<div class="os"><h4>' + (OL.length ? "Gmail accounts" : "Connect Gmail once (about 5 minutes)") + "</h4>" +
+      OL.map(function (l, i) { var j = OD[l.u] || {}; return '<div class="ol1"><span class="' + (j.err ? "bd" : "gd2") + '">' + (j.err ? "Not working: " + esc(j.err) : j.mail ? "Connected: " + esc(j.mail) : "Checking…") + '</span><button type="button" class="lk" data-ot="del" data-i="' + i + '">Remove</button></div>'; }).join("") +
+      "<p>The OTP comes by email, so each Gmail that gets the OTP emails must be connected. Steps for one Gmail:</p><ol><li>Press <b>Copy the code</b>. <button type=\"button\" class=\"rc-b\" data-ot=\"code\">Copy the code</button></li><li>Sign in to that Gmail, then open <a href=\"https://script.google.com/home/projects/create\" target=\"_blank\" rel=\"noopener\">script.google.com</a>. Delete what is there, paste the code, press <b>Save</b>.</li><li>Choose <b>testMe</b> at the top, press <b>Run</b>, then <b>Allow</b>. If Google warns, press Advanced, then Go to project.</li><li>Press <b>Deploy</b>, <b>New deployment</b>, gear icon, <b>Web app</b>. Execute as: <b>Me</b>. Who has access: <b>Anyone</b>. Press Deploy and copy the Web app URL.</li><li>Paste the URL here and press Connect.</li></ol>" +
+      '<div class="oi"><input id="rcOl" type="url" autocomplete="off" aria-label="Web app URL" placeholder="https://script.google.com/macros/s/…/exec"><button type="button" class="rc-b gd3" data-ot="save">Connect</button></div></div>';
+  }
+  function otpClick(b) {
+    var k = b.dataset.ot, body = $("rcBody");
+    if (k === "now") { b.disabled = true; b.textContent = "Checking…"; otpLoad(); return; }
+    if (k === "add") { otpAdd = otpAdd ? 0 : 1; drawOtp(body); return; }
+    if (k === "code") { fetch("https://raw.githubusercontent.com/pransu49/oms-sync/main/tools/return-otp-mail.gs").then(function (r) { if (!r.ok) throw 0; return r.text(); }).then(function (t) { copy(t, "Code copied. Paste it in Google."); }).catch(function () { toast("Could not get the code. Try again."); }); return; }
+    if (k === "del") { var l = OL[+b.dataset.i]; if (!l || !confirm("Remove this Gmail from the Return OTP screen?")) return; var N = OL.filter(function (x) { return x !== l; }); otpRef().set({ links: N }, { merge: true }).then(function () { OL = N; delete OD[l.u]; drawOtp(body); }, function () { toast("Could not remove. Try again."); }); return; }
+    if (k === "save") {
+      var u = $("rcOl").value.trim(); if (!GS.test(u)) { toast("This is not the Web app URL. It ends with /exec"); return; } if (OL.some(function (x) { return x.u === u; })) { toast("Already connected"); return; }
+      b.disabled = true; b.textContent = "Checking…";
+      otpAsk(u).then(function (j) { if (j.err) { b.disabled = false; b.textContent = "Connect"; toast(j.err); return; }
+        return otpRef().get().then(function (d) { var N = ((d.exists && d.data().links) || []).concat([{ u: u, at: Date.now() }]); return otpRef().set({ links: N }, { merge: true }).then(function () { OL = N; OD[u] = j; otpAdd = 0; otpAt = Date.now(); drawOtp(body); toast("Connected: " + j.mail); }); });
+      }).catch(function () { b.disabled = false; b.textContent = "Connect"; toast("Could not save. Try again."); });
+    }
   }
   /* "Yesterday" pop-up card, once a day per computer, after that day's report is made */
   function daily() {
@@ -415,6 +477,13 @@
     M + ".rc-t .tot td{font-weight:700;background:#F7F3E9;position:sticky;bottom:0}" + M + ".rc-c{font-weight:600}" + M + ".rc-c:hover{text-decoration:underline}" + M + ".rc-n{font-weight:600;color:#1D4ED8;border-bottom:1px dashed #93C5FD}" + M + ".r .rc-n{color:#B42318;border-color:#F3B8B1}" + M + ".p{font-weight:700}" + M + ".z{color:#98A2B3}" +
     M + ".rc-h{margin:10px 2px 14px;font-size:12.5px;color:#64748B;flex:none}" + M + ".rc-h.w{margin-top:-6px;color:#92400E;font-weight:500}" + M + ".rc-l{font-size:13px}" + M + ".rc-l th," + M + ".rc-l td{padding:8px}" + M + ".rc-l :is(th,td):first-child{padding-left:14px}" + M + ".rc-l thead th{padding:0 1px;background:#fff;border-bottom:1px solid #E4E7EC}" + M + ".rc-l thead th:first-child{padding-left:8px}" +
     M + ".hh{display:inline-flex;align-items:center;gap:6px;height:30px;margin:7px 0;padding:0 8px;border-radius:7px;font:600 12.5px Inter,Arial;color:#667085;white-space:nowrap}" + M + ".hh:hover," + M + ".hh.op{background:#F2F4F7;color:#0F1E35}" + M + ".hh i{display:inline-flex;color:#0F1E35}" + M + ".hh .fu{color:#C2C8D2}" + M + ".hh:hover .fu," + M + ".hh.op .fu{color:#667085}" + M + ".hh.f{color:#0F1E35;background:#FBF4E3}" + M + ".hh.f .fu{color:#A67C1E}" + M + ".hh .dn{transform:rotate(180deg)}" +
+    /* COMPACT tables + RETURN OTP view (owner 1 Jan 2027) */
+    M + ".rc-t th{padding:8px 12px}" + M + ".rc-t td{padding:6px 12px;font-size:13.5px}" + M + ".rc-t.sm th{white-space:normal;line-height:1.25;vertical-align:bottom;font-size:12px}" + M + ".rc-2 table{table-layout:fixed}" + M + ".rc-t.sm th:first-child{white-space:nowrap;width:21%}" + M + ".rc-t.sm td{padding:5px 12px;font-size:13px}" + M + ".rc-2{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start;min-height:0;overflow:auto}" + M + ".rc-2 .rc-tw{overflow:visible;min-width:0}" +
+    M + ".oh{display:flex;align-items:center;gap:10px;padding:10px 14px;margin:0 0 14px;border-radius:10px;background:#FBF4E3;color:#5B4511;font-size:13.5px;flex:none}" + M + ".oh>div{flex:1}" + M + ".oh .ct{font-size:12.5px;color:#64748B;white-space:nowrap}" +
+    M + ".og{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px;overflow:auto;align-content:start}" + M + ".oc{border:1px solid #E4E7EC;border-radius:12px;padding:14px 16px;background:#fff;box-shadow:0 1px 3px rgba(16,24,40,.06)}" + M + ".ot{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:#475467}" + M + ".ot em{font-style:normal;font-weight:600;color:#1B7A43}" + M + ".otpn{font-size:40px;font-weight:700;letter-spacing:.06em;color:#0F1E35;margin:6px 0 4px;font-variant-numeric:tabular-nums;line-height:1.15}" +
+    M + ".oc p{margin:0 0 3px;font-size:13px;color:#0F1E35}" + M + ".oc p.m{font-size:12px;color:#64748B}" + M + ".oc a{color:#1D4ED8}" + M + ".oc details{margin-top:8px;font-size:12.5px;color:#475467}" + M + ".oc summary{cursor:pointer;font-weight:600;color:#1D4ED8}" + M + ".oc ul{margin:6px 0 0;padding-left:16px}" + M + ".oc li{margin:0 0 4px}" + M + ".oc.dn{background:#F8FAFC}" + M + ".oc.dn .otpn{color:#98A2B3}" + M + ".oc.dn .ot em{color:#64748B}" +
+    M + ".os{max-width:820px;margin-top:14px;padding:16px 18px;border:1px solid #E4E7EC;border-radius:12px;font-size:13.5px;color:#0F1E35;overflow:auto}" + M + ".os h4{margin:0 0 8px;font-size:15px}" + M + ".os p{margin:8px 0}" + M + ".os ol{margin:0 0 12px;padding-left:20px}" + M + ".os li{margin:0 0 8px;line-height:1.5}" + M + ".os a{color:#1D4ED8}" + M + ".ol1{display:flex;gap:12px;align-items:center;padding:4px 0}" + M + ".gd2{color:#1B7A43;font-weight:600}" + M + ".bd{color:#B42318;font-weight:600}" + M + ".oi{display:flex;gap:8px}" + M + ".oi input{flex:1;min-width:0;height:38px;padding:0 12px;border:1px solid #CBD5E1;border-radius:9px;font:13px Inter,Arial;color:#0F1E35;background:#fff}" + M + ".gd3{background:#C9A24A;border-color:#C9A24A;color:#0F1E35}" +
+    "@media(max-width:900px){" + M + ".oh{flex-wrap:wrap}" + M + ".oh>div{flex:1 1 100%}" + M + ".og{overflow:visible}" + M + ".rc-nav button{padding:10px 3px;font-size:12px;white-space:nowrap}}" +
     /* DARK HEADING ROW (owner 1 Jan 2027, "change this menu option in dark colour") */
     M + "thead th{background:#16294A;color:#E8EDF5;border-bottom:2px solid #C9A24A}" + M + ".rc-l thead th{background:#16294A;border-bottom:2px solid #C9A24A}" + M + "thead .hh{color:#E8EDF5;background:none}" + M + "thead .hh i{color:#F0CF85}" + M + "thead .hh .fu{color:#8FA3C0}" +
     M + "thead .hh:hover," + M + "thead .hh.op{background:rgba(255,255,255,.13);color:#fff}" + M + "thead .hh:hover .fu," + M + "thead .hh.op .fu{color:#fff}" + M + "thead .hh.f{background:#C9A24A;color:#0F1E35}" + M + "thead .hh.f i," + M + "thead .hh.f .fu{color:#0F1E35}" + M + "thead .hh:focus-visible{outline:2px solid #F0CF85;outline-offset:1px}" +
