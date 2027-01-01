@@ -1,0 +1,24 @@
+name: Mapping trace (read-only)
+# One-off check (owner 1 Jan 2027, Knorr soup wrong size in the LOTS cart). Runs when tools/map-trace.js changes, or by hand.
+on:
+  workflow_dispatch:
+    inputs:
+      words: { description: 'words that must all be in the product name, comma separated', default: 'knorr,corn' }
+  push:
+    paths: ['tools/map-trace.js']
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - run: npm install --no-save firebase-admin@12
+      - run: node tools/map-trace.js
+        env:
+          WORDS: ${{ github.event.inputs.words || 'knorr,corn' }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_SERVICE_ACCOUNT_OMS: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_OMS }}
