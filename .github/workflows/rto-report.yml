@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       dry: { description: 'on = check only, nothing saved', default: 'off' }
-      mode: { description: 'rtoreport, or rtodates = read-only check of the dates', default: 'rtoreport' }
+      mode: { description: 'rtoreport, rtodates or rtosoon = read-only checks (counts only)', default: 'rtoreport' }
 permissions: { contents: read }
 concurrency: { group: rto-report, cancel-in-progress: false }
 jobs:

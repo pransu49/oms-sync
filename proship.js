@@ -720,6 +720,31 @@ async function modeRtoreport() {
   console.log(`Saved (${Math.round(gz.length / 1024)} KB).`);
 }
 
+// read-only: what do couriers say in the last hours before an RTO comes back? (owner 1 Jan 2027, "how many shipments will be RTO delivered today"). Counts only: status words + courier hub names seen 10+ times.
+async function modeRtosoon() {
+  const R = require('./rto-report'), ist = (ms) => new Date(ms + 5.5 * 3600e3).toISOString().slice(0, 10), today = ist(Date.now()), have = {}, all = []; await signin(); const keys = {};
+  for (let ms = Date.parse('2026-11-12T06:30:00Z'); ist(ms) <= today; ms += 864e5) for (let offset = 0; offset < 6000; offset += 50) {
+    const d = ist(ms), j = await getWithBody('/api/order/external/details', { created_from: d, created_to: d, offset, limit: 50 }), rows = (j && j.data) || [];
+    rows.forEach((o) => { const a = String(o.awbNumber || ''), k = R.codeOf(o.orderStatus); if (!a || have[a] || (k !== 'W' && k !== 'B')) return; have[a] = 1; all.push([k, o]); Object.keys(o).forEach((x) => { if (/edd|expect|estimat|promise|eta|attempt/i.test(x)) { const t = keys[x] || (keys[x] = [0, 0]); t[0]++; if (o[x]) t[1]++; } }); });
+    if (rows.length < 50) break; await sleep(150);
+  }
+  console.log('RTO parcels ' + all.length + ', date-like fields [present, filled]: ' + JSON.stringify(keys));
+  const evs = (o) => (o.order_history || []).map((h) => ({ t: Date.parse(h && (h.timestamp || h.creationDate)), s: String((h && (h.orderStatus || h.status)) || '').toUpperCase().replace(/[\s-]+/g, '_'), l: String((h && h.currentLocation) || '').trim().toUpperCase(), r: String((h && (h.remark || h.orderStatusDescription)) || '') })).filter((e) => !isNaN(e.t)).sort((a, b) => a.t - b.t);
+  ['ATS', 'OTHER'].forEach((g) => {
+    const L = all.filter((x) => (/ats|amazon/i.test(courierOf(x[1].courierDetail)) ? 'ATS' : 'OTHER') === g), words = {}, lead = {}, prev = {}, hub = {}, wst = {}, whub = {}, span = []; let ofd = 0, ofdSame = 0, B = 0, ofdNo = 0;
+    L.forEach(([k, o]) => { const E = evs(o), i0 = E.findIndex((e) => /^RTO/.test(e.s)); if (i0 < 0) return; const leg = E.slice(i0), bi = leg.findIndex((e) => /^RTO_?DELIVERED/.test(e.s)); const pre = bi >= 0 ? leg.slice(0, bi) : leg; new Set(pre.map((e) => e.s)).forEach((w) => { words[w] = (words[w] || 0) + 1; });
+      const o1 = pre.find((e) => /OFD|OUT_FOR_DEL/.test(e.s) || /out for (rto|return|del)/i.test(e.r));
+      if (k === 'B' && bi >= 0) { B++; const t = leg[bi].t; span.push((t - leg[0].t) / 864e5); if (o1) { ofd++; if (ist(o1.t) === ist(t)) ofdSame++; } const last = pre[pre.length - 1]; if (last) { const h = (t - last.t) / 36e5, b = h < 12 ? '<12h' : h < 24 ? '12-24h' : h < 48 ? '1-2d' : h < 96 ? '2-4d' : '4d+'; lead[b] = (lead[b] || 0) + 1; prev[last.s] = (prev[last.s] || 0) + 1; } const p = pre.filter((e) => e.l).pop(); if (p) { const x = hub[p.l] || (hub[p.l] = [0, 0, 0]); x[0]++; const h = (t - pre.find((e) => e.l === p.l).t) / 36e5; if (h < 24) x[1]++; if (h < 48) x[2]++; } }
+      else if (k === 'W') { if (o1) ofdNo++; const last = leg[leg.length - 1]; const age = (Date.now() - last.t) / 864e5; const q = last.s + (age < 1 ? ' <1d' : age < 3 ? ' 1-3d' : ' 3d+'); wst[q] = (wst[q] || 0) + 1; const p = leg.filter((e) => e.l).pop(); if (p) whub[p.l] = (whub[p.l] || 0) + 1; } });
+    span.sort((a, b) => a - b); const qn = (f) => span.length ? span[Math.floor(f * (span.length - 1))].toFixed(1) : '-';
+    console.log(`${g}: came back ${B}; had an "out for delivery" scan first ${ofd}, same day ${ofdSame}; still on the way with that scan ${ofdNo}; days RTO start -> back 10% ${qn(.1)} 50% ${qn(.5)} 90% ${qn(.9)}`);
+    console.log('  words on the way back ' + JSON.stringify(words)); console.log('  last word before back ' + JSON.stringify(prev)); console.log('  last scan before back ' + JSON.stringify(lead));
+    console.log('  last hub before back [parcels, back within 24h of reaching it, within 48h] ' + JSON.stringify(Object.keys(hub).filter((k) => hub[k][0] >= 10).sort((a, b) => hub[b][0] - hub[a][0]).slice(0, 12).map((k) => [k.slice(0, 30), ...hub[k]])));
+    console.log('  now on the way: ' + JSON.stringify(wst)); console.log('  at those hubs now ' + JSON.stringify(Object.keys(whub).filter((k) => hub[k] && hub[k][0] >= 10).map((k) => [k.slice(0, 30), whub[k]])));
+  });
+  if (LG.has()) { const live = await LG.updatedSince(90, 400), w = {}; Object.values(live).forEach((x) => { const k = R.codeOf(x.status); if (k === 'W' || k === 'B') { const age = x.ev ? (Date.now() - x.ev[0]) / 864e5 : 99, q = x.status + (age < 1 ? ' <1d' : age < 3 ? ' 1-3d' : ' 3d+'); w[q] = (w[q] || 0) + 1; } }); console.log('LORRIGO ' + JSON.stringify(w)); }
+}
+
 // read-only health check of the ONE index doc the console reads (1 read): age, size, counts by status and by booking day (IST)
 async function modeStat() {
   fb();
@@ -805,7 +830,7 @@ if (require.main === module) {
   // the sandbox is for the practice run only: its fake AWBs must never reach the real index / OMS Guru / Amazon
   const prod = /^https:\/\/proship\.prozo\.com$/i.test(BASE), sandbox = /^https:\/\/proshipdev\.prozo\.com$/i.test(BASE);
   if (MODE === 'selftest' ? !sandbox : !prod) { console.error(`FAILED: mode "${MODE}" is not allowed on ${BASE}`); process.exit(1); }
-  ({ check: modeCheck, ship: modeShip, sync: modeSync, jobs: modeJobs, cancel: modeCancel, stat: modeStat, rtoreport: modeRtoreport, rtodates: modeRtodates, feediag: modeFeediag, scandiag: modeScandiag, rcfill: modeRcfill, backfill: modeBackfill, selftest: modeSelftest }[MODE] || (async () => { throw new Error('Unknown MODE ' + MODE); }))()
+  ({ check: modeCheck, ship: modeShip, sync: modeSync, jobs: modeJobs, cancel: modeCancel, stat: modeStat, rtoreport: modeRtoreport, rtodates: modeRtodates, rtosoon: modeRtosoon, feediag: modeFeediag, scandiag: modeScandiag, rcfill: modeRcfill, backfill: modeBackfill, selftest: modeSelftest }[MODE] || (async () => { throw new Error('Unknown MODE ' + MODE); }))()
     .then(() => process.exit(process.exitCode || 0))
     .catch((e) => { console.error('FAILED:', e.message); process.exit(1); });
 }
