@@ -625,6 +625,9 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   "already in a NimbusPost / Zippy file" marks or Zippy settings; the Zippy file screen loader was removed from refund-tab.js and console/zippy-tab.js
   is an empty stub; nimbus-sync.yml is archived. nimbus-labels.yml / nimbus_labels.py stay (they are the ProShip + Lorrigo label robot - name only).
   Do not add NimbusPost / Zippy reads back. The older "NimbusPost + Zippy switched OFF" notes below are history.
+- **ProShip BOOKING OFF** (owner 1 Jan 2027, "not using ProShip, orders got shipped by mistake - remove ship by ProShip only"): console "Ship via"
+  has only Lorrigo (`via()` always "lorrigo"); proship.js forces every ship job (console / ship-pickup / ship-ids) to VIA lorrigo, no ProShip fallback,
+  unless env PROSHIP_SHIP=on. Everything else stays: ProShip sync, labels, cancel, tracking of old ProShip AWBs, ProShip pill/KPIs.
 - **NimbusPost + Zippy switched OFF** (owner 13 Nov 2026 — ProShip ships everything): `nimbus-sync.yml` runs only by hand (no schedule / workflow_run);
   `oms-push-tracking.yml` now follows ProShip's scheduled status refresh (workflow_run on 'ProShip', gate = upstream event `schedule`);
   NimbusPost / Zippy pills, panels and the "Upload NimbusPost export" button are hidden by CSS in `console/proship-tab.js` (`aikm-ship-off-css`).

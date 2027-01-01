@@ -389,7 +389,7 @@
           '<div class="nb-filter-row hub-tools">' +
           '<div class="ps-conn" id="psConn" title="ProShip connection"><i class="dot"></i><span id="psConnTxt">ProShip</span><button type="button" id="psTest" title="Test the ProShip login now">Test</button></div>' +
           '<div class="ps-conn" id="lgConn" title="Lorrigo connection (GitHub -> Actions -> Lorrigo -> Run workflow tests it)"><i class="dot"></i><span>Lorrigo</span></div>' +
-          '<select id="psVia" class="ps-via" title="Which courier aggregator books the orders you ship. Cheapest = each order goes to whichever of ProShip / Lorrigo is cheaper for its pincode + weight (live rates); if Lorrigo cannot book one, ProShip ships it."><option value="proship">Ship via ProShip</option><option value="lorrigo">Ship via Lorrigo</option><option value="cheapest">Ship via Cheapest</option></select>' +
+          '<select id="psVia" class="ps-via" title="ProShip booking is switched off - all orders ship via Lorrigo."><option value="lorrigo">Ship via Lorrigo</option></select>' +
           '<button type="button" id="hubSet" class="hub-ico" title="Pickup address &amp; default box \u2014 saved online for every computer"><i class="ti ti-settings"></i><span id="hubSetWarn"></span></button>' +
           '<button type="button" id="hubOld" class="hub-ico" title="Old tools: confirmation file, fake ship, manual tracking"><i class="ti ti-tools"></i></button></div></div>' +
         '<div id="hubJobBar" style="display:none;"></div>' +
@@ -1034,7 +1034,7 @@
     var LAST = "aikm_ps_job", unsub = null;
     /* Ship via (owner 22 Dec 2026, Lorrigo = 2nd aggregator): saved per computer */
     var VIAK = "aikm_ship_via";
-    function via() { var v = ""; try { v = localStorage.getItem(VIAK) || ""; } catch (e) {} return /^(lorrigo|cheapest)$/.test(v) ? v : "proship"; }
+    function via() { return "lorrigo"; }   // ProShip booking OFF (owner 1 Jan 2027) - Lorrigo only
     function viaText() { var v = via(); return v === "lorrigo" ? "via Lorrigo" : v === "cheapest" ? "\u00b7 cheapest" : "via ProShip"; }
     function viaName() { var v = via(); return v === "lorrigo" ? "Lorrigo" : v === "cheapest" ? "ProShip or Lorrigo (cheapest for each order)" : "ProShip"; }
     function show(el, html, cls) { var s = $(el); s.style.display = "block"; s.className = "ps-status " + (cls || ""); s.innerHTML = html; }

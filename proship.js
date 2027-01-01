@@ -341,6 +341,10 @@ async function modeShip() {
     if (!job) throw new Error('Job not found');
     if (job.status && job.status !== 'queued') { console.log('Job already handled:', job.status); return; }
     VIA = /^(lorrigo|cheapest)$/.test(String(job.via || '')) ? job.via : 'proship';
+    // PROSHIP BOOKING OFF (owner 1 Jan 2027, orders were shipped by ProShip by mistake): every ship job books on Lorrigo ONLY,
+    // whatever the job says (console, ship-pickup, ship-ids). No ProShip fallback. Sync / labels / cancel of old ProShip AWBs still work.
+    // Env PROSHIP_SHIP=on brings ProShip booking back.
+    if (process.env.PROSHIP_SHIP !== 'on' && VIA !== 'lorrigo') { console.log('ProShip booking is OFF - job asked "' + VIA + '", shipping via Lorrigo only.'); VIA = 'lorrigo'; }
     if (VIA !== 'proship' && !LG.has()) throw new Error('Ship via ' + VIA + ' needs the GitHub secret LORRIGO_API_KEY');
     console.log('Ship via: ' + VIA);
     const want = {}; Object.keys(job.ids || {}).forEach((k) => { if (nid(k)) want[nid(k)] = job.ids[k]; });
@@ -436,6 +440,7 @@ async function modeShip() {
             // cheapest: if Lorrigo could not book it, ProShip still ships it below
             if (res && res.e && VIA === 'cheapest' && guess) { console.log('  ' + id + ' Lorrigo failed (' + res.e + ') -> ProShip'); res = null; }
           }
+          if (!res && VIA === 'lorrigo') res = { e: 'Lorrigo: not booked (ProShip booking is off)' };   // never reach ProShip create
           if (!res) try {
             const r = await api('POST', '/api/order/create', b.body);
             const x = (r.json && r.json.result) || {};
