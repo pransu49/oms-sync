@@ -1450,3 +1450,6 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   (only script.google.com/macros/s/.../exec is accepted). The OTP, agent name and phone are NEVER saved, logged or sent to Telegram. Amazon's mail says: do NOT tell the OTP to the delivery boy, type it on his device
   yourself - keep that line on the screen. Gmail asked every 60 s only while the view is open. Firebase: 1 read per view open, 1 write per link change.
   OTP MAILS IN TRASH (1 Jan 2027): 23-30 Dec OTP mails of prabhat786kushwah@gmail.com were in Trash, unread -> QUERY has in:anywhere; keep it. Old mail text stays only in Gmail.
+  COMPACT + PREMIUM (owner 1 Jan 2027, "make this screen more premium, and compact"): CSS block "COMPACT + PREMIUM" in rto-courier.js, only from 901 px width (phones keep the big touch sizes): one-line header,
+  slim filter band, the 5 boxes = one strip (notes moved to the tooltip), 32 px rows, every cell vertically centred (`tbody td{vertical-align:middle}` - the console's own top alignment made text and pills uneven),
+  52 px space under the list so the Robots pill never covers the last rows. Later size changes go INTO that block. 0 Firebase.
