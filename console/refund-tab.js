@@ -85,7 +85,25 @@ html#aikm body #tab-refund .rf-tabs button{background:none !important;border:0 !
 html#aikm body #tab-refund .rf-tabs button.on{color:var(--x-text) !important;border-bottom-color:var(--x-gold) !important;}\
 html#aikm body #tab-refund .rf-tabs b{display:inline-block;min-width:20px;margin-left:6px;padding:1px 7px;border-radius:20px;background:var(--x-surface-2);font-size:12px;color:var(--x-text-2);}\
 html#aikm body #tab-refund .rf-tabs b:empty{display:none;}\
-html#aikm body #tab-refund:not([data-rfv=ready]) #rfReady,html#aikm body #tab-refund:not([data-rfv=scan]) #rfScan,html#aikm body #tab-refund:not([data-rfv=find]) #rfFind{display:none !important;}\
+html#aikm body #tab-refund:not([data-rfv=ready]) #rfReady,html#aikm body #tab-refund:not([data-rfv=scan]) #rfScan,html#aikm body #tab-refund:not([data-rfv=find]) #rfFind,html#aikm body #tab-refund:not([data-rfv=days]) #rfDays{display:none !important;}\
+html#aikm body #tab-refund .rf-dsum{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-bottom:12px;}\
+html#aikm body #tab-refund .rf-dsum>div{border:1px solid var(--x-line);border-radius:10px;padding:10px 12px;cursor:pointer;background:var(--x-surface);}\
+html#aikm body #tab-refund .rf-dsum>div.on{border-color:var(--x-gold);box-shadow:0 0 0 1px var(--x-gold) inset;}\
+html#aikm body #tab-refund .rf-dsum b{display:block;font-size:20px;color:var(--x-text);}\
+html#aikm body #tab-refund .rf-dsum span{font-size:12px;color:var(--x-muted);}\
+html#aikm body #tab-refund .rf-dsum i{font-style:normal;font-size:12px;color:var(--x-text-2);}\
+html#aikm body #tab-refund .rf-dsum .safe b{color:var(--x-green);}\
+html#aikm body #tab-refund table.rf-dt{width:100%;border-collapse:collapse;font-size:13px;}\
+html#aikm body #tab-refund table.rf-dt th{position:sticky;top:0;background:#16294A;color:#fff;font-weight:600;padding:8px 10px;text-align:right;border-bottom:2px solid var(--x-gold);}\
+html#aikm body #tab-refund table.rf-dt th:first-child,html#aikm body #tab-refund table.rf-dt td:first-child{text-align:left;}\
+html#aikm body #tab-refund table.rf-dt td{padding:6px 10px;text-align:right;border-bottom:1px solid var(--x-line);white-space:nowrap;}\
+html#aikm body #tab-refund table.rf-dt tfoot td{font-weight:700;background:var(--x-surface-2);}\
+html#aikm body #tab-refund table.rf-dt a{cursor:pointer;color:var(--x-text);font-weight:600;text-decoration:none;border-bottom:1px dotted var(--x-muted);}\
+html#aikm body #tab-refund table.rf-dt a:hover{color:var(--x-gold);}\
+html#aikm body #tab-refund table.rf-dt .z{color:var(--x-muted);}\
+html#aikm body #tab-refund .rf-dbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;}\
+html#aikm body #tab-refund .rf-dbar select{min-height:34px;}\
+@media (max-width:900px){html#aikm body #tab-refund .rf-dsum{grid-template-columns:repeat(2,minmax(0,1fr));}}\
 html#aikm body #tab-refund .rf-dbf,html#aikm body #tab-refund .rf-howp{display:none !important;}\
 html#aikm body #tab-refund .rf-ok{color:var(--x-green);font-weight:600;}\
 html#aikm body #tab-refund details.rf-how summary{cursor:pointer;font-weight:600;font-size:13px;color:var(--x-text-2);list-style:none;}\
@@ -127,13 +145,17 @@ html#aikm body #tab-refund details.rf-how[open] summary{margin-bottom:10px;}\
         kpi("rfKpiSel", "Selected now", "rfKpiSelSub") + kpi("rfKpiAmt", "Selected amount", "rfKpiAmtSub", "green") +
       "</div>" +
       '<div class="rf-grid"><div>' +
-        '<div class="rf-tabs"><button type="button" class="on" data-rf-view="ready">Ready to refund <b id="rfTabReady"></b></button><button type="button" data-rf-view="scan">Scan returns <b id="rfTabScan"></b></button><button type="button" data-rf-view="find">Find by order ID</button></div>' +
+        '<div class="rf-tabs"><button type="button" class="on" data-rf-view="ready">Ready to refund <b id="rfTabReady"></b></button><button type="button" data-rf-view="scan">Scan returns <b id="rfTabScan"></b></button><button type="button" data-rf-view="find">Find by order ID</button><button type="button" data-rf-view="days">Date-wise <b id="rfTabDays"></b></button></div>' +
         '<div class="panel rf-ready" id="rfReady"><h2><span class="rf-meta" id="rfReadyAt"></span></h2><div id="rfReadyBody"><div class="rf-empty">Loading…</div></div></div>' +
         '<div class="panel" id="rfScan"><h2><span>Scan returned parcels</span><span class="rf-meta" id="rfScStats"></span>' +
           '<span class="rf-tools"><button type="button" class="secondary" id="rfScChk" title="Check courier status, Amazon status and refunds of every scanned order now (also runs by itself 3 times a day)">Check status</button><button type="button" class="secondary" id="rfScList">List</button><button type="button" class="secondary" id="rfScCsv" title="Download all scans (CSV)"><i class="ti ti-download"></i></button><button type="button" class="btn-gold" id="rfScLoad" title="Load every scanned order that is not refunded yet into the list below">Refund scanned orders</button></span></h2>' +
           '<div class="rf-scrow"><input id="rfScIn" placeholder="Scan AWB or order ID here — press Enter" autocomplete="off"><button type="button" class="secondary" id="rfScBulkBtn">Paste many</button></div>' +
           '<div id="rfScBulk" style="display:none"><textarea id="rfScTa" placeholder="One per line: AWB, or order ID, or order ID + AWB"></textarea><div class="rf-row"><button type="button" class="btn-gold" id="rfScAdd">Add all</button><span class="rf-meta">Saved for every device.</span></div></div>' +
           '<div id="rfScMsg"></div><div id="rfScTbl" style="display:none"></div></div>' +
+        '<div class="panel" id="rfDays"><h2><span>Refund pending · date-wise</span><span class="rf-meta" id="rfDaysAt"></span></h2>' +
+          '<div class="rf-dbar"><select id="rfDacc"><option value="">All accounts</option></select><select id="rfDby"><option value="d">By order date</option><option value="nd">By courier status date</option></select>' +
+          '<button type="button" class="secondary" id="rfDcsv"><i class="ti ti-download"></i> Download</button><span class="rf-meta">Click any number to open those orders below.</span></div>' +
+          '<div id="rfDaysBody"><div class="rf-empty">Loading…</div></div></div>' +
         '<div class="panel" id="rfFind"><h2>Find by order ID</h2>' +
           '<textarea id="rfIds" placeholder="Paste Amazon order IDs (one per line)"></textarea>' +
           '<div class="rf-row"><button type="button" class="btn-gold" id="rfFindBtn"><i class="ti ti-search"></i> Find orders</button>' +
@@ -206,6 +228,8 @@ html#aikm body #tab-refund details.rf-how[open] summary{margin-bottom:10px;}\
       var c = e.target.closest("[data-rf-show]"); if (c) { showStatus(c.dataset.rfShow); return; }
       if (e.target.closest("#rfVerBtn")) { runVerify(); return; }
       var vw = e.target.closest("[data-rf-view]"); if (vw) { setView(vw.dataset.rfView); return; }
+      var dk = e.target.closest("[data-rf-dk]"); if (dk) { openDay(dk.dataset.rfDk); return; }
+      if (e.target.closest("#rfDcsv")) { daysCsv(); return; }
       var pa = e.target.closest("[data-rf-pacc]"); if (pa) { showStatus("all", pa.dataset.rfPacc); return; }
       var d = e.target.closest("[data-rf-dl]"); if (d) { download(d.dataset.rfDl); return; }
       var rn = e.target.closest("[data-rf-now]"); if (rn) { refundNow(rn.dataset.rfNow); return; }
@@ -219,6 +243,7 @@ html#aikm body #tab-refund details.rf-how[open] summary{margin-bottom:10px;}\
     p.addEventListener("change", function (e) {
       if (e.target.id === "rfAll") { var on = e.target.checked; sel.forEach(function (o) { var k = verdict(o); o.off = !on || !dbOk(o) || !!refunded(o.i) || k === "cancelled" || k === "delivered"; }); render(); }
       else if (/^rfF(acc|show)$/.test(e.target.id)) setFlt();
+      else if (e.target.id === "rfDacc" || e.target.id === "rfDby") renderDays();
       else if (e.target.id === "rfFdb") setDbf(e.target.value, "", "");
       else if (e.target.dataset && e.target.dataset.rfOn) { var o = sel.filter(function (x) { return x.i === e.target.dataset.rfOn; })[0]; if (o) { o.off = !e.target.checked; render(); } }
     });
@@ -632,6 +657,80 @@ html#aikm body #tab-refund details.rf-how[open] summary{margin-bottom:10px;}\
     toast(sel.length + " refund-pending line(s) shown — tick the ones to refund.");
   }
 
+  /* ---------- 2b. Date-wise view (owner 1 Jan 2027: "how many orders pending for refund - not handed to courier + RTO, date-wise with summary") ---------- */
+  var DK = [["np", "Not handed to courier", 1], ["rb", "RTO received back", 1], ["rw", "RTO on the way back", 0], ["lo", "Lost / damaged", 0], ["ck", "Needs a check", 0]];
+  var dSel = "", dRows = [];
+  function isoDay(d) { d = String(d || ""); if (/^\d{4}-\d{2}-\d{2}/.test(d)) return d.slice(0, 10); var t = Date.parse(d + (/\d{4}$/.test(d) ? " UTC" : "")); return t ? new Date(t).toISOString().slice(0, 10) : ""; }
+  function dKind(o) {
+    var k = verdict(o);
+    if (k === "refunded" || k === "cancelled" || k === "delivered") return "";
+    if (k === "pickup") return "np";
+    if (k === "back" || k === "scanned") return "rb";
+    if (k === "rto") return "rw";
+    if (k === "lost") return "lo";
+    if (k === "unchecked") return o.nb === "late" ? "np" : o.nb === "rto_delivered" ? "rb" : o.nb === "rto" ? "rw" : o.nb === "lost" ? "lo" : "ck";
+    return "ck"; // in transit / no courier record / booking cancelled
+  }
+  function dData() {
+    var acc = ($("rfDacc") || {}).value || "", by = ($("rfDby") || {}).value || "d", ord = {};
+    store.forEach(function (o) {
+      if (refunded(o.i)) return;
+      var x = ord[o.o] || (ord[o.o] = { o: o.o, a: o.a, day: isoDay(by === "nd" ? o.nd : o.d) || "no date", amt: 0, lines: [] });
+      x.amt += (num(o.p) + num(o.s)) * (num(o.q) || 1); x.lines.push(o);
+    });
+    return Object.keys(ord).map(function (id) { var x = ord[id]; x.k = dKind(x.lines[0]); return x; })
+      .filter(function (x) { return x.k && (!acc || accKey(x.a) === acc); });
+  }
+  function rs(n) { return "₹" + Math.round(n).toLocaleString("en-IN"); }
+  function renderDays() {
+    var box = $("rfDaysBody"); if (!box) return;
+    var sa = $("rfDacc");
+    if (sa && sa.options.length < 2 && loaded) { var seen = {}; store.forEach(function (o) { var k = accKey(o.a); if (!seen[k]) { seen[k] = o.a; } });
+      Object.keys(seen).sort().forEach(function (k) { var op = document.createElement("option"); op.value = k; op.textContent = seen[k]; sa.appendChild(op); }); }
+    if (!loaded) { box.innerHTML = '<div class="rf-empty">Loading…</div>'; return; }
+    dRows = dData();
+    var tot = {}, byDay = {}, sum = [0, 0];
+    dRows.forEach(function (x) { (tot[x.k] = tot[x.k] || [0, 0]); tot[x.k][0]++; tot[x.k][1] += x.amt; sum[0]++; sum[1] += x.amt;
+      var d = byDay[x.day] || (byDay[x.day] = {}); (d[x.k] = d[x.k] || [0, 0]); d[x.k][0]++; d[x.k][1] += x.amt; });
+    if ($("rfTabDays")) $("rfTabDays").textContent = sum[0] || "";
+    $("rfDaysAt").textContent = "Courier status checked " + (verLive && verLive.updatedAt ? when(verLive.updatedAt) : "—") + " · refunded and cancelled orders left out";
+    var cols = DK.filter(function (c) { return c[0] !== "ck" || tot.ck; });
+    var safe = (tot.np ? tot.np[1] : 0) + (tot.rb ? tot.rb[1] : 0), safeN = (tot.np ? tot.np[0] : 0) + (tot.rb ? tot.rb[0] : 0);
+    var card = function (k, label, n, a, cls) { return '<div class="' + (cls || "") + (dSel === k ? " on" : "") + '" data-rf-dk="all|' + k + '"><span>' + label + "</span><b>" + n + "</b><i>" + rs(a) + "</i></div>"; };
+    var h = '<div class="rf-dsum">' + card("", "Total pending", sum[0], sum[1]) + card("safe", "Safe to refund now", safeN, safe, "safe") +
+      card("rw", "RTO on the way back", tot.rw ? tot.rw[0] : 0, tot.rw ? tot.rw[1] : 0) + card("lo", "Lost / damaged", tot.lo ? tot.lo[0] : 0, tot.lo ? tot.lo[1] : 0) +
+      (tot.ck ? card("ck", "Needs a check", tot.ck[0], tot.ck[1]) : card("np", "Not handed to courier", tot.np ? tot.np[0] : 0, tot.np ? tot.np[1] : 0)) + "</div>";
+    if (!sum[0]) { box.innerHTML = h + '<div class="rf-empty">Nothing pending. 🎉</div>'; return; }
+    var cell = function (day, k, v) { return v && v[0] ? '<a data-rf-dk="' + day + "|" + k + '" title="' + rs(v[1]) + '">' + v[0] + "</a>" : '<span class="z">–</span>'; };
+    var days = Object.keys(byDay).sort().reverse();
+    h += '<div class="table-scroll" style="max-height:520px;"><table class="rf-dt"><thead><tr><th>' + (($("rfDby") || {}).value === "nd" ? "Courier status date" : "Order date") + "</th>" +
+      cols.map(function (c) { return "<th>" + c[1] + "</th>"; }).join("") + "<th>Total</th><th>Amount</th></tr></thead><tbody>" +
+      days.map(function (d) { var r = byDay[d], n = 0, a = 0; cols.forEach(function (c) { if (r[c[0]]) { n += r[c[0]][0]; a += r[c[0]][1]; } });
+        var lbl = d === "no date" ? d : new Date(d + "T00:00:00").toLocaleDateString("en-IN", { day: "2-digit", month: "short", weekday: "short" });
+        return "<tr><td>" + lbl + "</td>" + cols.map(function (c) { return "<td>" + cell(d, c[0], r[c[0]]) + "</td>"; }).join("") + "<td>" + cell(d, "", [n, a]) + "</td><td>" + rs(a) + "</td></tr>"; }).join("") +
+      "</tbody><tfoot><tr><td>Total</td>" + cols.map(function (c) { return "<td>" + cell("all", c[0], tot[c[0]]) + "<div class='rf-meta'>" + (tot[c[0]] ? rs(tot[c[0]][1]) : "") + "</div></td>"; }).join("") +
+      "<td>" + sum[0] + "</td><td>" + rs(sum[1]) + "</td></tr></tfoot></table></div>";
+    box.innerHTML = h;
+  }
+  async function openDay(key) {
+    var p = key.split("|"), day = p[0], k = p[1];
+    dSel = day === "all" ? k : dSel;
+    var pick = dRows.filter(function (x) { return (day === "all" || x.day === day) && (!k || (k === "safe" ? (x.k === "np" || x.k === "rb") : x.k === k)); });
+    var lines = []; pick.forEach(function (x) { lines = lines.concat(x.lines); });
+    chip(""); sel = []; missing = []; addSel(lines);
+    sel.forEach(function (o) { o.off = true; });
+    await fillDeliverBy(); render();
+    try { $("rfTable").scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {}
+    toast(pick.length + " order(s) opened below — tick the ones to refund.");
+  }
+  function daysCsv() {
+    var lab = {}; DK.forEach(function (c) { lab[c[0]] = c[1]; });
+    var out = [["Date", "Order ID", "Account", "Status", "Amount"]];
+    dRows.slice().sort(function (a, b) { return b.day.localeCompare(a.day); }).forEach(function (x) { out.push([x.day, x.o, x.a, lab[x.k], Math.round(x.amt)]); });
+    var csv = out.map(function (r) { return r.map(function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; }).join(","); }).join("\n");
+    var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = "Refund pending date-wise " + today() + ".csv"; a.click();
+  }
+
   /* ---------- 3. render ---------- */
   function render() {
     if (!$("tab-refund")) return;
@@ -653,7 +752,7 @@ html#aikm body #tab-refund details.rf-how[open] summary{margin-bottom:10px;}\
     $("rfVerLive").textContent = vrun ? "Checking… " + (vl.step || "") + (vl.total ? " · " + (vl.done || 0) + " / " + vl.total : "") : vl && vl.state === "error" ? "Check failed: " + vl.step : vl && vl.state === "done" ? "Last check " + when(vl.updatedAt) : "";
     $("rfVerBtn").disabled = !!vrun; $("rfVerBtn").innerHTML = '<i class="ti ti-shield-check"></i> ' + (vrun ? "Checking…" : "Check status" + (sel.length ? " (" + Object.keys(sel.reduce(function (m, o) { m[o.o] = 1; return m; }, {})).length + ")" : ""));
     $("rfDbNote").textContent = dbf.mode !== "all" && sel.length ? vis.length + " line(s) match" + (sel.some(function (o) { return !o.db; }) ? " · " + sel.filter(function (o) { return !o.db; }).length + " without a Deliver By date hidden" : "") : "";
-    renderReady(); renderAmz();
+    renderReady(); renderAmz(); try { renderDays(); } catch (e) { console.warn("date-wise view", e); }
     if (sel.length && !vis.length) { $("rfTable").innerHTML = '<div class="rf-empty">No lines with that Deliver By date. Pick another date or All.</div>'; }
     else if (!sel.length) { $("rfTable").innerHTML = '<div class="rf-empty">Paste order IDs above, or pick Returned / Pickup missed / Lost / All.</div>'; }
     else {
