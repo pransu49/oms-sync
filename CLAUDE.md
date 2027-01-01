@@ -657,6 +657,8 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   read-only, OCR of the newest ATS labels, every non-date word masked) prints it. Owner to raise it with ProShip (22 Nov 2026).
   DELIVER BY ON TRACKING (owner 1 Jan 2027): proship-tab.js `deliverBy()` fills the tracking table's EDD column (renamed "Deliver by") with Amazon's
   Deliver by date from main deliverByIndex (read once per visit when #ndTable is shown, refresh after 60 min, ~5 reads); red = passed + not delivered, amber = today.
+  TRACKING LABELS + SEARCH (owner 1 Jan 2027): ticked rows -> #ndBulk gets gold "Download N labels" (order ids read through the console's own "Copy order IDs"
+  button with the clipboard call caught; sent to window.__aikmLabelsFor = Self-Ship labelsFor -> labelJobs -> nimbus-labels.yml). #ndSearch bigger with icon, .nd-filters sticky.
   SHIP DATE ON THE TOOL (owner 23 Nov 2026): `tools/ats-shipdate.js` = step "Read ATS label ship dates" in `proship.yml` after every sync/ship run:
   live ATS AWBs (last 6 days) without `sd` -> label OCR (pdftoppm + tesseract, max 250/run, 2 tries -> `sdx`) -> proshipIndex v.sd "YYYY-MM-DD"
   (own transaction, never fails the run). Shown as "Ship date" column in Self-Ship Shipped table + "Ship 24 Nov" tag in Shipment Tracking's

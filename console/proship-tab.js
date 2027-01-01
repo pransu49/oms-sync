@@ -1262,6 +1262,7 @@
       var info = {}, all = true; ids.forEach(function (k) { if (lblInfo[k] && lblInfo[k].items.length) info[k] = lblInfo[k]; else all = false; });
       runLabelJob({ ids: ids, sla: "", acct: "", orders: all ? JSON.stringify(info) : "" }, ids.length === 1 ? "Label " + ids[0] : ids.length + " labels", rowBtn);
     }
+    window.__aikmLabelsFor = labelsFor;   /* Shipment Tracking "Download labels" (owner 1 Jan 2027) */
     function shippedHere() { return (lastRows || []).filter(function (r) { return r.ship; }).map(function (r) { return r.id; }); }
     function labels() {
       var n = Object.keys(shipSel).length;
@@ -1513,6 +1514,48 @@
     });
   }
   setInterval(deliverBy, 1500);
+  /* TRACKING: labels for ticked AWBs + clear search (owner 1 Jan 2027, "download labels for selected AWB, also search option here").
+     The console's bulk bar (#ndBulk, shown when rows are ticked) gets "Download N labels": the selection is private to the console, so the
+     order ids are taken from its own "Copy order IDs" button (clipboard call caught, nothing copied) and sent to the same label robot as
+     Self-Ship (window.__aikmLabelsFor -> labelJobs -> nimbus-labels.yml, ProShip + Lorrigo). Search box #ndSearch gets an icon, is wider and
+     stays on top while the list scrolls (.nd-filters sticky). 0 Firebase except the label job. */
+  function selOrderIds(bar) {
+    var b = bar.querySelector('[data-b="copyo"]'); if (!b) return null;
+    var cb = navigator.clipboard, got = null, html = b.innerHTML; if (!cb) return null;
+    var had = Object.prototype.hasOwnProperty.call(cb, "writeText"), old = cb.writeText;
+    try { cb.writeText = function (t) { got = String(t || ""); return Promise.resolve(); }; b.click(); }
+    finally { if (had) cb.writeText = old; else { try { delete cb.writeText; } catch (e) {} } b.innerHTML = html; }
+    return got == null ? null : got.split(/\s+/).filter(function (x) { return /\d{3}-\d{7}-\d{7}/.test(x); });
+  }
+  function trkLabels() {
+    var bar = document.getElementById("ndBulk"); if (!bar || bar.style.display === "none") return;
+    var n = ((bar.querySelector("b") || {}).textContent || "").match(/\d[\d,]*/); n = n ? +n[0].replace(/,/g, "") : 0;
+    var btn = bar.querySelector("[data-trk-lbl]");
+    if (!btn) {
+      btn = document.createElement("button"); btn.type = "button"; btn.setAttribute("data-trk-lbl", "1"); btn.className = "nd-lbl";
+      var ref = bar.querySelector('[data-b="clear"]'); bar.insertBefore(btn, ref || null);
+      btn.addEventListener("click", function (e) {
+        e.stopPropagation();
+        var ids = selOrderIds(bar) || [];
+        if (!ids.length) { alert("No order IDs found for the ticked AWBs."); return; }
+        if (typeof window.__aikmLabelsFor !== "function") { alert("Open Amazon Self-Ship once (left menu), then come back and press Download labels again."); return; }
+        if (ids.length > 2000) { alert("Please tick up to 2,000 AWBs at a time."); return; }
+        window.__aikmLabelsFor(ids);
+      });
+    }
+    var t = '<i class="ti ti-printer"></i> Download ' + n + " label" + (n === 1 ? "" : "s");
+    if (btn.dataset.h !== t) { btn.dataset.h = t; btn.innerHTML = t; }
+  }
+  setInterval(trkLabels, 700);
+  (function () {
+    if (document.getElementById("aikm-trk-lbl-css")) return; var st = document.createElement("style"); st.id = "aikm-trk-lbl-css";
+    st.textContent = "html#aikm body #ndBulk .nd-lbl{background:linear-gradient(180deg,#D9B65E,#C9A24B)!important;color:#0F1E35!important;border:0!important;font-weight:700!important;border-radius:9px!important;padding:6px 14px!important;cursor:pointer}" +
+      "html#aikm body #tab-nimbusdash .nd-filters{position:sticky;top:0;z-index:20;background:var(--x-surface,#fff);padding:8px 0!important;}" +
+      "html#aikm body #tab-nimbusdash #ndSearch{min-width:360px!important;height:40px!important;padding-left:38px!important;border:1.5px solid #C9A24B!important;border-radius:10px!important;font-size:14px!important;" +
+      "background:#fff url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' fill='none' stroke='%230F1E35' stroke-width='2' viewBox='0 0 24 24'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E\") no-repeat 12px center!important}" +
+      "html#aikm body #tab-nimbusdash #ndSearch:focus{outline:none!important;box-shadow:0 0 0 3px rgba(201,162,75,.25)!important}";
+    document.head.appendChild(st);
+  })();
   (function () { if (document.getElementById("aikm-nd-db-css")) return; var st = document.createElement("style"); st.id = "aikm-nd-db-css";
     st.textContent = "html#aikm body #ndTable .nd-db{display:inline-block;padding:1px 8px;border-radius:20px;font-size:11px;font-weight:700;white-space:nowrap;background:#EEF2F7;color:#0F1E35}" +
       "html#aikm body #ndTable .nd-db.late{background:#FEE4E2;color:#B42318}html#aikm body #ndTable .nd-db.today{background:#FEF0C7;color:#93370D}" +
