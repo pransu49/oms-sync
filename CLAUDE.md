@@ -1428,3 +1428,4 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   2x-a-day report (new returns, parcels back since, latest scan). rows [14] ofd ms, [15] hub. Firebase main: ~48 reads + 48 writes/day (14 KB doc), page +1 read per open and per 5 min on screen.
   COURIER NAME "ATS - SELF SHIP" (owner 1 Jan 2027; was "3rd Party" for a few minutes): on the ATS RTO screen Amazon Shipping (ATS) is SHOWN as "ATS - SELF SHIP" (`ATSN` in rto-courier.js, swapped when the
   report loads). The report and robots keep the old name; the "never today" rule and Track on Amazon button use ATSN. Menu name ATS RTO, Amazon Easy Ship and other screens not changed. 0 Firebase.
+  DARK HEADING ROW (owner 1 Jan 2027, "change this menu option in dark colour"): every table heading on ATS RTO = navy #16294A, light text, gold bottom line; a heading with an active filter = gold. CSS only, 0 Firebase.
