@@ -8,6 +8,7 @@ const main = admin.initializeApp({ credential: cert('FIREBASE_SERVICE_ACCOUNT') 
 const NOT_PICKED = /pickup|order[ _]placed|awb[ _]registered|manifest|booked|created|^new$|not[ _]picked|ready[ _]to[ _]ship/i;
 const ACC = [[/sasta/i, 'Sasta Store'], [/praso/i, 'Praso'], [/vishal/i, 'Vishal'], [/munda/i, 'Munda'], [/aikm/i, 'AIKM Pharma']];
 const acc = (a) => (ACC.find(([r]) => r.test(a || '')) || [0, a || '?'])[1];
+const isoDay = (d) => { const t = Date.parse(String(d || '') + (/\d{4}$/.test(String(d || '')) ? ' UTC' : '')); return t ? new Date(t).toISOString().slice(0, 10) : String(d || '').slice(0, 10); };
 const g = async (db, d) => { const x = await db.collection('aikm_admin').doc(d).get(); return x.exists ? x.data() : {}; };
 (async () => {
   const [list, ver, chk, log, scan] = await Promise.all(['omsRefundOrders', 'refundVerify', 'refundChecks', 'refundLog', 'returnScans'].map((d) => g(oms, d)));
@@ -18,7 +19,7 @@ const g = async (db, d) => { const x = await db.collection('aikm_admin').doc(d).
   // one row per ORDER (lines summed)
   const ord = {};
   (list.orders || []).forEach((o) => {
-    const x = ord[o.o] || (ord[o.o] = { o: o.o, a: acc(o.a), d: String(o.d || '').slice(0, 10), nb: o.nb, amt: 0, lines: [], db: o.db || '', nd: o.nd || '' });
+    const x = ord[o.o] || (ord[o.o] = { o: o.o, a: acc(o.a), d: isoDay(o.d), nb: o.nb, amt: 0, lines: [], db: o.db || '', nd: o.nd || '' });
     x.amt += ((+o.p || 0) + (+o.s || 0)) * (+o.q || 1); x.lines.push(o.i);
   });
   const kind = (x) => {
