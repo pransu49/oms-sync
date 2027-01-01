@@ -207,6 +207,24 @@ async function writeScan(idx, wide) {
 function psLastScan(o) { let ev = null; (o.order_history || []).forEach((h) => { const t = Date.parse(h && (h.timestamp || h.creationDate)); if (!isNaN(t) && (!ev || t >= ev[0])) ev = [t, h.currentLocation || '', h.remark || h.orderStatusDescription || '']; });
   if (!ev) { const t = Date.parse(o.lastStatusUpdateTime); if (!isNaN(t)) ev = [t, '', String(o.orderStatus || '')]; } return ev; }
 
+// COMING TODAY (owner 1 Jan 2027, "track how many shipments will be RTO delivered today, from which account"): the 30-min sync saves the live state of every parcel on its
+// way back in ONE small doc main aikm_admin/rtoToday {j: JSON {awb: [order, account, courier, via P|L, booked ms, W|B, time ms, out-for-delivery scan ms, 1 = at our city hub, status word]}, at}.
+// Parcels that came back stay 2 days. Checked on 342 past returns: Xpressbees / Delhivery came back the SAME day as their "out for delivery for RTO" scan 84 of 88 times; Amazon Shipping
+// only 35 of 254 (it waits at Noida for a bulk drop). No buyer data, no remarks. 1 read + <=1 write per sync.
+const HUB = /noida/i, RLIVE = {};
+function rtoLeg(o) { const E = (o.order_history || []).map((h) => [Date.parse(h && (h.timestamp || h.creationDate)), String((h && (h.orderStatus || h.status || h.orderStatusDescription)) || ''), String((h && h.currentLocation) || '')]).filter((e) => !isNaN(e[0])).sort((a, b) => a[0] - b[0]);
+  const i = E.findIndex((e) => /^(rto|marked.as.return)/i.test(e[1].trim())); if (i < 0) return { of: 0, hb: 0 }; let of = 0, pl = ''; E.slice(i).forEach((e) => { if (/out.?for.?del/i.test(e[1]) && /rto/i.test(e[1])) of = e[0]; if (e[2].trim()) pl = e[2]; }); return { of, hb: HUB.test(pl) ? 1 : 0 }; }
+const acKey = (n) => (/sasta/i.test(n) ? 'sastastore' : /praso/i.test(n) ? 'praso' : /vishal/i.test(n) ? 'vishal' : /munda/i.test(n) ? 'munda' : /aikm/i.test(n) ? 'aikm' : '?');
+async function writeRtoToday(idx) {
+  const ref = db.collection('aikm_admin').doc('rtoToday'), d = await ref.get(), old = d.exists ? String(d.get('j') || '{}') : '{}', prev = JSON.parse(old), by = {}, out = {}, cut = Date.now() - 2 * 864e5;
+  Object.keys(idx).forEach((k) => { const v = idx[k]; if (v && v.a) by[String(v.a)] = k; });
+  Object.keys(prev).forEach((a) => { const p = prev[a], v = idx[by[a]]; if (p[5] === 'B' ? p[6] > cut : v && !DONE[v.s]) out[a] = p; });
+  Object.keys(RLIVE).forEach((a) => { const r = RLIVE[a], k = by[a], v = idx[k]; if (!v || v.s === 'cancelled') return; if (r[3] === 'B' && r[4] <= cut) return; out[a] = [k, acKey(String(v.ac || '')), r[0], r[1], v.t || 0, r[3], r[4], r[5], r[6], r[7]]; });
+  const js = JSON.stringify(Object.keys(out).sort().reduce((m, a) => { m[a] = out[a]; return m; }, {})), L = Object.values(out), ist = (ms) => new Date(ms + 5.5 * 3600e3).toISOString().slice(0, 10), t0 = ist(Date.now());
+  console.log(`RTO TODAY - on the way ${L.filter((x) => x[5] === 'W').length}: out for delivery to us today ${L.filter((x) => x[5] === 'W' && x[7] && ist(x[7]) === t0).length}, at the Noida hub ${L.filter((x) => x[5] === 'W' && x[8]).length}; came back today ${L.filter((x) => x[5] === 'B' && ist(x[6]) === t0).length}; Lorrigo failed tries ${L.filter((x) => /NDR/i.test(x[9])).length}, of them at Noida ${L.filter((x) => /NDR/i.test(x[9]) && x[8]).length}; ${Math.round(js.length / 1024)} KB`);
+  await ref.set(js === old ? { at: Date.now() } : { j: js, at: Date.now() }, { merge: true });
+}
+
 async function readJsonDoc(col, id) {
   const d = await db.collection(col).doc(id).get(); if (!d.exists) return {};
   try { return d.get('data') ? JSON.parse(d.get('data')) : (d.get('orders') || {}); } catch (e) { return d.get('orders') || {}; }
@@ -554,7 +572,7 @@ async function modeSync() {
   if (wide) console.log(`LAST SCAN: ${noScan} open shipments without a scan yet - reading ${WIN} days this run`);
   try { await syncLorrigo(idx, WIN); } catch (e) { console.log('LORRIGO SYNC failed (ProShip sync goes on):', e.message); }
   const open = Object.keys(idx).filter((k) => idx[k] && idx[k].a && !DONE[idx[k].s] && idx[k].g !== 'L');
-  if (!open.length) { console.log('SYNC — no live ProShip shipments (nothing to check, 0 ProShip calls).'); try { await writeScan(idx, wide); } catch (e) { console.log('LAST SCAN save failed:', e.message); } return; }
+  if (!open.length) { console.log('SYNC — no live ProShip shipments (nothing to check, 0 ProShip calls).'); try { await writeRtoToday(idx); } catch (e) { console.log('RTO TODAY save failed:', e.message); } try { await writeScan(idx, wide); } catch (e) { console.log('LAST SCAN save failed:', e.message); } return; }
   await signin();
   const byAwb = {}; open.forEach((k) => { byAwb[String(idx[k].a)] = k; });
   const day = (off) => new Date(Date.now() + 5.5 * 3600e3 + off * 864e5).toISOString().slice(0, 10);
@@ -571,6 +589,7 @@ async function modeSync() {
     rows.forEach((o) => {
       const k = byAwb[String(o.awbNumber || '')]; if (!k) return; seen++;
       const ls = psLastScan(o); if (ls) noteScan(String(o.awbNumber), ls[0], ls[1], ls[2]);
+      { const rk = require('./rto-report').codeOf(o.orderStatus); if (rk === 'W' || rk === 'B') { const g = rtoLeg(o), t = (rk === 'B' && rtoBack(o)) || ls; if (t) RLIVE[String(o.awbNumber)] = [clip(courierOf(o.courierDetail) || '', 30), 'P', 0, rk, t[0], g.of, g.hb, clip(o.orderStatus || '', 40)]; } }
       const st = clip(o.orderStatus || '', 40), s = bucket(NaN, st), c = courierOf(o.courierDetail);
       // real freight ProShip charged (merchantPricing.price = freight incl. GST), kept as r for the console's profit + average
       const mp = o.merchantPricing || {}, fr = r2(num(mp.price || mp.freightTotalWithTax || 0));
@@ -588,6 +607,7 @@ async function modeSync() {
       if (v.st !== u.st || v.s !== u.s) v.u = Date.now(); v.s = u.s; v.st = u.st; if (u.c && !v.c) v.c = u.c; if (u.r > 0) v.r = u.r; if (u.rc > 0) v.rc = u.rc; });
   });
   console.log(`SYNC DONE — ${open.length} live AWBs, ${seen} found in ProShip's list, ${changed} changed.`);
+  try { await writeRtoToday(idx); } catch (e) { console.log('RTO TODAY save failed:', e.message); }
   Object.keys(upd).forEach((k) => { idx[k].s = upd[k].s; });
   try { await writeScan(idx, wide); } catch (e) { console.log('LAST SCAN save failed:', e.message); }
   const stc = {}; Object.keys(idx).forEach((k) => { const v = idx[k], st = (upd[k] && upd[k].st) || v.st || '?'; const key = (v.s === 'cancelled' ? 'CANCELLED/' : '') + st; stc[key] = (stc[key] || 0) + 1; }); console.log('STATUS COUNTS', JSON.stringify(stc));
@@ -601,7 +621,7 @@ async function syncLorrigo(idx, win) {
   if (!open.length) { console.log('LORRIGO SYNC — no live Lorrigo shipments.'); return; }
   if (!LG.has()) { console.log('LORRIGO SYNC — ' + open.length + ' live Lorrigo AWBs but no LORRIGO_API_KEY: skipped'); return; }
   const live = await LG.updatedSince(win || 6, win > 6 ? 400 : 150);
-  Object.keys(live).forEach((a) => { const e = live[a].ev; if (e) noteScan(a, e[0], e[1], e[2]); });
+  Object.keys(live).forEach((a) => { const e = live[a].ev; if (e) noteScan(a, e[0], e[1], e[2]); const x = live[a], rk = require('./rto-report').codeOf(x.status); if ((rk === 'W' || rk === 'B') && e) RLIVE[a] = [clip(x.courier || '', 30), 'L', 0, rk, e[0], x.ofd || 0, HUB.test(x.evLoc) ? 1 : 0, clip(x.status || '', 40)]; });
   const upd = {}; let seen = 0;
   open.forEach((k) => { const o = live[String(idx[k].a)]; if (!o) return; seen++;
     const st = clip(LG.stWord(o.status), 40), s = LG.bucket(o.status);
@@ -688,7 +708,7 @@ async function modeRtoreport() {
       if (!Array.isArray((j || {}).data) && j && j.message) throw new Error('ProShip order list: ' + clip(j.message, 160));
       rows.forEach((o) => { const awb = String(o.awbNumber || ''), ref = nid(o.reference || o.referenceNumber); if (!awb || !ref || have[awb]) return; if (!rawT && (o.order_history || []).length) rawT = o.order_history[0].timestamp; have[awb] = 1; psN++;
         const k = (idx[ref] && String(idx[ref].a) === awb && idx[ref].s === 'cancelled') ? 'P' : R.codeOf(o.orderStatus), ls = k === 'W' || k === 'B' || k === 'D' ? (k === 'B' && rtoBack(o)) || psLastScan(o) : null;
-        parcels.push({ o: ref, a: awb, c: courierOf(o.courierDetail), ac: acct(ref), v: 'P', d, k, e: ls ? ist(ls[0]) : '', tm: ls ? hm(ls[0]) : '', lo: ls ? clip(scanPlace(o), 48) : '', st: clip(o.orderStatus || '', 40), rc: num((o.merchantPricing || {}).rtoCharge || 0) }); });
+        parcels.push({ o: ref, a: awb, c: courierOf(o.courierDetail), ac: acct(ref), v: 'P', d, k, e: ls ? ist(ls[0]) : '', tm: ls ? hm(ls[0]) : '', lo: ls ? clip(scanPlace(o), 48) : '', st: clip(o.orderStatus || '', 40), ...(k === 'W' ? rtoLeg(o) : {}), rc: num((o.merchantPricing || {}).rtoCharge || 0) }); });
       if (rows.length < 50) break; await sleep(150);
     }
   }
@@ -697,7 +717,7 @@ async function modeRtoreport() {
   if (LG.has()) { const live = await LG.updatedSince(DAYS, 400);
     Object.keys(live).forEach((awb) => { const x = live[awb], ref = nid(x.orderNumber), v = idx[ref] && String(idx[ref].a) === awb ? idx[ref] : null; if (have[awb]) return; have[awb] = 1; lgN++;
       const t = x.ca || (v && v.t) || x.ev0 || 0, k = R.codeOf(x.status);
-      parcels.push({ o: ref, a: awb, c: x.courier, ac: acct(ref), v: 'L', d: t ? ist(t) : '', k, st: clip(x.status || '', 40), ...((k === 'W' || k === 'B' || k === 'D') && x.ev ? { e: ist(x.ev[0]), tm: hm(x.ev[0]), lo: clip(x.evLoc || x.ev[1] || '', 48) } : { e: '' }), rc: x.rc || (v && (v.rc || v.rq)) || 0 }); }); }
+      parcels.push({ o: ref, a: awb, c: x.courier, ac: acct(ref), v: 'L', d: t ? ist(t) : '', k, st: clip(x.status || '', 40), of: x.ofd || 0, hb: HUB.test(x.evLoc) ? 1 : 0, ...((k === 'W' || k === 'B' || k === 'D') && x.ev ? { e: ist(x.ev[0]), tm: hm(x.ev[0]), lo: clip(x.evLoc || x.ev[1] || '', 48) } : { e: '' }), rc: x.rc || (v && (v.rc || v.rq)) || 0 }); }); }
   parcels.forEach((p) => { p.am = amt[p.o] || 0; });
   const out1 = R.build(parcels.filter((p) => !p.d || p.d >= first), got, ist(Date.now() - 7 * 864e5));
   const noDay = parcels.filter((p) => !p.d && p.k !== 'P').length, noAcc = parcels.filter((p) => p.ac === '?' && p.k !== 'P').length;

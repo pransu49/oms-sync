@@ -31,7 +31,8 @@ function courierName(c) {
   return s.slice(0, 30) || 'Not known';
 }
 const VIA = { P: 'ProShip', L: 'Lorrigo', E: 'Easy Ship' };
-// rows / del: [order, awb, courier, acc, via, booked day, code, end day, RTO charge, accepted, end time, last place, order value Rs, courier's own status word]
+// rows / del: [order, awb, courier, acc, via, booked day, code, end day, RTO charge, accepted, end time, last place, order value Rs, courier's own status word,
+//              time of the last "out for delivery" scan on the way back (ms, 0 = none), 1 = reached our city hub]
 // parcels: [{o order, a awb, c courier, ac account label, v via, d booked day, k code, e end day, rc charge}]; got(order) = accepted back in our warehouse
 // days = per day the parcel ENDED: [day, acc, courier, via, delivered to buyer, RTO delivered]; del = parcels delivered to buyers since `delFrom` (7 days)
 function build(parcels, got, delFrom) {
@@ -44,7 +45,7 @@ function build(parcels, got, delFrom) {
     g[4]++; if (p.k === 'D') g[5]++; else if (p.k === 'W') g[6]++; else if (p.k === 'B') g[7]++; else if (p.k === 'L') g[8]++;
     if ((p.k === 'D' || p.k === 'B') && p.e) { const dk = [p.e, a, c, p.v].join('|'), x = dy[dk] || (dy[dk] = [p.e, a, c, p.v, 0, 0]); x[p.k === 'D' ? 4 : 5]++;
       if (p.k === 'D' && delFrom && p.e >= delFrom) del.push([p.o, p.a || '', c, a, p.v, p.d, 'D', p.e, 0, 0, p.tm || '', p.lo || '', p.am || 0, p.st || '']); }
-    if (p.k === 'W' || p.k === 'B') rows.push([p.o, p.a || '', c, a, p.v, p.d, p.k, p.e || '', p.rc > 0 ? Math.round(p.rc * 100) / 100 : 0, got(p.o) ? 1 : 0, p.tm || '', p.lo || '', p.am || 0, p.st || '']);
+    if (p.k === 'W' || p.k === 'B') rows.push([p.o, p.a || '', c, a, p.v, p.d, p.k, p.e || '', p.rc > 0 ? Math.round(p.rc * 100) / 100 : 0, got(p.o) ? 1 : 0, p.tm || '', p.lo || '', p.am || 0, p.st || '', p.k === 'W' ? p.of || 0 : 0, p.k === 'W' && p.hb ? 1 : 0]);
   });
   rows.sort((x, y) => (x[5] < y[5] ? 1 : x[5] > y[5] ? -1 : 0));
   return { acc, cour, agg: Object.values(ag), rows, unk, days: Object.values(dy), del };
