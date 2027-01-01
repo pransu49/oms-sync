@@ -86,23 +86,39 @@ html#aikm body #tab-refund .rf-tabs button.on{color:var(--x-text) !important;bor
 html#aikm body #tab-refund .rf-tabs b{display:inline-block;min-width:20px;margin-left:6px;padding:1px 7px;border-radius:20px;background:var(--x-surface-2);font-size:12px;color:var(--x-text-2);}\
 html#aikm body #tab-refund .rf-tabs b:empty{display:none;}\
 html#aikm body #tab-refund:not([data-rfv=ready]) #rfReady,html#aikm body #tab-refund:not([data-rfv=scan]) #rfScan,html#aikm body #tab-refund:not([data-rfv=find]) #rfFind,html#aikm body #tab-refund:not([data-rfv=days]) #rfDays{display:none !important;}\
-html#aikm body #tab-refund .rf-dsum{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-bottom:12px;}\
-html#aikm body #tab-refund .rf-dsum>div{border:1px solid var(--x-line);border-radius:10px;padding:10px 12px;cursor:pointer;background:var(--x-surface);}\
-html#aikm body #tab-refund .rf-dsum>div.on{border-color:var(--x-gold);box-shadow:0 0 0 1px var(--x-gold) inset;}\
-html#aikm body #tab-refund .rf-dsum b{display:block;font-size:20px;color:var(--x-text);}\
-html#aikm body #tab-refund .rf-dsum span{font-size:12px;color:var(--x-muted);}\
-html#aikm body #tab-refund .rf-dsum i{font-style:normal;font-size:12px;color:var(--x-text-2);}\
-html#aikm body #tab-refund .rf-dsum .safe b{color:var(--x-green);}\
-html#aikm body #tab-refund table.rf-dt{width:100%;border-collapse:collapse;font-size:13px;}\
-html#aikm body #tab-refund table.rf-dt th{position:sticky;top:0;background:#16294A;color:#fff;font-weight:600;padding:8px 10px;text-align:right;border-bottom:2px solid var(--x-gold);}\
-html#aikm body #tab-refund table.rf-dt th:first-child,html#aikm body #tab-refund table.rf-dt td:first-child{text-align:left;}\
-html#aikm body #tab-refund table.rf-dt td{padding:6px 10px;text-align:right;border-bottom:1px solid var(--x-line);white-space:nowrap;}\
-html#aikm body #tab-refund table.rf-dt tfoot td{font-weight:700;background:var(--x-surface-2);}\
-html#aikm body #tab-refund table.rf-dt a{cursor:pointer;color:var(--x-text);font-weight:600;text-decoration:none;border-bottom:1px dotted var(--x-muted);}\
-html#aikm body #tab-refund table.rf-dt a:hover{color:var(--x-gold);}\
-html#aikm body #tab-refund table.rf-dt .z{color:var(--x-muted);}\
-html#aikm body #tab-refund .rf-dbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;}\
-html#aikm body #tab-refund .rf-dbar select{min-height:34px;}\
+html#aikm body #tab-refund .rf-dsum{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:14px;}\
+html#aikm body #tab-refund .rf-dsum>div{position:relative;overflow:hidden;border:1px solid rgba(15,30,53,.08);border-radius:14px;padding:14px 16px 13px 18px;cursor:pointer;background:#fff;box-shadow:0 1px 2px rgba(15,30,53,.04),0 4px 14px rgba(15,30,53,.05);transition:transform .15s,box-shadow .15s;}\
+html#aikm body #tab-refund .rf-dsum>div::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--t,#16294A);}\
+html#aikm body #tab-refund .rf-dsum>div:hover{transform:translateY(-1px);box-shadow:0 6px 20px rgba(15,30,53,.10);}\
+html#aikm body #tab-refund .rf-dsum>div.on{box-shadow:0 0 0 2px #C9A227,0 6px 20px rgba(15,30,53,.10);}\
+html#aikm body #tab-refund .rf-dsum span{display:block;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#6B7688;}\
+html#aikm body #tab-refund .rf-dsum b{display:block;font-size:26px;line-height:1.15;font-weight:800;color:#0F1E35;margin-top:6px;font-variant-numeric:tabular-nums;}\
+html#aikm body #tab-refund .rf-dsum i{font-style:normal;font-size:13px;font-weight:600;color:#3B475A;font-variant-numeric:tabular-nums;}\
+html#aikm body #tab-refund .rf-dsum .safe{background:linear-gradient(135deg,#ECF8F1,#fff 70%);}\
+html#aikm body #tab-refund .rf-dsum .safe b{color:#157347;}\
+html#aikm body #tab-refund .rf-dwrap{border:1px solid rgba(15,30,53,.10);border-radius:14px;overflow:auto;max-height:560px;background:#fff;box-shadow:0 1px 2px rgba(15,30,53,.04),0 6px 18px rgba(15,30,53,.06);}\
+html#aikm body #tab-refund table.rf-dt{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;font-variant-numeric:tabular-nums;}\
+html#aikm body #tab-refund table.rf-dt th{position:sticky;top:0;z-index:1;background:#16294A;color:#E8ECF3;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:10px 10px;line-height:1.3;text-align:center;border-bottom:2px solid #C9A227;white-space:normal;}\
+html#aikm body #tab-refund table.rf-dt th em{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:var(--t);vertical-align:1px;}\
+html#aikm body #tab-refund table.rf-dt th:first-child,html#aikm body #tab-refund table.rf-dt td:first-child{text-align:left;padding-left:18px;}\
+html#aikm body #tab-refund table.rf-dt th:last-child,html#aikm body #tab-refund table.rf-dt td:last-child{text-align:right;padding-right:18px;}\
+html#aikm body #tab-refund table.rf-dt td{padding:8px 10px;text-align:center;border-bottom:1px solid #EEF1F5;white-space:nowrap;color:#0F1E35;}\
+html#aikm body #tab-refund table.rf-dt tbody tr:nth-child(even) td{background:#FAFBFC;}\
+html#aikm body #tab-refund table.rf-dt tbody tr:hover td{background:#FFF8E6;}\
+html#aikm body #tab-refund table.rf-dt td.dd b{font-weight:700;}\
+html#aikm body #tab-refund table.rf-dt td.dd small{display:block;font-size:11px;color:#8A94A6;margin-top:1px;}\
+html#aikm body #tab-refund table.rf-dt a{display:inline-block;min-width:30px;padding:3px 10px;border-radius:999px;cursor:pointer;font-weight:700;text-decoration:none;color:var(--t);background:var(--tb);border:1px solid transparent;transition:all .12s;}\
+html#aikm body #tab-refund table.rf-dt a:hover{border-color:var(--t);transform:scale(1.06);}\
+html#aikm body #tab-refund table.rf-dt a.tot{color:#0F1E35;background:#EEF1F6;}\
+html#aikm body #tab-refund table.rf-dt .z{color:#C9CFD8;}\
+html#aikm body #tab-refund table.rf-dt td.am{font-weight:700;}\
+html#aikm body #tab-refund table.rf-dt tfoot td{position:sticky;bottom:0;background:#0F1E35;color:#fff;font-weight:700;border-top:2px solid #C9A227;border-bottom:0;padding:11px 14px;}\
+html#aikm body #tab-refund table.rf-dt tfoot a{background:rgba(255,255,255,.12);color:#fff;}\
+html#aikm body #tab-refund table.rf-dt tfoot a.tot{background:#C9A227;color:#0F1E35;}\
+html#aikm body #tab-refund table.rf-dt tfoot .rf-meta{color:#C9D2E0 !important;font-weight:600;font-size:11px;margin-top:3px;}\
+html#aikm body #tab-refund table.rf-dt tfoot td.am{color:#F2D37A;font-size:14px;}\
+html#aikm body #tab-refund .rf-dbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px;}\
+html#aikm body #tab-refund .rf-dbar select{min-height:36px;border-radius:10px;}\
 @media (max-width:900px){html#aikm body #tab-refund .rf-dsum{grid-template-columns:repeat(2,minmax(0,1fr));}}\
 html#aikm body #tab-refund .rf-dbf,html#aikm body #tab-refund .rf-howp{display:none !important;}\
 html#aikm body #tab-refund .rf-ok{color:var(--x-green);font-weight:600;}\
@@ -415,19 +431,22 @@ html#aikm body #tab-refund details.rf-how[open] summary{margin-bottom:10px;}\
   /* ---------- Check status (refund-verify.yml) + filters (owner 5 Dec 2026) ---------- */
   var ver = {}, verLive = null, verSeen = {}, unsubVer = null, flt = { q: "", acc: "", show: "" };
   var NOT_PICKED = /pickup|order[ _]placed|awb[ _]registered|manifest|booked|created|^new$|not[ _]picked|ready[ _]to[ _]ship/i;
-  var SHOW = { safe: { back: 1, rto: 1, lost: 1, scanned: 1, pickup: 1 }, dont: { delivered: 1, cancelled: 1, pscancel: 1 }, wait: { transit: 1, noship: 1, old: 1 }, unchecked: { unchecked: 1 } };
+  var SHOW = { safe: { back: 1, rto: 1, lost: 1, scanned: 1, pickup: 1, bkc: 1 }, dont: { delivered: 1, cancelled: 1, pscancel: 1 }, wait: { transit: 1, noship: 1, old: 1, pwait: 1 }, unchecked: { unchecked: 1 } };
   function verdict(o) {
-    var v = ver[o.o]; if (!v) return refunded(o.i) ? "refunded" : scans[o.o] ? "scanned" : o.nb === "late" ? "pickup" : "unchecked";
+    var v = ver[o.o]; if (!v) return refunded(o.i) ? "refunded" : scans[o.o] ? "scanned" : o.nb === "late" ? "pickup" : o.nb === "wait" ? "pwait" : o.nb === "bookcancel" ? "bkc" : "unchecked";
     if (v.az === "Canceled") return "cancelled";
     if (v.rf > 0 || refunded(o.i)) return "refunded";
     if (scans[o.o]) return "scanned";
+    // owner 1 Jan 2027: booked but not picked up 2+ days, Deliver By not passed = wait; booking cancelled = never shipped
+    if (o.nb === "bookcancel" && (v.ps === "cancelled" || v.ps === "none" || !v.ps)) return "bkc";
+    if (o.nb === "wait" && (v.ps === "ok" && NOT_PICKED.test(String(v.pst || "")) || !v.ps || v.ps === "none")) return "pwait";
     // never picked up by the courier = we never dispatched it -> safe to refund (owner 6 Dec 2026)
     if (v.ps === "ok" && NOT_PICKED.test(String(v.pst || ""))) return "pickup";
     return { rto_delivered: "back", rto: "rto", lost: "lost", delivered: "delivered", ok: "transit", cancelled: "pscancel", before: "old", none: "noship" }[v.ps] || "noship";
   }
   // label, tone, untick automatically?
   var VER = { back: ["Returned to us · safe to refund", "good"], rto: ["Return on the way · safe to refund", "good"], lost: ["Lost / damaged · safe to refund", "good"],
-    delivered: ["Delivered to buyer · do NOT refund", "bad", 1], transit: ["In transit with courier · wait", "warn"], pickup: ["Not picked up (never dispatched) · safe to refund", "good"], pscancel: ["ProShip booking cancelled · never shipped", "warn"],
+    delivered: ["Delivered to buyer · do NOT refund", "bad", 1], transit: ["In transit with courier · wait", "warn"], pickup: ["Not picked up (never dispatched) · safe to refund", "good"], pscancel: ["ProShip booking cancelled · never shipped", "warn"], pwait: ["Not picked up yet · Deliver By not passed · chase courier", "warn"], bkc: ["Courier booking cancelled · never shipped · safe to refund", "good"],
     old: ["No courier record found", "warn"], noship: ["No courier record found (ProShip / NimbusPost)", "warn"], cancelled: ["Cancelled on Amazon · no refund needed", "bad", 1],
     refunded: ["Already refunded on Amazon", "good", 1], scanned: ["📦 Parcel scanned back · safe to refund", "good"], unchecked: ["Not checked yet", "mute"] };
   function fOk(o) {
@@ -658,17 +677,21 @@ html#aikm body #tab-refund details.rf-how[open] summary{margin-bottom:10px;}\
   }
 
   /* ---------- 2b. Date-wise view (owner 1 Jan 2027: "how many orders pending for refund - not handed to courier + RTO, date-wise with summary") ---------- */
-  var DK = [["np", "Not handed to courier", 1], ["rb", "RTO received back", 1], ["rw", "RTO on the way back", 0], ["lo", "Lost / damaged", 0], ["ck", "Needs a check", 0]];
-  var dSel = "", dRows = [];
+  var DK = [["np", "Not picked up · refund now", 1], ["pw", "Not picked up · waiting", 0], ["bc", "Booking cancelled", 1], ["rb", "RTO received back", 1], ["rw", "RTO on the way back", 0], ["lo", "Lost / damaged", 0], ["ck", "Needs a check", 0]];
+  var TONE = { "": ["#16294A", "#EEF1F6"], safe: ["#157347", "#E3F4EA"], np: ["#157347", "#E3F4EA"], pw: ["#3B5BA9", "#E6ECF8"], bc: ["#7A4E9E", "#F1E8F7"], rb: ["#0E7C86", "#DFF3F4"], rw: ["#B26A00", "#FDF0DC"], lo: ["#C0362C", "#FCE6E4"], ck: ["#5B6678", "#EEF0F4"] };
+  function tv(k) { var t = TONE[k] || TONE[""]; return "--t:" + t[0] + ";--tb:" + t[1]; }
+  var dSel = null, dRows = [];
   function isoDay(d) { d = String(d || ""); if (/^\d{4}-\d{2}-\d{2}/.test(d)) return d.slice(0, 10); var t = Date.parse(d + (/\d{4}$/.test(d) ? " UTC" : "")); return t ? new Date(t).toISOString().slice(0, 10) : ""; }
   function dKind(o) {
     var k = verdict(o);
     if (k === "refunded" || k === "cancelled" || k === "delivered") return "";
     if (k === "pickup") return "np";
+    if (k === "pwait") return "pw";
+    if (k === "bkc") return "bc";
     if (k === "back" || k === "scanned") return "rb";
     if (k === "rto") return "rw";
     if (k === "lost") return "lo";
-    if (k === "unchecked") return o.nb === "late" ? "np" : o.nb === "rto_delivered" ? "rb" : o.nb === "rto" ? "rw" : o.nb === "lost" ? "lo" : "ck";
+    if (k === "unchecked") return o.nb === "late" ? "np" : o.nb === "wait" ? "pw" : o.nb === "bookcancel" ? "bc" : o.nb === "rto_delivered" ? "rb" : o.nb === "rto" ? "rw" : o.nb === "lost" ? "lo" : "ck";
     return "ck"; // in transit / no courier record / booking cancelled
   }
   function dData() {
@@ -695,27 +718,28 @@ html#aikm body #tab-refund details.rf-how[open] summary{margin-bottom:10px;}\
     if ($("rfTabDays")) $("rfTabDays").textContent = sum[0] || "";
     $("rfDaysAt").textContent = "Courier status checked " + (verLive && verLive.updatedAt ? when(verLive.updatedAt) : "—") + " · refunded and cancelled orders left out";
     var cols = DK.filter(function (c) { return c[0] !== "ck" || tot.ck; });
-    var safe = (tot.np ? tot.np[1] : 0) + (tot.rb ? tot.rb[1] : 0), safeN = (tot.np ? tot.np[0] : 0) + (tot.rb ? tot.rb[0] : 0);
-    var card = function (k, label, n, a, cls) { return '<div class="' + (cls || "") + (dSel === k ? " on" : "") + '" data-rf-dk="all|' + k + '"><span>' + label + "</span><b>" + n + "</b><i>" + rs(a) + "</i></div>"; };
+    var g0 = function (k, i) { return tot[k] ? tot[k][i] : 0; }, safe = g0("np", 1) + g0("rb", 1) + g0("bc", 1), safeN = g0("np", 0) + g0("rb", 0) + g0("bc", 0);
+    var card = function (k, label, n, a, cls) { return '<div class="' + (cls || "") + (dSel === k ? " on" : "") + '" style="' + tv(k) + '" data-rf-dk="all|' + k + '"><span>' + label + "</span><b>" + n + "</b><i>" + rs(a) + "</i></div>"; };
     var h = '<div class="rf-dsum">' + card("", "Total pending", sum[0], sum[1]) + card("safe", "Safe to refund now", safeN, safe, "safe") +
       card("rw", "RTO on the way back", tot.rw ? tot.rw[0] : 0, tot.rw ? tot.rw[1] : 0) + card("lo", "Lost / damaged", tot.lo ? tot.lo[0] : 0, tot.lo ? tot.lo[1] : 0) +
-      (tot.ck ? card("ck", "Needs a check", tot.ck[0], tot.ck[1]) : card("np", "Not handed to courier", tot.np ? tot.np[0] : 0, tot.np ? tot.np[1] : 0)) + "</div>";
+      card("pw", "Not picked up · waiting", g0("pw", 0), g0("pw", 1)) + "</div>";
     if (!sum[0]) { box.innerHTML = h + '<div class="rf-empty">Nothing pending. 🎉</div>'; return; }
-    var cell = function (day, k, v) { return v && v[0] ? '<a data-rf-dk="' + day + "|" + k + '" title="' + rs(v[1]) + '">' + v[0] + "</a>" : '<span class="z">–</span>'; };
+    var cell = function (day, k, v, tcls) { return v && v[0] ? '<a class="' + (tcls || "") + '" style="' + tv(k) + '" data-rf-dk="' + day + "|" + k + '" title="' + rs(v[1]) + ' · click to open">' + v[0] + "</a>" : '<span class="z">·</span>'; };
     var days = Object.keys(byDay).sort().reverse();
-    h += '<div class="table-scroll" style="max-height:520px;"><table class="rf-dt"><thead><tr><th>' + (($("rfDby") || {}).value === "nd" ? "Courier status date" : "Order date") + "</th>" +
-      cols.map(function (c) { return "<th>" + c[1] + "</th>"; }).join("") + "<th>Total</th><th>Amount</th></tr></thead><tbody>" +
+    h += '<div class="rf-dwrap"><table class="rf-dt"><thead><tr><th>' + (($("rfDby") || {}).value === "nd" ? "Courier status date" : "Order date") + "</th>" +
+      cols.map(function (c) { return '<th style="' + tv(c[0]) + '"><em></em>' + c[1] + "</th>"; }).join("") + "<th>Total</th><th>Amount</th></tr></thead><tbody>" +
       days.map(function (d) { var r = byDay[d], n = 0, a = 0; cols.forEach(function (c) { if (r[c[0]]) { n += r[c[0]][0]; a += r[c[0]][1]; } });
-        var lbl = d === "no date" ? d : new Date(d + "T00:00:00").toLocaleDateString("en-IN", { day: "2-digit", month: "short", weekday: "short" });
-        return "<tr><td>" + lbl + "</td>" + cols.map(function (c) { return "<td>" + cell(d, c[0], r[c[0]]) + "</td>"; }).join("") + "<td>" + cell(d, "", [n, a]) + "</td><td>" + rs(a) + "</td></tr>"; }).join("") +
-      "</tbody><tfoot><tr><td>Total</td>" + cols.map(function (c) { return "<td>" + cell("all", c[0], tot[c[0]]) + "<div class='rf-meta'>" + (tot[c[0]] ? rs(tot[c[0]][1]) : "") + "</div></td>"; }).join("") +
-      "<td>" + sum[0] + "</td><td>" + rs(sum[1]) + "</td></tr></tfoot></table></div>";
+        var dt = d === "no date" ? null : new Date(d + "T00:00:00");
+        var lbl = dt ? "<b>" + dt.toLocaleDateString("en-IN", { day: "2-digit", month: "short" }) + "</b><small>" + dt.toLocaleDateString("en-IN", { weekday: "long" }) + "</small>" : "<b>No date</b>";
+        return '<tr><td class="dd">' + lbl + "</td>" + cols.map(function (c) { return "<td>" + cell(d, c[0], r[c[0]]) + "</td>"; }).join("") + "<td>" + cell(d, "", [n, a], "tot") + '</td><td class="am">' + rs(a) + "</td></tr>"; }).join("") +
+      "</tbody><tfoot><tr><td>Total · " + days.length + " days</td>" + cols.map(function (c) { return "<td>" + cell("all", c[0], tot[c[0]]) + "<div class='rf-meta'>" + (tot[c[0]] ? rs(tot[c[0]][1]) : "") + "</div></td>"; }).join("") +
+      "<td>" + cell("all", "", sum, "tot") + '</td><td class="am">' + rs(sum[1]) + "</td></tr></tfoot></table></div>";
     box.innerHTML = h;
   }
   async function openDay(key) {
     var p = key.split("|"), day = p[0], k = p[1];
     dSel = day === "all" ? k : dSel;
-    var pick = dRows.filter(function (x) { return (day === "all" || x.day === day) && (!k || (k === "safe" ? (x.k === "np" || x.k === "rb") : x.k === k)); });
+    var pick = dRows.filter(function (x) { return (day === "all" || x.day === day) && (!k || (k === "safe" ? (x.k === "np" || x.k === "rb" || x.k === "bc") : x.k === k)); });
     var lines = []; pick.forEach(function (x) { lines = lines.concat(x.lines); });
     chip(""); sel = []; missing = []; addSel(lines);
     sel.forEach(function (o) { o.off = true; });

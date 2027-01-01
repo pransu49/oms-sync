@@ -358,7 +358,7 @@ async function main() {
     let overridden = 0;
     ps.active.forEach((id) => { if (rto[id]) { delete rto[id]; overridden++; } }); // re-shipped by ProShip, not returned
     Object.assign(rto, ps.pending);
-    console.log(`ProShip: refund pending ${ps.counts.rto} returned (RTO), ${ps.counts.lost} lost/damaged, ${ps.counts.late} not picked up before Deliver By; ` +
+    console.log(`ProShip: refund pending ${ps.counts.rto} returned (RTO), ${ps.counts.lost} lost/damaged, ${ps.counts.late} not picked up before Deliver By, ${ps.counts.wait} not picked up 2+ days (waiting), ${ps.counts.bookcancel} booking cancelled; ` +
       `${ps.counts.active} live/delivered (${overridden} older NimbusPost RTO(s) dropped - re-shipped); ${ps.counts.noDate} pickup-pending without Deliver By date.`);
   } else console.log('ProShip skipped: no FIREBASE_SERVICE_ACCOUNT_MAIN.');
   console.log(`Refund pending in total (ProShip): ${Object.keys(rto).length} order(s).`);

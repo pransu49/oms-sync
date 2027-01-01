@@ -6,6 +6,8 @@
 //   rto  - any RTO stage (initiated / in transit / out for delivery / delivered) -> shipment returned back
 //   lost - lost / damaged
 //   late - still waiting for pickup and Amazon's Deliver By date has passed
+//   wait - still waiting for pickup, booked 2+ days ago, Deliver By not passed (or unknown) -> chase the courier (owner 1 Jan 2027)
+//   bookcancel - courier booking cancelled and not booked again -> never shipped (owner 1 Jan 2027)
 // ProShip is the NEWEST courier, so an order with a live ProShip shipment that is NOT refund pending
 // (in transit / delivered) overrides an older NimbusPost RTO (re-shipped order) -> `active`.
 // proshipIndex keeps 15 days of AWBs (proship.js KEEP_DAYS).
@@ -21,19 +23,21 @@ async function loadProshipIndex(mainDb) {
 function proshipRefunds(idx, deliverBy, opts) {
   const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10); // India date
   const withLate = !opts || opts.late !== false, withLost = !opts || opts.lost !== false;
-  const pending = {}, active = new Set(), counts = { rto: 0, lost: 0, late: 0, noDate: 0, active: 0 };
+  const withWait = !opts || opts.wait === true, withBc = !opts || opts.bookcancel === true;
+  const pending = {}, active = new Set(), counts = { rto: 0, lost: 0, late: 0, wait: 0, bookcancel: 0, noDate: 0, active: 0 };
   Object.keys(idx || {}).forEach((id) => {
     const v = idx[id]; if (!v || !v.a || !/^\d{3}-\d{7}-\d{7}$/.test(id)) return;
-    if (v.s === 'cancelled') return;
     const st = String(v.st || 'ORDER_PLACED').toUpperCase().replace(/[\s-]+/g, '_');
     const day = v.t ? new Date(v.t + 330 * 60000).toISOString().slice(0, 10) : '';
     let kind = null;
-    if (v.s === 'rto' || v.s === 'rto_delivered' || /^RTO/.test(st)) kind = 'rto';
+    if (v.s === 'cancelled') { if (!withBc) return; kind = 'bookcancel'; }
+    else if (v.s === 'rto' || v.s === 'rto_delivered' || /^RTO/.test(st)) kind = 'rto';
     else if (v.s === 'lost' || /LOST|DAMAGE/.test(st)) kind = withLost ? 'lost' : null;
     else if (v.s === 'ok' && PICKUP.test(st)) {
       const db = deliverBy[id];
       if (!db) counts.noDate++;
-      else if (withLate && today > db) kind = 'late';
+      if (db && withLate && today > db) kind = 'late';
+      else if (withWait && v.t && Date.now() - v.t >= 2 * 864e5) kind = 'wait';
     }
     if (!kind) { active.add(id); counts.active++; return; }
     counts[kind]++;
