@@ -3186,6 +3186,7 @@ async function applyAddAsinRequests(sellerId) {
       const profit = Math.round(orderProfit(i, kc.cost, price, ship));
       // 5) list it (dry run first)
       let qty = Math.max(1, Math.min(999, parseInt(r.qty) || 10));
+      if (r.source === 'move') qty = Math.max(0, Math.min(999, parseInt(r.qty) || 0));   // moved listing keeps its own stock (0 stays 0)
       // Owner, 24 Oct 2026: a NEW listing whose LOTS-GN stock is under 12 goes live with stock 0 (OMS Guru can add stock later)
       const lm = (await loadCostData()).map[asin], lcode = lm && (!lm.vendorName || String(lm.vendorName).toUpperCase() === 'LOTS') && (lm.code || (Array.isArray(lm.parts) && lm.parts[0] && lm.parts[0].code));
       const lp = lcode ? (await loadCostData()).lots[String(lcode)] : null, lotsGn = lp ? parseFloat(lp.qty) : NaN;
@@ -3242,7 +3243,20 @@ async function applyAddAsinRequests(sellerId) {
           cm.map[A] = rec; console.log(`Add ASIN ${sku}: auto-mapped ${A} to LOTS ${lc}${pk > 1 ? ' x' + pk : ''}.`);
         }
       } catch (e) { console.warn('Add ASIN auto-map skipped:', e.message || e); }
-      await done({ status: 'listed', sku, name, img: img ? img.link : null, price, mrp, qty, cost: kc.cost, costSrc: kc.src, profit, basis, ship, replaced, notDeleted });
+      /* MOVE TO ANOTHER ACCOUNT (owner 1 Jan 2027, "move any ASIN from one account to another, listing deleted from the previous one"): the new
+         listing is live here, so NOW the old one is queued for deletion on its own account (its robot deletes it at its next sync). A move that
+         fails (loss / blocked / needs cost) never reaches this line - the old listing stays. 1 write. */
+      let moveDel = null;
+      if (r.source === 'move' && r.moveFrom && r.moveFrom.a && r.moveFrom.sku && r.moveFrom.a !== ACCOUNT_LABEL) {
+        try {
+          const fa = String(r.moveFrom.a), fs = String(r.moveFrom.sku);
+          await dbMain.collection('spapiListingDeletions').doc(`${fa}_${sidSafe(fs)}`).set({ account: fa, sku: fs, asin, name, status: 'pending', source: 'move',
+            movedTo: ACCOUNT_LABEL, newSku: sku, requestedAt: admin.firestore.FieldValue.serverTimestamp() });
+          moveDel = 'queued'; basis = `Moved from ${fa} - old listing ${fs} is deleted there at its next sync · ${basis}`;
+          console.log(`Move: ${asin} listed here as ${sku}; old ${fa} listing ${fs} queued for deletion.`);
+        } catch (e) { moveDel = 'failed'; basis = `⚠ Moved, but the old ${r.moveFrom.a} listing could NOT be queued for deletion - delete it by hand · ${basis}`; console.warn('Move: old listing delete not queued:', e.message || e); }
+      }
+      await done({ status: 'listed', sku, name, img: img ? img.link : null, price, mrp, qty, cost: kc.cost, costSrc: kc.src, profit, basis, ship, replaced, notDeleted, moveDel });
       const at = Date.now();
       await dbMain.collection('spapiRelistLog').doc(`${ACCOUNT_LABEL}_${sidSafe(asin)}_${at}`).set({ account: ACCOUNT_LABEL, asin, name, oldSku: replaced[0] || sku, newSku: sku, price, mrp, qty, at,
         status: replaced.length ? 'relisted' : 'new_listing', profit, basis: `${basis} · profit ₹${profit}/order · live in ~2 h · link ${sku} in OMS Guru` }).catch(() => {});

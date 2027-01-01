@@ -1455,3 +1455,9 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   COMPACT + PREMIUM (owner 1 Jan 2027, "make this screen more premium, and compact"): CSS block "COMPACT + PREMIUM" in rto-courier.js, only from 901 px width (phones keep the big touch sizes): one-line header,
   slim filter band, the 5 boxes = one strip (notes moved to the tooltip), 32 px rows, every cell vertically centred (`tbody td{vertical-align:middle}` - the console's own top alignment made text and pills uneven),
   52 px space under the list so the Robots pill never covers the last rows. Later size changes go INTO that block. 0 Firebase.
+- **Move listing to another account** (owner 1 Jan 2027, "move any ASIN from one account to another, listing deleted from the previous one, pick all details
+  from the previous listing"): `console/move-listing.js` (loader block `aikmMoveJs` after the stock-control loader in amazon-name-search.js - keep it): arrow button
+  in the last column of every self-ship Inventory row -> pop-up (pick account) -> SP-API spapiAddAsin/<to>_<ASIN> {source 'move', moveFrom {a, sku}, moveFromA,
+  wantPrice = old price, mrp, qty = old stock, maxQty from <from>_maxQty}. applyAddAsinRequests on the TARGET lists it (same checks; qty kept as is, 0 stays 0) and
+  ONLY after it is live queues main spapiListingDeletions/<from>_<sku> (source 'move'); the old account's robot deletes it. Failed move = nothing deleted.
+  Row tag: Moving -> X / Moved to X · deleting here / Move failed (reason). Firebase: page 1 SP-API query per account open, 1 read + 1 write per move; robot +1 write per move.
