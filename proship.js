@@ -742,6 +742,25 @@ async function modeRtoreport() {
 }
 
 // read-only: what do couriers say in the last hours before an RTO comes back? (owner 1 Jan 2027, "how many shipments will be RTO delivered today"). Counts only: status words + courier hub names seen 10+ times.
+// Read-only (owner 1 Jan 2027, "return OTP that we need to share with the delivery boy"): does ProShip / Lorrigo give a return OTP? Prints FIELD NAMES, counts and shapes only - never a value (public log).
+async function modeOtpdiag() {
+  await signin();
+  const hit = {}, words = {}, day = (off) => new Date(Date.now() + 5.5 * 3600e3 + off * 864e5).toISOString().slice(0, 10);
+  const shape = (v) => String(v).slice(0, 14).replace(/[0-9]/g, '9').replace(/[A-Za-z]/g, 'a');
+  const walk = (x, pre, tag, d) => { if (!x || typeof x !== 'object' || d > 7) return; Object.keys(x).forEach((k) => { const v = x[k], key = tag + ' ' + pre + (Array.isArray(x) ? '[]' : k);
+    if (v && typeof v === 'object') { walk(v, pre + (Array.isArray(x) ? '[]' : k) + '.', tag, d + 1); }
+    if (/otp|passcode|verif|secure|pin_?code$|deliver.*code/i.test(k) && !/pincode|pin_code|zip/i.test(k)) { const h = hit[key] || (hit[key] = { n: 0, set: 0, sh: {} }); h.n++; if (v !== null && v !== '' && v !== undefined) { h.set++; if (typeof v !== 'object') h.sh[shape(v)] = 1; } }
+    if (typeof v === 'string' && /\botp\b|one.?time.?pass|verification code/i.test(v)) { const w = words[key] || (words[key] = { n: 0, dig: 0 }); w.n++; if (/\b\d{4,6}\b/.test(v)) w.dig++; } }); };
+  let n = 0, rto = 0;
+  for (let offset = 0; offset < 4000; offset += 50) { const j = await getWithBody('/api/order/external/details', { updated_from: day(-6), updated_to: day(1), offset, limit: 50 }); const r = (j && j.data) || []; if (!r.length) break;
+    r.forEach((o) => { n++; if (/rto|return/i.test(String(o.orderStatus || ''))) rto++; walk(o, '', 'PROSHIP', 0); }); if (r.length < 50) break; }
+  console.log('OTPDIAG proship rows', n, 'return rows', rto);
+  const lg = require('./lorrigo-api');
+  if (lg.has()) { let m = 0; for (let p = 1; p <= 15; p++) { const r = await lg.api('GET', '/orders?page=' + p + '&limit=100&date_field=updated_at&sort=updated_at&sort_order=desc'); const lo = (r.json || {}).orders || []; if (!lo.length) break; m += lo.length; lo.forEach((o) => walk(o, '', 'LORRIGO', 0)); } console.log('OTPDIAG lorrigo rows', m); }
+  Object.keys(hit).sort().forEach((k) => console.log('OTPFIELD', k, 'rows', hit[k].n, 'filled', hit[k].set, 'shape', Object.keys(hit[k].sh).slice(0, 4).join(' ')));
+  Object.keys(words).sort().forEach((k) => console.log('OTPWORD', k, words[k].n, 'with 4-6 digits', words[k].dig));
+  if (!Object.keys(hit).length && !Object.keys(words).length) console.log('OTPDIAG nothing found');
+}
 async function modeRtosoon() {
   const R = require('./rto-report'), ist = (ms) => new Date(ms + 5.5 * 3600e3).toISOString().slice(0, 10), today = ist(Date.now()), have = {}, all = []; await signin(); const keys = {}, JS = (x) => JSON.stringify(x).replace(/[{}]/g, '');
   for (let ms = Date.parse('2026-11-12T06:30:00Z'); ist(ms) <= today; ms += 864e5) for (let offset = 0; offset < 6000; offset += 50) {
@@ -851,7 +870,7 @@ if (require.main === module) {
   // the sandbox is for the practice run only: its fake AWBs must never reach the real index / OMS Guru / Amazon
   const prod = /^https:\/\/proship\.prozo\.com$/i.test(BASE), sandbox = /^https:\/\/proshipdev\.prozo\.com$/i.test(BASE);
   if (MODE === 'selftest' ? !sandbox : !prod) { console.error(`FAILED: mode "${MODE}" is not allowed on ${BASE}`); process.exit(1); }
-  ({ check: modeCheck, ship: modeShip, sync: modeSync, jobs: modeJobs, cancel: modeCancel, stat: modeStat, rtoreport: modeRtoreport, rtodates: modeRtodates, rtosoon: modeRtosoon, feediag: modeFeediag, scandiag: modeScandiag, rcfill: modeRcfill, backfill: modeBackfill, selftest: modeSelftest }[MODE] || (async () => { throw new Error('Unknown MODE ' + MODE); }))()
+  ({ check: modeCheck, ship: modeShip, sync: modeSync, jobs: modeJobs, cancel: modeCancel, stat: modeStat, rtoreport: modeRtoreport, rtodates: modeRtodates, rtosoon: modeRtosoon, otpdiag: modeOtpdiag, feediag: modeFeediag, scandiag: modeScandiag, rcfill: modeRcfill, backfill: modeBackfill, selftest: modeSelftest }[MODE] || (async () => { throw new Error('Unknown MODE ' + MODE); }))()
     .then(() => process.exit(process.exitCode || 0))
     .catch((e) => { console.error('FAILED:', e.message); process.exit(1); });
 }
