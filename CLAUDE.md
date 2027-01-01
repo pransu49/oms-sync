@@ -628,6 +628,10 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
 - **ProShip BOOKING OFF** (owner 1 Jan 2027, "not using ProShip, orders got shipped by mistake - remove ship by ProShip only"): console "Ship via"
   has only Lorrigo (`via()` always "lorrigo"); proship.js forces every ship job (console / ship-pickup / ship-ids) to VIA lorrigo, no ProShip fallback,
   unless env PROSHIP_SHIP=on. Everything else stays: ProShip sync, labels, cancel, tracking of old ProShip AWBs, ProShip pill/KPIs.
+- **Profit with LORRIGO cost** (owner 1 Jan 2027, "we use Lorrigo, calculate profit as per Lorrigo"): shipped orders = their own charge (r, tag
+  "Lorrigo" / "ProShip"); NOT shipped yet = Lorrigo all-in average (this account's Lorrigo shipments of 14 days if 5+, else all accounts' Lorrigo;
+  `frMedL` / `freightIsLorrigo()` in proship-tab.js, tag "Lorrigo avg"), old mixed average only when Lorrigo has no data. Same Lorrigo-first average in
+  order-fees.js (Orders tab) and spapi-sync.js shipAvg (dashboard net profit, `via` L). Price robot / loss-raise (Rs 40 flat) unchanged. 0 Firebase.
 - **NimbusPost + Zippy switched OFF** (owner 13 Nov 2026 — ProShip ships everything): `nimbus-sync.yml` runs only by hand (no schedule / workflow_run);
   `oms-push-tracking.yml` now follows ProShip's scheduled status refresh (workflow_run on 'ProShip', gate = upstream event `schedule`);
   NimbusPost / Zippy pills, panels and the "Upload NimbusPost export" button are hidden by CSS in `console/proship-tab.js` (`aikm-ship-off-css`).

@@ -135,14 +135,17 @@
         try { spDirty.orders = true; spRender(); } catch (e) {} }).catch(function () { PIX = {}; }); }
     function proshipFreight(id) {
       loadPix(); if (!PIX) return null; var v = PIX[id];
-      if (v && v.r > 0 && v.s !== "cancelled") return { v: +v.r, src: "courier (ProShip charge)" };
+      if (v && v.r > 0 && v.s !== "cancelled") return { v: +v.r, src: v.g === "L" ? "courier (Lorrigo charge)" : "courier (ProShip charge)" };
       /* owner 25 Nov 2026 "page unresponsive": the account average was worked out again over all ~6,500 ProShip AWBs for EVERY order
          without its own AWB (21,000 Sasta orders = ~29 s frozen per redraw). Now once per index load + account. */
       var acct = typeof spapiCurrentAccount !== "undefined" ? String(spapiCurrentAccount) : "";
       if (avgFor !== PIX || avgAcct !== acct) {
         avgFor = PIX; avgAcct = acct; var l = [], pre = acct.replace(/[^a-z]/g, "").slice(0, 5);
-        Object.keys(PIX).forEach(function (k) { var x = PIX[k]; if (x && x.r > 0 && x.s !== "cancelled" && String(x.ac || "").toLowerCase().replace(/[^a-z]/g, "").indexOf(pre) === 0) l.push(+x.r); });
-        avgVal = l.length >= 5 ? { v: Math.round(l.reduce(function (a, b) { return a + b; }, 0) / l.length * 100) / 100, src: "courier (ProShip average, " + l.length + " shipments)" } : null;
+        var lg = []; Object.keys(PIX).forEach(function (k) { var x = PIX[k]; if (x && x.r > 0 && x.s !== "cancelled" && String(x.ac || "").toLowerCase().replace(/[^a-z]/g, "").indexOf(pre) === 0) { l.push(+x.r); if (x.g === "L") lg.push(+x.r); } });
+        /* owner 1 Jan 2027: Lorrigo is the courier now -> its average first (5+ shipments), else the old average */
+        var sum = function (a) { return a.reduce(function (p, q) { return p + q; }, 0); };
+        avgVal = lg.length >= 5 ? { v: Math.round(sum(lg) / lg.length * 100) / 100, src: "courier (Lorrigo average, " + lg.length + " shipments)" }
+          : l.length >= 5 ? { v: Math.round(sum(l) / l.length * 100) / 100, src: "courier (ProShip average, " + l.length + " shipments)" } : null;
       }
       return avgVal;
     }

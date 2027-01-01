@@ -632,7 +632,7 @@
        ProShip freight of this account's recent shipments; no ProShip data yet = the robot's estimate. */
     /* ALL-IN shipping cost (owner 22 Dec 2026, "average incl. weight dispute + RTO"): per shipment booked in the last 14 days =
        freight r + RTO charge rc (only parcels that came back) + that aggregator's typed weight-dispute total / its shipments. Cancelled = not counted. */
-    var frMed = {}, frMedAt = 0, frAll = null, frAgg = {};
+    var frMed = {}, frMedL = {}, frMedAt = 0, frAll = null, frAgg = {};
     function freightMedian(acct) {
       if (Date.now() - frMedAt > 60000) {
         frMedAt = Date.now(); var by = {}, all = [], cut = Date.now() - 14 * 864e5, g = { P: { n: 0, fr: 0, rc: 0, rtoN: 0 }, L: { n: 0, fr: 0, rc: 0, rtoN: 0 } }, rows = [];
@@ -643,10 +643,17 @@
         rows.forEach(function (r) { var c = r[2] + g[r[1]].add; (by[r[0]] = by[r[0]] || []).push(c); all.push(c); });
         var avg = function (l) { return Math.round(l.reduce(function (a, b) { return a + b; }, 0) / l.length * 100) / 100; };
         frMed = {}; Object.keys(by).forEach(function (a) { if (by[a].length >= 5) frMed[a] = { v: avg(by[a]), n: by[a].length }; });
+        /* LORRIGO COST (owner 1 Jan 2027, "we use Lorrigo now, calculate profit as per Lorrigo"): unshipped orders use the Lorrigo all-in average
+           (this account's Lorrigo shipments if 5+, else all accounts' Lorrigo); only when Lorrigo has no data the old mixed average. */
+        var byL = {}; rows.forEach(function (r) { if (r[1] === "L") (byL[r[0]] = byL[r[0]] || []).push(r[2] + g.L.add); });
+        frMedL = {}; Object.keys(byL).forEach(function (a) { if (byL[a].length >= 5) frMedL[a] = { v: avg(byL[a]), n: byL[a].length }; });
         frAll = all.length ? { v: avg(all), n: all.length, by: frMed } : null; frAgg = g;
       }
+      if (frMedL[acct]) return frMedL[acct].v;
+      if (frAgg.L && frAgg.L.n >= 5 && frAgg.L.v != null) return Math.round(frAgg.L.v * 100) / 100;
       return frMed[acct] ? frMed[acct].v : null;
     }
+    function freightIsLorrigo(acct) { freightMedian(acct); return !!(frMedL[acct] || (frAgg.L && frAgg.L.n >= 5)); }
     function freightAvg() { freightMedian(""); return frAll; }
     function isSelfShipPending(o) {
       var st = String(o.status || "").trim();
@@ -684,7 +691,7 @@
       var ep = 0, est = 0, all = true; live.forEach(function (x) { var p = lineProfit(x); if (p == null) all = false; else { ep += p.p; est = Math.max(est, p.est); } });
       var shp = liveShip(id), med = freightMedian(account(o.channel));
       r.freight = shp && shp.r > 0 ? shp.r : med != null ? med : est;
-      r.freightSrc = shp && shp.r > 0 ? "ProShip charge" : med != null ? "ProShip average" : "estimate";
+      r.freightSrc = shp && shp.r > 0 ? (shp.g === "L" ? "Lorrigo charge" : "ProShip charge") : med != null ? (freightIsLorrigo(account(o.channel)) ? "Lorrigo average (all-in)" : "ProShip average") : "estimate";
       ep -= r.freight;
       r.src = all ? "tool" : "oms";
       r.profit = all ? Math.round(ep) : r.omsProfit;
@@ -989,7 +996,7 @@
             (r.src === "oms" ? ' title="No cost mapped for this product in the Amazon tool - OMS Guru profit shown"' : ' title="Our tool: price + 85% shipping - cost - courier - Amazon fees - GST on margin - Rs 3"') + ">" +
             (r.src === "tool" ? rs(r.profit) : '<span class="nb-muted nb-small">no cost</span>') + "</div>" +
             '<div class="hub-oms" title="OMS Guru profit - decides loss / On hold">' + (r.loss ? '<span class="nb-loss">LOSS \u00b7 ' + rs(r.lossVal) + "</span>" : "OMS " + rs(r.lossVal)) + "</div>" +
-            (r.src === "tool" ? '<div class="hub-oms" title="Courier cost used: ' + esc(r.freightSrc) + '">ship ' + rs(r.freight) + " \u00b7 " + (r.freightSrc === "ProShip charge" ? "ProShip" : r.freightSrc === "ProShip average" ? "ProShip avg" : "est.") + "</div>" : "") + "</td>" +
+            (r.src === "tool" ? '<div class="hub-oms" title="Courier cost used: ' + esc(r.freightSrc) + '">ship ' + rs(r.freight) + " \u00b7 " + ({ "ProShip charge": "ProShip", "Lorrigo charge": "Lorrigo", "ProShip average": "ProShip avg", "Lorrigo average (all-in)": "Lorrigo avg" }[r.freightSrc] || "est.") + "</div>" : "") + "</td>" +
           '<td class="r"><input type="number" step="0.01" min="0.01" class="nb-w" data-i="' + i + '" value="' + r.weight + '"' + (sh ? " disabled" : "") + "></td>" +
           '<td><span class="nb-tag ' + tag + '">' + esc(note) + "</span>" + under +
             (r.cancelReq && cxRes[r.id] ? '<div class="nb-small" style="margin-top:6px;max-width:260px;white-space:normal;color:' + (cxRes[r.id].st === "error" ? "var(--x-red)" : cxRes[r.id].st === "skipped" ? "#B54708" : "#067647") + '">Robot' + (cxRes[r.id].dry ? " check" : "") + ": " + esc(cxRes[r.id].msg) + "</div>" : "") +

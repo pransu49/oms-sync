@@ -471,8 +471,10 @@ async function writeDashSummary() {
     const d = await dbMain.collection('aikm_admin').doc('proshipIndex').get();
     const idx = d.exists ? JSON.parse(d.data().data || '{}') : {}, norm = (x) => String(x || '').toLowerCase().replace(/[^a-z]/g, '');
     const pres = [norm(ACCOUNT_LABEL).slice(0, 5), norm(process.env.ACCOUNT_NAME).slice(0, 5)].filter(Boolean), l = [];
-    Object.values(idx).forEach((x) => { const ac = norm(x && x.ac); if (x && x.r > 0 && x.s !== 'cancelled' && pres.some((p) => ac.startsWith(p) || ac.includes(p))) l.push(+x.r); });
-    if (l.length >= 5) shipAvg = { v: r2(l.reduce((a, b) => a + b, 0) / l.length), n: l.length, at: now };
+    const lg = [];   // owner 1 Jan 2027: Lorrigo is the courier now -> its average first (5+ shipments), else all
+    Object.values(idx).forEach((x) => { const ac = norm(x && x.ac); if (x && x.r > 0 && x.s !== 'cancelled' && pres.some((p) => ac.startsWith(p) || ac.includes(p))) { l.push(+x.r); if (x.g === 'L') lg.push(+x.r); } });
+    const use = lg.length >= 5 ? lg : l;
+    if (use.length >= 5) shipAvg = { v: r2(use.reduce((a, b) => a + b, 0) / use.length), n: use.length, at: now, via: use === lg ? 'L' : 'all' };
     codShpNew = {};
     Object.values(SNAP.orders).forEach((o) => { if (o && o.account === ACCOUNT_LABEL && o.pay === 'COD' && !o.isEasyShip && idx[o.orderId]) codShpNew[o.orderId] = idx[o.orderId].s || 'ok'; });
     Object.keys(codShp).forEach((k) => { if (!codShpNew[k] && /delivered|rto|cancel|lost/.test(codShp[k]) && SNAP.orders[`${ACCOUNT_LABEL}_${sidSafe(k)}`]) codShpNew[k] = codShp[k]; }); // dropped from the 15-day index
