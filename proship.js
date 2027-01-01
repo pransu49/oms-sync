@@ -222,6 +222,7 @@ async function writeRtoToday(idx) {
   Object.keys(RLIVE).forEach((a) => { const r = RLIVE[a], k = by[a], v = idx[k]; if (!v || v.s === 'cancelled') return; if (r[3] === 'B' && r[4] <= cut) return; out[a] = [k, acKey(String(v.ac || '')), r[0], r[1], v.t || 0, r[3], r[4], r[5], r[6], r[7]]; });
   const js = JSON.stringify(Object.keys(out).sort().reduce((m, a) => { m[a] = out[a]; return m; }, {})), L = Object.values(out), ist = (ms) => new Date(ms + 5.5 * 3600e3).toISOString().slice(0, 10), t0 = ist(Date.now());
   console.log(`RTO TODAY - on the way ${L.filter((x) => x[5] === 'W').length}: out for delivery to us today ${L.filter((x) => x[5] === 'W' && x[7] && ist(x[7]) === t0).length}, at the Noida hub ${L.filter((x) => x[5] === 'W' && x[8]).length}; came back today ${L.filter((x) => x[5] === 'B' && ist(x[6]) === t0).length}; Lorrigo failed tries ${L.filter((x) => /NDR/i.test(x[9])).length}, of them at Noida ${L.filter((x) => /NDR/i.test(x[9]) && x[8]).length}; ${Math.round(js.length / 1024)} KB`);
+  { const c = {}; L.forEach((x) => { const t = c[x[1]] || (c[x[1]] = [0, 0, 0, 0]), ats = /amazon|\bats\b|\bamz\b/i.test(x[2]); if (x[5] === 'B') { if (ist(x[6]) === t0) t[2]++; } else if (x[7] && !ats && ist(x[7]) === t0) t[0]++; else if (x[7] || x[8]) t[1]++; else t[3]++; }); console.log('RTO TODAY by account [coming today, in Noida, came back today, still on the way]: ' + Object.keys(c).map((k) => k + ' ' + c[k].join('/')).join(' · ')); }
   await ref.set(js === old ? { at: Date.now() } : { j: js, at: Date.now() }, { merge: true });
 }
 

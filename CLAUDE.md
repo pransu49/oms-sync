@@ -1418,3 +1418,9 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   (on document.body, own CSS prefix P) with Sort + tick boxes (several values, counts, search box when 8+) or the typed time box (Delivered on; same `readTime` / `timeOk`). F[key] = ARRAY of values (typed = text),
   S.so = [key, 1 | -1] (also used for Copy AWBs / Download). Active filters = chips above the list (`chips()`). COLS row [3] "id" = sort only, [6] = sort value. `quiet`: drawList restores the sideways
   scroll, which must not close the open panel. 0 Firebase.
+  TODAY VIEW (owner 1 Jan 2027, "can we track how many shipments will be RTO delivered today, from which account"): 4th button "Today" in the navy bar (S.m "t", `drawToday`) = 5 boxes + table per account:
+  Coming today / In Noida, any day / Came back today / Still on the way / Easy Ship returning (Amazon gives no date). A number opens Parcels with that account + column "Expected" (`EXC`, shown only on the
+  "RTO on the way" list). Rule `exp()`: out-for-delivery-for-RTO scan TODAY and courier NOT Amazon Shipping = today; any such scan or last place Noida = hub. Measured on 342 past returns (rto-report.yml mode
+  rtosoon, read-only): Xpressbees / Delhivery same day 84 of 88; ATS only 35 of 254 and 11 of 251 within 48 h of reaching Noida (bulk drops) - never call an ATS parcel "today".
+  Live data: proship.js `writeRtoToday()` in every 30-min sync -> main `aikm_admin/rtoToday` {j JSON {awb: [order, acct, courier, via, booked ms, W|B, ms, ofd ms, hub 1, status]}, at}; page `useLive()` puts it over the
+  2x-a-day report (new returns, parcels back since, latest scan). rows [14] ofd ms, [15] hub. Firebase main: ~48 reads + 48 writes/day (14 KB doc), page +1 read per open and per 5 min on screen.
