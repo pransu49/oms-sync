@@ -260,7 +260,7 @@
 (function () { try {
   if (!/\/pages\/aikm\b/.test(location.pathname) || window.__aikmWsLinks) return; window.__aikmWsLinks = 1;
   var C = [["selfship","Amazon Self-Ship"],["easyship","Easy Ship"],["meeshodirect","Meesho"],["nimbusdash","Shipment Tracking"],["courier","Courier Manifest"],
-    ["orders","Order / AWB Scanner"],["rto","RTO Check"],["lossorders","Loss Orders"],["refund","Bulk Refund"],["complaints","Complaints"],
+    ["orders","Order / AWB Scanner"],["lossorders","Loss Orders"],["refund","Bulk Refund"],["complaints","Complaints"],
     ["lotsproducts","LOTS Products"],["metro","Metro Products"],["omsorders","OMS Orders"],["documents","Documents"],["followups","Follow-ups"]];
   var A = [["?tab=orders","Orders"],["?tab=inventory","Inventory"],["?tab=pricing","Competitor Pricing"],["?app=inventory","Central inventory"],["?tab=paycl","Payments & Claims"]];
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };

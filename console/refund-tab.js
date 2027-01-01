@@ -961,16 +961,7 @@ html#aikm body #tab-refund details.rf-how[open] summary{margin-bottom:10px;}\
 
 /* Zippy file + Zippy tracking upload REMOVED (owner 27 Dec 2026, "remove nimbus and zippy data from tool"). console/zippy-tab.js is an empty stub. */
 
-/* ===== DO NOT REMOVE — loads the RTO Check tab (console/rto-tab.js). Keep this block when replacing refund-tab.js. ===== */
-(function () { try { if (document.getElementById("aikmRtoJs")) return;
-  function add(ref) { if (document.getElementById("aikmRtoJs")) return; var s = document.createElement("script"); s.id = "aikmRtoJs"; s.defer = true;
-    var __u = "https://cdn.jsdelivr.net/gh/pransu49/oms-sync@" + ref + "/console/rto-tab.js" + (ref === "main" ? "?v=" + Math.floor(Date.now() / 6e5) : ""); if (ref === "main") { /* jsDelivr @main can lag hours behind (owner 20 Nov 2026): take the file straight from GitHub (5-min cache), CDN if that fails */ fetch("https://raw.githubusercontent.com/pransu49/oms-sync/main/console/rto-tab.js?t=" + Math.floor(Date.now() / 6e4)).then(function (r) { if (!r.ok) throw 0; return r.text(); }).then(function (t) { s.src = URL.createObjectURL(new Blob([t], { type: "text/javascript" })); }).catch(function () { s.src = __u; }); } else s.src = __u; s.onerror = function () { if (ref !== "main") { s.remove(); add("main"); } }; /* brand-new version not on the CDN yet -> latest saved copy */ document.head.appendChild(s); }
-  var done = false, t = setTimeout(function () { if (!done) { done = true; add("main"); } }, 4000);
-  fetch("https://api.github.com/repos/pransu49/oms-sync/commits?path=console/rto-tab.js&per_page=1")
-    .then(function (r) { return r.ok ? r.json() : null; })
-    .then(function (j) { if (done) return; done = true; clearTimeout(t); add(j && j[0] && j[0].sha ? j[0].sha : "main"); })
-    .catch(function () { if (!done) { done = true; clearTimeout(t); add("main"); } });
-} catch (e) {} })();
+/* RTO Check tab REMOVED (owner 1 Jan 2027, "remove RTO check and NimbusPost completely"). console/rto-tab.js is no longer loaded. */
 
 /* ===== DO NOT REMOVE — loads the LOTS Products "Price mismatch" button (console/price-mismatch.js). Keep this block when replacing refund-tab.js. ===== */
 (function () { try { if (document.getElementById("aikmPriceMismatchJs")) return;

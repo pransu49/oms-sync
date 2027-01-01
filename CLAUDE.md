@@ -21,8 +21,10 @@
   `console/refund-tab.js` (`aikmReadSaverJs`). Keep that block when replacing `refund-tab.js`.
 - The Loss Orders "Fix prices" panel (`console/loss-tab.js`) is loaded by the block at the end of
   `console/refund-tab.js` (`aikmLossJs`). Keep that block when replacing `refund-tab.js`.
-- The RTO Check tab (`console/rto-tab.js`) is loaded by the block at the end of `console/refund-tab.js` (`aikmRtoJs`).
-  Keep that block when replacing `refund-tab.js`. Its data comes from `rto-sync.js` (aikm_admin/rtoIndex).
+- The RTO Check tab was REMOVED (owner 1 Jan 2027, "remove RTO check and NimbusPost completely"): its loader block in `refund-tab.js` is gone,
+  `console/rto-tab.js` is not loaded. `rto-sync.js` (aikm_admin/rtoIndex) still runs - Bulk Refund scan (AWB -> order) and pay-recon (rtoReceived) read it.
+  NimbusPost leftovers in the Shopify console (setup box "Connect NimbusPost", "Nimbus Tracking" names) are hidden / renamed by the block
+  `aikmNoNimbus` at the TOP of page.dalbhaat-admin-console.liquid (style + text rename, runs before any script) - keep it when replacing the template.
 - The Meesho Listing tab on the Amazon page (`console/meesho-listing.js`) is loaded by the block at the end of
   `console/amazon-name-search.js` (`aikmMeeshoListingJs`).
   Owner 12 Nov 2026: it is NOT a tab on the Amazon page any more — it is its own tool on the AIKM dashboard (`/pages/aikm`),
