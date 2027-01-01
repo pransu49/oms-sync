@@ -1482,6 +1482,42 @@
     });
   }
   setInterval(shipDates, 1500);
+  /* DELIVER BY (owner 1 Jan 2027, "here deploy deliver by date as well"): Amazon's "Deliver by" date (main deliverByIndex/<acct>, written by
+     spapi-sync publishDeliverByIndex - same source as the labels) in the tracking table's EDD column, renamed "Deliver by" (couriers give no EDD).
+     Red = date passed and not delivered, amber = today. Read ONCE per page visit, only when the Tracking table is on screen, refreshed after 60 min
+     (~5 docs, ~2 MB). Courier EDD, if any, stays under it. */
+  var dbIdx = null, dbAt = 0, dbBusy = false;
+  function loadDb() {
+    if (dbBusy || (dbIdx && Date.now() - dbAt < 3600e3)) return;
+    var d = typeof fbDb !== "undefined" && fbDb ? fbDb : null; if (!d) return;
+    dbBusy = true;
+    d.collection("deliverByIndex").get().then(function (snap) { var m = {}; snap.forEach(function (x) { Object.assign(m, (x.data() || {}).orders || {}); }); dbIdx = m; dbAt = Date.now(); dbBusy = false;
+      [].slice.call(document.querySelectorAll("#ndTable tbody tr[data-db]")).forEach(function (tr) { tr.removeAttribute("data-db"); }); deliverBy(); })
+      .catch(function () { dbBusy = false; dbAt = Date.now(); dbIdx = dbIdx || {}; });
+  }
+  function deliverBy() {
+    var tb = document.querySelector("#ndTable tbody"); if (!tb || !tb.offsetParent) return;
+    loadDb(); if (!dbIdx) return;
+    var ths = [].slice.call(document.querySelectorAll("#ndTable thead th")), ci = -1;
+    ths.forEach(function (th, i) { var t = th.textContent.trim(); if (/^(EDD|Deliver by)$/i.test(t)) { ci = i; if (t !== "Deliver by") { th.textContent = "Deliver by"; th.title = "Amazon's Deliver by date for the buyer"; } } });
+    if (ci < 0) return;
+    var today = ymdOf(Date.now());
+    [].slice.call(tb.rows).forEach(function (tr) {
+      if (tr.cells.length <= ci || tr.getAttribute("data-db") === "1") return;
+      var oid = (tr.cells[2] && tr.cells[2].textContent.match(/\d{3}-\d{7}-\d{7}/) || [""])[0]; tr.setAttribute("data-db", "1");
+      var k = oid && dbIdx[oid], c = tr.cells[ci]; if (!k) return;
+      var done = /delivered/i.test(tr.cells[6] ? tr.cells[6].textContent : "") && !/undelivered|rto/i.test(tr.cells[6].textContent);
+      var cls = done ? "" : k < today ? " late" : k === today ? " today" : "";
+      var old = c.textContent.trim(), edd = old && old !== "\u2014" && old !== "-" ? old : "";
+      c.innerHTML = '<span class="nd-db' + cls + '" title="Amazon Deliver by ' + k + (cls === " late" ? " - date passed, not delivered" : "") + '">' + shortDay(k) + "</span>" + (edd ? '<span class="nd-edd">EDD ' + edd.replace(/[<>&]/g, "") + "</span>" : "");
+    });
+  }
+  setInterval(deliverBy, 1500);
+  (function () { if (document.getElementById("aikm-nd-db-css")) return; var st = document.createElement("style"); st.id = "aikm-nd-db-css";
+    st.textContent = "html#aikm body #ndTable .nd-db{display:inline-block;padding:1px 8px;border-radius:20px;font-size:11px;font-weight:700;white-space:nowrap;background:#EEF2F7;color:#0F1E35}" +
+      "html#aikm body #ndTable .nd-db.late{background:#FEE4E2;color:#B42318}html#aikm body #ndTable .nd-db.today{background:#FEF0C7;color:#93370D}" +
+      "html#aikm body #ndTable .nd-edd{display:block;margin-top:2px;font-size:10px;color:var(--x-muted,#667085)}";
+    document.head.appendChild(st); })();
   (function () {
     if (document.getElementById("aikm-nd-sd-css")) return;
     var st = document.createElement("style"); st.id = "aikm-nd-sd-css";
