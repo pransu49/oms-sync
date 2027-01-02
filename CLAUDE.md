@@ -1501,9 +1501,12 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   Firebase main: sync.js +1 read per run (~150/day), proship.js +1 read per run that changes the index, writes only on change; page 1 read per open + 1 per change. OMS: ~96 reads per re-read.
   FULL-SCREEN LOOK + BIG ALERTS (owner 2 Jan 2027, "more premium like big brands, fill the screen", "screen is far from the packing station"): Scan screen fills the window (height = window - header `--top`):
   navy band (all tables + 3 tables, gold line = table in use), result panel that turns green / yellow / red as a whole, list "Last parcels" (from packLog, 0 extra reads), one bottom row of controls.
-  Every scan also covers the whole window (`big()` called by show(); words in `BIG`, `ft` = table of the scan): Scanned 2.5 s, Already scanned 4 s, red ones stay until the next scan or a click; a red one is
-  not replaced by ANOTHER table's good scan for 4 s. Button "Big alerts: on" = localStorage `aikmPack_big` per PC. New message in show(): add its words to BIG. 0 Firebase.
+  Every scan also covers the whole window (`big()` called by show(); words in `BIG`, `ft` = table of the scan): Scanned 2.5 s, Already scanned 4 s, red ones stay until the SAME table
+  scans again or a click; one part per table (`bigs`, key = table, 0 = no table code, 5 s), 2-3 tables at once = split screen. Voice messages queue (max 4). Button "Big alerts: on" = localStorage `aikmPack_big` per PC. New message in show(): add its words to BIG. 0 Firebase.
 - **Bulk bar back on Competitor Pricing** (owner 2 Jan 2027, "copy all ASINs in bulk was there earlier"): the Empty-toolbar block hid the whole row because `#bpBar` is display:contents (no size) -> `useful()` now judges a display:contents element by its children. Keep it.
 - **Copy ASIN on Competitor Pricing** (owner 2 Jan 2027, "copy option is not visible"): price-edit.js `addCopy()` (own 1.5 s timer - the first try
   lived inside paint() after its listingIndex wait and never showed) puts a gold "⧉ Copy" button AFTER the ASIN link in the product cell (cell found by
   .pcell, not by column number - the table has a tick-box column first); never inside an <a>. Click = clipboard (prompt fallback). 0 Firebase.
+  AUTOMATIC MANIFEST (owner 2 Jan 2027, "scanned AWB should be added auto in manifest tab"): flush() writes the packLog entry + `courierScansByAwb/<AWB>` in ONE batch (x.mf = time of upload, always later than
+  courierState.clearedAt, which the page listens to); Undo deletes both. Cancelled / Check label parcels are never added; "Label is correct, save it" goes under "Needs courier". The Report button
+  "Add N to manifest" stays for older scans. Firebase main: +1 write per parcel (~600/day), +1 read per open + 1 per Save & Clear.
