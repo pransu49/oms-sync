@@ -1510,3 +1510,7 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   AUTOMATIC MANIFEST (owner 2 Jan 2027, "scanned AWB should be added auto in manifest tab"): flush() writes the packLog entry + `courierScansByAwb/<AWB>` in ONE batch (x.mf = time of upload, always later than
   courierState.clearedAt, which the page listens to); Undo deletes both. Cancelled / Check label parcels are never added; "Label is correct, save it" goes under "Needs courier". The Report button
   "Add N to manifest" stays for older scans. Firebase main: +1 write per parcel (~600/day), +1 read per open + 1 per Save & Clear.
+  LIVE REPORT (owner 2 Jan 2027, "auto refresh so that we can check live data of scanned packets"): the open Report updates by itself from the Scan screen's own listener (`live()` -> `gather()` merges st.logs into
+  the loaded days `docs`; new rows green 8 s; filters, ticks and scroll stay; waits while text in the list is selected). Tag `#rL` = Live / Not live / Past dates. Save & Clear updates the manifest status at once,
+  else `again()` every 30 min while the report is on screen. listen() re-connects every 30 min and moves the report to the new day after midnight. Any code that deletes rows must delete from st.logs AND `docs`.
+  Firebase main: 0 reads per scan refresh, ~10 reads per 30 min per open page.
