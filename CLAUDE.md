@@ -1514,3 +1514,6 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   the loaded days `docs`; new rows green 8 s; filters, ticks and scroll stay; waits while text in the list is selected). Tag `#rL` = Live / Not live / Past dates. Save & Clear updates the manifest status at once,
   else `again()` every 30 min while the report is on screen. listen() re-connects every 30 min and moves the report to the new day after midnight. Any code that deletes rows must delete from st.logs AND `docs`.
   Firebase main: 0 reads per scan refresh, ~10 reads per 30 min per open page.
+  LOADS NEW VERSIONS BY ITSELF (owner 2 Jan 2027; 40 parcels missed the manifest because the packing PC still ran the old page): `checkV()` fetches the page every 5 min and compares its main script with the
+  running one; `pull()` reloads only after 2 min without a scan / key / click (30 min if a red alert, pop-up, camera, ticks, Undo or typed text is open), never with unsent scans or offline, max once per 30 min;
+  the open tab is kept (sessionStorage `aikmPack_tab`). A change in CSS / HTML only is NOT noticed - change the script too. 0 Firebase except a normal page open.
