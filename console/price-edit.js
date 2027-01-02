@@ -131,6 +131,20 @@
     var a = b.getAttribute("data-pecp"), ok = function () { b.textContent = "✓ Copied"; setTimeout(function () { b.textContent = "⧉ Copy"; }, 1500); };
     try { navigator.clipboard.writeText(a).then(ok, function () { window.prompt("Copy ASIN", a); }); } catch (x) { window.prompt("Copy ASIN", a); }
   }, true);
+  /* owner 2 Jan 2027 ("copy option is not visible" on Competitor Pricing): a "Copy" button after the ASIN under each product name.
+     Runs on its own timer (does not wait for listingIndex), never puts a button inside a link. 0 Firebase. */
+  function addCopy() {
+    var cont = document.getElementById("spapiPricingTable_cards"); if (!cont || !cont.offsetParent) return;
+    cont.querySelectorAll("tbody > tr").forEach(function (tr) {
+      if (tr.querySelector("[data-pecp]")) return;
+      var asin = asinOf(tr), pc = tr.querySelector(".pcell, .pinfo, .t-name"), td = pc ? pc.closest("td") : null; if (!asin || !td) return;
+      var el = null; td.querySelectorAll("*").forEach(function (x) { if (x.textContent.trim() === asin && (!el || el.contains(x))) el = x; });
+      if (!el) return;
+      if (el.tagName !== "A") { var A = el.querySelector("a"); if (!A) { el.innerHTML = '<a href="https://www.amazon.in/dp/' + esc(asin) + '" target="_blank" rel="noopener" style="color:#1D4ED8">' + esc(asin) + '</a>'; el = el.firstChild; } else el = A; }
+      el.insertAdjacentHTML("afterend", ' <button type="button" data-pecp="' + esc(asin) + '" title="Copy ASIN" style="all:unset;cursor:pointer;margin-left:6px;padding:1px 8px;border:1px solid #C9A24B;border-radius:6px;font:600 11px Inter,sans-serif;color:#7A5A12;background:#FBF6E8;vertical-align:1px">⧉ Copy</button>');
+    });
+  }
+  setInterval(addCopy, 1500);
   function paint() {
     var cont = document.getElementById("spapiPricingTable_cards"); if (!cont || !cont.offsetParent) return;
     var tbl = cont.querySelector("table.sp-tbl"); if (!tbl) return; var ci = colIndex(tbl); if (ci < 0) return;
@@ -143,14 +157,7 @@
       td.insertAdjacentHTML("beforeend", boxHtml(asin, c.by[asin]));
     });
     landedFix(tbl);
-    /* owner 2 Jan 2027 ("copy option is not visible" on Competitor Pricing): the ASIN under the product name = link to Amazon + copy button. 0 Firebase. */
-    tbl.querySelectorAll("tbody > tr").forEach(function (tr) {
-      var asin = asinOf(tr); if (!asin || tr.querySelector("[data-pecp]")) return;
-      var leaf = null; tr.querySelectorAll("td *").forEach(function (el) { if (!leaf && !el.children.length && el.textContent.trim() === asin) leaf = el; });
-      if (!leaf) return;
-      leaf.innerHTML = '<a href="https://www.amazon.in/dp/' + esc(asin) + '" target="_blank" rel="noopener" style="color:#1D4ED8;text-decoration:underline dashed;text-underline-offset:2px">' + esc(asin) + '</a>' +
-        ' <button type="button" data-pecp="' + esc(asin) + '" title="Copy ASIN" style="all:unset;cursor:pointer;margin-left:4px;padding:1px 7px;border:1px solid #D8DFEA;border-radius:6px;font:600 11px Inter,sans-serif;color:#475569;background:#fff">⧉ Copy</button>';
-    });
+    addCopy();
     /* owner 29 Dec 2026 "deploy here purchase cost as well": purchase cost (listingIndex c = robot's cost for this listing, packs included) + MRP
        under the LOTS match name. 0 extra Firebase (same listingIndex read). */
     var mi = -1; tbl.querySelectorAll("thead th").forEach(function (th, i) { if (mi < 0 && (th.getAttribute("data-cm-k") === "lots" || /lots match|match/i.test(th.textContent))) mi = i; });
