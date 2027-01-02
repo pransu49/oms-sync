@@ -3371,6 +3371,8 @@
   function vis(el) { return !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length); }
   /* a child counts only if it is a real control or shows text (empty spacers / hidden helpers / separators do not) */
   function useful(c) {
+    /* a display:contents wrapper (Competitor Pricing's bulk bar #bpBar: Copy / Drop / Excel) has no size of its own - judge its children (owner 2 Jan 2027, bulk Copy ASINs went missing) */
+    try { if (getComputedStyle(c).display === "contents") return [].some.call(c.children, useful); } catch (e) {}
     if (!vis(c) || c.offsetWidth < 3) return false;
     if (/^(BUTTON|INPUT|SELECT|A|TEXTAREA)$/.test(c.tagName)) return true;
     var ctl = [].some.call(c.querySelectorAll("button,input,select,a,textarea"), function (x) { return vis(x) && x.offsetWidth > 2 && !x.closest(".ap-search"); });
