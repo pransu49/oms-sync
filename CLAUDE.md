@@ -1485,3 +1485,6 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   an earlier day and still waiting = NOT PICKED UP (red). Courier status: proshipIndex by AWB, Easy Ship rtoSrc_<acct> code P by order id; other couriers have no pickup status.
   Cancel always has the focus in confirm boxes (a stray scan ends with Enter). Never read the whole courierScansByAwb list (1 read per AWB).
   Firebase main: Report open = 1 + pickups of the last 3 days; proshipIndex max every 15 min, rtoSrc every 30 min (only when older parcels are shown); 1 write per AWB added.
+  SQUARE CODES SKIPPED (owner 2 Jan 2027, "square barcodes on the ATS label are not for our use"): the 4 Data Matrix codes on an ATS label hold Amazon's routing code
+  (SE8rhs0jfl_001_v), never the AWB. Scanner text with "_" that is no known AWB is never saved: "Scan the long barcode" on screen + voice, silent within 2 s of a saved AWB at
+  that table. Camera formats have no data_matrix. Scanner setting Data Matrix OFF = QR text ^#SC^1003240 (YHD 96D manual); keep QR ON (packer badges).
