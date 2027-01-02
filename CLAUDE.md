@@ -1517,3 +1517,5 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   LOADS NEW VERSIONS BY ITSELF (owner 2 Jan 2027; 40 parcels missed the manifest because the packing PC still ran the old page): `checkV()` fetches the page every 5 min and compares its main script with the
   running one; `pull()` reloads only after 2 min without a scan / key / click (30 min if a red alert, pop-up, camera, ticks, Undo or typed text is open), never with unsent scans or offline, max once per 30 min;
   the open tab is kept (sessionStorage `aikmPack_tab`). A change in CSS / HTML only is NOT noticed - change the script too. 0 Firebase except a normal page open.
+  COURIER-WISE HANDOVER (owner 2 Jan 2027, MANIFEST chat): the block "COURIER-WISE HANDOVER" at the end of Shopify `assets/dalbhaat-admin-console.js` (keep it) closes ONE courier: manifestHistory record (`partial`)
+  + `courierState.closedAwbs` {awb: time, 10 days} + `printedAt` {courier: time}; clearedAt is NOT changed. The packing Report re-reads the manifest when clearedAt OR closedAwbs changes (`clrK`), not on printedAt.
