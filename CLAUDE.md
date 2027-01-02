@@ -1465,7 +1465,7 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   (template `page.packing.liquid`, whole tool in the template, loads aikm-auth.js). One USB scanner per table, all on one PC; each scanner has a PREFIX
   T1- / T2- / T3- (BonKaso 9601D: Add Prefix, 1084 1049|1050|1051 1045, Finish Setting, Output Setting). Prefix -> table -> packer (Packers tab, or badge QR
   `AIKM-PACKER:<name>` scanned at the table = moves that packer, names swap). Once a prefixed scan was seen on a PC, a scan WITHOUT prefix is refused
-  (half of two mixed scans) - keep that rule. AWB -> order from OMS omsOrders chunks of 7 days (REST, hash first, only changed chunks downloaded).
+  (half of two mixed scans) - keep that rule. While NO prefix was seen on a PC: packer = name on that PC's table in the Packers tab (`link()` in paint), badge / tap changes that table (owner 2 Jan 2027, screen said Anoop on Krishna's table). AWB -> order from OMS omsOrders chunks of 7 days (REST, hash first, only changed chunks downloaded).
   Data (main): `aikm_admin/packLog_<YYYYMMDD>_S<table>` {d, s, e:{<AWB>: JSON string {a,p,s,t,o,c,ch,i,m}}} (JSON strings = few index entries; NO buyer fields),
   `packSettings` {packers, tables}, `packAlerts` {chat, sent}.
   Robot `packing-alerts.js` (`packing-alerts.yml`, after the OMS sync, gate = 1 pm / 4 pm / 7:30 pm IST, each sent once): Telegram count per packer +
