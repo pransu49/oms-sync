@@ -126,6 +126,11 @@
         if (!d.querySelector(".pe-sh")) sp.insertAdjacentHTML("afterend", '<span class="pe-sh" style="display:block;text-align:right;font-size:10.5px;color:#8B909B;line-height:1.1">' + (sh2 ? "₹" + r0(o.price || 0) + "+" + r0(sh2) : "free ship") + "</span>"); });
     });
   }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-pecp]"); if (!b) return; e.preventDefault(); e.stopPropagation();
+    var a = b.getAttribute("data-pecp"), ok = function () { b.textContent = "✓ Copied"; setTimeout(function () { b.textContent = "⧉ Copy"; }, 1500); };
+    try { navigator.clipboard.writeText(a).then(ok, function () { window.prompt("Copy ASIN", a); }); } catch (x) { window.prompt("Copy ASIN", a); }
+  }, true);
   function paint() {
     var cont = document.getElementById("spapiPricingTable_cards"); if (!cont || !cont.offsetParent) return;
     var tbl = cont.querySelector("table.sp-tbl"); if (!tbl) return; var ci = colIndex(tbl); if (ci < 0) return;
@@ -138,6 +143,14 @@
       td.insertAdjacentHTML("beforeend", boxHtml(asin, c.by[asin]));
     });
     landedFix(tbl);
+    /* owner 2 Jan 2027 ("copy option is not visible" on Competitor Pricing): the ASIN under the product name = link to Amazon + copy button. 0 Firebase. */
+    tbl.querySelectorAll("tbody > tr").forEach(function (tr) {
+      var asin = asinOf(tr); if (!asin || tr.querySelector("[data-pecp]")) return;
+      var leaf = null; tr.querySelectorAll("td *").forEach(function (el) { if (!leaf && !el.children.length && el.textContent.trim() === asin) leaf = el; });
+      if (!leaf) return;
+      leaf.innerHTML = '<a href="https://www.amazon.in/dp/' + esc(asin) + '" target="_blank" rel="noopener" style="color:#1D4ED8;text-decoration:underline dashed;text-underline-offset:2px">' + esc(asin) + '</a>' +
+        ' <button type="button" data-pecp="' + esc(asin) + '" title="Copy ASIN" style="all:unset;cursor:pointer;margin-left:4px;padding:1px 7px;border:1px solid #D8DFEA;border-radius:6px;font:600 11px Inter,sans-serif;color:#475569;background:#fff">⧉ Copy</button>';
+    });
     /* owner 29 Dec 2026 "deploy here purchase cost as well": purchase cost (listingIndex c = robot's cost for this listing, packs included) + MRP
        under the LOTS match name. 0 extra Firebase (same listingIndex read). */
     var mi = -1; tbl.querySelectorAll("thead th").forEach(function (th, i) { if (mi < 0 && (th.getAttribute("data-cm-k") === "lots" || /lots match|match/i.test(th.textContent))) mi = i; });
