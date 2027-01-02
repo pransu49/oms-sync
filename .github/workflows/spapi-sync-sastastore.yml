@@ -45,7 +45,7 @@ jobs:
           restore-keys: doc-cache-
 
       - name: Restore saved LOTS catalogue
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         continue-on-error: true
         with:
           path: .cache/lots-catalog.json
@@ -53,7 +53,7 @@ jobs:
           restore-keys: lots-catalog-
 
       - name: Restore saved LOTS-62 stock list
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         continue-on-error: true
         with:
           path: .cache/lots62-catalog.json
@@ -61,7 +61,7 @@ jobs:
           restore-keys: lots62-catalog-
 
       - name: Restore saved snapshot copy
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         continue-on-error: true
         with:
           path: .cache/snapshot-copy.json
@@ -91,7 +91,7 @@ jobs:
 
       - name: Keep snapshot copy for the next run
         if: always() && hashFiles('.cache/snapshot-copy.json') != ''
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         continue-on-error: true
         with:
           path: .cache/snapshot-copy.json
@@ -107,7 +107,7 @@ jobs:
 
       - name: Keep LOTS catalogue copy for the next run
         if: always() && hashFiles('.cache/lots-catalog.json') != ''
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         continue-on-error: true
         with:
           path: .cache/lots-catalog.json
@@ -115,7 +115,7 @@ jobs:
 
       - name: Keep LOTS-62 stock list for the next run
         if: always() && hashFiles('.cache/lots62-catalog.json') != ''
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         continue-on-error: true
         with:
           path: .cache/lots62-catalog.json
