@@ -1478,3 +1478,10 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   Amazon AWBs (OMS omsReadyToConfirm) not scanned in the last 4 days. Quiet on days without scans. Group = any Telegram group with "packing" in its name
   that has the bot (found by getUpdates, saved in packAlerts.chat). Firebase: robot ~45 main reads + 3 writes + 3 OMS reads/day; page per PC ~60 reads per
   open + 1 write per parcel (~600/day) + up to ~50 OMS reads per order refresh (at most every 20 min while scanning).
+  REPORT: DELETE / CLEAR / MANIFEST / NOT PICKED UP (owner 2 Jan 2027, "clear the data, delete specific AWB, push to manifest tab, highlight not picked"): all in
+  `page.packing.liquid`. Delete per row / ticked / "Clear this list" (shown rows only, Undo until the page is closed). "Add N to manifest" writes main
+  `aikm_admin/data/courierScansByAwb/<AWB>` {awb, groupKey, date, scannedAt, src "packing"} (scannedAt must be later than courierState.clearedAt, else the console drops it)
+  and marks the packLog entry `mf` = time added. Status per parcel (`state()`): in manifestHistory (Save & Clear) = handed over; courier moved = picked up; handed over on
+  an earlier day and still waiting = NOT PICKED UP (red). Courier status: proshipIndex by AWB, Easy Ship rtoSrc_<acct> code P by order id; other couriers have no pickup status.
+  Cancel always has the focus in confirm boxes (a stray scan ends with Enter). Never read the whole courierScansByAwb list (1 read per AWB).
+  Firebase main: Report open = 1 + pickups of the last 3 days; proshipIndex max every 15 min, rtoSrc every 30 min (only when older parcels are shown); 1 write per AWB added.
