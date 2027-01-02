@@ -181,7 +181,7 @@
 - **Buy Box column split** (owner 28 Nov 2026, "Not selling 225 in the column, KPI 27"): block at the end of `amazon-name-search.js` wraps `cmApply` for
   "pricing": "You're not selling" becomes "Not selling · in stock" (= the KPI: in stock, no active offer) or "Out of stock" (Amazon hides 0-stock offers). Keep it.
 - **Max order quantity** (owner 1 Dec 2026, "min and max order quantity", both Add ASIN + existing listings): Amazon has only a MAXIMUM per
-  buyer order (offer attribute `max_order_quantity`); there is no MINIMUM in the API (correction 19 Dec 2026: Amazon India sets MOQ 1-12 per SKU via a Seller Support Excel template - see MOQ file below). Add ASIN table: "Max / order" column + header
+  buyer order (offer attribute `max_order_quantity`); there is no MINIMUM in the API (correction 19 Dec 2026: Amazon India sets MOQ 1-12 per SKU via an Excel upload in Seller Central - see MOQ file below). Add ASIN table: "Max / order" column + header
   "Max per order for all" (localStorage `aikm_aa_maxq`) -> doc field `maxQty` -> `applyAddAsinRequests` adds the attribute. Existing listings:
   Inventory tab Price cell "MAX [ ] Set" (block at the end of `amazon-name-search.js`) -> SP-API `spapiMaxQtyUpdates/<acct>_<sku %2F>` {maxQty, 0 = remove}
   -> `applyPendingMaxQty()` (Step 0b, patch replace/delete, VALIDATION_PREVIEW first) -> summary `spapiSnapshots/<acct>_maxQty` {m:{sku:n}}.
@@ -1111,14 +1111,20 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   say "not in approved list · check before listing". Praso's list seeded ONCE from the screenshots (PRASO_SEED, flag brandApproval.seedPraso): Domex,
   Surf Excel, Lux, Godrej Magic, Savlon, L'Oreal, Ayur, TAC - The Ayurveda Co., Pril, Cinthol, Boroline, Hansaplast, NW, Palmolive, Fair, Tide, Stanfresh,
   Playgard, Enafix, Joy, Baidyanath, Wild Stone, Tetmosol, Nivea (+ sub category Personal Safety and Household - not a brand). Firebase: 1 main read per open.
-- **MOQ file** (owner 19 Dec 2026, sent Amazon India's "minimum order quantity" template; NO API - Seller Support applies it): `console/moq-file.js`,
-  loader block `aikmMoqJs` in amazon-name-search.js (before Competitor sellers - keep it); header button "MOQ file" (#moqOpen, LIST group in MENUS).
-  Pop-up: in-stock self-ship listings of the open account (main listingIndex skus p/q/c/fp/e + nx title), suggested MOQ = fewest units (1-12) whose
-  order earns Rs 20: profit(q) = e + (q-1) x (p - c - fp) (estimate: courier + buyer shipping once per order), capped by Amazon's rule price x MOQ <= Rs 1,000.
-  Chips MOQ suggested / All / No cost / Ticked, editable MOQ per row (red when > 12 or > Rs 1,000; download blocked), "Tick all suggested".
+- **MOQ file** (owner 19 Dec 2026; rebuilt 2 Jan 2027; NO API for MOQ): `console/moq-file.js`, loader block `aikmMoqJs` in amazon-name-search.js
+  (before Competitor sellers - keep it); header button "MOQ file" (#moqOpen, LIST group in MENUS).
+  AMAZON RULES (checked 2 Jan 2027, Seller Forums moderators): Easy Ship / FBA / Seller Flex only, NOT Self-Ship; FREE DELIVERY is compulsory (buyer
+  shipping becomes Rs 0); price up to Rs 500; MOQ 1-12; price x MOQ up to Rs 1,000; up to 2 business days; upload = Seller Central -> Growth ->
+  Minimum Order Quantity (not a Seller Support case any more). The MOQ page has not been tried with our file yet.
+  MATHS (free delivery): new price = price + buyer shipping / MOQ, raised further only if needed for Rs 20, never above MRP or today's price + shipping;
+  profit = MOQ x (new price - cost - fees at the new price) - Easy Ship fee of the whole parcel x 1.18. Buyer shipping = listingIndex e - p + c + k + fp.
+  Weight = spapiInventoryRaw weightKg, else from k. Suggested MOQ = fewest units (2-12) earning Rs 20 inside all limits; chip "MOQ suggested" = profit
+  now under Rs 20. Never go back to counting buyer shipping on an MOQ order.
+  Search (owner 2 Jan 2027, "why it is not getting searched") looks in ALL listings whatever chip is open; not found -> says out of stock / FBA / not in this
+  account. Tag Easy Ship / Self-ship = how the loaded orders (spapiOrdersRaw) were sent; ticked Self-ship-only rows get a red warning (not blocked).
   Download = Amazon's template `console/assets/moq-template.xlsx` (raw GitHub, jsDelivr fallback) filled via xlsx-js-style, sheet "Template" rows 2+:
-  A merchant token (SP-API spapiSnapshots/ourSellers ids[acct]) / B title / C Merchant / E ASIN / F SKU / G price / H recommended / I MOQ.
-  File "MOQ <account> <date>.xlsx". Firebase: 1 main + 1 SP-API read per open (5 min cache), 0 writes.
+  A merchant token (SP-API spapiSnapshots/ourSellers ids[acct]) / B title / C Merchant / E ASIN / F SKU / G price NOW / H recommended / I MOQ.
+  The tool never changes the price itself. File "MOQ <account> <date>.xlsx". Firebase: 1 main + 1 SP-API read per open (5 min cache), 0 writes.
 - **Seller ASINs** (owner 23 Dec 2026, "create a tool to extract sellers ASIN with complete details and deploy it on /pages/amazon"):
   `console/seller-asins.js`, loader block `aikmSellerAsinsJs` in amazon-name-search.js (after Competitor sellers - keep it); button "Seller ASINs"
   (#sxOpen, LIST group in MENUS, icon `store` in side-menu.js). Seller ID / store link -> robot `seller-extract.js` + `seller-extract.yml` (on command only,
