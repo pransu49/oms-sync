@@ -460,6 +460,7 @@ async function main() {
   await saveChannelDash(orders).catch((e) => console.log('Channel dashboard summary skipped:', e.message || e));
   await saveReadyToConfirm(orders);
   await saveReturnStatus(orders).catch((e) => console.log('OMS return status skipped:', e.message || e));
+  if (mainDb()) await require('./pack-cancel').saveOms(mainDb(), orders).catch((e) => console.log('Pack cancel list skipped:', e.message || e));
   slaCheck(orders);
   const ist = new Date(Date.now() + 5.5 * 3600e3), hr = ist.getUTCHours();          // 7 AM - midnight IST, every 30 min: returns accepted for OLDER orders too
   if (hr >= 7 && ist.getUTCMinutes() % 30 < 10) await returnsMain().catch((e) => console.log('OMS accepted returns skipped (next run tries again):', e.message || e));

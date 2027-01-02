@@ -1488,3 +1488,8 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   SQUARE CODES SKIPPED (owner 2 Jan 2027, "square barcodes on the ATS label are not for our use"): the 4 Data Matrix codes on an ATS label hold Amazon's routing code
   (SE8rhs0jfl_001_v), never the AWB. Scanner text with "_" that is no known AWB is never saved: "Scan the long barcode" on screen + voice, silent within 2 s of a saved AWB at
   that table. Camera formats have no data_matrix. Scanner setting Data Matrix OFF = QR text ^#SC^1003240 (YHD 96D manual); keep QR ON (packer badges).
+  CANCELLED PARCELS (owner 2 Jan 2027, "it is scanning cancelled shipments"): `pack-cancel.js` writes ONE small doc main `aikm_admin/packCancel` {o JSON [AWB] = cancelled in OMS
+  (sync.js, every OMS sync), c JSON {AWB: first seen} = cancelled at ProShip / Lorrigo (proship.js mergeIndex; kept 20 days, because a rebooking overwrites the old AWB in proshipIndex)}.
+  The page listens to it (`cancelled(a)`): red stop, never saved, NO "Save anyway" (also when the parcel was packed earlier; Report tag Cancelled, left out of Add to manifest).
+  AWB not in OMS = orders of 15 days are read again (max once per 5 min), then red "Check this label" + button "Label is correct, save it"; without a fresh order list (60+ min old) it is saved as before.
+  Firebase main: sync.js +1 read per run (~150/day), proship.js +1 read per run that changes the index, writes only on change; page 1 read per open + 1 per change. OMS: ~96 reads per re-read.

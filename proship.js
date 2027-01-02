@@ -188,6 +188,7 @@ async function mergeIndex(fn) {
     tx.set(idxRef(), { data: JSON.stringify(next), count: Object.keys(next).length, updatedAt: now() });
     out = next;
   });
+  try { await require('./pack-cancel').saveCourier(db, out); } catch (e) { console.log('Pack cancel list skipped:', e.message); }   // Packing Scan page: cancelled AWBs
   return out;
 }
 // LAST SCAN (owner 26 Dec 2026, "highlight the last scan details"): newest courier scan of every OPEN shipment, kept in its OWN small doc
