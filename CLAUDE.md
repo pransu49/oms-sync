@@ -1503,5 +1503,6 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   navy band (all tables + 3 tables, gold line = table in use), result panel that turns green / yellow / red as a whole, list "Last parcels" (from packLog, 0 extra reads), one bottom row of controls.
   Every scan also covers the whole window (`big()` called by show(); words in `BIG`, `ft` = table of the scan): Scanned 2.5 s, Already scanned 4 s, red ones stay until the next scan or a click; a red one is
   not replaced by ANOTHER table's good scan for 4 s. Button "Big alerts: on" = localStorage `aikmPack_big` per PC. New message in show(): add its words to BIG. 0 Firebase.
-- **Copy ASIN on Competitor Pricing** (owner 2 Jan 2027, "copy option is not visible"): price-edit.js paint() turns the ASIN under each product name into
-  a link to amazon.in/dp/<ASIN> + "⧉ Copy" button (data-pecp, capture click handler, clipboard / prompt fallback). 0 Firebase.
+- **Copy ASIN on Competitor Pricing** (owner 2 Jan 2027, "copy option is not visible"): price-edit.js `addCopy()` (own 1.5 s timer - the first try
+  lived inside paint() after its listingIndex wait and never showed) puts a gold "⧉ Copy" button AFTER the ASIN link in the product cell (cell found by
+  .pcell, not by column number - the table has a tick-box column first); never inside an <a>. Click = clipboard (prompt fallback). 0 Firebase.
