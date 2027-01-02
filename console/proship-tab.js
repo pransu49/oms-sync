@@ -1123,11 +1123,17 @@
       var again = rows.filter(function (r) { return inFile[r.id]; });
       if (again.length && !confirm(again.length + " selected order(s) were already put in a NimbusPost or Zippy file. If that file was uploaded, they will ship TWICE.\n\nShip them through ProShip anyway?")) return;
       if (!confirm("Create " + rows.length + " shipment" + (rows.length > 1 ? "s" : "") + " in " + viaName() + " now?\n\nShipping charges are taken from the " + (via() === "proship" ? "ProShip wallet" : via() === "lorrigo" ? "Lorrigo wallet" : "ProShip / Lorrigo wallet") + ". Pickup from: " + settings.name + ", " + settings.city + " " + settings.pin)) return;
+      // ATS FIRST (owner 2 Jan 2027): the robot books only ATS; orders it held because Lorrigo had no ATS ship by another courier only after this OK
+      var held = rows.filter(function (r) { return /ATS not available/.test(failedOf(r)); }), okNonAts = {};
+      if (held.length) {
+        if (!confirm("\u26a0 ATS is NOT available for " + held.length + " of these order(s).\n\n" + held.slice(0, 12).map(function (r) { return "\u2022 " + r.id; }).join("\n") + (held.length > 12 ? "\n\u2026 and " + (held.length - 12) + " more" : "") + "\n\nShip them by another courier (Shadowfax / Delhivery)?\n\nOK = yes, ship by another courier \u00b7 Cancel = no, keep waiting for ATS")) return;
+        held.forEach(function (r) { okNonAts[r.id] = 1; });
+      }
       var ids = {}, phones = {}; rows.forEach(function (r) { ids[r.id] = r.weight; if (r.noPhone && phone10(r.phone || "").length === 10) phones[r.id] = phone10(r.phone); });
       busy = true; jobRes = {}; render();
       show("psStatus", "<b>" + rows.length + " orders</b> \u2014 starting on the server\u2026", "run");
       var ref = d.collection("proshipJobs").doc();
-      var job = { status: "queued", step: "Waiting for the server\u2026", ids: ids, phones: phones, count: rows.length, sla: selDate, via: via(),
+      var job = { status: "queued", step: "Waiting for the server\u2026", ids: ids, phones: phones, okNonAts: okNonAts, count: rows.length, sla: selDate, via: via(),
         box: { l: num(settings.l) || DEF.l, b: num(settings.b) || DEF.b, h: num(settings.h) || DEF.h },
         pickup: { name: settings.name, phone: phone10(settings.phone), email: settings.email, address: settings.address, city: settings.city, state: settings.state, pin: String(settings.pin).trim(), gstin: settings.gstin || "" } };
       // a console tab left open for long can lose its Firebase connection: then the save waits for ever (owner 13 Nov 2026;

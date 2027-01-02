@@ -128,6 +128,7 @@ const DONE = { cancelled: 1, rto_delivered: 1, delivered: 1, lost: 1 };
 // ATS rule (owner 13 Nov 2026): an order that goes by ATS (Amazon Shipping) is sent at 450 g, every other courier gets the real weight.
 // ProShip picks the courier itself, so we ask ProShip's rates first (with the real weight): if the cheapest courier is ATS -> 450 g.
 const ATS_GRAMS = 450;
+const ATS_HOLD = 'ATS not available - waiting for your OK to ship by another courier';
 const isAts = (name) => /amazon|\bats\b/i.test(String(name || ''));
 async function cheapestCourier(body) {
   const sd = body.shipment_detail[0];
@@ -408,8 +409,15 @@ async function modeShip() {
           if (VIA !== 'proship') {
             try {
               let q = await LG.rates(b.body, realG), g = realG;
-              if (q.list[0] && LG.isAmz(q.list[0])) { const q2 = await LG.rates(b.body, ATS_GRAMS); if (q2.list[0] && LG.isAmz(q2.list[0])) { q = q2; g = ATS_GRAMS; } }
-              if (q.list[0]) lgPick = { courier: q.list[0], grams: g }; else lgWhy = q.why || 'no courier for this pincode';
+              // ATS FIRST (owner 2 Jan 2027, "if ATS is not working it must take my confirmation first"): book ATS whenever Lorrigo offers it
+              // (450 g rule), any other courier ONLY for orders the owner OK'd in the console (job.okNonAts {id:1}). Env ATS_ONLY=off = old cheapest pick.
+              const atsOnly = process.env.ATS_ONLY !== 'off';
+              let ats = q.list.find(LG.isAmz);
+              if (ats) { const q2 = await LG.rates(b.body, ATS_GRAMS); const a2 = q2.list.find(LG.isAmz); if (a2) { ats = a2; g = ATS_GRAMS; } }
+              if (ats && (atsOnly || ats === q.list[0])) lgPick = { courier: ats, grams: g };
+              else if (q.list[0] && (!atsOnly || (job.okNonAts || {})[id])) lgPick = { courier: q.list[0], grams: realG };
+              else if (q.list[0]) { lgWhy = ATS_HOLD; }
+              else lgWhy = q.why || 'no courier for this pincode';
             } catch (e) { lgWhy = clip(e.message, 160); }
           }
           // ATS rule: ask ProShip's cheapest courier with the real weight; ATS -> send 450 g
@@ -423,7 +431,7 @@ async function modeShip() {
           }
           // cheapest: Lorrigo only when it is cheaper than ProShip's rate for the same parcel (a tie stays with ProShip)
           const useLg = lgPick && (VIA === 'lorrigo' || !guess || !(guess.price > 0) || lgPick.courier.p < guess.price - 0.009);
-          if (VIA === 'lorrigo' && !lgPick) res = { e: 'Lorrigo: ' + (lgWhy || 'no courier') };
+          if (VIA === 'lorrigo' && !lgPick) res = lgWhy === ATS_HOLD ? { e: ATS_HOLD, hold: 1 } : { e: 'Lorrigo: ' + (lgWhy || 'no courier') };
           else if (useLg) {
             try {
               const k = await LG.book(b.body, lgPick.courier, lgPick.grams);
@@ -475,6 +483,15 @@ async function modeShip() {
     finally { await saving; if (unsaved) await saveIdx(); }
     await note('done', { step: `${made} shipped${lgN ? ' (' + lgN + ' via Lorrigo)' : ''}${skipped ? ' · ' + skipped + ' already shipped before' : ''}${failed ? ' · ' + failed + ' not shipped' : ''}`, done: ids.length, made, failed, results, pickup: admin.firestore.FieldValue.delete() });
     console.log(`SHIP DONE — ${made} shipped (${lgN} via Lorrigo), ${skipped} already shipped, ${failed} not shipped.`);
+    const held = Object.keys(results).filter((k) => results[k] && results[k].hold);
+    if (held.length) {
+      console.log(`ATS HOLD — ${held.length} order(s) not booked: Lorrigo offers no ATS for them. Waiting for the owner's OK in Self-Ship > Failed.`);
+      const tok = process.env.TELEGRAM_BOT_TOKEN, chat = process.env.TELEGRAM_CHAT_ID;
+      if (tok && chat) try {
+        await fetch(`https://api.telegram.org/bot${tok}/sendMessage`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ chat_id: chat, disable_web_page_preview: true, text: `⚠ ATS not available for ${held.length} order(s) - NOT shipped.\n\nOpen Self-Ship > Failed, tick them and press Ship to send them by another courier (Shadowfax / Delhivery), or wait for ATS.` }) });
+      } catch (e) { console.log('Telegram failed:', e.message); }
+    }
     out('shipped', made);
   } catch (e) {
     await note('failed', { step: clip(e.message, 300) }).catch(() => {});

@@ -632,6 +632,12 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
 - **ProShip BOOKING OFF** (owner 1 Jan 2027, "not using ProShip, orders got shipped by mistake - remove ship by ProShip only"): console "Ship via"
   has only Lorrigo (`via()` always "lorrigo"); proship.js forces every ship job (console / ship-pickup / ship-ids) to VIA lorrigo, no ProShip fallback,
   unless env PROSHIP_SHIP=on. Everything else stays: ProShip sync, labels, cancel, tracking of old ProShip AWBs, ProShip pill/KPIs.
+- **ATS FIRST - other couriers only with the owner's OK** (owner 2 Jan 2027, "if ATS is not working it must take my confirmation first"; on 1 Jan Lorrigo
+  offered no ATS and everything went Shadowfax / Delhivery): proship.js Lorrigo pick books ATS (Amazon surface, 450 g rule) whenever Lorrigo offers it, even
+  when another courier is cheaper. No ATS -> order NOT booked, result `{e: ATS_HOLD, hold: 1}` ("ATS not available - waiting for your OK...") -> Self-Ship
+  Failed tab + Telegram line (TELEGRAM secrets now on the ship step). Shipping a held order again from the console asks "Ship them by another courier?";
+  OK -> job.okNonAts {id:1} -> only those ids may take Lorrigo's cheapest non-ATS courier. ship-pickup / ship-ids jobs have no okNonAts = held.
+  Env ATS_ONLY=off = old cheapest-courier pick. 0 extra Firebase (1 extra Lorrigo rate call per ATS order, as before).
 - **Profit with LORRIGO cost** (owner 1 Jan 2027, "we use Lorrigo, calculate profit as per Lorrigo"): shipped orders = their own charge (r, tag
   "Lorrigo" / "ProShip"); NOT shipped yet = Lorrigo all-in average (this account's Lorrigo shipments of 14 days if 5+, else all accounts' Lorrigo;
   `frMedL` / `freightIsLorrigo()` in proship-tab.js, tag "Lorrigo avg"), old mixed average only when Lorrigo has no data. Same Lorrigo-first average in
