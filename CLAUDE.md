@@ -1493,3 +1493,7 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   The page listens to it (`cancelled(a)`): red stop, never saved, NO "Save anyway" (also when the parcel was packed earlier; Report tag Cancelled, left out of Add to manifest).
   AWB not in OMS = orders of 15 days are read again (max once per 5 min), then red "Check this label" + button "Label is correct, save it"; without a fresh order list (60+ min old) it is saved as before.
   Firebase main: sync.js +1 read per run (~150/day), proship.js +1 read per run that changes the index, writes only on change; page 1 read per open + 1 per change. OMS: ~96 reads per re-read.
+  FULL-SCREEN LOOK + BIG ALERTS (owner 2 Jan 2027, "more premium like big brands, fill the screen", "screen is far from the packing station"): Scan screen fills the window (height = window - header `--top`):
+  navy band (all tables + 3 tables, gold line = table in use), result panel that turns green / yellow / red as a whole, list "Last parcels" (from packLog, 0 extra reads), one bottom row of controls.
+  Every scan also covers the whole window (`big()` called by show(); words in `BIG`, `ft` = table of the scan): Scanned 2.5 s, Already scanned 4 s, red ones stay until the next scan or a click; a red one is
+  not replaced by ANOTHER table's good scan for 4 s. Button "Big alerts: on" = localStorage `aikmPack_big` per PC. New message in show(): add its words to BIG. 0 Firebase.
