@@ -1,0 +1,54 @@
+name: Packing team updates (Telegram)
+
+# 3 messages a day: 1 pm, 4 pm and 7:30 pm IST. Main trigger = the OMS sync (every ~10 min); the gate below lets only those times through
+# and the script sends each one once. GitHub's own timer is only a backup.
+on:
+  workflow_run:
+    workflows: ['Sync OMS Guru Orders']
+    types: [completed]
+  schedule:
+    - cron: '43 7 * * *'     # 1:13 pm IST
+    - cron: '43 10 * * *'    # 4:13 pm IST
+    - cron: '13 14 * * *'    # 7:43 pm IST
+  workflow_dispatch: {}       # "Run workflow" button = send the update now
+
+permissions:
+  contents: read
+
+concurrency:
+  group: packing-alerts
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    outputs:
+      go: ${{ steps.g.outputs.go }}
+    steps:
+      - id: g
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then echo "go=1" >> $GITHUB_OUTPUT; exit 0; fi
+          h=$((10#$(TZ=Asia/Kolkata date +%H))); m=$((10#$(TZ=Asia/Kolkata date +%M))); go=0
+          if { [ $h -eq 13 ] || [ $h -eq 16 ]; } && [ $m -lt 30 ]; then go=1; fi
+          if [ $h -eq 19 ] && [ $m -ge 30 ]; then go=1; fi
+          echo "go=$go" >> $GITHUB_OUTPUT; echo "IST $h:$m go=$go"
+
+  packing:
+    needs: gate
+    if: ${{ needs.gate.outputs.go == '1' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm install --no-audit --no-fund firebase-admin
+      - run: node packing-alerts.js
+        env:
+          FORCE: ${{ github.event_name == 'workflow_dispatch' }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_SERVICE_ACCOUNT_OMS: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_OMS }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}

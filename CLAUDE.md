@@ -1461,3 +1461,14 @@ Before shipping a change, estimate: *runs per day × documents read per run* (+ 
   wantPrice = old price, mrp, qty = old stock, maxQty from <from>_maxQty}. applyAddAsinRequests on the TARGET lists it (same checks; qty kept as is, 0 stays 0) and
   ONLY after it is live queues main spapiListingDeletions/<from>_<sku> (source 'move'); the old account's robot deletes it. Failed move = nothing deleted.
   Row tag: Moving -> X / Moved to X · deleting here / Move failed (reason). Firebase: page 1 SP-API query per account open, 1 read + 1 write per move; robot +1 write per move.
+- **Packing Scan** (owner 2 Jan 2027, "detect which packing boy packed the order, fully automatic, staff notified"): Shopify page `/pages/packing`
+  (template `page.packing.liquid`, whole tool in the template, loads aikm-auth.js). One USB scanner per table, all on one PC; each scanner has a PREFIX
+  T1- / T2- / T3- (BonKaso 9601D: Add Prefix, 1084 1049|1050|1051 1045, Finish Setting, Output Setting). Prefix -> table -> packer (Packers tab, or badge QR
+  `AIKM-PACKER:<name>` scanned at the table = moves that packer, names swap). Once a prefixed scan was seen on a PC, a scan WITHOUT prefix is refused
+  (half of two mixed scans) - keep that rule. AWB -> order from OMS omsOrders chunks of 7 days (REST, hash first, only changed chunks downloaded).
+  Data (main): `aikm_admin/packLog_<YYYYMMDD>_S<table>` {d, s, e:{<AWB>: JSON string {a,p,s,t,o,c,ch,i,m}}} (JSON strings = few index entries; NO buyer fields),
+  `packSettings` {packers, tables}, `packAlerts` {chat, sent}.
+  Robot `packing-alerts.js` (`packing-alerts.yml`, after the OMS sync, gate = 1 pm / 4 pm / 7:30 pm IST, each sent once): Telegram count per packer +
+  Amazon AWBs (OMS omsReadyToConfirm) not scanned in the last 4 days. Quiet on days without scans. Group = any Telegram group with "packing" in its name
+  that has the bot (found by getUpdates, saved in packAlerts.chat). Firebase: robot ~45 main reads + 3 writes + 3 OMS reads/day; page per PC ~60 reads per
+  open + 1 write per parcel (~600/day) + up to ~50 OMS reads per order refresh (at most every 20 min while scanning).
